@@ -2,7 +2,7 @@
 
     python tools/make_download.py python-embed.zip cs-club-islands.zip
 
-GitHub runs this after every change to main, see .github/workflows/download.yml. It takes what's
+GitHub runs this in the repo of the first island, see tools/first_island/download.yml. It takes what's
 committed, and it writes down what every file was like, so play.py can tell later which ones somebody changed.
 """
 import datetime
@@ -18,7 +18,7 @@ sys.path.insert(0, REPO)
 from tools import button, github  # noqa: E402  (needs the path line above)
 
 WHAT = ("play.py", "play.cmd", "grape.py", "vine.py", "minigame.py", "pictures.json", "places.json", "this-year.json", "README.md",
-        "first", "template", "practice", "games", "examples", "islands", "tools", "tests", "docs", ".vscode")
+        "first", "template", "games", "examples", "islands", "tools", "tests", "docs", ".vscode")
 
 
 SETTINGS = ".vscode/settings.json"
@@ -54,5 +54,5 @@ def make(python, out, repo=REPO, what=WHAT):
 if __name__ == "__main__":
     made = make(*sys.argv[1:3])
     # play.py reads this one to know if there's anything new, because it's a lot smaller than the zip
-    with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), "newest.txt"), "w", encoding="utf-8") as newest:
+    with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), os.path.basename(github.NEWEST)), "w", encoding="utf-8") as newest:
         newest.write(made)

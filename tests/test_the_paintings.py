@@ -31,7 +31,7 @@ def host_in(text):
 
 class ThePaintings(unittest.TestCase):
     def test_no_painting_of_a_finished_island_is_open(self):
-        islands = {i for i in os.listdir(pump.ISLANDS) if os.path.isdir(os.path.join(pump.ISLANDS, i))}
+        islands = {os.path.basename(folder) for folder in manifest.in_the_game()}
         still_open = {i for i in islands if not all(map(pump.locked, paintings(i)))}
         untouched = {i for i in FIRST & islands if not any(map(pump.locked, paintings(i)))}
         if untouched == FIRST and "GITHUB_ACTIONS" not in os.environ:
@@ -39,7 +39,9 @@ class ThePaintings(unittest.TestCase):
         self.assertEqual(sorted(still_open), [], "Lock them in the game's folder: npm run island lock")
 
     def test_no_finished_island_says_how_its_host_looks(self):
-        for path in glob.glob(os.path.join(pump.ISLANDS, "*", "paint.txt")):
+        for path in [os.path.join(folder, "paint.txt") for folder in manifest.in_the_game()]:
+            if not os.path.isfile(path):
+                continue
             with open(path, encoding="utf-8") as f:
                 self.assertIn(host_in(f.read()), ("", "The host is painted already."),
                               "That's somebody's teacher, so take it out of %s in the game's folder: npm run island lock" % os.path.relpath(path, pump.ISLANDS))

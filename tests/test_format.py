@@ -118,7 +118,7 @@ class TheQuestionsThatNewWrites(InAFolder):
     ALL = ("Your island.json still needs: what people do there, what it is, when it meets, how to join, what you do in later years, "
            "what people at school say, what goes in the yearbook.")
 
-    def asked(self, more=(), many=4, at="practice/chess", **said):
+    def asked(self, more=(), many=4, at="islands/chess", **said):
         """An island the way new writes it, and `said` is what he changed since then."""
         kind = manifest.wants("chess", dict(more)).kind
         self.put(at, dict(self.RIGHT, **{"island.json": dict({"name": "Chess Club"}, **dict(manifest.questions(kind, "Chess Club", many, "maya"), **dict(more, **said)))}))
@@ -141,8 +141,8 @@ class TheQuestionsThatNewWrites(InAFolder):
                          "Your island.json still needs: what it is, when you can take it, how to get into the class, what people at school say, what goes in the yearbook.")
         self.assertIn("when the season is, how to get on the team", manifest.still_needs(self.asked({"kind": "sport"})))
         # and one from before there were questions needs the same
-        self.put("practice/chess", {"island.json": {"name": "Chess Club"}})
-        self.assertEqual(manifest.still_needs(self.read("practice/chess")), self.ALL)
+        self.put("islands/chess", {"island.json": {"name": "Chess Club"}})
+        self.assertEqual(manifest.still_needs(self.read("islands/chess")), self.ALL)
 
     def test_his_own_sentence_gets_through_and_the_rest_waits(self):
         ask = manifest.questions("club", "Chess Club", 4, "maya")
@@ -173,17 +173,18 @@ class TheQuestionsThatNewWrites(InAFolder):
         for wrong in ({"people_say": "You won?"}, {"facts": ["Mondays."]}, {"later_years": 3}, {"extras": []}, {"classes": "chess"}, {"about": ["x"]}):
             with self.subTest(wrong=wrong):
                 self.assertEqual(manifest.still_needs(self.asked(**wrong)), self.ALL)
-        self.put("practice/chess", {"island.json": '{"name": "Chess Club"'})
-        self.assertEqual(manifest.still_needs(self.read("practice/chess")), "")
+        self.put("islands/chess", {"island.json": '{"name": "Chess Club"'})
+        self.assertEqual(manifest.still_needs(self.read("islands/chess")), "")
 
     def test_an_island_in_the_game_needs_all_of_them(self):
         # GitHub runs this first for everything that comes in, and so does npm run island accept
         def told(*folders):
             with mock.patch.object(manifest, "REPO", self.dir), contextlib.redirect_stdout(io.StringIO()) as out:
                 return manifest.main(folders), out.getvalue()
+        # somebody still builds this one, and it says so in the pull request and not here
+        self.asked(owner="maya")
+        self.assertEqual(told(), (0, "chess  ok\n"))
         self.asked()
-        self.assertEqual(told(os.path.join(self.dir, "practice", "chess")), (0, "chess  ok\n"))
-        self.asked(at="islands/chess")
         self.assertEqual(told(), (1, "chess\n    %s\n" % self.ALL.replace("Your island.json", "islands/chess/island.json")))
 
     def test_they_fit_in_the_file_and_on_the_screen(self):

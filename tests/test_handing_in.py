@@ -21,7 +21,7 @@ import play
 from tests import pump
 from tools import errors, github, make_download, manifest, mapvis
 
-STARTER = os.path.join(pump.PRACTICE, "starter")
+STARTER = os.path.join(pump.TEMPLATE, "starter")
 HI = 'from grape import on_talk\nfrom vine import say\n\n\n@on_talk("host")\ndef talk():\n    yield say("%s", who="host")\n    yield say("Bye.")\n'
 
 
@@ -42,8 +42,8 @@ def read(folder, name):
 
 
 def island(name, hello="Hi."):
-    return {"practice/%s/island.py" % name: HI % hello,
-            "practice/%s/island.json" % name: json.dumps({"name": name.title(), "about": "A test.", "map": "atc-1"}, indent=2) + "\n"}
+    return {"islands/%s/island.py" % name: HI % hello,
+            "islands/%s/island.json" % name: json.dumps({"name": name.title(), "about": "A test.", "owner": name, "map": "atc-1"}, indent=2) + "\n"}
 
 
 class PretendGitHub(unittest.TestCase):
@@ -88,10 +88,10 @@ class PretendGitHub(unittest.TestCase):
         self.git(self.dir, "init", "-q", "--bare", "-b", "main", self.hub)
         self.git(self.dir, "init", "-q", "-b", "main", self.ash)
         self.git(self.ash, "remote", "add", "origin", self.hub)
-        starter = {"practice/starter/" + n: read(STARTER, n) for n in ("island.py", "island.json")}
+        starter = {"template/starter/" + n: read(STARTER, n) for n in ("island.py", "island.json")}
         write(self.ash, dict(starter, **{"minigame.py": "# one\n", "examples/01-talk/island.py": HI % "One.", "examples/01-talk/island.json": "{}\n",
                                          "islands/band/island.py": HI % "Band.", "islands/band/island.json": "{}\n", ".gitignore": read(pump.REPO, ".gitignore")}))
-        shutil.copytree(os.path.join(pump.REPO, "template"), os.path.join(self.ash, "template"), ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(os.path.join(pump.REPO, "template"), os.path.join(self.ash, "template"), ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
         self.from_ash("the first one")
         self.git(self.dir, "clone", "-q", self.hub, self.here)
 
@@ -171,10 +171,10 @@ class PretendGitHub(unittest.TestCase):
         self.told()
         github.remember("leo")
         self.assertEqual([github.mine()] + [github.meant(playing) for playing in ("leo", "maya", "starter", "band", None)], ["maya"] * 6)
-        self.assertEqual(self.hand_in(name="leo"), (False, "  You haven't changed anything in practice/leo yet, so there's nothing to hand in."))
+        self.assertEqual(self.hand_in(name="leo"), (False, "  You haven't changed anything in islands/leo yet, so there's nothing to hand in."))
         self.assertTrue(self.hand_in(name=github.meant("leo"))[0])
         # one she helps with is another thing
-        write(self.here, {"practice/leo/island.py": HI % "Maya wrote this line."})
+        write(self.here, {"islands/leo/island.py": HI % "Maya wrote this line."})
         self.assertEqual(github.meant("leo"), "leo")
 
 
@@ -184,7 +184,7 @@ class WithGit(PretendGitHub):
         main = self.git(self.hub, "rev-parse", "main")
         done, said = self.hand_in("my first island", name="maya")
         self.assertTrue(done, said)
-        self.assertEqual((self.on(), self.pull_request()), ("maya", ["practice/maya/island.json", "practice/maya/island.py"]))
+        self.assertEqual((self.on(), self.pull_request()), ("maya", ["islands/maya/island.json", "islands/maya/island.py"]))
         self.assertEqual(self.git(self.hub, "log", "-1", "--format=%s by %an %ae", "maya"), "my first island by maya maya@island.invalid")
         self.assertEqual((self.git(self.hub, "rev-parse", "main"), self.git(self.here, "rev-parse", "main")), (main, main))
         # what isn't in the folder stays on the computer, the way it was
@@ -207,41 +207,41 @@ class WithGit(PretendGitHub):
                 self.assertTrue(self.hand_in("one", name="maya")[0])
                 self.merge(squash=squash)
                 self.git(self.here, "fetch", "-q")
-                self.assertEqual(self.hand_in(name="maya"), (False, "  You haven't changed anything in practice/maya yet, so there's nothing to hand in."))
+                self.assertEqual(self.hand_in(name="maya"), (False, "  You haven't changed anything in islands/maya yet, so there's nothing to hand in."))
 
     def test_the_second_time_it_is_the_same_pull_request(self):
         write(self.here, island("maya"))
         self.hand_in("one", name="maya")
-        write(self.here, {"practice/maya/island.py": HI % "Hello.", "practice/maya/lines.py": "x = 1\n"})
-        os.remove(os.path.join(self.here, "practice", "maya", "island.json"))
-        write(self.here, {"practice/maya/island.json": island("maya")["practice/maya/island.json"]})
+        write(self.here, {"islands/maya/island.py": HI % "Hello.", "islands/maya/lines.py": "x = 1\n"})
+        os.remove(os.path.join(self.here, "islands", "maya", "island.json"))
+        write(self.here, {"islands/maya/island.json": island("maya")["islands/maya/island.json"]})
         done, said = self.hand_in("two")
         self.assertTrue(done, said)
         self.assertIn("it's in the pull request you already have", said)
         self.assertEqual(self.git(self.hub, "log", "--format=%s", "main..maya").split("\n"), ["two", "one"])
-        self.assertEqual(self.git(self.hub, "show", "maya:practice/maya/island.py"), (HI % "Hello.").strip())
-        os.remove(os.path.join(self.here, "practice", "maya", "lines.py"))
+        self.assertEqual(self.git(self.hub, "show", "maya:islands/maya/island.py"), (HI % "Hello.").strip())
+        os.remove(os.path.join(self.here, "islands", "maya", "lines.py"))
         self.hand_in("three")
-        self.assertEqual(self.pull_request(), ["practice/maya/island.json", "practice/maya/island.py"])
+        self.assertEqual(self.pull_request(), ["islands/maya/island.json", "islands/maya/island.py"])
         # and when nothing is new, nobody has to write a sentence
         done, said = self.hand_in()
         self.assertTrue(done)
-        self.assertIn("Everything in practice/maya is on GitHub already", said)
+        self.assertIn("Everything in islands/maya is on GitHub already", said)
         self.assertNotIn("sentence", said)
 
     def test_a_file_that_got_into_a_commit_by_accident_stays_out_of_the_pull_request(self):
-        write(self.here, dict(island("maya"), **{"practice/starter/island.py": HI % "I wrote in the starter."}))
+        write(self.here, dict(island("maya"), **{"template/starter/island.py": HI % "I wrote in the starter."}))
         self.git(self.here, "add", "-A")
         self.git(self.here, "commit", "-q", "-m", "on main by accident")
         self.assertTrue(self.hand_in("x", name="maya")[0])
-        self.assertEqual(self.pull_request(), ["practice/maya/island.json", "practice/maya/island.py"])
-        self.assertEqual(read(self.here, "practice/starter/island.py"), HI % "I wrote in the starter.")
+        self.assertEqual(self.pull_request(), ["islands/maya/island.json", "islands/maya/island.py"])
+        self.assertEqual(read(self.here, "template/starter/island.py"), HI % "I wrote in the starter.")
 
     def test_it_goes_on_after_a_merge(self):
         for squash, newest in ((False, True), (True, True), (True, False)):
             with self.subTest(squash=squash, newest=newest):
                 name = "maya-%d%d" % (squash, newest)
-                at = "practice/%s/" % name
+                at = "islands/%s/" % name
                 self.git(self.here, "switch", "-q", "main")
                 write(self.here, island(name))
                 self.hand_in("one", name=name)
@@ -252,7 +252,7 @@ class WithGit(PretendGitHub):
                 write(self.here, {at + "island.py": HI % "Third."})
                 if newest:
                     self.assertTrue(github.newest())
-                    self.assertIn("practice/noah-%d%d" % (squash, newest), self.told())
+                    self.assertIn("islands/noah-%d%d" % (squash, newest), self.told())
                 done, said = self.hand_in("three", name=name)
                 self.assertTrue(done, said)
                 self.assertEqual(self.pull_request(name), [at + "island.py"])
@@ -263,24 +263,24 @@ class WithGit(PretendGitHub):
         write(self.here, island("maya"))
         self.hand_in("one", name="maya")
         self.merge()
-        better = island("maya")["practice/maya/island.json"].replace("A test.", "Maya's test.")
-        self.from_ash("a better sentence", {"practice/maya/island.json": better})
-        write(self.here, {"practice/maya/island.py": HI % "Hello."})
+        better = island("maya")["islands/maya/island.json"].replace("A test.", "Maya's test.")
+        self.from_ash("a better sentence", {"islands/maya/island.json": better})
+        write(self.here, {"islands/maya/island.py": HI % "Hello."})
         self.assertTrue(self.hand_in("two")[0])
-        self.assertEqual((read(self.here, "practice/maya/island.json"), read(self.here, "practice/maya/island.py")), (better, HI % "Hello."))
-        self.assertEqual(self.pull_request(), ["practice/maya/island.py"])
+        self.assertEqual((read(self.here, "islands/maya/island.json"), read(self.here, "islands/maya/island.py")), (better, HI % "Hello."))
+        self.assertEqual(self.pull_request(), ["islands/maya/island.py"])
         self.assertTrue(self.it_fits())
 
     def test_two_people_changed_the_same_line(self):
         write(self.here, island("maya"))
         self.hand_in("one", name="maya")
         self.merge()
-        self.from_ash("a typo", {"practice/maya/island.py": HI % "Hi there."})
-        write(self.here, {"practice/maya/island.py": HI % "Hello."})
+        self.from_ash("a typo", {"islands/maya/island.py": HI % "Hi there."})
+        write(self.here, {"islands/maya/island.py": HI % "Hello."})
         for go in (lambda: github.hand_in(), github.newest):
             self.assertFalse(go())
-            self.assertIn("changed the same lines in practice/maya", self.told())
-            self.assertEqual(read(self.here, "practice/maya/island.py"), HI % "Hello.")
+            self.assertIn("changed the same lines in islands/maya", self.told())
+            self.assertEqual(read(self.here, "islands/maya/island.py"), HI % "Hello.")
             self.assertEqual(self.git(self.here, "status", "--porcelain"), "")
 
     def test_what_got_done_on_another_computer_comes_along(self):
@@ -288,14 +288,14 @@ class WithGit(PretendGitHub):
         self.hand_in("one", name="maya")
         other = os.path.join(self.dir, "school")
         self.git(self.dir, "clone", "-q", "-b", "maya", self.hub, other)
-        write(other, {"practice/maya/lines.py": "x = 1\n"})
+        write(other, {"islands/maya/lines.py": "x = 1\n"})
         self.git(other, "add", "-A")
         self.git(other, "commit", "-q", "-m", "at school")
         self.git(other, "push", "-q")
-        write(self.here, {"practice/maya/island.py": HI % "Hello."})
+        write(self.here, {"islands/maya/island.py": HI % "Hello."})
         self.assertTrue(self.hand_in("at home")[0])
-        self.assertEqual(self.pull_request(), ["practice/maya/island.json", "practice/maya/island.py", "practice/maya/lines.py"])
-        self.assertEqual(read(self.here, "practice/maya/lines.py"), "x = 1\n")
+        self.assertEqual(self.pull_request(), ["islands/maya/island.json", "islands/maya/island.py", "islands/maya/lines.py"])
+        self.assertEqual(read(self.here, "islands/maya/lines.py"), "x = 1\n")
 
     def test_no_internet(self):
         write(self.here, island("maya"))
@@ -325,7 +325,7 @@ class WithGit(PretendGitHub):
                 self.assertNotIn("%s", github.why(said, "hand in again"))
 
     def test_a_mistake_is_said_before_anything_goes_up(self):
-        write(self.here, dict(island("maya"), **{"practice/maya/island.py": HI.replace("yield say(\"%s\"", "say(\"%s\"") % "Hi."}))
+        write(self.here, dict(island("maya"), **{"islands/maya/island.py": HI.replace("yield say(\"%s\"", "say(\"%s\"") % "Hi."}))
         done, said = self.hand_in("one", name="maya")
         self.assertFalse(done)
         self.assertIn("island.py line 7 has say without yield in front, so it does nothing.", said)
@@ -335,12 +335,12 @@ class WithGit(PretendGitHub):
         self.assertTrue(github.hand_in("maya", anyway=True))
 
     def test_a_line_nobody_would_say_stops_nobody(self):
-        line = {"say": "island.py line 7 has an exclamation mark.", "code": "", "link": "practice/maya/island.py:7", "line": "Welcome to my island!"}
+        line = {"say": "island.py line 7 has an exclamation mark.", "code": "", "link": "islands/maya/island.py:7", "line": "Welcome to my island!"}
         self.patch(github, how_it_sounds=lambda folder: [line] * 5)
         write(self.here, island("maya"))
         done, said = self.hand_in("one", name="maya")
         self.assertTrue(done, said)
-        self.assertEqual(self.pull_request(), ["practice/maya/island.json", "practice/maya/island.py"])
+        self.assertEqual(self.pull_request(), ["islands/maya/island.json", "islands/maya/island.py"])
         self.assertLess(said.index("compare/main...maya"), said.index("Read these out loud when you have time"))
         self.assertEqual((said.count("Welcome to my island!"), "There are 2 more" in said), (3, True))
         # whoever is stuck has something else to do
@@ -350,24 +350,24 @@ class WithGit(PretendGitHub):
         self.assertNotIn("out loud", self.told())
 
     def test_what_cannot_be_in_an_island(self):
-        write(self.here, dict(island("maya"), **{"practice/maya/notes.txt": "hm", "practice/maya/paint.txt": "a red barn"}))
+        write(self.here, dict(island("maya"), **{"islands/maya/notes.txt": "hm", "islands/maya/paint.txt": "a red barn"}))
         done, said = self.hand_in("one", name="maya")
         self.assertFalse(done)
         self.assertIn("maya/notes.txt can't be in an island.", said)
         self.assertNotIn("paint.txt can't", said)
 
-    def test_only_practice_gets_handed_in(self):
+    def test_only_his_own_island_gets_handed_in(self):
         with self.assertRaises(SystemExit):
             github.hand_in("band")
 
     def test_the_starter_gets_a_name_first(self):
-        write(self.here, {"practice/starter/island.py": HI % "I started here."})
+        write(self.here, {"template/starter/island.py": HI % "I started here."})
         done, said = self.hand_in("Maya", "y", "my first island")
         self.assertTrue(done, said)
         self.assertIn("An island needs a name before you can hand it in.", said)
-        self.assertEqual((self.on(), self.pull_request()), ("maya", ["practice/maya/island.json", "practice/maya/island.py"]))
-        self.assertEqual(self.git(self.hub, "show", "maya:practice/maya/island.py"), (HI % "I started here.").strip())
-        self.assertEqual(read(self.here, "practice/starter/island.py"), read(STARTER, "island.py"))
+        self.assertEqual((self.on(), self.pull_request()), ("maya", ["islands/maya/island.json", "islands/maya/island.py"]))
+        self.assertEqual(self.git(self.hub, "show", "maya:islands/maya/island.py"), (HI % "I started here.").strip())
+        self.assertEqual(read(self.here, "template/starter/island.py"), read(STARTER, "island.py"))
 
 
 class TheNewestWithGit(PretendGitHub):
@@ -382,13 +382,13 @@ class TheNewestWithGit(PretendGitHub):
         self.assertIn("something new on GitHub", github.news())
 
     def test_what_somebody_tried_out_in_an_example_is_kept(self):
-        write(self.here, {"examples/01-talk/island.py": HI % "Mine.", "practice/noah/island.py": HI % "Not yet.", "minigame.py": "# mine\n"})
+        write(self.here, {"examples/01-talk/island.py": HI % "Mine.", "islands/noah/island.py": HI % "Not yet.", "minigame.py": "# mine\n"})
         self.from_ash("new words", dict(island("noah"), **{"examples/01-talk/island.py": HI % "New."}))
         self.assertTrue(github.newest())
         said = self.told()
         self.assertIn("there's a copy of yours in the folder called old", said)
         self.assertEqual((read(self.here, "examples/01-talk/island.py"), read(self.here, "old/examples/01-talk/island.py")), (HI % "New.", HI % "Mine."))
-        self.assertEqual((read(self.here, "practice/noah/island.py"), read(self.here, "old/practice/noah/island.py")), (HI % "Hi.", HI % "Not yet."))
+        self.assertEqual((read(self.here, "islands/noah/island.py"), read(self.here, "old/islands/noah/island.py")), (HI % "Hi.", HI % "Not yet."))
         # nothing newer wanted to go where this one is
         self.assertEqual(read(self.here, "minigame.py"), "# mine\n")
 
@@ -397,31 +397,31 @@ class TheNewestWithGit(PretendGitHub):
         github.remember("maya")
         self.from_ash("new words", {"minigame.py": "# two\n"})
         self.assertTrue(github.newest())
-        self.assertEqual((self.on(), read(self.here, "minigame.py"), read(self.here, "practice/maya/island.py")), ("maya", "# two\n", HI % "Hi."))
+        self.assertEqual((self.on(), read(self.here, "minigame.py"), read(self.here, "islands/maya/island.py")), ("maya", "# two\n", HI % "Hi."))
         self.assertEqual(self.git(self.here, "rev-parse", "main"), self.git(self.here, "rev-parse", "main@{0}"))
 
 
 class ANewIslandWithGit(PretendGitHub):
     def test_it_starts_from_the_newest(self):
-        write(self.here, {"practice/starter/island.py": HI % "I wrote this in the starter."})
+        write(self.here, {"template/starter/island.py": HI % "I wrote this in the starter."})
         self.from_ash("new words", {"minigame.py": "# two\n"})
         self.assertEqual(self.new("Maya R."), "maya-r")
         self.assertEqual((self.on(), read(self.here, "minigame.py")), ("maya-r", "# two\n"))
-        self.assertEqual(read(self.here, "practice/maya-r/island.py"), HI % "I wrote this in the starter.")
-        self.assertEqual(read(self.here, "practice/starter/island.py"), read(STARTER, "island.py"))
+        self.assertEqual(read(self.here, "islands/maya-r/island.py"), HI % "I wrote this in the starter.")
+        self.assertEqual(read(self.here, "template/starter/island.py"), read(STARTER, "island.py"))
         self.assertEqual(github.mine(), "maya-r")
 
     def test_a_second_island_gets_a_branch_of_its_own(self):
         write(self.here, island("maya"))
         self.hand_in("one", name="maya")
-        write(self.here, {"practice/maya/island.py": HI % "Not handed in yet."})
+        write(self.here, {"islands/maya/island.py": HI % "Not handed in yet."})
         self.new("chess")
-        self.assertEqual((self.on(), read(self.here, "practice/maya/island.py")), ("chess", None))
+        self.assertEqual((self.on(), read(self.here, "islands/maya/island.py")), ("chess", None))
         self.assertTrue(self.hand_in("chess", name="chess")[0])
-        self.assertEqual(self.pull_request("chess"), ["practice/chess/%s" % f for f in ("game.py", "island.json", "island.py", "paint.txt")])
+        self.assertEqual(self.pull_request("chess"), ["islands/chess/%s" % f for f in ("game.py", "island.json", "island.py", "paint.txt")])
         # and the first one is still there with everything in it
         self.new("maya")
-        self.assertEqual((self.on(), read(self.here, "practice/maya/island.py"), read(self.here, "practice/chess/island.py")), ("maya", HI % "Not handed in yet.", None))
+        self.assertEqual((self.on(), read(self.here, "islands/maya/island.py"), read(self.here, "islands/chess/island.py")), ("maya", HI % "Not handed in yet.", None))
 
     def test_one_that_was_made_on_another_computer_comes_back(self):
         write(self.ash, island("maya", "From school."))
@@ -434,7 +434,7 @@ class ANewIslandWithGit(PretendGitHub):
             github.new_island("maya")
         self.assertEqual(self.on(), "main")
         self.new("maya")
-        self.assertEqual((self.on(), read(self.here, "practice/maya/island.py")), ("maya", HI % "From school."))
+        self.assertEqual((self.on(), read(self.here, "islands/maya/island.py")), ("maya", HI % "From school."))
 
     def test_names_that_are_taken(self):
         self.git(self.ash, "push", "-q", "origin", "HEAD:departments")
@@ -482,7 +482,7 @@ class TheDownload(PretendGitHub):
         threading.Thread(target=site.serve_forever, daemon=True).start()
         self.here = os.path.join(self.dir, "my downloads", "cs-club-islands")
         self.unzip()
-        self.patch(github, REPO=self.here, HOME="http://127.0.0.1:%d/x" % site.server_port)
+        self.patch(github, REPO=self.here, HOME="http://127.0.0.1:%d/x" % site.server_port, DOWNLOADS="http://127.0.0.1:%d/x" % site.server_port)
         run = subprocess.run
 
         def no_git(words, **more):
@@ -506,7 +506,7 @@ class TheDownload(PretendGitHub):
         out, python = os.path.join(self.dir, "out.zip"), os.path.join(self.dir, "python.zip")
         with zipfile.ZipFile(python, "w") as z:
             z.writestr("python.exe", "a python")
-        make_download.make(python, out, self.ash, [name for name in ("first", "template", "practice", "islands", "examples", "minigame.py") if os.path.exists(os.path.join(self.ash, name))])
+        make_download.make(python, out, self.ash, [name for name in ("first", "template", "islands", "islands", "examples", "minigame.py") if os.path.exists(os.path.join(self.ash, name))])
         with open(out, "rb") as f:
             return f.read()
 
@@ -518,23 +518,23 @@ class TheDownload(PretendGitHub):
 class WithoutGit(TheDownload):
     def test_the_first_time_and_the_second_time(self):
         self.new("maya")
-        write(self.here, {"practice/maya/__pycache__/island.pyc": "x"})
+        write(self.here, {"islands/maya/__pycache__/island.pyc": "x"})
         self.told()
         done, said = self.hand_in()
         self.assertTrue(done, said)
-        self.assertIn("/x/upload/main/practice", said)
+        self.assertIn("/x/upload/main/islands", said)
         self.assertIn("1. Drag the folder maya onto the page.", said)
         self.assertIn("2. At the bottom pick Create a new branch, type maya as its name", said)
-        self.assertFalse(os.path.exists(os.path.join(self.here, "practice", "maya", "__pycache__")))
+        self.assertFalse(os.path.exists(os.path.join(self.here, "islands", "maya", "__pycache__")))
         # she drags it there
-        shutil.copytree(os.path.join(self.here, "practice", "maya"), os.path.join(self.ash, "practice", "maya"))
+        shutil.copytree(os.path.join(self.here, "islands", "maya"), os.path.join(self.ash, "islands", "maya"))
         self.git(self.ash, "switch", "-q", "-c", "maya")
         self.git(self.ash, "add", "-A")
         self.git(self.ash, "commit", "-q", "-m", "Add files via upload")
         self.git(self.ash, "push", "-q", "origin", "maya")
         done, said = self.hand_in()
         self.assertTrue(done, said)
-        self.assertIn("/x/upload/maya/practice", said)
+        self.assertIn("/x/upload/maya/islands", said)
         self.assertNotIn("Create a new branch", said)
         self.assertIn("it's in the pull request you already have", said)
 
@@ -543,30 +543,30 @@ class WithoutGit(TheDownload):
 
     def test_no_internet(self):
         self.new("maya")
-        self.patch(github, HOME="http://127.0.0.1:9/x")
+        self.patch(github, HOME="http://127.0.0.1:9/x", DOWNLOADS="http://127.0.0.1:9/x")
         done, said = self.hand_in()
         self.assertFalse(done)
-        self.assertIn("GitHub doesn't answer. Check that you're online, and then hand in again. Your work is safe in practice/maya.", said)
+        self.assertIn("GitHub doesn't answer. Check that you're online, and then hand in again. Your work is safe in islands/maya.", said)
         self.assertFalse(github.newest())
         self.assertIn("Check that you're online and try again.", self.told())
 
     def test_the_newest_leaves_everything_somebody_made(self):
         self.new("maya")
-        write(self.here, {"practice/maya/island.py": HI % "Mine.", "examples/01-talk/island.py": HI % "I tried this.", "python/python.exe": "running"})
+        write(self.here, {"islands/maya/island.py": HI % "Mine.", "examples/01-talk/island.py": HI % "I tried this.", "python/python.exe": "running"})
         os.remove(os.path.join(self.ash, "islands", "band", "island.py"))
         self.from_ash("a lot", dict(island("noah"), **island("maya", "Somebody else."), **{
             "minigame.py": "# two\n", "examples/01-talk/island.py": HI % "New.", "islands/band/tune.py": "x = 1\n"}))
         self.told()
         self.assertTrue(github.newest())
         said = self.told()
-        for file, text in (("practice/maya/island.py", HI % "Mine."), ("minigame.py", "# two\n"), ("examples/01-talk/island.py", HI % "New."),
+        for file, text in (("islands/maya/island.py", HI % "Mine."), ("minigame.py", "# two\n"), ("examples/01-talk/island.py", HI % "New."),
                            ("old/examples/01-talk/island.py", HI % "I tried this."), ("islands/band/tune.py", "x = 1\n"), ("islands/band/island.py", None),
-                           ("practice/noah/island.py", HI % "Hi."), ("python/python.exe", "running")):
+                           ("islands/noah/island.py", HI % "Hi."), ("python/python.exe", "running")):
             with self.subTest(file=file):
                 self.assertEqual(read(self.here, file), text)
         self.assertIn("You had changed examples/01-talk/island.py, so there's a copy of yours in the folder called old.", said)
-        self.assertIn("practice/maya is different on GitHub, and yours is still the way it was", said)
-        self.assertIn("There's a new island in it, practice/noah.", said)
+        self.assertIn("islands/maya is different on GitHub, and yours is still the way it was", said)
+        self.assertIn("There's a new island in it, islands/noah.", said)
         self.assertEqual(github.mine(), "maya")
         # the second time there's nothing left to do
         self.assertTrue(github.newest())
@@ -586,15 +586,15 @@ class WithoutGit(TheDownload):
         self.assertIn("  Nothing is new since the last time, so you had the newest already.", self.told())
 
     def test_the_lines_that_sound_wrong_go_from_the_top_to_the_bottom(self):
-        at = ["practice/maya/island.py:%d" % n for n in (39, 9, 100)] + ["practice/maya/game.py:4", "practice/maya"]
+        at = ["islands/maya/island.py:%d" % n for n in (39, 9, 100)] + ["islands/maya/game.py:4", "islands/maya"]
         self.assertEqual(sorted(({"link": a} for a in at), key=github.from_the_top)[1:],
-                         [{"link": a} for a in ("practice/maya/game.py:4", "practice/maya/island.py:9", "practice/maya/island.py:39", "practice/maya/island.py:100")])
+                         [{"link": a} for a in ("islands/maya/game.py:4", "islands/maya/island.py:9", "islands/maya/island.py:39", "islands/maya/island.py:100")])
 
     def test_a_download_from_before_there_was_a_list(self):
         os.remove(os.path.join(self.here, github.CAME))
         write(self.here, dict(island("maya", "Mine."), **{"minigame.py": "# mine\n"}))
         self.assertTrue(github.newest())
-        self.assertEqual((read(self.here, "practice/maya/island.py"), read(self.here, "minigame.py"), read(self.here, "old/minigame.py")),
+        self.assertEqual((read(self.here, "islands/maya/island.py"), read(self.here, "minigame.py"), read(self.here, "old/minigame.py")),
                          (HI % "Mine.", "# one\n", "# mine\n"))
 
     def test_it_comes_back_on_another_computer(self):
@@ -605,11 +605,11 @@ class WithoutGit(TheDownload):
         self.git(self.ash, "push", "-q", "origin", "maya")
         self.answers[:] = ["y", "y"]
         self.assertEqual(github.new_island("maya"), "maya")
-        self.assertEqual(read(self.here, "practice/maya/island.py"), HI % "From last week.")
+        self.assertEqual(read(self.here, "islands/maya/island.py"), HI % "From last week.")
         # what's in the folder now is newer than that, so it stays
-        write(self.here, {"practice/maya/island.py": HI % "Today."})
+        write(self.here, {"islands/maya/island.py": HI % "Today."})
         self.new("maya")
-        self.assertEqual(read(self.here, "practice/maya/island.py"), HI % "Today.")
+        self.assertEqual(read(self.here, "islands/maya/island.py"), HI % "Today.")
 
     def test_a_folder_that_is_only_old_says_so(self):
         self.assertIsNone(github.news())
@@ -626,11 +626,11 @@ class ANewIsland(unittest.TestCase):
     def test_it_starts_with_a_folder_that_has_nothing_wrong_in_it(self):
         repo = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, repo)
-        shutil.copytree(STARTER, os.path.join(repo, "practice", "starter"))
+        shutil.copytree(STARTER, os.path.join(repo, "template", "starter"))
         with mock.patch.object(mapvis, "mine", lambda: ("old", {})), \
                 mock.patch.multiple(github, REPO=repo, with_git=lambda: False, web=lambda *_: None, say=lambda text: None, first_comes_first=lambda: None, ask=lambda question: "y" if "(y/n)" in question else ""):
             for word, name in (("chess", "Chess"), ("the-very-best-team-of-them-all", "The Very Best Team Of Them All")):
-                folder = os.path.join(repo, "practice", github.new_island(word))
+                folder = os.path.join(repo, "islands", github.new_island(word))
                 self.assertEqual(manifest.faults(folder), [])
                 self.assertEqual(manifest.read(folder).said["name"], name)
                 self.assertEqual(github.mine(), github.slug(word))
@@ -657,8 +657,8 @@ class ThePlainWords(unittest.TestCase):
                 self.assertEqual(play.wants(said.split()), what)
 
     def test_it_only_says_hand_in_next_to_your_own_island(self):
-        here = {name: os.path.join(pump.REPO, root, name) for name, root in (("starter", "practice"), ("maya", "practice"), ("new-one", "practice"), ("leo", "practice"), ("band", "islands"))}
-        with mock.patch.object(play, "find_islands", lambda: here), mock.patch.multiple(github, mine=lambda: "maya", untouched=lambda name: name != "new-one"):
+        here = {name: os.path.join(pump.REPO, root, name) for name, root in (("starter", "islands"), ("maya", "islands"), ("new-one", "islands"), ("leo", "islands"), ("band", "islands"))}
+        with mock.patch.object(play, "find_islands", lambda: here), mock.patch.multiple(github, mine=lambda: "maya", untouched=lambda name: name != "new-one", is_own=lambda name: name not in ("starter", "band")):
             self.assertEqual([name for name in here if "hand in" in play.next_up(name)], ["maya", "new-one"])
             self.assertIn("type  first  here", play.next_up("starter"))
 
@@ -683,7 +683,7 @@ class ThePretendPlayer(unittest.TestCase):
         return [e["say"] for e in github.play_through(folder)]
 
     def test_nothing_is_wrong_with_anything_that_is_finished(self):
-        for root in (pump.ISLANDS, pump.EXAMPLES, pump.PRACTICE):
+        for root in (pump.ISLANDS, pump.EXAMPLES, pump.TEMPLATE):
             for name in sorted(os.listdir(root)):
                 if name not in manifest.OWN and os.path.isfile(os.path.join(root, name, "island.json")):
                     with self.subTest(island=name):

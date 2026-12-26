@@ -20,10 +20,10 @@ import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ISLANDS = os.path.join(REPO, "islands")
-PRACTICE = os.path.join(REPO, "practice")
+TEMPLATE = os.path.join(REPO, "template")
 EXAMPLES = os.path.join(REPO, "examples")
 GAMES = os.path.join(REPO, "games")
-ROOTS = (ISLANDS, PRACTICE, GAMES, EXAMPLES)
+ROOTS = (ISLANDS, TEMPLATE, GAMES, EXAMPLES)
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
@@ -65,7 +65,7 @@ def load(island, root=None, day=None):
     fails here the same way it fails in the game.
 
     `root` is the folder the island is in. Leave it out and it gets found in
-    islands/, practice/, games/ or examples/.
+    islands/, template/, games/ or examples/.
     `day` is another day than today, like "2028-01-31", for the lines with a last day.
     """
     global _loaded, _cast, _said

@@ -122,7 +122,7 @@ class WithMapvis(unittest.TestCase):
         self.dir = tempfile.mkdtemp(dir=pump.REPO)
         self.addCleanup(shutil.rmtree, self.dir)
         self.folder = os.path.join(self.dir, "mine")
-        shutil.copytree(os.path.join(pump.PRACTICE, "starter"), self.folder)
+        shutil.copytree(os.path.join(pump.TEMPLATE, "starter"), self.folder)
         self.server = pretend_mapvis(self)
         self.said, self.website = [], WEBSITE
         self.patch(play, find_islands=lambda: {"mine": self.folder}, in_the_game=lambda: self.website, say=self.said.append)

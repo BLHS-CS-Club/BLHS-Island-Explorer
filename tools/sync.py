@@ -5,6 +5,7 @@ Run it on a machine that has both repositories, then run the tests.
     python tools/sync.py                     the engine next door
     python tools/sync.py C:\\path\\to\\engine   somewhere else
     BLHS_GAME=... python tools/sync.py       or by environment
+    python tools/sync.py <engine> --done chess   the game has the island in islands/chess now, so its place is done
 """
 import json
 import os
@@ -96,12 +97,12 @@ def years(p):
     return min(4, len(courses)) if courses else None
 
 
-def places(game):
-    """Every place on the sea and who builds it, as places.json: "done" has an island in islands/, "ash" is one he builds himself, and "free" is for the CS Club.
+def places(game, new=()):
+    """Every place on the sea and who builds it, as places.json: "done" has an island in the game, "ash" is one he builds himself, and "free" is for the CS Club.
     `first` is what somebody builds before their first own island, and MAPVIS says so where they pick a place."""
     with open(os.path.join(game, "scripts", "islands", "places.json"), encoding="utf-8") as f:
         sea = json.load(f)
-    ash, done = designed(game), manifest.finished()
+    ash, done = designed(game), manifest.finished() | {manifest.wants(i.folder, i.said).spot for i in (manifest.read(os.path.join(HERE, "islands", name)) for name in new)}
     for p in sea["places"]:
         p["who"] = "done" if p["id"] in done else "ash" if p["id"] in ash else "free"
         if years(p):
@@ -122,7 +123,9 @@ def save(name, new):
 
 
 def main(argv=()):
-    game = engine_dir(list(argv))
+    argv = list(argv)
+    at = argv.index("--done") if "--done" in argv else len(argv)
+    game, new = engine_dir(argv[:at]), argv[at + 1:]
     if not os.path.isdir(os.path.join(game, "src", "vine", "py")):
         print("no engine at %s" % game)
         print()
@@ -134,7 +137,7 @@ def main(argv=()):
     for ours, theirs in FROM_ENGINE:
         changed += copy(os.path.join(game, theirs), os.path.join(HERE, ours), ours)
     changed += save("pictures.json", pictures(game))
-    changed += save("places.json", places(game))
+    changed += save("places.json", places(game, new))
     if changed:
         print()
         print("Run `python -m unittest` before you commit. The tests here compare")

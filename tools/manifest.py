@@ -1,6 +1,6 @@
 """What's wrong with an island's folder, in sentences that say what to do about it.
 
-    python tools/manifest.py practice/chess    looks at one island
+    python tools/manifest.py islands/chess     looks at one island
     python tools/manifest.py                   looks at every island in islands/
 
 Somebody who builds the game reads the same sentences, so when this has nothing to
@@ -279,7 +279,7 @@ def walk(folder):
 
 
 def called(folder):
-    """What the sentences call an island's folder, like practice/chess."""
+    """What the sentences call an island's folder, like islands/chess."""
     at = os.path.relpath(folder, REPO).replace(os.sep, "/")
     return os.path.basename(os.path.normpath(folder)) if at.startswith("..") else at
 
@@ -639,25 +639,39 @@ def islands(repo=None):
     return [os.path.join(root, n) for n in names if os.path.isdir(os.path.join(root, n)) and not re.match(r"\.|__pycache__$", n)]
 
 
+def in_the_game():
+    """The finished ones out of islands/. Somebody in the club still builds an island with their nickname on it, until places.json says it's done."""
+    done = {p["id"] for p in places() if p["who"] == "done"}
+
+    def built(folder):
+        # it's read as text, because somebody who's in the middle of it can have a comma too much in there
+        path = os.path.join(folder, "island.json")
+        text = open(path, "rb").read().decode("utf-8", "replace") if os.path.isfile(path) else ""
+        owner, spot, name = (re.search(r'"%s"\s*:\s*"([^"\n]*)"' % key, text) for key in ("owner", "spot", "name"))
+        said = {key: found[1] for key, found in (("spot", spot), ("name", name)) if found}
+        return bool(owner) and bool(SLUG.fullmatch(owner[1])) and wants(os.path.basename(folder), said).spot not in done
+    return [folder for folder in islands() if not built(folder)]
+
+
 def maps():
     """What the maps of the finished islands are called. MAPVIS doesn't get asked about those."""
-    said = {os.path.basename(folder): _json(folder, "", "island.json")[0] for folder in islands() if os.path.isfile(os.path.join(folder, "island.json"))}
+    said = {os.path.basename(folder): _json(folder, "", "island.json")[0] for folder in in_the_game() if os.path.isfile(os.path.join(folder, "island.json"))}
     return {wants(name, _in_new_words(one)).map for name, one in said.items() if one}
 
 
 def finished():
-    """The spots that have an island in islands/."""
-    return {wants(i.folder, i.said).spot for i in map(read, islands()) if i.folder not in OWN}
+    """The spots that have a finished island in islands/."""
+    return {wants(i.folder, i.said).spot for i in map(read, in_the_game()) if i.folder not in OWN}
 
 
 def main(argv=()):
-    folders = [os.path.abspath(a) for a in argv] or islands()
+    folders, done = [os.path.abspath(a) for a in argv] or islands(), set(in_the_game())
     bad = 0
     for folder in folders:
         isle = read(folder)
         name, problems = isle.folder, isle.faults
-        if not problems and isle.at.startswith("islands/") and name not in OWN:
-            # nobody needs all of the sentences while he builds in practice, and everybody in the game does
+        if not problems and folder in done and name not in OWN:
+            # nobody needs all of the sentences while they build, and everybody in the game does
             problems = list(filter(None, [still_needs(isle, isle.at + "/island.json")]))
         bad += len(problems)
         print("\n    ".join([name] + problems) if problems else "%s  ok" % name)

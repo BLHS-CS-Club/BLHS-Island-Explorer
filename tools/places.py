@@ -1,9 +1,9 @@
 """The place on the ocean for somebody who types new.
 
 They picked it in MAPVIS and wrote down their idea there, and once somebody said yes to that, they get a folder
-for it in practice/. places.json has every place with one sentence about it, and tools/sync.py writes it.
+for it in islands/, next to the finished ones. places.json has every place with one sentence about it, and tools/sync.py writes it.
 The first MAPVIS doesn't know who anybody is, so there somebody picks a place in the terminal, and the folders
-in practice/, on main or on a branch on GitHub, say who has what.
+in islands/ with a nickname on them, on main or on a branch on GitHub, say who has what.
 """
 import json
 import os
@@ -29,22 +29,28 @@ By = namedtuple("By", "who folder")
 # ---- who has what -------------------------------------------------------------------------
 
 def on_this_computer():
-    base = os.path.join(github.REPO, "practice")
+    base = os.path.join(github.REPO, "islands")
     names = sorted(os.listdir(base)) if os.path.isdir(base) else ()
-    return {name: errors.read(os.path.join(base, name, "island.json")) for name in names if name != "starter" and github.is_here(name, ("practice",))}
+    return {name: errors.read(os.path.join(base, name, "island.json")) for name in names if github.is_here(name, ("islands",)) and github.is_own(name)}
 
 
 def on_branches():
-    """The island.json of every island in practice/ on GitHub, with Git. The branch with the island's name has the newest one, and then main."""
+    """The island.json of every island on GitHub that somebody in the club builds, with Git. The branch with the island's name has the newest one, and then main."""
     refs = (github.git("for-each-ref", "--format=%(refname:short)", "refs/heads", "refs/remotes/origin") or "").split()
     files, best = {}, {}
-    for line in (github.git("grep", "--no-color", "--no-line-number", "-e", "", *refs, "--", "practice/*/island.json") or "").split("\n"):
-        said = re.match(r"([^:]+):practice/([^/:]+)/island\.json:(.*)", line)
-        if said and said[2] != "starter":
+
+    def which(*words):
+        return re.findall(r"^([^:\n]+):islands/([^/:\n]+)/island\.json$", github.git("grep", "--no-color", "-l", *words, *refs, "--", "islands/*/island.json") or "", re.M)
+    # the finished ones are on main without a nickname on them, so nobody has to read those
+    everywhere = which("-e", "")
+    names = {name for _, name in everywhere} - {name for ref, name in everywhere if ref == github.MAIN} | {name for _, name in which("-E", r'"owner"[[:space:]]*:[[:space:]]*"[a-z0-9-]+"')}
+    for line in (github.git("grep", "--no-color", "--no-line-number", "-e", "", *refs, "--", *["islands/%s/island.json" % name for name in sorted(names)]) or "").split("\n") if names else ():
+        said = re.match(r"([^:]+):islands/([^/:]+)/island\.json:(.*)", line)
+        if said:
             files.setdefault((said[1], said[2]), []).append(said[3])
     for (ref, folder), lines in files.items():
         rank = (not re.fullmatch(re.escape(folder) + r"(-\d+)?", ref.rpartition("/")[2]), ref != github.MAIN)
-        if all(rank) and github.git("rev-list", "-1", github.MAIN, "--", "practice/" + folder):
+        if all(rank) and github.git("rev-list", "-1", github.MAIN, "--", "islands/" + folder):
             # it was on main once and isn't anymore, and this is only an old copy of it
             continue
         if folder not in best or rank < best[folder][0]:
@@ -67,7 +73,7 @@ def on_pull_requests():
     except (ValueError, TypeError, KeyError):
         return None
     with ThreadPoolExecutor(8) as many:
-        got = many.map(lambda folder: github.web("/raw/%s/practice/%s/island.json" % (asks[folder], folder)), asks)
+        got = many.map(lambda folder: github.web("/raw/%s/islands/%s/island.json" % (asks[folder], folder)), asks)
         return {folder: text.decode("utf-8", "replace") for folder, text in zip(asks, got) if isinstance(text, bytes)}
 
 
@@ -287,7 +293,7 @@ def folder_of(p):
     def somebodys(n):
         # a nickname can be called the same, and then that one has the branch
         branch = "origin/" + n
-        return github.is_here(n, ("islands", "games", "examples", "first")) or github.with_git() and github.there(branch) and github.version(branch, "practice/" + n) is None
+        return github.is_here(n, ("games", "examples", "first")) or github.is_here(n, ("islands",)) and not github.is_own(n) or github.with_git() and github.there(branch) and github.version(branch, "islands/" + n) is None
     return name + "-island" if p["id"] and somebodys(name) else name
 
 
@@ -306,7 +312,7 @@ def small_game(name):
 
 
 def make(folder, p, nickname=None):
-    """practice/<folder> with everything that's known about the place, and a small game in gray. What somebody wrote in the starter comes along instead of that game."""
+    """islands/<folder> with everything that's known about the place, and a small game in gray. What somebody wrote in the starter comes along instead of that game."""
     spot = next((s for s in manifest.SPOTS if s["id"] == p["id"]), {})
     info = {"name": p["name"], "about": p.get("about")}
     if p["id"]:
@@ -317,8 +323,8 @@ def make(folder, p, nickname=None):
             info["every_year"] = True
     # its map in MAPVIS has the same name most of the time, and until that one is there it runs in the CS Club room
     info.update(owner=nickname or folder, map=p.get("map") or folder)
-    at, starter = os.path.join(github.REPO, "practice", folder), os.path.join(github.REPO, "practice", "starter")
-    used = os.path.isdir(starter) and not github.untouched("starter")
+    at, starter = os.path.join(github.REPO, "islands", folder), os.path.join(github.REPO, "template", "starter")
+    used = os.path.isdir(starter) and not github.as_it_came("template/starter")
     small, game = (None, None) if used else small_game(p.get("start"))
     for file in sorted(os.listdir(starter if used else GRAY)):
         if used and file.endswith(".py"):
@@ -341,13 +347,13 @@ def make(folder, p, nickname=None):
     ask = manifest.questions(manifest.wants(folder, info).kind, p["name"], manifest.years(folder, info), info["owner"])
     info.update(ask, about=info["about"] or ask["about"])
     github.write(os.path.join(at, "island.json"), (manifest.typed(info) + "\n").encode("utf-8"))
-    github.say("  made practice/%s with %s in it, and it's yours now" % (folder, "what you wrote in the starter" if used else "the small game %s" % os.path.basename(small) if small else "a small game"))
+    github.say("  made islands/%s with %s in it, and it's yours now" % (folder, "what you wrote in the starter" if used else "the small game %s" % os.path.basename(small) if small else "a small game"))
     if small:
         github.say("  You picked that one in MAPVIS and it works already, so change one thing in it and play it again.%s" % (" Three things to try first are on top of game.py." if "Three things to change" in game else ""))
     if not used:
         if not small:
             github.say("  Everything in the game is a gray box with its name on it until somebody has painted it.")
-        github.say("  What people say is in practice/%s/island.py and the game is in game.py next to it, so open those two and make them your own." % folder)
+        github.say("  What people say is in islands/%s/island.py and the game is in game.py next to it, so open those two and make them your own." % folder)
         if p["id"]:
             github.say("  The page Floor and people of your island in MAPVIS writes the python lines for everybody and everything on it, so you can copy them from there.")
     github.say("  There are questions in island.json too, like what people at school say after your game. The game leaves them out until you write your answer there.")

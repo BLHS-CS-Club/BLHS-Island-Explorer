@@ -28,7 +28,7 @@ class APullRequest(unittest.TestCase):
             asked, out = " ".join(words), None
             if "contents/places.json?ref=main" in asked:
                 out = json.dumps({"waters": [], "places": PLACES})
-            elif "contents/practice?ref=main" in asked:
+            elif "contents/islands?ref=main" in asked:
                 out = "\n".join(["starter"] + [at.split("/")[1] for at in on_main])
             elif "/pulls?state=open" in asked:
                 out = "\n".join("%d\t%s\tBLHS-CS-Club/x\t%s" % (n, who, SHA) for n, (who, _) in reversed(list(enumerate(pulls))))
@@ -37,10 +37,12 @@ class APullRequest(unittest.TestCase):
                 out = "\n".join(str(n) for n, (who, _) in enumerate(pulls) if who == login)
             elif re.search(r"/pulls/\d+/files", asked):
                 out = "\n".join(pulls[int(re.search(r"/pulls/(\d+)/files", asked).group(1))][1])
-            elif re.search(r"contents/practice/[\w-]+\?ref=main", asked):
-                out = "[]" if re.search(r"contents/(practice/[\w-]+)\?", asked).group(1) in on_main else None
+            elif re.search(r"contents/islands/[\w-]+\?ref=main", asked):
+                out = "[]" if re.search(r"contents/(islands/[\w-]+)\?", asked).group(1) in on_main else None
+            elif re.search(r"contents/islands/[\w-]+/island\.json\?ref=main", asked) and re.search(r"contents/(islands/[\w-]+)/", asked).group(1) not in on_main:
+                out = None
             elif "island.json?ref=" in asked:
-                out = json.dumps(dict({"name": "x", "map": "atc-1"}, **((others or {}).get(re.search(r"/([\w-]+)/island\.json", asked).group(1)) or said or {})))
+                out = json.dumps(dict({"name": "x", "map": "atc-1", "owner": "maya"}, **((others or {}).get(re.search(r"/([\w-]+)/island\.json", asked).group(1)) or said or {})))
             return SimpleNamespace(returncode=0 if out is not None else 1, stdout=out or "")
 
         folder, was = tempfile.mkdtemp(), os.getcwd()
@@ -67,35 +69,49 @@ class APullRequest(unittest.TestCase):
 
     def test_an_island_for_the_game_goes_in_with_a_link(self):
         # the lighthouse is in a repo of its own, so nothing here waits for one
-        fits, said = self.guard(["practice/chess/island.py", "practice/chess/island.json"])
+        fits, said = self.guard(["islands/chess/island.py", "islands/chess/island.json"])
         self.assertTrue(fits, said)
-        self.assertIn("[Play practice/chess]", said)
+        self.assertIn("[Play islands/chess]", said)
 
     def test_two_people_build_the_same_place(self):
         first = [("maya-r", ["first/maya/island.py"])]
-        calculus = ["practice/calculus/island.py", "practice/calculus/island.json"]
-        leo = ("leo", ["practice/calculus/island.json", "practice/calculus/island.py"])
+        calculus = ["islands/calculus/island.py", "islands/calculus/island.json"]
+        leo = ("leo", ["islands/calculus/island.json", "islands/calculus/island.py"])
         too = "Heads up: leo is building Calculus too in #1, and the ocean has only one place for it, so talk to each other about who builds it."
         fits, said = self.guard(calculus, pulls=first + [leo])
         # it can still go in, because they may be building it together
         self.assertTrue(fits, said)
         self.assertIn(too, said)
-        self.assertIn("[Play practice/calculus]", said)
+        self.assertIn("[Play islands/calculus]", said)
         # the same with folders that have other names, because what counts is the spot
-        limits = ("leo", ["practice/limits/island.json"])
+        limits = ("leo", ["islands/limits/island.json"])
         self.assertIn(too, self.guard(calculus, pulls=first + [limits], others={"limits": {"spot": "calculus"}})[1])
-        self.assertIn(too, self.guard(["practice/math/island.json"], pulls=first + [leo], said={"spot": "calculus"})[1])
-        self.assertIn("There's an island for Guitar in `practice/strings` already", self.guard(
-            ["practice/guitar/island.json"], pulls=first, on_main=["practice/strings"], said={"spot": "orchestra"}, others={"strings": {"name": "Guitar"}})[1])
-        self.assertIn("Heads up: Band is finished and in the game already", self.guard(["practice/band/island.json"], pulls=first)[1])
+        self.assertIn(too, self.guard(["islands/math/island.json"], pulls=first + [leo], said={"spot": "calculus"})[1])
+        self.assertIn("There's an island for Guitar in `islands/strings` already", self.guard(
+            ["islands/guitar/island.json"], pulls=first, on_main=["islands/strings"], said={"spot": "orchestra"}, others={"strings": {"name": "Guitar"}})[1])
+        self.assertIn("Heads up: Band is finished and in the game already", self.guard(["islands/band/island.json"], pulls=first)[1])
+
+    def test_a_finished_island_only_changes_when_ash_says_so(self):
+        fits, said = self.guard(["islands/band/island.py"], on_main=["islands/band"], others={"band": {"name": "Band", "owner": "Ashwath Polali"}})
+        self.assertFalse(fits, said)
+        self.assertIn("It changes `islands/band`, and that one was finished before, so ask Ash first.", said)
+        # one that somebody in the club made goes on being theirs, also when it's in the game already
+        fits, said = self.guard(["islands/band/island.py"], on_main=["islands/band"], others={"band": {"name": "Band"}})
+        self.assertTrue(fits, said)
+        self.assertNotIn("is finished", said)
+
+    def test_a_new_island_says_who_builds_it(self):
+        fits, said = self.guard(["islands/chess/island.py", "islands/chess/island.json"], said={"name": "Chess", "owner": ""})
+        self.assertFalse(fits, said)
+        self.assertIn("""`islands/chess/island.json` doesn't say who builds it, so write `"owner": "maya-r"` in there.""", said)
 
     def test_nobody_else_builds_it(self):
         first = [("maya-r", ["first/maya/island.py"])]
-        calculus = ["practice/calculus/island.py", "practice/calculus/island.json"]
-        for more in (dict(), dict(on_main=["practice/calculus"]), dict(on_main=["practice/chess"], others={"chess": {"name": "Chess"}}),
+        calculus = ["islands/calculus/island.py", "islands/calculus/island.json"]
+        for more in (dict(), dict(on_main=["islands/calculus"]), dict(on_main=["islands/chess"], others={"chess": {"name": "Chess"}}),
                      # her own older one, somebody's first island and one with a broken island.json
                      dict(pulls=first + [("maya-r", calculus)]), dict(pulls=first + [("leo", ["first/calculus/island.json"])]),
-                     dict(pulls=first + [("leo", ["practice/go/island.json"])], others={"go": {"spot": ["calculus"], "name": 3}})):
+                     dict(pulls=first + [("leo", ["islands/go/island.json"])], others={"go": {"spot": ["calculus"], "name": 3}})):
             with self.subTest(**more):
                 fits, said = self.guard(calculus, **dict(dict(pulls=first), **more))
                 self.assertTrue(fits, said)

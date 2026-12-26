@@ -1,6 +1,6 @@
 """Finds the names, rooms and times that are different every school year and that somebody wrote out anyway.
 
-    python tools/this_year.py practice/chess        looks at one island
+    python tools/this_year.py islands/chess         looks at one island
     python tools/this_year.py                       looks at every island in islands/
     python tools/this_year.py islands/band --write  puts the words in by itself
 

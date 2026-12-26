@@ -39,12 +39,14 @@ class PretendGh:
     def state(self, p):
         return "MERGED" if self.git("merge-base", "--is-ancestor", p["headRefOid"], "main").returncode == 0 else p.get("state", "OPEN")
 
-    def __call__(self, *words, text=None):
+    def __call__(self, *words, text=None, at=None):
         self.asked.append(words)
         if self.trouble:
             return self.trouble
         if words[:2] == ("pr", "list"):
             return True, json.dumps([p for p in self.prs.values() if self.state(p) == "OPEN"])
+        if words[0] == "workflow":
+            return at == github.DOWNLOADS, ""
         p = self.prs[int(words[2])]
         if words[1] == "view":
             return True, json.dumps(dict(p, state=self.state(p)))
@@ -85,7 +87,7 @@ class Reviewing(PretendGitHub):
         said = self.answers.pop(0)
         return said() if callable(said) else said
 
-    def island(self, name="kelp", hello="Hi.", root="practice", **says):
+    def island(self, name="kelp", hello="Hi.", root="islands", **says):
         """An island that leaves a file on this computer when somebody runs its code with python."""
         said = dict({"name": name.title(), "about": "A test.", "map": "kelp"}, **says)
         return {"%s/%s/island.py" % (root, name): "open(%r, 'w').close()\n" % self.ran + HI % hello,
@@ -125,7 +127,7 @@ class WhoIsWaiting(Reviewing):
         self.hand_in(self.island("kelp"), "kelp", when="2026-12-20T20:00:00Z")
         self.hand_in(self.island("coral", root="first", map="atc-1"), "coral", who="coral", when="2026-12-23T01:00:00Z", checks=[dict(GOOD[0], status="IN_PROGRESS", conclusion=""), GOOD[1]])
         self.assertIn("3 islands are waiting for you.", self.review("stop"))
-        self.assertEqual([r[:3] + r[4:] for r in self.rows], [("1", "practice/kelp", "maya", "the checks passed"), ("2", "practice/reef", "finn", "the checks found a mistake"),
+        self.assertEqual([r[:3] + r[4:] for r in self.rows], [("1", "islands/kelp", "maya", "the checks passed"), ("2", "islands/reef", "finn", "the checks found a mistake"),
                                                               ("3", "first/coral", "coral", "the checks are still running")])
 
     def test_since_when(self):
@@ -179,14 +181,14 @@ class AnIslandInTheGame(Reviewing):
             self.assertIn("year=3", self.show.url())
             return "stop"
         said = self.review("", look, third)
-        self.assertIn("practice/kelp by maya is in your game, next to its host. The checks passed.", said)
+        self.assertIn("islands/kelp by maya is in your game, next to its host. The checks passed.", said)
         self.assertIn("Its island.json still needs: what it is, when it meets, how to join, ", said)
         self.assertEqual(said.count("the way it is in MAPVIS right now"), 1, "it's the same map in every year")
         self.assertIn("Your own island is back in the game.", said)
         self.assertEqual((self.show.island, review.here), ("starter", {}))
 
     def test_what_is_not_painted_yet(self):
-        gray = {"practice/kelp/" + f: read(manifest.REPO, "tools/gray/" + f) for f in ("game.py", "paint.txt")}
+        gray = {"islands/kelp/" + f: read(manifest.REPO, "tools/gray/" + f) for f in ("game.py", "paint.txt")}
         self.hand_in(dict(self.island(), **gray))
         said = self.review("", "stop")
         self.assertIn("The place of the game is a gray room until it's painted. 3 things are still gray", said)
@@ -199,22 +201,22 @@ class AnIslandInTheGame(Reviewing):
         self.assertNotIn("gray room", said)
 
     def test_an_island_with_the_name_of_one_that_is_here_already(self):
-        write(self.ash, {"practice/kelp/island.py": "his own", "practice/kelp/island.json": "{}"})
+        write(self.ash, {"islands/kelp/island.py": "his own", "islands/kelp/island.json": "{}"})
         self.hand_in(self.island(hello="From maya."))
 
         def look():
             self.assertIn("From maya.", read(self.show.folder, "island.py"))
             return "stop"
         self.review("", look)
-        self.assertEqual(read(self.ash, "practice/kelp/island.py"), "his own")
+        self.assertEqual(read(self.ash, "islands/kelp/island.py"), "his own")
 
     def test_code_that_tries_everything_to_run(self):
         self.hand_in(dict(self.island(), **{
-            "practice/kelp/__init__.py": "open(%r, 'w')" % self.ran, "practice/kelp/errors.py": "open(%r, 'w')" % self.ran,
-            "practice/kelp/broken.py": "def (", "practice/kelp/deep.py": "(" * 5000 + ")" * 5000}))
+            "islands/kelp/__init__.py": "open(%r, 'w')" % self.ran, "islands/kelp/errors.py": "open(%r, 'w')" % self.ran,
+            "islands/kelp/broken.py": "def (", "islands/kelp/deep.py": "(" * 5000 + ")" * 5000}))
         self.review("", lambda: (self.show.state(), "yes anyway")[1])
         # it does leave its file behind when python runs it, so the look for that file means something
-        exec(self.island()["practice/kelp/island.py"].split("\n")[0])
+        exec(self.island()["islands/kelp/island.py"].split("\n")[0])
         self.assertTrue(os.path.exists(self.ran))
 
     def test_pull_requests_go_one_after_the_other(self):
@@ -228,9 +230,9 @@ class AnIslandInTheGame(Reviewing):
         said = self.review("1", here("yes"), here("The bench is missing."), "", here("yes"))
         self.assertEqual(seen, ["kelp", "reef", "coral"])
         self.assertIn("That was the last one.", said)
-        self.assertIn("practice/kelp/map/scene.png", self.on_main())
+        self.assertIn("islands/kelp/map/scene.png", self.on_main())
         self.assertIn("first/coral/island.py", self.on_main())
-        self.assertNotIn("practice/reef/island.py", self.on_main())
+        self.assertNotIn("islands/reef/island.py", self.on_main())
 
     def test_the_maps_come_while_he_reads_the_list(self):
         self.mapvis.maps["reef"] = dict(self.mapvis.maps["kelp"], now=painted("reef", b"a reef"))
@@ -277,7 +279,7 @@ class AnIslandInTheGame(Reviewing):
             return "yes"
         said = self.review("", away, back)
         self.assertIn("The game went to starter in the meantime", said)
-        self.assertIn("practice/kelp is on main now", said)
+        self.assertIn("islands/kelp is on main now", said)
 
 
 class SayingNo(Reviewing):
@@ -285,7 +287,7 @@ class SayingNo(Reviewing):
         p = self.hand_in(self.island())
         said = self.review("", "The bench isn't on the map, and year 2 has the same game.", "")
         body = p["comments"][0]["body"]
-        self.assertEqual(body, "<!-- review practice/kelp %s -->\nThe bench isn't on the map, and year 2 has the same game.\n" % p["headRefOid"])
+        self.assertEqual(body, "<!-- review islands/kelp %s -->\nThe bench isn't on the map, and year 2 has the same game.\n" % p["headRefOid"])
         self.assertIn("maya gets that on GitHub", said)
         # it doesn't wait for him any more, and it's back when there's something new in it
         self.assertIn("Nobody is waiting for you right now.", self.review())
@@ -294,7 +296,7 @@ class SayingNo(Reviewing):
 
     def test_somebody_else_cannot_make_an_island_look_answered(self):
         p = self.hand_in(self.island())
-        p["comments"].append({"body": "<!-- review practice/kelp %s -->\nhaha" % p["headRefOid"], "author": {"login": "finn"}, "authorAssociation": "NONE"})
+        p["comments"].append({"body": "<!-- review islands/kelp %s -->\nhaha" % p["headRefOid"], "author": {"login": "finn"}, "authorAssociation": "NONE"})
         self.assertIn("One island is waiting for you.", self.review("stop"))
         p["comments"][0]["authorAssociation"] = "MEMBER"
         self.assertIn("Nobody is waiting for you right now.", self.review("stop"))

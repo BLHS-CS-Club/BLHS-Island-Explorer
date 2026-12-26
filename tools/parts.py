@@ -2,7 +2,7 @@
 
     python tools/parts.py plan origin/main      which parts this change needs, for .github/workflows/islands.yml
     python tools/parts.py 3                     runs the third of all the parts
-    python tools/parts.py practice/chess        runs what a change to one island needs, which takes about a minute
+    python tools/parts.py islands/chess         runs what a change to one island needs, which takes about a minute
 """
 import json
 import os
@@ -18,7 +18,7 @@ if REPO not in sys.path:
 from tools import errors, github  # noqa: E402  (needs the path line above)
 
 MANY = 14
-ISLAND = re.compile(r"(?:first|practice|islands)/[a-z0-9-]+(?=/)")
+ISLAND = re.compile(r"(?:first|islands)/[a-z0-9-]+(?=/)")
 # these look at every folder there is, so they belong to every change
 ALWAYS = ("test_islands", "test_skeleton", "test_the_club")
 

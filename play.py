@@ -46,11 +46,11 @@ from tools.errors import rel  # noqa: E402
 # where the game itself comes from (set BLHS_GAME_URL to point at a different copy)
 GAME = os.environ.get("BLHS_GAME_URL", "https://blhs-island-explorer.vercel.app").rstrip("/")
 
-# the folders that hold islands: first/ has everybody's first one, practice/ is where the ones for
-# the game start out, islands/ has the finished ones, games/ has nine small games to change,
-# examples/ has small islands that show one thing each, and template/ has the finished lighthouse
-# that everybody builds first
-ROOTS = ("first", "practice", "islands", "games", "games/steps", "examples", "template")
+# the folders that hold islands: first/ has everybody's first one, islands/ has the ones for the game,
+# the finished ones and the ones somebody still builds, games/ has nine small games to change,
+# examples/ has small islands that show one thing each, and template/ has the starter and the
+# finished lighthouse that everybody builds first
+ROOTS = ("first", "islands", "games", "games/steps", "examples", "template")
 FINISHED = "lighthouse"
 
 # the map an island runs on when its own map hasn't been painted yet (the CS Club room)
@@ -159,7 +159,7 @@ def next_up(island):
     at = rel(find_islands()[island])
     if at.startswith("first/") and github.my_first() == island:
         return "  type  show me  here for the finished one,  list  for what works in yours, or  stop  to end it"
-    if at.startswith("practice/") and (github.mine() == island or not github.untouched(island)):
+    if at.startswith("islands/") and github.is_own(island) and (github.mine() == island or not github.untouched(island)):
         return "  when it's good, type  hand in  here, or  stop  to end it"
     own = "first" if github.my_first() else github.mine()
     if at.startswith("examples/") and own:
@@ -215,7 +215,7 @@ class Show:
         if gray != (self.said_gray or ""):
             say("  " + (gray or "Everything in your game is painted now."))
         self.said_gray = gray
-        years = errors.too_many_years(self.folder, isle) if rel(self.folder).startswith("practice/") else ""
+        years = errors.too_many_years(self.folder, isle) if rel(self.folder).startswith("islands/") and github.is_own(self.island) else ""
         if years != (self.said_years or "") and years:
             say("  " + years)
         self.said_years = years

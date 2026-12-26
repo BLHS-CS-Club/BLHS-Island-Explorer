@@ -153,7 +153,7 @@ class InAnIsland(unittest.TestCase):
         self.dir = tempfile.mkdtemp(dir=pump.REPO)
         self.addCleanup(shutil.rmtree, self.dir)
         self.folder = os.path.join(self.dir, "mine")
-        shutil.copytree(os.path.join(pump.PRACTICE, "starter"), self.folder)
+        shutil.copytree(os.path.join(pump.TEMPLATE, "starter"), self.folder)
 
     def write(self, name, text):
         with open(os.path.join(self.folder, name), "w", encoding="utf-8") as f:
@@ -590,7 +590,7 @@ class WhatCanBeSeenBeforeItRuns(InAnIsland):
                 self.assertEqual((got["say"], got["link"]), (said, at + (":%d" % line if line else "")))
                 with open(os.path.join(self.folder, "island.json"), encoding="utf-8") as f:
                     self.assertEqual(got["code"], f.read().split("\n")[line - 1].strip() if line else "")
-                shutil.copyfile(os.path.join(pump.PRACTICE, "starter", "island.json"), os.path.join(self.folder, "island.json"))
+                shutil.copyfile(os.path.join(pump.TEMPLATE, "starter", "island.json"), os.path.join(self.folder, "island.json"))
 
     def test_a_map_with_a_typo_in_it(self):
         self.assertEqual(errors.no_map(self.folder, "atc1", errors.closest("atc1", ["atc-1", "plaza-1"]))["say"],

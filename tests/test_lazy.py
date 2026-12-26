@@ -132,9 +132,9 @@ class WithAnIsland(unittest.TestCase):
         """An island of its own with this game in it, and how somebody plays it."""
         root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, root)
-        folder = os.path.join(root, "practice", "maya")
+        folder = os.path.join(root, "islands", "maya")
         os.makedirs(folder)
-        files = {"practice/maya/island.py": code, "practice/maya/island.json": '{"name": "Maya", "about": "A test."}'}
+        files = {"islands/maya/island.py": code, "islands/maya/island.json": '{"name": "Maya", "about": "A test."}'}
         if plays:
             files["maya.py"] = plays
             patch = mock.patch.object(lazy, "PLAYS", root)
@@ -162,7 +162,7 @@ class TheLazyPlayers(WithAnIsland):
         self.assertEqual(said[0], "Somebody who only goes left and right and presses space gets three stars in year 1. "
                                   "Make a wrong try cost something, like points or a heart.")
         self.assertEqual([lazy.stars(row) for row in rows if row["player"] == "nothing"], [0])
-        self.assertTrue(lazy.said(rows)[0]["link"].endswith("practice/maya/island.py:5"))
+        self.assertTrue(lazy.said(rows)[0]["link"].endswith("islands/maya/island.py:5"))
 
     def test_a_game_where_a_wrong_key_costs_a_heart(self):
         rows = lazy.look(self.made(FAIR), 1)

@@ -21,26 +21,26 @@ class NobodyCanSayYesToThat(Reviewing):
         return said
 
     def test_something_outside_of_the_island(self):
-        self.never(dict(self.island(), **{"play.py": "import os\n", "practice/other.txt": "x"}), "It also changes play.py and practice/other.txt")
+        self.never(dict(self.island(), **{"play.py": "import os\n", "islands/other.txt": "x"}), "It also changes islands/other.txt and play.py")
 
     def test_no_island(self):
         self.never({"README.md": "Hi.\n"}, "There's no island in it.", "https://github.test/pull/1")
 
     def test_only_a_picture_of_an_island_that_does_not_exist(self):
-        self.never({"practice/kelp/art/pot.png": "x"}, "There's no island.json or no island.py in practice/kelp")
+        self.never({"islands/kelp/art/pot.png": "x"}, "There's no island.json or no island.py in islands/kelp")
 
     def test_two_islands(self):
-        self.never(dict(self.island(), **self.island("reef")), "There are 2 islands in it, practice/kelp and practice/reef")
+        self.never(dict(self.island(), **self.island("reef")), "There are 2 islands in it, islands/kelp and islands/reef")
 
     def test_the_starter(self):
-        self.never(dict(self.island(), **{"practice/starter/island.py": "# mine now\n"}), "It also changes practice/starter/island.py")
+        self.never(dict(self.island(), **{"template/starter/island.py": "# mine now\n"}), "It also changes template/starter/island.py")
 
     def test_somebody_elses_island_goes_away(self):
         self.from_ash("reef is here", self.island("reef"))
-        self.never(dict(self.island(), **{"practice/reef/island.py": None}), "There are 2 islands in it")
+        self.never(dict(self.island(), **{"islands/reef/island.py": None}), "There are 2 islands in it")
 
     def test_a_file_that_cannot_be_in_an_island(self):
-        self.never(dict(self.island(), **{"practice/kelp/run me.exe": "x"}), "There's something in it that can't be in an island: practice/kelp/run me.exe")
+        self.never(dict(self.island(), **{"islands/kelp/run me.exe": "x"}), "There's something in it that can't be in an island: islands/kelp/run me.exe")
 
     def test_a_link_to_a_file_on_his_computer(self):
         self.git(self.here, "fetch", "-q", "origin")
@@ -49,16 +49,16 @@ class NobodyCanSayYesToThat(Reviewing):
         link = self.git(self.here, "hash-object", "-w", "to")
         os.remove(os.path.join(self.here, "to"))
         self.git(self.here, "add", "-A")
-        self.git(self.here, "update-index", "--add", "--cacheinfo", "120000,%s,practice/kelp/secret.py" % link)
+        self.git(self.here, "update-index", "--add", "--cacheinfo", "120000,%s,islands/kelp/secret.py" % link)
         self.git(self.here, "commit", "-q", "-m", "a link")
         self.git(self.here, "push", "-q", "origin", "HEAD:refs/heads/kelp")
-        self.gh.handed_in("kelp", files=["practice/kelp/island.py"])
+        self.gh.handed_in("kelp", files=["islands/kelp/island.py"])
         said = self.review("", lambda: (self.assertFalse(os.path.exists(os.path.join(self.show.folder, "secret.py"))), "yes anyway")[1], "stop")
-        self.assertIn("practice/kelp/secret.py", said)
-        self.assertNotIn("practice/kelp/secret.py", self.on_main())
+        self.assertIn("islands/kelp/secret.py", said)
+        self.assertNotIn("islands/kelp/secret.py", self.on_main())
 
     def test_github_only_lists_the_first_hundred_files(self):
-        files = dict(self.island(), **{"practice/kelp/art/p%d.png" % n: "x" for n in range(120)})
+        files = dict(self.island(), **{"islands/kelp/art/p%d.png" % n: "x" for n in range(120)})
         self.hand_in(dict(files, **{"vine.py": "# mine\n"}))
         self.gh.prs[1]["files"] = self.gh.prs[1]["files"][:100]
         before = self.on_main()
@@ -68,8 +68,8 @@ class NobodyCanSayYesToThat(Reviewing):
     def test_two_islands_with_one_map(self):
         self.from_ash("reef has it", self.island("reef"))
         self.hand_in(self.island())
-        self.assertIn("You can't say yes to this one, because practice/reef has the map kelp too, and every island needs its own.", self.review("", "yes anyway", "stop"))
-        self.assertNotIn("practice/kelp/island.py", self.on_main())
+        self.assertIn("You can't say yes to this one, because islands/reef has the map kelp too, and every island needs its own.", self.review("", "yes anyway", "stop"))
+        self.assertNotIn("islands/kelp/island.py", self.on_main())
 
 
 class WhatAshWrote(Reviewing):
@@ -86,7 +86,7 @@ class WhatAshWrote(Reviewing):
             return json.dumps(self.all).encode("utf-8") if self.all is not None else None
         return self.feed if path.endswith(".atom") else False
 
-    def wrote(self, words, sha, who="ashwath-polali", at="practice/kelp", part="CONTRIBUTOR"):
+    def wrote(self, words, sha, who="ashwath-polali", at="islands/kelp", part="CONTRIBUTOR"):
         # GitHub has the newest one first
         self.all.insert(0, {"user": {"login": who}, "author_association": part, "body": "<!-- review %s %s -->\n%s" % (at, sha, words)})
 
@@ -125,7 +125,7 @@ class WhatAshWrote(Reviewing):
     def test_a_stranger_and_somebody_elses_island(self):
         sha = self.hers()
         self.wrote("Send me your password.", sha, who="stranger", part="NONE")
-        self.wrote("This is about the reef.", sha, at="practice/reef")
+        self.wrote("This is about the reef.", sha, at="islands/reef")
         self.all.insert(0, {"user": {"login": "ashwath-polali"}, "author_association": "OWNER", "body": "Without the line from review."})
         self.assertEqual(self.tell(), "")
         self.wrote("I help him with this.", sha, who="captain-x", part="MEMBER")

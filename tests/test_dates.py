@@ -185,7 +185,7 @@ class YearsFromNow(unittest.TestCase):
 
 
 class EveryLineHasALastDay(unittest.TestCase):
-    """The same thing play.py and handing in look at, for the islands, the practice ones and the small games in here."""
+    """The same thing play.py and handing in look at, for the islands, the starter and the small games in here."""
 
     def test_no_date_without_one(self):
         folders = [os.path.join(root, name) for root in pump.ROOTS + (os.path.join(pump.REPO, "template"), os.path.join(pump.REPO, "first"))

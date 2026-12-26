@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import tempfile
 import unittest
 from unittest import mock
 
@@ -36,11 +37,11 @@ class New:
         with self.assertRaises(SystemExit) as out:
             github.new_island(name)
         self.told()
-        self.assertEqual(sorted(os.listdir(os.path.join(self.here, "practice"))), ["starter"])
+        self.assertEqual(sorted(os.listdir(os.path.join(self.here, "islands"))), ["band"])
         return str(out.exception)
 
     def json_of(self, folder):
-        return json.loads(handing.read(self.here, "practice/%s/island.json" % folder))
+        return json.loads(handing.read(self.here, "islands/%s/island.json" % folder))
 
     def test_the_one_with_a_yes(self):
         self.isles = [idea("Physics", "waits", "physics"), idea("The Giant Wave", spot="calculus", slug="the-giant-wave")]
@@ -53,19 +54,19 @@ class New:
         # the others see in MAPVIS that it's taken
         self.assertNotIn("type  hand in  today", said)
         self.assertEqual(github.mine(), "calculus")
-        self.assertEqual(manifest.faults(os.path.join(self.here, "practice", "calculus")), [])
+        self.assertEqual(manifest.faults(os.path.join(self.here, "islands", "calculus")), [])
         # and whoever types it twice hears that it's there
         made, said = self.types()
-        self.assertEqual((made, said.strip().split("\n")[0]), ("calculus", "You have it already, it's practice/calculus."))
+        self.assertEqual((made, said.strip().split("\n")[0]), ("calculus", "You have it already, it's islands/calculus."))
 
     def test_there_is_nothing_to_write_in_paint_txt(self):
         self.isles = [idea("Physics", spot="physics")]
         self.new("physics")
-        self.assertEqual(handing.read(self.here, "practice/physics/paint.txt"),
+        self.assertEqual(handing.read(self.here, "islands/physics/paint.txt"),
                          "THINGS\nfirst_thing: first thing\nsecond_thing: second thing\nthird_thing: third thing\n\n%s\n" % manifest.FROM_MAPVIS)
         # and nothing in the folder sends him there
         for name in ("island.json", "island.py", "game.py"):
-            self.assertNotIn("paint.txt", handing.read(self.here, "practice/physics/" + name))
+            self.assertNotIn("paint.txt", handing.read(self.here, "islands/physics/" + name))
 
     def test_what_comes_next_without_a_yes(self):
         self.assertIn("Pick a gray place on the ocean and answer the questions about it, and after the yes type  new  again.\n  https://mapvis.test", self.gets())
@@ -112,7 +113,7 @@ class New:
         self.isles = [idea("Yearbook", spot="yearbook")]
         self.types()
         self.assertIs(self.json_of("yearbook")["every_year"], True)
-        folder = os.path.join(self.here, "practice", "yearbook")
+        folder = os.path.join(self.here, "islands", "yearbook")
         self.assertEqual(manifest.years("yearbook", manifest.read(folder).said), 4)
 
     def test_on_another_computer(self):
@@ -125,7 +126,7 @@ class New:
         self.git(self.ash, "switch", "-q", "main")
         self.isles = [idea("Calculus", spot="calculus")]
         made, said = self.types()
-        self.assertEqual((made, handing.read(self.here, "practice/calculus/island.py")), ("calculus", handing.HI % "Hi."))
+        self.assertEqual((made, handing.read(self.here, "islands/calculus/island.py")), ("calculus", handing.HI % "Hi."))
 
 
 class WithGit(New, handing.PretendGitHub):
@@ -140,8 +141,10 @@ class HowManyYears(unittest.TestCase):
     """People play a class as often as the schedule has a next one, and somebody who makes four rounds for it wants to know that."""
 
     def setUp(self):
-        self.dir = os.path.join(github.REPO, "practice", "for-a-test")
-        self.addCleanup(shutil.rmtree, self.dir, ignore_errors=True)
+        # not in islands, because other tests look at everything in there at the same time
+        top = tempfile.mkdtemp()
+        self.dir = os.path.join(top, "for-a-test")
+        self.addCleanup(shutil.rmtree, top, ignore_errors=True)
 
     def says(self, code="", **said):
         handing.write(self.dir, {"island.py": code, "island.json": json.dumps(dict({"name": "Test", "about": "A test.", "map": "atc-1", "kind": "class", "classes": ["ap-calc-ab", "ap-calc-bc"]}, **said))})
@@ -174,10 +177,10 @@ class Looking(handing.PretendGitHub):
         before = self.git(self.hub, "branch", "--list")
         self.assertTrue(github.look_over("chess"))
         self.assertIn("Nothing is wrong with it. When you like it, type  hand in .", self.told())
-        handing.write(self.here, {"practice/chess/island.json": json.dumps({"name": "Chess", "about": "A test.", "kind": "class", "classes": ["ap-statistics"], "badges": {"a": "A", "b": "B"}})})
+        handing.write(self.here, {"islands/chess/island.json": json.dumps({"name": "Chess", "about": "A test.", "kind": "class", "classes": ["ap-statistics"], "badges": {"a": "A", "b": "B"}})})
         github.look_over("chess")
         self.assertIn("You made 2 years, but people only play the first one, because it's a class.", self.told())
-        handing.write(self.here, {"practice/chess/island.py": "from vine import sya\n"})
+        handing.write(self.here, {"islands/chess/island.py": "from vine import sya\n"})
         self.assertFalse(github.look_over("chess"))
         self.assertIn("and type  check  again.", self.told())
         self.assertEqual(self.git(self.hub, "branch", "--list"), before)

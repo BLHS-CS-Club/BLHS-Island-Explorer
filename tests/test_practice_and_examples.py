@@ -27,7 +27,7 @@ def folders(root):
 
 
 class PracticeIslandsAndExamples(unittest.TestCase):
-    ROOTS = (pump.PRACTICE, pump.EXAMPLES)
+    ROOTS = (pump.TEMPLATE, pump.EXAMPLES)
 
     def each(self):
         for root in self.ROOTS:
@@ -38,7 +38,7 @@ class PracticeIslandsAndExamples(unittest.TestCase):
         pump.load("skeleton")
 
     def test_the_starter_and_the_examples_are_there(self):
-        self.assertIn("starter", folders(pump.PRACTICE))
+        self.assertIn("starter", folders(pump.TEMPLATE))
         self.assertTrue(folders(pump.EXAMPLES))
 
     def test_play_finds_nothing_wrong_with_any_of_them(self):
@@ -96,7 +96,7 @@ class APageThatIsOpen(unittest.TestCase):
         self.dir = tempfile.mkdtemp(dir=pump.REPO)
         self.addCleanup(shutil.rmtree, self.dir)
         self.folder = os.path.join(self.dir, "mine")
-        shutil.copytree(os.path.join(pump.PRACTICE, "starter"), self.folder)
+        shutil.copytree(os.path.join(pump.TEMPLATE, "starter"), self.folder)
         self.said = []
         # what MAPVIS says about the map, and what happened there. test_mapvis.py has one that answers over the internet
         self.published = None, "missing"

@@ -34,7 +34,7 @@ if REPO not in sys.path:
 from tools import errors, manifest, people  # noqa: E402  (needs the path line above)
 
 # where the games are. first/ isn't in here, because the eight things say what a lighthouse has to do
-ROOTS = ("islands", "practice", "template", "games", "examples")
+ROOTS = ("islands", "template", "games", "examples")
 YEARS = (1, 2, 3, 4)
 PLAYS = os.path.join(REPO, "tests", "plays")
 # what else decides how a round goes, besides the island
@@ -416,7 +416,7 @@ def said(rows):
 # ---- many at the same time ------------------------------------------------------------------------
 
 def islands(names=()):
-    """The folder of every island there is, or of the ones that are asked for. "practice" is all of the ones in there."""
+    """The folder of every island there is, or of the ones that are asked for. "games" is all of the ones in there."""
     out = []
     for root in ROOTS + ("first", "games/steps"):
         base = os.path.join(REPO, root)

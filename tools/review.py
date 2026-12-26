@@ -57,13 +57,13 @@ def ask():
 
 # ---- GitHub --------------------------------------------------------------------------------------
 
-def gh(*words, text=None):
+def gh(*words, text=None, at=None):
     """A command of the program gh, as (if it worked, what it said). It says None when there's no gh on this computer."""
     program = shutil.which("gh")
     if not program:
         return False, None
     env = dict(os.environ, GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1", NO_COLOR="1")
-    where = ("--repo", re.sub(r"^https?://(github\.com/)?", "", github.HOME))
+    where = ("--repo", re.sub(r"^https?://(github\.com/)?", "", at or github.HOME))
     try:
         got = subprocess.run((program,) + words + where, input=text or "", capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
@@ -113,7 +113,7 @@ def one_of_us(login, what):
 
 def islands_in(files):
     """The folders of islands these files are in."""
-    return sorted({m.group(0) for m in (re.match(r"(first|practice)/[a-z0-9]+(-[a-z0-9]+)*(?=/)", f) for f in files) if m} - {"practice/starter"})
+    return sorted({m.group(0) for m in (re.match(r"(first|islands)/[a-z0-9]+(-[a-z0-9]+)*(?=/)", f) for f in files) if m})
 
 
 def checks(all_of_them):
@@ -226,7 +226,7 @@ def place():
 
 def same_map(pr, slug):
     """The other islands on main with that map from MAPVIS."""
-    found = github.git("grep", "-l", "-E", r'"map"[[:space:]]*:[[:space:]]*"%s"' % re.escape(slug), github.MAIN, "--", "first", "practice", "islands") or ""
+    found = github.git("grep", "-l", "-E", r'"map"[[:space:]]*:[[:space:]]*"%s"' % re.escape(slug), github.MAIN, "--", "first", "islands") or ""
     return [f for f in (line.split(":", 1)[1].rsplit("/", 1)[0] for line in found.split("\n") if line.endswith("/island.json")) if f != pr.at]
 
 
@@ -553,6 +553,8 @@ class Round:
             say("  " + trouble)
             return pr
         pr.answered = True
+        # the folder for a computer without Git has it a few minutes later, and when this doesn't work, the next morning
+        gh("workflow", "run", "download.yml", at=github.DOWNLOADS)
         return self.after("  %s is on main now%s." % (pr.at, ", with its map and its pictures from MAPVIS" if came.said else ""))
 
 

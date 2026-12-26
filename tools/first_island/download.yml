@@ -1,10 +1,14 @@
 # Keeps one download of the whole folder on GitHub, because the school computers don't have Git.
-# start.cmd gets it from there, and every change to main makes a new one.
+# start.cmd gets it from there, and every change to main makes a new one. The folder with all the
+# islands gets its download here too, because everybody in the club can push to that repo, and
+# whoever can push can also change its downloads.
 name: download
 
 on:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 11 * * *"
   workflow_dispatch:
 
 permissions:
@@ -19,6 +23,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       # python isn't on the school computers and a student can't always install it, so the folder brings
       # its own, the official windows build that runs out of a folder. the hash is the one python.org's
@@ -31,6 +37,18 @@ jobs:
       - name: put it all in one file
         run: python3 tools/make_download.py python-embed.zip first-island.zip
 
+      - name: get the folder with all the islands
+        uses: actions/checkout@v4
+        with:
+          repository: BLHS-CS-Club/BLHS-Island-Explorer
+          ref: main
+          path: all-the-islands
+          persist-credentials: false
+
+      - name: put that one in a file too
+        working-directory: all-the-islands
+        run: python3 tools/make_download.py ../python-embed.zip ../cs-club-islands.zip
+
       - name: put it where start.cmd looks
         env:
           GH_TOKEN: ${{ github.token }}
@@ -40,3 +58,4 @@ jobs:
               --notes "Download start.cmd and open it. It gets everything, and then it opens VS Code and the game."
           fi
           gh release upload download first-island.zip newest.txt tools/start.cmd --clobber
+          gh release upload download cs-club-islands.zip newest-islands.txt --clobber

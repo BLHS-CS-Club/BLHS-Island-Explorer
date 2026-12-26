@@ -1,4 +1,6 @@
 {
   "home": "https://github.com/BLHS-CS-Club/BLHS-Island-Explorer",
-  "zip": "cs-club-islands.zip"
+  "zip": "cs-club-islands.zip",
+  "newest": "newest-islands.txt",
+  "downloads": "https://github.com/BLHS-CS-Club/First-Island"
 }

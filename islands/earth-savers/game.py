@@ -6,7 +6,7 @@ from minigame import Actor, Game
 SEA = 284                                     # where the water is when it's all the way out
 # how many points it's worth, and how far down the beach it lies
 TRASH = {"bottle": (10, 222), "can": (20, 240), "tire": (50, 264), "bag": (50, 215)}
-WARN = {1: 1.5, 2: 1.2, 3: 1.0, 4: 1.0}       # how many seconds he has when he sees the wave
+WARN = {1: 1.8, 2: 1.4, 3: 1.2, 4: 1.0}       # how many seconds he has when he sees the wave
 
 
 class MyGame(Game):
@@ -16,9 +16,8 @@ class MyGame(Game):
     scene = "stage"
     painted = [("wet-sand", 0, 150, 640, 150)]
     bounds = (20, 116, 620, SEA - 8)          # left, top, right, bottom
-    clock = 90
-    lives = 3
-    goals = {1: (300, 1300, 2900), 2: (700, 1900, 4100), 3: (700, 1800, 3900), 4: (700, 1900, 4000)}
+    clock = {1: 90, 2: 110}
+    goals = {1: (500, 1300, 2900), 2: (1400, 2300, 5100), 3: (1600, 2300, 5000), 4: (1400, 2300, 5200)}
     school = "Earth Savers meets on {days} from {time} in {where}."
 
     def start(self):
@@ -27,7 +26,7 @@ class MyGame(Game):
         self.wave = Actor("wave", 320, SEA, joint="top", layer="air")
         self.thor = self.player(320, 140)
         self.friends = [Actor("boy-hoodie", 120, 146), Actor("girl-braids", 530, 146)]
-        self.late = False
+        self.late = self.last = self.wet = False
         self.turtle = None
         self.job = "Bring the trash to the whale"
         self.kinds = ["bottle", "bottle", "can"]
@@ -53,7 +52,7 @@ class MyGame(Game):
             yield self.until(lambda: first not in self.trash, 10)
             self.point()
             yield self.until(lambda: self.score > 0, 5)
-        yield from self.waves(2)
+        yield from self.waves(2, show=self.level < 2)
         self.banner("The next wave has tires", "They count the most, but they lie far down.")
         self.kinds.append("tire")
         yield from self.waves(2)
@@ -73,7 +72,7 @@ class MyGame(Game):
             self.pause = 3.5
             yield from self.waves(2)
         self.stuck()
-        yield from self.waves(6)
+        yield from self.waves(20)                # until the time is up
 
     def stuck(self):
         """A turtle is out there in an old net, and it can't get back into the water."""
@@ -85,25 +84,29 @@ class MyGame(Game):
         self.net = Actor("net", self.turtle.x + 20, 267)
         self.point(self.turtle)
 
-    def waves(self, many, twice=False):
+    def waves(self, many, twice=False, show=False):
         for i in range(many):
             self.call(self.job)
             yield 0.6 if twice and i % 2 else self.pause
             self.call("Run! A wave is coming")
             self.sound("wave")
             self.foam.lit = True
+            if show:
+                self.point(self.whale)        # up there the sand stays dry
             yield self.wave.glide(320, SEA - 6, WARN[self.level])     # only a little at first, so you see it coming
             yield self.wave.glide(320, self.foam.y, 0.7)
             self.foam.lit = False
             self.new_trash()
             yield self.wave.glide(320, SEA, 1.5)
+            if show:
+                self.point()
 
     def new_trash(self):
         """The wave takes everything that's still there and brings new trash."""
         for thing in self.trash:
             thing.remove()
         self.trash = []
-        for x in range(50, 620, 65):
+        for x in range(50, 620, 42 if self.last else 65):
             if self.turtle and abs(x - self.turtle.x) < 50:
                 continue                      # nothing lies on top of the turtle
             kind = random.choice(self.kinds)
@@ -126,17 +129,24 @@ class MyGame(Game):
             self.drop_off()
         if self.turtle and self.held("space") and self.thor.near(self.turtle, 45):
             self.cut(dt)
+        if self.level >= 2 and self.clock and self.clock < 24 and not self.last:
+            self.last = True                  # the last part has the most trash
+            self.banner("The ocean brings it all back", "The next waves have a lot more trash.")
 
     def caught(self):
-        """The wave throws him back up the beach, and it keeps everything he had."""
-        self.me = None                        # he can't run while he's in the water
-        self.lives -= 1
-        self.bad(self.thor, "It got you")
+        """The wave keeps everything he had and throws him up the beach. He can run again when it's gone."""
+        self.me = None
+        lost = self.thor.drop()
+        self.bad(self.thor, "It took your trash" if lost else "It got you")
         self.sound("splash_big")
-        for thing in self.thor.drop():
+        for thing in lost:
             thing.toss(thing.x + random.randint(-90, 90), 340, 0.8)
             self.after(0.8, thing.remove)
+        if not self.wet:
+            self.wet = True
+            self.banner("The wave got you", "Run up to the dry sand as soon as you see the foam.")
         yield self.thor.toss(self.thor.x, self.foam.y - 15, 0.7)
+        yield self.until(lambda: self.wave.y > SEA - 10, 4)
         self.me = self.thor
 
     def drop_off(self):

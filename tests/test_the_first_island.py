@@ -93,12 +93,12 @@ class WithGit(TheFirst, handing.PretendGitHub):
         self.the_whole_way()
         self.patch(github, first_comes_first=LOCK)
         self.assertEqual(self.new("chess"), "chess")
-        self.assertEqual((self.on(), github.at_of("chess"), github.my_first()), ("chess", "practice/chess", None))
-        handing.write(self.here, {"practice/chess/island.py": handing.HI % "Chess."})
+        self.assertEqual((self.on(), github.at_of("chess"), github.my_first()), ("chess", "islands/chess", None))
+        handing.write(self.here, {"islands/chess/island.py": handing.HI % "Chess."})
         self.assertTrue(self.hand_in("chess club")[0])
-        self.assertEqual(self.pull_request("chess"), ["practice/chess/%s" % f for f in ("game.py", "island.json", "island.py", "paint.txt")])
+        self.assertEqual(self.pull_request("chess"), ["islands/chess/%s" % f for f in ("game.py", "island.json", "island.py", "paint.txt")])
         # the new one knows whose it is, and that's still known when the first one isn't in the folder anymore
-        self.assertEqual(json.loads(handing.read(self.here, "practice/chess/island.json"))["owner"], "maya")
+        self.assertEqual(json.loads(handing.read(self.here, "islands/chess/island.json"))["owner"], "maya")
         self.assertEqual(self.new("origami"), "origami")
         self.assertNotIn("What's the nickname on your first island?", self.told())
 
@@ -109,7 +109,7 @@ class WithGit(TheFirst, handing.PretendGitHub):
         LOCK()
 
     def test_a_nickname_somebody_else_has(self):
-        self.from_ash("noah's first island", {"first/noah/island.json": handing.island("noah")["practice/noah/island.json"], "first/noah/island.py": shortest(8)["island.py"]})
+        self.from_ash("noah's first island", {"first/noah/island.json": handing.island("noah")["islands/noah/island.json"], "first/noah/island.py": shortest(8)["island.py"]})
         self.answers[:] = ["n"]
         with self.assertRaises(SystemExit):
             github.new_island("noah", first=True)
@@ -152,14 +152,14 @@ class WithoutGit(TheFirst, handing.TheDownload):
     def test_the_newest_leaves_it_alone(self):
         self.begins()
         self.works_on_it(3)
-        self.from_ash("a lot", {"first/leo/island.json": handing.island("leo")["practice/leo/island.json"], "first/leo/island.py": shortest(8)["island.py"], "minigame.py": "# two\n"})
+        self.from_ash("a lot", {"first/leo/island.json": handing.island("leo")["islands/leo/island.json"], "first/leo/island.py": shortest(8)["island.py"], "minigame.py": "# two\n"})
         self.assertTrue(github.newest())
         self.assertEqual((handing.read(self.here, "first/maya/island.py"), handing.read(self.here, "first/leo/island.py")), (shortest(3)["island.py"], shortest(8)["island.py"]))
 
     def test_without_internet_it_goes_by_what_works(self):
         self.begins()
         self.works_on_it(8)
-        self.patch(github, HOME="http://127.0.0.1:9/x")
+        self.patch(github, HOME="http://127.0.0.1:9/x", DOWNLOADS="http://127.0.0.1:9/x")
         LOCK()
 
 

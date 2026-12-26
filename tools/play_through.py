@@ -1,6 +1,6 @@
 """Sends a pretend player through all four school years of an island, without the game, and says where it stops.
 
-    python tools/play_through.py practice/maya
+    python tools/play_through.py islands/maya
 
 The player talks to everybody, picks every answer once and plays each game for a few seconds. What
 goes wrong comes out as one line of json, with the same sentences the game shows.

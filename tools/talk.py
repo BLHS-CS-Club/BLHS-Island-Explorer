@@ -1,7 +1,7 @@
 """Everything people say on an island, in the order the player hears it, and the lines nobody at school would say.
 
     python tools/talk.py basketball         reads you one island, so you hear if they sound like different people
-    python tools/talk.py practice/chess     the same for one that isn't in the game yet
+    python tools/talk.py islands/chess      the same for one that isn't in the game yet
     python tools/talk.py                    only what's wrong, on every island in islands/
 
 It can't know if a line is good. It finds the things that made the first lines of this game sound like a

@@ -114,7 +114,7 @@ class NotPaintedYet(AnIsland):
         self.assertEqual(errors.still_gray(self.at, manifest.read(self.at)), "")
 
     def test_the_finished_islands_have_nothing_gray(self):
-        for folder in manifest.islands():
+        for folder in manifest.in_the_game():
             with self.subTest(island=os.path.basename(folder)):
                 self.assertNotIn("gray", manifest.for_the_game(manifest.read(folder)))
 

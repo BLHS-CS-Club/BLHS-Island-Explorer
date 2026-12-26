@@ -16,11 +16,11 @@ ALL = list(range(1, parts.MANY + 1))
 
 class WhatAChangeNeeds(unittest.TestCase):
     def test_only_the_island_that_changed(self):
-        self.assertEqual(parts.plan(["practice/chess/island.py", "practice/chess/art/net.png"]), ["practice/chess"])
+        self.assertEqual(parts.plan(["islands/chess/island.py", "islands/chess/art/net.png"]), ["islands/chess"])
         self.assertEqual(parts.plan(["islands/band/island.py", "first/maya/island.py"]), ["first/maya", "islands/band"])
 
     def test_everything_when_something_else_changed_too(self):
-        for changed in (["minigame.py"], ["practice/chess/island.py", "tools/lazy.py"], ["practice/README.md"], ["practice/Chess & co/island.py"], []):
+        for changed in (["minigame.py"], ["islands/chess/island.py", "tools/lazy.py"], ["islands/README.md"], ["islands/Chess & co/island.py"], []):
             with self.subTest(changed=changed):
                 self.assertEqual(parts.plan(changed), ALL)
 
@@ -31,25 +31,25 @@ class AnIslandThatComesIn(unittest.TestCase):
     def comes_in(self, **said):
         repo = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, repo)
-        github.write(os.path.join(repo, "practice", "chess", "island.py"), b"")
-        github.write(os.path.join(repo, "practice", "chess", "island.json"), manifest.typed(dict({"name": "Chess Club", "map": "chess"}, **said)).encode("utf-8"))
+        github.write(os.path.join(repo, "islands", "chess", "island.py"), b"")
+        github.write(os.path.join(repo, "islands", "chess", "island.json"), manifest.typed(dict({"name": "Chess Club", "map": "chess"}, **said)).encode("utf-8"))
         with mock.patch.object(parts, "REPO", repo), mock.patch.object(manifest, "REPO", repo), mock.patch.object(parts.errors, "REPO", repo), \
                 mock.patch.multiple(github, check=lambda folder: [], without_looking=None), mock.patch.multiple(parts, runs=lambda names: True, of_island=lambda at: []), \
                 mock.patch.dict(os.environ), contextlib.redirect_stdout(io.StringIO()) as out:
-            return parts.one_island("practice/chess"), out.getvalue()
+            return parts.one_island("islands/chess"), out.getvalue()
 
     def test_it_needs_all_the_sentences(self):
         asked, fact = manifest.questions("club", "Chess Club", 4, "maya"), {"text": "Mondays after school.", "source": "maya"}
         fine, said = self.comes_in(**asked)
         self.assertFalse(fine)
-        self.assertEqual(said, "\npractice/chess/island.json:4\n  Your island.json still needs: what people do there, what it is, when it meets, how to join, "
+        self.assertEqual(said, "\nislands/chess/island.json:4\n  Your island.json still needs: what people do there, what it is, when it meets, how to join, "
                                "what you do in later years, what people at school say, what goes in the yearbook.\n")
         written = {"about": "You play chess.", "facts": dict.fromkeys(asked["facts"], fact), "later_years": ["You win."] * 3,
                    "people_say": {"great": ["You won?"], "good": ["You played?"], "rough": "I never win."}, "extras": {"yearbook": ["I won."]}}
         self.assertEqual(self.comes_in(**written), (True, ""))
         # one that isn't in the file at all is missing too, and then there's no line to go to
         del written["people_say"]
-        self.assertEqual(self.comes_in(**written), (False, "\npractice/chess/island.json\n  Your island.json still needs: what people at school say.\n"))
+        self.assertEqual(self.comes_in(**written), (False, "\nislands/chess/island.json\n  Your island.json still needs: what people at school say.\n"))
 
 
 class NothingGetsLeftOut(unittest.TestCase):

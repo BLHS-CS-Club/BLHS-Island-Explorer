@@ -1,6 +1,6 @@
 """Finds the sentences that are going to be wrong one day, because there's a date in them.
 
-    python tools/dates.py practice/chess    looks at one island
+    python tools/dates.py islands/chess     looks at one island
     python tools/dates.py                   looks at every island in islands/
 
 "The play is on April 16" is right until April 16, and nobody goes through all the islands every week to take

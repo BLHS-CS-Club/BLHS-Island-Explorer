@@ -24,8 +24,8 @@ SOME = [dict(zip(("id", "name", "kind", "water", "x", "y", "about", "who"), row)
 
 
 def isle(folder, **said):
-    """What somebody has in practice/<folder>."""
-    return {"practice/%s/island.py" % folder: handing.HI % "Hi.", "practice/%s/island.json" % folder: json.dumps(dict({"name": folder.title(), "about": "A test.", "map": "atc-1"}, **said))}
+    """What somebody has in islands/<folder>."""
+    return {"islands/%s/island.py" % folder: handing.HI % "Hi.", "islands/%s/island.json" % folder: json.dumps(dict({"name": folder.title(), "about": "A test.", "map": "atc-1"}, **said))}
 
 
 class WhatIsOnTheList(unittest.TestCase):
@@ -67,12 +67,12 @@ class WhatIsOnTheList(unittest.TestCase):
                 with self.subTest(place=p["id"]):
                     folder = places.folder_of(p)
                     places.make(folder, p, "maya")
-                    isle = manifest.read(os.path.join(repo, "practice", folder))
+                    isle = manifest.read(os.path.join(repo, "islands", folder))
                     self.assertEqual(isle.faults, [])
                     wants = manifest.wants(folder, isle.said)
                     self.assertEqual((wants.spot, wants.kind, isle.said["owner"], isle.said["name"]), (p["id"], p["kind"], "maya", p["name"]))
                     self.assertEqual(manifest.still_gray(isle), ["first_thing", "second_thing", "third_thing"])
-                    self.assertEqual(github.play_through(os.path.join(repo, "practice", folder)), [])
+                    self.assertEqual(github.play_through(os.path.join(repo, "islands", folder)), [])
 
     def test_the_small_game_somebody_picked_in_mapvis_is_in_the_folder(self):
         repo, said = tempfile.mkdtemp(), []
@@ -83,17 +83,17 @@ class WhatIsOnTheList(unittest.TestCase):
             for start in games:
                 with self.subTest(start=start):
                     places.make(start, {"id": None, "name": "Surf Club", "map": "surf-club", "start": start}, "maya")
-                    folder = os.path.join(repo, "practice", start)
+                    folder = os.path.join(repo, "islands", start)
                     isle, game = manifest.read(folder), errors.read(os.path.join(folder, "game.py"))
                     self.assertEqual((isle.faults, isle.said["map"]), ([], "surf-club"))
                     self.assertIn("class MyGame(", game)
                     self.assertNotIn("\nisland(", game)
                     self.assertEqual(github.play_through(folder), [])
-            self.assertIn("  made practice/find-it with the small game find-it in it, and it's yours now", said)
+            self.assertIn("  made islands/find-it with the small game find-it in it, and it's yours now", said)
             # a name that isn't one of them, or one that leads out of the folder, gets what everybody gets
             for start in ("something", "../tools", "steps", "", None):
                 places.make("other", {"id": None, "name": "Surf Club", "map": "surf-club", "start": start}, "maya")
-                self.assertIn("first_thing", errors.read(os.path.join(repo, "practice", "other", "game.py")))
+                self.assertIn("first_thing", errors.read(os.path.join(repo, "islands", "other", "game.py")))
 
 
 class Picking:
@@ -124,7 +124,7 @@ class Picking:
         return made, self.told()
 
     def json_of(self, folder):
-        return json.loads(handing.read(self.here, "practice/%s/island.json" % folder))
+        return json.loads(handing.read(self.here, "islands/%s/island.json" % folder))
 
     def test_the_list_and_a_number(self):
         made, said = self.new("1")
@@ -139,15 +139,15 @@ class Picking:
         self.assertEqual(self.json_of("physics"), dict({"name": "Physics", "about": "You learn why things move.", "spot": "physics", "kind": "class",
                                                         "classes": next(s["courses"] for s in manifest.SPOTS if s["id"] == "physics"), "owner": "maya", "map": "physics"}, **asked))
         self.assertIn("There are questions in island.json too", said)
-        self.assertIn('hello=["Can you help me for a minute?', handing.read(self.here, "practice/physics/island.py"))
-        self.assertIn('title = "Physics"', handing.read(self.here, "practice/physics/game.py"))
+        self.assertIn('hello=["Can you help me for a minute?', handing.read(self.here, "islands/physics/island.py"))
+        self.assertIn('title = "Physics"', handing.read(self.here, "islands/physics/game.py"))
         self.assertIn("so type  hand in  today", said)
         self.assertEqual(github.mine(), "physics")
         # and it can go on GitHub the way it is
         self.answers[:] = ["my island"]
         done, said = github.hand_in(), self.told()
         self.assertTrue(done, said)
-        self.assertRegex(said, r"practice/physics/island\.json:10\n  Your island\.json still needs: what it is, when you can take it, how to get into the class, "
+        self.assertRegex(said, r"islands/physics/island\.json:10\n  Your island\.json still needs: what it is, when you can take it, how to get into the class, "
                                r"what people at school say, what goes in the yearbook\.\n")
 
     def test_a_part_of_the_name(self):
@@ -183,7 +183,7 @@ class Picking:
         self.patch(github, first_comes_first=lambda: "leo")
         made, said = self.new(name="calculus")
         self.assertEqual((made, self.json_of("calculus")["name"]), ("calculus", "Calculus"))
-        self.assertEqual(handing.read(self.here, "practice/calculus/island.py"), handing.HI % "Hi.")
+        self.assertEqual(handing.read(self.here, "islands/calculus/island.py"), handing.HI % "Hi.")
         self.assertIn("Calculus is yours already.", said)
         # and one that got merged, and nobody needs its branch anymore
         self.gone["leo-club"] = self.git(self.hub, "rev-parse", "leo-club")
@@ -199,14 +199,14 @@ class Picking:
         self.assertEqual((made, self.json_of(made)["name"]), ("the-chess-club", "The Chess Club"))
         self.assertNotIn("spot", self.json_of(made))
         self.assertIn("The Chess Club isn't on the list, so Ash has to agree first. He knows if it fits in the game.\n  Did he say yes?", said)
-        self.assertEqual(manifest.faults(os.path.join(self.here, "practice", made)), [])
+        self.assertEqual(manifest.faults(os.path.join(self.here, "islands", made)), [])
 
     def test_nobody_picks_anything(self):
         for answers in ([""], ["football", "n", ""], ["4", "", ""], ["y", ""]):
             with self.subTest(answers=answers), self.assertRaises(SystemExit) as out:
                 self.new(*answers)
             self.assertIn("You didn't pick one, so nothing changed.", str(out.exception))
-        self.assertEqual(os.listdir(os.path.join(self.here, "practice")), ["starter"])
+        self.assertEqual(os.listdir(os.path.join(self.here, "islands")), ["band"])
 
     def test_one_that_got_finished_today(self):
         self.patch(manifest, finished=lambda: {"physics"})
@@ -229,7 +229,7 @@ class WithGit(Picking, handing.PretendGitHub):
 
 class WithoutGit(Picking, handing.TheDownload):
     def test_no_internet(self):
-        self.patch(github, HOME="http://127.0.0.1:9/x")
+        self.patch(github, HOME="http://127.0.0.1:9/x", DOWNLOADS="http://127.0.0.1:9/x")
         made, said = self.new("1")
         self.assertIn("GitHub doesn't answer, so this can't see if somebody has one of them already. You can still pick one", said)
         self.assertEqual(made, "calculus")
@@ -242,7 +242,7 @@ class WithoutGit(Picking, handing.TheDownload):
         self.assertEqual(made, "yearbook")
         self.assertIn("Physics (noah)", said)
         self.assertEqual([a for a in self.asked if "/pulls" in a], ["GET /x/pulls?state=all&per_page=100"])
-        self.assertEqual(len([a for a in self.asked if "/raw/" in a and "/practice/" in a]), 3)
+        self.assertEqual(len([a for a in self.asked if "/raw/" in a and "/islands/" in a]), 3)
 
 
 if __name__ == "__main__":

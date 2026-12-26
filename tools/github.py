@@ -1,7 +1,7 @@
 """Everything between this folder and GitHub.
 
     python play.py first            makes first/<name> with the lighthouse in it but no code, or gets yours back from GitHub
-    python play.py --new            makes practice/<name> for your island when its idea has a yes in MAPVIS
+    python play.py --new            makes islands/<name> for your island when its idea has a yes in MAPVIS
     python play.py check            says what's wrong with your island, and nothing goes to GitHub
     python play.py hand in          puts your island on GitHub and opens the page for the pull request
     python play.py get the newest   gets what's new, and your own island stays the way it is
@@ -35,6 +35,9 @@ with open(os.path.join(REPO, "tools", "home.json"), encoding="utf-8") as _f:
 # where this folder is on GitHub (set BLHS_HOME_URL for a different copy), and what its download is called
 HOME = os.environ.get("BLHS_HOME_URL", _home["home"]).rstrip("/")
 ZIP = "/releases/download/download/" + _home["zip"]
+NEWEST = "/releases/download/download/" + _home.get("newest", "newest.txt")
+# everybody in the club can push to the repo with the islands, so its download gets made in the one with the first island, where they can't change it
+DOWNLOADS = os.environ.get("BLHS_HOME_URL", _home.get("downloads", _home["home"])).rstrip("/")
 # only the folder for the first island has this one. It's where the islands for the game are
 NEXT = _home.get("next")
 MAIN = "origin/main"
@@ -43,8 +46,8 @@ FITS = re.compile(r"island\.json|paint\.txt|[a-z_][a-z0-9_]*\.py|art/[a-z0-9_-]+
 # what came with the download, so play.py can tell which files somebody changed since then
 CAME = "download.json"
 
-# the folders somebody has an island of their own in
-OWN = ("first", "practice")
+# the folders somebody has an island of their own in. islands has the finished ones too, and those aren't anybody's
+OWN = ("first", "islands")
 # the nicknames that can type new without a first island, one on each line. Ash writes them in there
 OPEN = "first/open.txt"
 # this many lines that don't sound right get shown at once, because a long list helps nobody
@@ -314,27 +317,39 @@ def is_here(name, roots=OWN):
     return bool(name) and any(os.path.isfile(os.path.join(REPO, root, name, "island.json")) for root in roots)
 
 
+def is_own(name):
+    """If somebody in the club builds this one. An island in islands has their nickname on it then, and the ones that came finished don't."""
+    if not is_here(name, ("islands",)):
+        return is_here(name, ("first",))
+    owner = re.search(r'"owner"\s*:\s*"([^"\n]*)"', errors.read(os.path.join(REPO, "islands", name, "island.json")))
+    # somebody can lose that line, and then it's still theirs when nobody has seen it on GitHub yet
+    return bool(manifest.SLUG.fullmatch(owner[1])) if owner else with_git() and version(MAIN, "islands/" + name) is None
+
+
 def at_of(name):
-    """The folder of somebody's own island, which is in first or in practice."""
-    return "%s/%s" % ("first" if is_here(name, ("first",)) else "practice", name)
+    """The folder of somebody's own island, which is in first or in islands."""
+    return "%s/%s" % ("first" if is_here(name, ("first",)) else "islands", name)
 
 
 def mine():
     """The island your branch is named after, or the last one of your own you made or worked on with this computer."""
     on = branch_here()
-    if is_here(on, OWN + ("islands",)):
+    if is_here(on):
         return on
     try:
         with open(os.path.join(REPO, ".mine"), encoding="utf-8") as f:
             last = f.read().strip()
     except OSError:
         return None
-    return last if is_here(last) else None
+    return last if is_own(last) else None
 
 
 def untouched(name):
     """If the folder is still the way it came, so it's somebody else's, or there's nothing new in it yet."""
-    at = at_of(name)
+    return as_it_came(at_of(name))
+
+
+def as_it_came(at):
     if not with_git():
         return not changed(at)
     return any(version(ref, at) and tree_with(ref, at) == git("rev-parse", ref + "^{tree}") for ref in (git("merge-base", "HEAD", MAIN), MAIN) if ref)
@@ -342,7 +357,7 @@ def untouched(name):
 
 def remember(name, sure=False):
     """What to start with next time. Playing an island doesn't make it yours, so it only counts once something in it is new."""
-    if name != "starter" and is_here(name) and (sure or not untouched(name)):
+    if is_own(name) and (sure or not untouched(name)):
         with open(os.path.join(REPO, ".mine"), "w", encoding="utf-8") as f:
             f.write(name + "\n")
 
@@ -350,7 +365,7 @@ def remember(name, sure=False):
 def meant(playing):
     """The island somebody wants to hand in who doesn't say which: the one that's playing, or their own when that's somebody else's."""
     own = mine()
-    return own if own and (not is_here(playing) or untouched(playing)) else playing
+    return own if own and (not is_own(playing) or untouched(playing)) else playing
 
 
 def slug(name):
@@ -364,7 +379,7 @@ def is_yours(at):
 
 
 def new_island(name=None, first=False):
-    """Makes practice/<name> for the island somebody has a yes for in MAPVIS, or gets it back when it's on GitHub already. The first one is first/<nickname>, and that's the lighthouse without its code."""
+    """Makes islands/<name> for the island somebody has a yes for in MAPVIS, or gets it back when it's on GitHub already. The first one is first/<nickname>, and that's the lighthouse without its code."""
     place, fill = None, without_code
     if NEXT and not first:
         raise SystemExit("  In this folder everybody builds the lighthouse. The islands for the game are in another one, and that's %s" % NEXT)
@@ -380,15 +395,15 @@ def new_island(name=None, first=False):
         place = places.with_a_yes(said, name) if there == "here" else places.pick(name, nickname)
         name = places.folder_of(place)
         if place.get("title"):
-            say("  You have it already, it's practice/%s." % name if is_here(name, ("practice",)) else "  Your idea for %s has a yes, so here comes your folder." % place["title"])
+            say("  You have it already, it's islands/%s." % name if is_own(name) else "  Your idea for %s has a yes, so here comes your folder." % place["title"])
 
         def fill(folder):
             places.make(folder, place, nickname)
     if not manifest.SLUG.fullmatch(name) or name == "starter" or name in manifest.WORDS["taken"]:
         raise SystemExit("  That name won't work. Use small letters and numbers, like maya or team-2.")
-    if is_here(name, ("islands", "games", "examples", "template", "practice" if first else "first")):
+    if is_here(name, ("games", "examples", "template", "islands" if first else "first")) or not first and is_here(name, ("islands",)) and not is_own(name):
         raise SystemExit("  There's an island called %s already, so pick another name." % name)
-    at = "%s/%s" % ("first" if first else "practice", name)
+    at = "%s/%s" % ("first" if first else "islands", name)
     # somebody who picked a place that's taken said already that it's theirs, and MAPVIS knows whose it is
     (new_branch if with_git() else new_folder)(name, at, fill, bool(place and place["by"] and (not place.get("map") or place["by"].who == nickname)))
     remember(name, sure=True)
@@ -515,8 +530,8 @@ def new_branch(name, at, fill, sure=False):
     if not is_here(name):
         fill(name)
         # whatever somebody wrote in the starter came along, so the starter goes back to how it was
-        if at.startswith("practice/") and git("checkout", "-q", MAIN, "--", "practice/starter") is None:
-            git("checkout", "-q", "--", "practice/starter")
+        if at.startswith("islands/") and git("checkout", "-q", MAIN, "--", "template/starter") is None:
+            git("checkout", "-q", "--", "template/starter")
     if not branch_here():
         say("  and you're on your own branch now, called %s" % own_branch(name))
 
@@ -627,7 +642,7 @@ def looking_at(at, folder):
 
 def names_from_mapvis(at, folder):
     """The pictures have their names from MAPVIS, so nobody writes those a second time."""
-    trouble = mapvis.paint(folder) if at.startswith("practice/") else ""
+    trouble = mapvis.paint(folder) if at.startswith("islands/") else ""
     if trouble:
         say(trouble)
 
@@ -661,7 +676,7 @@ def by_the_way(folder, all_of_it=False):
 def look_over(name=None):
     """Says what's wrong with somebody's island the way hand in does, and nothing goes to GitHub. True when it could be handed in."""
     name = name or mine()
-    if name == "starter" or not is_here(name):
+    if not is_own(name):
         raise SystemExit("  There's no island of your own here yet. Type  %s  to start one." % ("new" if kept_first().get("name") else "first"))
     at = at_of(name)
     first, folder = at.startswith("first/"), os.path.join(REPO, *at.split("/"))
@@ -685,8 +700,8 @@ def hand_in(name=None, anyway=False):
     if name in (None, "starter"):
         say("  An island needs a name before you can hand it in.")
         name = new_island()
-    if not is_here(name):
-        raise SystemExit("  There's no practice/%s here. You can only hand in your own island, and that one is in practice or in first." % name)
+    if not is_own(name):
+        raise SystemExit("  %s" % ("%s isn't yours, and you can only hand in your own island." % at_of(name) if is_here(name) else "There's no island called %s here." % name))
     at = at_of(name)
     first, folder = at.startswith("first/"), os.path.join(REPO, *at.split("/"))
     if untouched(name):
@@ -823,7 +838,7 @@ def new_words(before, now):
 
 
 def islands():
-    return {"%s/%s" % (root, name) for root in OWN + ("islands", "games", "examples")
+    return {"%s/%s" % (root, name) for root in OWN + ("games", "examples")
             for name in (os.listdir(os.path.join(REPO, root)) if os.path.isdir(os.path.join(REPO, root)) else ()) if is_here(name, (root,))}
 
 
@@ -833,7 +848,7 @@ def newest_with_git():
         say("  " + why(said, "try again"))
         return False
     name = mine()
-    name = name if is_here(name) and name != "starter" else None
+    name = name if is_own(name) else None
     if name:
         branch = own_branch(name)
         save(name, "before getting the newest")
@@ -868,7 +883,7 @@ def made_from():
 
 def newest_is():
     """The commit the newest download was made from, or an empty string when GitHub doesn't say."""
-    said = web("/releases/download/download/newest.txt", seconds=6)
+    said = web(NEWEST, at=DOWNLOADS, seconds=6)
     return said.decode("utf-8", "replace").strip() if isinstance(said, bytes) else ""
 
 
@@ -886,7 +901,7 @@ def newest_download():
     if made_from() and newest_is() == made_from():
         return True
     say("  getting the newest download, which takes a minute")
-    got = web(ZIP)
+    got = web(ZIP, at=DOWNLOADS)
     if not got:
         say("  GitHub doesn't answer. Check that you're online and try again.")
         return False
@@ -896,7 +911,7 @@ def newest_download():
     was = came()
     # a folder of somebody's own that has something new in it is theirs, and the starter is nobody's
     theirs = tuple("%s/%s/" % (root, n) for root in OWN for n in (os.listdir(os.path.join(REPO, root)) if os.path.isdir(os.path.join(REPO, root)) else ())
-                   if n != "starter" and os.path.isdir(os.path.join(REPO, root, n)) and changed("%s/%s" % (root, n)))
+                   if is_own(n) and changed("%s/%s" % (root, n)))
     kept = []
     for file, what in new.items():
         path = os.path.join(REPO, *file.split("/"))
