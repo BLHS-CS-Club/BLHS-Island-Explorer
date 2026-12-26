@@ -667,25 +667,26 @@ def plain(folder, name, line, kind, text):
         what, word, among = found.groups()
         if what == "picture" and word in pictures("people"):
             raise Told('shows %s, and the game has to know about people beforehand. Write people("%s") at the top, over your class.' % (word, word))
-        raise Told(no_picture(folder, word, among.split(", ") if among else []) if what == "picture" else no_note(word) if what == "note" else
+        raise Told(no_picture(folder, word, among.split(", ") if among else [], manifest.read(folder).from_mapvis) if what == "picture" else no_note(word) if what == "note" else
                    no_sound(word, manifest.read(folder).said) if what == "sound" else no_such(what, word, manifest.LISTS["instrument"]))
     found = re.match(r"([\w-]+) is (an instrument|a drum|people who \w+), and a game only plays (.*)", text, re.S)
     if found:
         raise Told("plays %s, and that's %s. A game only plays %s" % found.groups())
     found = re.match(r"there is no place called '(.*?)'\. There is: ([\w, -]*)", text, re.S)
     if found:
-        raise Told(no_place(*found.groups()))
+        raise Told(no_place(*found.groups(), manifest.read(folder).from_mapvis))
     found = re.match(r"there is no move called '(.*?)' for ([\w-]+)\.(?: There is: ([\w, ]*)\.)?", text)
     if found:
-        raise Told(no_move(found.group(1), found.group(2), (found.group(3) or "").split(", ")))
+        raise Told(no_move(found.group(1), found.group(2), (found.group(3) or "").split(", "), manifest.read(folder).from_mapvis))
     if text.startswith("only something with a picture can play a move"):
         raise Told("asks for a move of something that has no picture, and words, boxes and buttons can't do one.")
     if text.startswith("a thing can't be fixed to itself"):
         raise Told("fixes a thing to itself. The big one goes in front of attach and the small one in its brackets, like self.robot.attach(self.arm, 10, -40).")
 
 
-def no_picture(folder, word, own):
-    """The rest of the sentence about a picture nobody made. `own` are the names this island has besides the ones everybody can use."""
+def no_picture(folder, word, own, scene=False):
+    """The rest of the sentence about a picture nobody made. `own` are the names this island has besides the ones everybody can use, and with
+    `scene` they come from MAPVIS."""
     if word.lower().endswith((".png", ".jpg")):
         return "has %s at the end of a picture's name. Leave that away and only write %s." % (word[-4:], word[:-4])
     among = list(own) + pictures("things") + pictures("people")
@@ -699,6 +700,8 @@ def no_picture(folder, word, own):
         rest += " There's %s." % nearest(word, among, {})
     if os.path.basename(os.path.dirname(os.path.abspath(folder))) == "first":
         return rest if closest(word, [near], 0.85) else rest + " If you drew it yourself, it has to be art/%s.png." % clean
+    if scene:
+        return rest + " If it's a new one, draw a box called %s on the Scene in MAPVIS%s." % (clean, "" if clean == word else ", and call it that here too")
     return rest + ' If it\'s a new one, write a line for it under THINGS in paint.txt, like "%s: what it looks like"%s.' % (
         clean, "" if clean == word else ", and call it that here too")
 
@@ -730,17 +733,18 @@ def no_note(word):
     return "plays a note called %s, and there isn't one. A note is a letter from A to G and a number, like C4, F#4 or Bb3." % word
 
 
-def no_place(word, among):
+def no_place(word, among, page=False):
     """The rest of the sentence about a scene that isn't a place in the game or a painting in the art folder."""
     names = among.split(", ") if isinstance(among, str) else among
-    return "plays in a place called %s, and there isn't one.%s If it's a place of your own, call it stage and write what it looks like under GAME in paint.txt." % (
-        word, meant(word, names) or " It can be %s, or the name of a painting in your art folder." % ", ".join(names))
+    return "plays in a place called %s, and there isn't one.%s If it's a place of your own, call it stage and write what it looks like %s." % (
+        word, meant(word, names) or " It can be %s, or the name of a painting in your art folder." % ", ".join(names),
+        "under Place on the page Paint in MAPVIS" if page else "under GAME in paint.txt")
 
 
-def no_move(move, who, there):
-    """The rest of the sentence about a move that has no line under MOVES in paint.txt."""
-    return 'asks for a move called %s, and %s has none with that name.%s If it\'s a new one, write a line for it under MOVES in paint.txt, like "%s, %s: what it looks like".' % (
-        move, who, meant(move, there), who, move)
+def no_move(move, who, there, page=False):
+    """The rest of the sentence about a move that nobody wrote a line for. With `page` the place for that is the page Paint in MAPVIS."""
+    return 'asks for a move called %s, and %s has none with that name.%s If it\'s a new one, write a line for it under %s, like "%s, %s: what it looks like".' % (
+        move, who, meant(move, there), "Moves on the page Paint in MAPVIS" if page else "MOVES in paint.txt", who, move)
 
 
 def turned_down(text, has):
@@ -1405,6 +1409,10 @@ def lost_spots(folder):
                 yield nowhere(folder, who or "somebody", spot, has)
 
 
+# the place that's described under GAME in paint.txt, and the ones MAPVIS gives year 2, 3 and 4
+STAGE = re.compile(r"stage(-[2-4])?")
+
+
 def lost_places(folder):
     """A scene that is no place in the game and no painting in the art folder."""
     there, art = pictures("places"), os.path.join(folder, "art")
@@ -1418,47 +1426,53 @@ def lost_places(folder):
                 for said in part.value.values if isinstance(part.value, ast.Dict) else [part.value]:
                     word = said.value if isinstance(said, ast.Constant) else None
                     # a stage without a painting is a gray room
-                    if isinstance(word, str) and word not in there and word not in own and word != "stage" and not cut(found, word):
-                        yield problem(folder, name, said.lineno, no_place(word, there))
+                    if isinstance(word, str) and word not in there and word not in own and not STAGE.fullmatch(word) and not cut(found, word):
+                        yield problem(folder, name, said.lineno, no_place(word, there, manifest.read(folder).from_mapvis))
 
 
 # what a thing on the screen can turn around
 JOINTS = ("left", "right", "top", "bottom", "middle")
 
 
-def lost_moves(folder):
-    """A move without a line under MOVES in paint.txt, and one that the whole game gets asked for."""
-    moves = [name.rsplit("-", 1) for name in manifest.read(folder).moves]
+def played(tree):
+    """Every move the game asks for, as (the call, the word in it, the pictures of whoever does it). None is one of them when nobody can know that."""
+    # who each self.girl is, when that's always the same picture
+    looks = {}
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
+            call, looks_like = n.value, None
+            if called(call) in ("Actor", "player"):
+                at = 0 if called(call) == "Actor" else 2
+                said = next((k.value for k in call.keywords if k.arg == "picture"), call.args[at] if len(call.args) > at else None)
+                looks_like = said.value if isinstance(said, ast.Constant) and isinstance(said.value, str) else "thor" if said is None and at else None
+            for t in n.targets:
+                if on_self(t):
+                    looks.setdefault(on_self(t), set()).add(looks_like)
+    for call in ast.walk(tree):
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and called(call) == "play" and call.args and isinstance(call.args[0], ast.Constant):
+            if isinstance(call.args[0].value, str):
+                yield call, call.args[0].value, looks.get(on_self(call.func.value), {None})
+
+
+def lost_moves(folder, shown=None):
+    """A move that nobody wrote a line for, and one that the whole game gets asked for."""
+    isle = shown or manifest.read(folder)
+    moves = [name.rsplit("-", 1) for name in isle.moves]
     mine = [(name, home.lineno, home.end_lineno) for name, home in games(folder)]
     for name, tree in trees(folder).items():
-        # who each self.girl is, when that's always the same picture
-        looks = {}
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call):
-                call, looks_like = n.value, None
-                if called(call) in ("Actor", "player"):
-                    at = 0 if called(call) == "Actor" else 2
-                    said = next((k.value for k in call.keywords if k.arg == "picture"), call.args[at] if len(call.args) > at else None)
-                    looks_like = said.value if isinstance(said, ast.Constant) else "thor" if said is None and at else None
-                for t in n.targets:
-                    if on_self(t):
-                        looks.setdefault(on_self(t), set()).add(looks_like)
         for call in ast.walk(tree):
             if not isinstance(call, ast.Call):
                 continue
             for k in call.keywords:
                 if k.arg == "joint" and isinstance(k.value, ast.Constant) and isinstance(k.value.value, str) and k.value.value not in JOINTS:
                     yield problem(folder, name, k.value.lineno, 'has joint="%s", and it can only be "left", "right", "top", "bottom" or "middle". You can also count the pixels from the top left corner of the picture, like joint=(4, 12).' % k.value.value)
-            word = call.args[0].value if called(call) == "play" and call.args and isinstance(call.args[0], ast.Constant) else None
-            if not isinstance(word, str) or not isinstance(call.func, ast.Attribute):
-                continue
+        for call, word, who in played(tree):
             if isinstance(call.func.value, ast.Name) and call.func.value.id == "self" and any(f == name and a < call.lineno <= b for f, a, b in mine):
                 yield problem(folder, name, call.lineno, 'has self.play("%s"), and self is the whole game. Say who does it, like self.%s.play("%s").' % (word, an_actor(tree), word))
                 continue
-            who = looks.get(on_self(call.func.value), {None})
             if None in who and word not in [move for _, move in moves] or None not in who and not any([one, word] in moves for one in who):
                 one = on_self(call.func.value) if None in who else sorted(who)[0]
-                yield problem(folder, name, call.lineno, no_move(word, one or "it", [move for whose, move in moves if None in who or whose in who]))
+                yield problem(folder, name, call.lineno, no_move(word, one or "it", [move for whose, move in moves if None in who or whose in who], isle.from_mapvis))
 
 
 def written(node):
@@ -1488,11 +1502,10 @@ def own_pictures(isle, found):
     return names.union(isle.gray, [f[:-4] for f in isle.art if f not in strips])
 
 
-def lost_names(folder, drawn=()):
+def lost_names(folder, shown=None):
     """A sound, an instrument, a note or a picture that isn't there. Most of them only stop the game when it gets to that line, and a test can miss it."""
-    isle, found = manifest.read(folder), trees(folder)
+    isle, found = shown or manifest.read(folder), trees(folder)
     own, tones = own_pictures(isle, found), manifest.LISTS["instrument"]
-    own = own and own.union(drawn)
     # the ones it may play. most games have none
     here = os.path.basename(os.path.abspath(folder))
     may = tones if here in manifest.LISTS["music"] else manifest.LISTS["dance_drum"] if here in manifest.LISTS["dance"] else []
@@ -1546,15 +1559,16 @@ def lost_names(folder, drawn=()):
                     word = re.split(r"[*/]", word)[0]
                     if word not in ("|", "-", "x", "") and not re.fullmatch(r"[A-G][#b]*\d", word):
                         yield problem(folder, name, one.lineno, no_note(word))
-            yield from (problem(folder, name, one.lineno, no_picture(folder, one.value, own)) for one in shows
+            yield from (problem(folder, name, one.lineno, no_picture(folder, one.value, own, isle.from_mapvis)) for one in shows
                         if own is not None and one.value not in own and one.value not in shared)
 
 
 def gray_parts(folder, isle):
     """If the place of the game is a gray room, and the names of the things that are gray boxes."""
     found = trees(folder)
-    room = "stage.png" not in isle.art and any(
-        isinstance(n, ast.Constant) and n.value == "stage" for tree in found.values() for part in ast.walk(tree)
+    room = any(
+        isinstance(n, ast.Constant) and isinstance(n.value, str) and STAGE.fullmatch(n.value) and "%s.png" % n.value not in isle.art
+        for tree in found.values() for part in ast.walk(tree)
         if isinstance(part, ast.Assign) and "scene" in [t.id for t in part.targets if isinstance(t, ast.Name)] for n in ast.walk(part.value))
     return room, [n for n in manifest.still_gray(isle) if not cut(found, n)]
 
@@ -1613,6 +1627,16 @@ def too_many_years(folder, isle):
         made, "the first one" if seen == 1 else "%d of them" % seen)
 
 
+def unwritten(folder):
+    """The sentences that nobody has written in an island.json yet, as one problem in a list, or an empty list."""
+    isle = manifest.read(folder)
+    says = "" if isle.faults else manifest.still_needs(isle)
+    rows = enumerate(read(os.path.join(folder, "island.json")).split("\n"), 1) if says else ()
+    # the first one of the questions that are in there
+    line = next((n for n, row in rows if any(manifest.QUESTION.match(json.loads(text)) for text in re.findall(r'"(?:[^"\\]|\\.)*"', row))), None)
+    return [{"say": says, "code": "", "link": rel(folder, "island.json") + (":%d" % line if line else "")}] if says else []
+
+
 def unheard(folder):
     """What's wrong without anybody noticing, because the game goes on without it: names that aren't there, fields of island.json nobody reads, and years nobody gets to play."""
     isle = manifest.read(folder)
@@ -1638,7 +1662,7 @@ def last_days(folder):
 def written_out(folder):
     """The names, rooms and times of this school year that somebody typed, when there's a word in { } for them."""
     try:
-        said = json.loads(read(os.path.join(folder, "island.json")))
+        said = manifest.answered(json.loads(read(os.path.join(folder, "island.json")))) or {}
         own = manifest.wants(os.path.basename(folder), said).own
     except (ValueError, TypeError, AttributeError):
         # that has its own sentence already
@@ -1650,8 +1674,8 @@ def written_out(folder):
         yield from in_the_json(folder, this_year.in_json(said, manifest.called(folder) + "/island.json", own))
 
 
-def in_the_code(folder, drawn=()):
-    """What can be seen to be wrong just by reading the files. drawn are the names of the pictures that only MAPVIS has."""
+def in_the_code(folder, shown=None):
+    """What can be seen to be wrong just by reading the files. shown is the island together with what MAPVIS has for it, when the game shows it that way."""
     out = []
     for name in files(folder):
         try:
@@ -1669,7 +1693,7 @@ def in_the_code(folder, drawn=()):
                     said = needs_self(part, name)
                     out.append(problem(folder, name, said.line, said.rest))
     out += [problem(folder, name, line, ENDLESS) for name, line in endless(folder, surely=True)]
-    return out + list(for_nothing(folder)) + list(in_quotes(folder)) + list(taken(folder)) + list(quiet_words(folder)) + list(silent(folder)) + list(too_early(folder)) + list(two_islands(folder)) + list(too_big(folder)) + list(slips(folder)) + list(nearly(folder)) + list(lights(folder)) + list(strangers(folder)) + list(lost_places(folder)) + list(lost_lines(folder)) + list(lost_moves(folder)) + list(lost_spots(folder)) + list(last_days(folder)) + list(lost_names(folder, drawn)) + list(written_out(folder))
+    return out + list(for_nothing(folder)) + list(in_quotes(folder)) + list(taken(folder)) + list(quiet_words(folder)) + list(silent(folder)) + list(too_early(folder)) + list(two_islands(folder)) + list(too_big(folder)) + list(slips(folder)) + list(nearly(folder)) + list(lights(folder)) + list(strangers(folder)) + list(lost_places(folder)) + list(lost_lines(folder)) + list(lost_moves(folder, shown)) + list(lost_spots(folder)) + list(last_days(folder)) + list(lost_names(folder, shown)) + list(written_out(folder))
 
 
 def in_the_json(folder, faults):

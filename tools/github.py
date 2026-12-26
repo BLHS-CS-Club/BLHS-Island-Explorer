@@ -74,7 +74,13 @@ def say(text):
     print("\n".join(out), flush=True)
 
 
+# somebody who is typing something else already can't answer a question
+nobody = threading.local()
+
+
 def ask(question):
+    if getattr(nobody, "asks", False):
+        raise SystemExit("%s\n  Type  new  again, and then you can answer that." % question.rstrip())
     try:
         said = input(question).strip()
     except (EOFError, OSError, RuntimeError):
@@ -619,6 +625,13 @@ def looking_at(at, folder):
     say("  looking at %s%s" % (at, {1: "", 2: ", both years of it", 3: ", all three years of it"}.get(manifest.years(isle.folder, isle.said), ", all four years of it")))
 
 
+def names_from_mapvis(at, folder):
+    """The pictures have their names from MAPVIS, so nobody writes those a second time."""
+    trouble = mapvis.paint(folder) if at.startswith("practice/") else ""
+    if trouble:
+        say(trouble)
+
+
 def told(found):
     for e in found:
         say("\n%s\n  %s%s" % (e["link"], e["say"], "\n      " + e["code"] if e["code"] else ""))
@@ -626,7 +639,9 @@ def told(found):
 
 
 def by_the_way(folder, all_of_it=False):
-    """Nothing in here is broken, so it comes last and stops nobody: years that nobody gets to see, and lines that nobody at school would say."""
+    """Nothing in here is broken, so it comes last and stops nobody: sentences that aren't there yet, years that nobody gets to see, and lines that nobody at school would say."""
+    for e in errors.unwritten(folder):
+        say("\n%s\n  %s\n  That's okay while you're still building, but the check on GitHub stays red until all of it is there." % (e["link"], e["say"]))
     more = errors.too_many_years(folder, manifest.read(folder))
     if more:
         say("\n  " + more)
@@ -651,6 +666,7 @@ def look_over(name=None):
     at = at_of(name)
     first, folder = at.startswith("first/"), os.path.join(REPO, *at.split("/"))
     looking_at(at, folder)
+    names_from_mapvis(at, folder)
     found = check(folder)
     fix = told(found)
     missing = first and not found and what_is_missing(name)
@@ -681,6 +697,7 @@ def hand_in(name=None, anyway=False):
         say("  Your lighthouse isn't finished yet. %s\n  If you're stuck, type  %s  and we'll look at it with you." % (missing, typed("hand in anyway")))
         return False
     looking_at(at, folder)
+    names_from_mapvis(at, folder)
     found = [] if anyway else check(folder)
     fix = told(found)
     if found:

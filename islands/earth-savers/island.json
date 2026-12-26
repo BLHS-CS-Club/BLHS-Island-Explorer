@@ -1,0 +1,57 @@
+{
+  "name": "Earth Savers",
+  "about": "You clean up a beach while the water is out, and you run when the wave comes back.",
+  "later_years": [
+    "It's windy on the beach, and the plastic bags fly away before you get to them.",
+    "There's a full moon, so the ocean comes a lot further up the beach than before.",
+    "Two turtles are stuck in old nets, and sometimes two waves come in a row."
+  ],
+  "spot": "earth-savers",
+  "run_by": "{who}",
+  "map": "earth-savers",
+  "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs",
+  "badges": {
+    "earth-savers-tide": "Dry Paws",
+    "earth-savers-wind": "Faster Than the Wind",
+    "earth-savers-moon": "Full Moon",
+    "earth-savers-turtles": "Two Turtles"
+  },
+  "people_say": {
+    "great": [
+      "I heard you saved a turtle down at the beach. That's awesome.",
+      "Did you really catch that bag in the wind?",
+      "The moon pulls on the ocean? I had no idea.",
+      "You saved two turtles in one day? My cousin doesn't believe me."
+    ],
+    "good": [
+      "The beach is a lot cleaner. Was that you?",
+      "I saw you run away from a wave yesterday.",
+      "How heavy is a tire when it's full of sand?",
+      "Can I come along when you clean up again?"
+    ],
+    "rough": "The ocean got me once too. It takes forever to get dry."
+  },
+  "facts": {
+    "what": {
+      "text": "Earth Savers and Journalism is one club that does two things. It looks after nature, and it does journalism. People clean up beaches like the one in the game all over the world. In the International Coastal Cleanup more than 19 million of them have picked up more than 400 million pounds of trash.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs and https://oceanconservancy.org/trash-free-seas/international-coastal-cleanup/"
+    },
+    "when": {
+      "text": "{days} from {time} in {where}.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    },
+    "how_to_join": {
+      "text": "Go to {where} on {a day} at {start time}. The school doesn't list a tryout or a form for it.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "extras": {
+    "photo": [0.43, 0.45],
+    "yearbook": [
+      "I outran the ocean with a tire in my paws.",
+      "The wind took most of the bags. I got the rest.",
+      "The moon pulled the ocean up, and I still got the trash.",
+      "Two turtles know who I am now."
+    ]
+  }
+}

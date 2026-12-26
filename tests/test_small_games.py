@@ -233,7 +233,7 @@ class ThePlaces(unittest.TestCase):
         folder = os.path.join(pump.EXAMPLES, "13-four-years")
         self.assertEqual(list(errors.lost_places(folder)), [])
         found = {}
-        for word in ("markt", "beach"):
+        for word in ("markt", "beach", "stage-2", "stage-5"):
             tree = ast.parse('class A(Game):\n    scene = {1: "market", 2: "%s"}' % word)
             errors_trees, errors.trees = errors.trees, lambda f: {"island.py": tree}
             try:
@@ -243,6 +243,9 @@ class ThePlaces(unittest.TestCase):
         self.assertEqual(found["markt"], ["island.py line 2 plays in a place called markt, and there isn't one. Did you mean market? "
                                            "If it's a place of your own, call it stage and write what it looks like under GAME in paint.txt."])
         self.assertIn("It can be market, market-2,", found["beach"][0])
+        # year 2 to 4 can have a place of their own, and it is a gray room until it is painted
+        self.assertEqual(found["stage-2"], [])
+        self.assertEqual(len(found["stage-5"]), 1)
 
 
 if __name__ == "__main__":

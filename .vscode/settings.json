@@ -12,7 +12,7 @@
   "python.terminal.launchArgs": ["play.py", "--file"],
   "files.exclude": { "**/__pycache__": true, "template": true,
     "*/**/grape.py": true, "*/**/vine.py": true, "*/**/minigame.py": true,
-    "*/*/map": true, "*/*/pictures": true, "islands/*/paint.txt": true },
+    "*/*/map": true, "*/*/pictures": true, "islands/*/paint.txt": true, "practice/*/paint.txt": true },
   "explorer.compactFolders": false,
   "workbench.editorAssociations": { "*.md": "vscode.markdown.preview.editor" },
   "debug.openDebug": "neverOpen",

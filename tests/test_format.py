@@ -1,4 +1,6 @@
 """Checks every island in the repo loads, imports, and has nothing wrong in its folder."""
+import contextlib
+import io
 import json
 import os
 import re
@@ -6,6 +8,7 @@ import shutil
 import tempfile
 import unittest
 from datetime import date
+from unittest import mock
 
 from tests import pump
 from tools import manifest
@@ -19,6 +22,12 @@ class EveryIslandInTheRepo(unittest.TestCase):
         for folder in manifest.islands():
             with self.subTest(island=os.path.basename(folder)):
                 self.assertEqual(manifest.faults(folder), [])
+
+    def test_each_one_has_all_its_sentences(self):
+        for folder in manifest.islands():
+            if os.path.basename(folder) not in manifest.OWN:
+                with self.subTest(island=os.path.basename(folder)):
+                    self.assertEqual(manifest.still_needs(manifest.read(folder)), "")
 
     def test_no_two_want_the_same_thing(self):
         isles = [manifest.read(f) for f in manifest.islands() if os.path.basename(f) not in manifest.OWN]
@@ -101,6 +110,91 @@ class TheSentencesAreTheOnesTheGameSays(InAFolder):
                 said = [s for isle in isles for s in isle.faults] + manifest.between([isle for isle in isles if not isle.faults])
                 self.assertEqual(said, it["say"])
                 self.dir = before
+
+
+class TheQuestionsThatNewWrites(InAFolder):
+    """Where a sentence goes that only he can write, there's a question until he has. The game never gets to see one."""
+
+    ALL = ("Your island.json still needs: what people do there, what it is, when it meets, how to join, what you do in later years, "
+           "what people at school say, what goes in the yearbook.")
+
+    def asked(self, more=(), many=4, at="practice/chess", **said):
+        """An island the way new writes it, and `said` is what he changed since then."""
+        kind = manifest.wants("chess", dict(more)).kind
+        self.put(at, dict(self.RIGHT, **{"island.json": dict({"name": "Chess Club"}, **dict(manifest.questions(kind, "Chess Club", many, "maya"), **dict(more, **said)))}))
+        return self.read(at)
+
+    def test_the_game_leaves_them_out_and_nothing_is_wrong(self):
+        for more, many in (({}, 4), ({"kind": "sport"}, 4), ({"classes": ["ap-statistics"]}, 1), ({"classes": ["band"], "every_year": True}, 4)):
+            with self.subTest(more=more):
+                isle = self.asked(more, many)
+                self.assertEqual((isle.faults, isle.said), ([], dict(more, name="Chess Club")))
+                # until he has written what it's about, that's only its name
+                self.assertEqual(manifest.row(isle, {})["island"], dict(more, name="Chess Club", about="Chess Club"))
+                self.assertEqual({k: v["text"] for k, v in manifest.in_python(isle)["content"].items() if k != "blurb"}, {"what": "", "when": "", "how_to_join": ""})
+                self.assertEqual(manifest.for_the_game(isle), dict(more, name="Chess Club", about="Chess Club", modules=["island.py"], art=[]))
+
+    def test_it_says_what_is_missing(self):
+        self.assertEqual(manifest.still_needs(self.asked()), self.ALL)
+        # nobody comes back to a class that people only take once, and a team has tryouts
+        self.assertEqual(manifest.still_needs(self.asked({"classes": ["ap-statistics"]}, 1, about="You find out what numbers mean.")),
+                         "Your island.json still needs: what it is, when you can take it, how to get into the class, what people at school say, what goes in the yearbook.")
+        self.assertIn("when the season is, how to get on the team", manifest.still_needs(self.asked({"kind": "sport"})))
+        # and one from before there were questions needs the same
+        self.put("practice/chess", {"island.json": {"name": "Chess Club"}})
+        self.assertEqual(manifest.still_needs(self.read("practice/chess")), self.ALL)
+
+    def test_his_own_sentence_gets_through_and_the_rest_waits(self):
+        ask = manifest.questions("club", "Chess Club", 4, "maya")
+        when = {"text": "Mondays after school.", "source": "maya"}
+        isle = self.asked(about="You play chess.", facts=dict(ask["facts"], when=when), people_say=dict(ask["people_say"], great=["You won?"]))
+        self.assertEqual((isle.faults, isle.said), ([], {"name": "Chess Club", "about": "You play chess.", "facts": {"when": when}, "people_say": {"great": ["You won?"]}}))
+        self.assertEqual(manifest.still_needs(isle), "Your island.json still needs: what it is, how to join, what you do in later years, what people at school say, what goes in the yearbook.")
+        isle = self.asked(about="You play chess.", facts={k: when for k in ask["facts"]}, later_years=["You win."] * 3, extras={"yearbook": ["I won."]},
+                          people_say={"great": ["You won?"], "good": ["You played?"], "rough": "I never win."})
+        self.assertEqual((isle.faults, manifest.still_needs(isle)), ([], ""))
+        # two of the three years aren't all of them
+        self.assertEqual(manifest.still_needs(self.asked(dict(isle.said, later_years=ask["later_years"][:1] + ["You win."] * 2))), "Your island.json still needs: what you do in later years.")
+
+    def test_a_question_is_not_an_answer_yet(self):
+        self.assertEqual(manifest.still_needs(self.asked(name="Chess and Checkers")), self.ALL)
+        # he changed the example, left it out, or wrote what he wanted to say behind the question
+        for text in ("What do you write under your photo? Like: I won.", "What do you write under your photo?", " What do you write under your photo? I won."):
+            with self.subTest(text=text):
+                isle = self.asked(extras={"yearbook": [text]})
+                self.assertEqual((isle.said, manifest.still_needs(isle)), ({"name": "Chess Club"}, self.ALL))
+
+    def test_a_question_over_his_answer_still_has_to_go(self):
+        isle = self.asked(extras={"yearbook": ["What do you write under your photo? Like: I rode a graph.", "I won."]})
+        self.assertEqual((isle.said, manifest.still_needs(isle)), ({"name": "Chess Club", "extras": {"yearbook": ["I won."]}}, self.ALL))
+
+    def test_what_is_written_the_wrong_way_is_not_there_either(self):
+        # somebody who says yes to islands sees this line too, and nothing that got handed in may stop him
+        for wrong in ({"people_say": "You won?"}, {"facts": ["Mondays."]}, {"later_years": 3}, {"extras": []}, {"classes": "chess"}, {"about": ["x"]}):
+            with self.subTest(wrong=wrong):
+                self.assertEqual(manifest.still_needs(self.asked(**wrong)), self.ALL)
+        self.put("practice/chess", {"island.json": '{"name": "Chess Club"'})
+        self.assertEqual(manifest.still_needs(self.read("practice/chess")), "")
+
+    def test_an_island_in_the_game_needs_all_of_them(self):
+        # GitHub runs this first for everything that comes in, and so does npm run island accept
+        def told(*folders):
+            with mock.patch.object(manifest, "REPO", self.dir), contextlib.redirect_stdout(io.StringIO()) as out:
+                return manifest.main(folders), out.getvalue()
+        self.asked()
+        self.assertEqual(told(os.path.join(self.dir, "practice", "chess")), (0, "chess  ok\n"))
+        self.asked(at="islands/chess")
+        self.assertEqual(told(), (1, "chess\n    %s\n" % self.ALL.replace("Your island.json", "islands/chess/island.json")))
+
+    def test_they_fit_in_the_file_and_on_the_screen(self):
+        asked = manifest.questions("club", "Low tide 1", 4, "maya")
+        text = manifest.typed(dict({"name": "Low tide 1"}, **asked))
+        self.assertEqual(json.loads(text), dict({"name": "Low tide 1"}, **asked))
+        self.assertLess(text.count("\n"), 28)
+        self.assertLess(max(map(len, text.split("\n"))), 121)
+        # the engine looks at the file the way it is, and a question isn't any longer than the answer can be
+        for kind in ("club", "sport", "class"):
+            self.assertEqual(manifest._block(dict({"name": "Low tide 1"}, **manifest.questions(kind, "Low tide 1", 4, "maya")), "island", "island.json"), [])
 
 
 class WhatIsInTheFolder(InAFolder):

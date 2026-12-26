@@ -58,6 +58,15 @@ class New:
         made, said = self.types()
         self.assertEqual((made, said.strip().split("\n")[0]), ("calculus", "You have it already, it's practice/calculus."))
 
+    def test_there_is_nothing_to_write_in_paint_txt(self):
+        self.isles = [idea("Physics", spot="physics")]
+        self.new("physics")
+        self.assertEqual(handing.read(self.here, "practice/physics/paint.txt"),
+                         "THINGS\nfirst_thing: first thing\nsecond_thing: second thing\nthird_thing: third thing\n\n%s\n" % manifest.FROM_MAPVIS)
+        # and nothing in the folder sends him there
+        for name in ("island.json", "island.py", "game.py"):
+            self.assertNotIn("paint.txt", handing.read(self.here, "practice/physics/" + name))
+
     def test_what_comes_next_without_a_yes(self):
         self.assertIn("Pick a gray place on the ocean and answer the questions about it, and after the yes type  new  again.\n  https://mapvis.test", self.gets())
         for says, sentence in (("waits", "Nobody has answered your idea for Physics yet. Ask an owner of your group to look at it, and when it has a yes, type  new  again."),
@@ -190,10 +199,11 @@ class InTheTerminal(unittest.TestCase):
 
             def serve_forever(self):
                 ran.append(play.Handler.show.island)
-        with mock.patch.multiple(play, Server=Pretend, say=lambda text: opened.append(text), threading=mock.Mock()), mock.patch.object(play.Handler, "show", None), \
+        with mock.patch.multiple(play, Server=Pretend, say=lambda text: opened.append(text), threading=mock.Mock()), mock.patch.object(play.Handler, "show", None), mock.patch.object(play.Handler, "waits", None), \
                 mock.patch.multiple(play.review, is_open=lambda port: False, tell_mine=lambda: None), mock.patch.object(play.Show, "state", lambda self: None), \
                 mock.patch.multiple(github, mine=lambda: None, my_first=lambda: None, news=lambda: None, remember=lambda name: None, new_island=mock.Mock(side_effect=mapvis.WhoIsIt("  who")), show=opened.append, say=opened.append):
             play.main(["--new"])
+            self.assertEqual(play.Handler.waits, ["--new"])
         self.assertEqual(ran, ["starter"])
         self.assertIn(mapvis.door(play.PORT), opened)
-        self.assertIn("type  new  here", opened[-1])
+        self.assertIn("then your island comes by itself", opened[-1])

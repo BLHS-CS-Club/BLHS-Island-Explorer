@@ -8,6 +8,7 @@ on a timer, because a program that did that took the old MAPVIS down for a month
 The key for MAPVIS and the last map it sent are in a folder of your own on this computer and not in this one, so the key can't
 end up on GitHub, and the island still has its map when there's no internet.
 """
+import ast
 import concurrent.futures
 import hashlib
 import json
@@ -42,7 +43,7 @@ QUIET = 60
 _lock = threading.RLock()
 # the letters MAPVIS has to send back with a key, so nobody else can give play.py one
 _state = secrets.token_urlsafe(16)
-_was = SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None, boxes={})
+_was = SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None, boxes={}, words="")
 
 
 # ---- what this computer keeps --------------------------------------------------------------
@@ -155,7 +156,7 @@ def newest(slug):
         status, said = ask(slug)
         how = "published"
     # a map nobody can walk on yet has its boxes already
-    _was.boxes = boxes_in(said)
+    _was.boxes, _was.words = boxes_in(said), words_in(said)
     if status == 200 and all_here(said):
         store(_map_file(slug), json.dumps(said).encode("utf-8"))
         tidy()
@@ -182,6 +183,13 @@ def boxes_in(said):
         if manifest.NAME.fullmatch(name) and re.fullmatch(r"#[0-9a-fA-F]{6}", str(box[2])):
             out[name] = (max(3, min(688, int(box[0]))), max(3, min(384, int(box[1]))), box[2])
     return out
+
+
+def words_in(said):
+    """What somebody wrote about the pictures on the page Paint, or an empty string when MAPVIS didn't send it."""
+    folder = (said or {}).get("folder")
+    f = files({"folder": folder}).get("paint.txt") if isinstance(folder, dict) else None
+    return errors.read(_file("files", f["sha256"])).replace("\r\n", "\n").strip() if f and all_here({"folder": {"paint.txt": f}}) else ""
 
 
 def drawn(wide, high, color):
@@ -316,11 +324,11 @@ def of(isle, maps, port):
             said, how = _was.asked[2]
         else:
             said, how = now(slug)
-        boxes = boxes_in(said) or _was.boxes
+        boxes, words = boxes_in(said) or _was.boxes, words_in(said) or _was.words
         came = SimpleNamespace(slug=slug, said=said, how=how, folder=None, version=said and said.get("version"), boxes=boxes,
                                gray=[n for n in boxes if "art/%s.png" % n not in together(isle.dir, said)])
         if said or boxes:
-            came.folder = laid_out(isle.dir, said, _file("shown", str(port), isle.folder), boxes)
+            came.folder = laid_out(isle.dir, said, _file("shown", str(port), isle.folder), boxes, words)
     return came
 
 
@@ -369,7 +377,68 @@ def map_json(folder, said):
     return json.dumps(m, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def laid_out(folder, said, to, boxes):
+def own_words(folder, text):
+    """What's in a paint.txt that isn't from MAPVIS: what somebody wrote in there himself, and the names of the small game that came with new. Those stay for as
+    long as the code asks for them."""
+    found, out, head = errors.trees(folder), [], []
+    asked = {word for tree in found.values() for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, str) for word in re.findall(r"[a-z0-9_]+", n.value)}
+    for line in text.replace("\r\n", "\n").split(manifest.FROM_MAPVIS)[0].split("\n"):
+        name, says = (part.strip() for part in line.partition(":")[::2]) if ":" in line else ("", line.strip())
+        name = re.sub(r"[\s-]+", "_", name.lower())
+        if says.lower().startswith("write here what") or name and says == name.replace("_", " "):
+            # nobody said anything about this one. A file python can't read may still ask for it
+            if not name or name not in asked and len(found) == len(errors.files(folder)):
+                continue
+            line = "%s: %s" % (name, name.replace("_", " "))
+        # a heading with nothing under it doesn't say anything
+        if line.strip("#: \t") in manifest.HEADINGS:
+            head = [""] * bool(out) + [line.strip()]
+        elif line.strip() or not head:
+            out, head = out + head + [line], []
+    return "\n".join(out).strip()
+
+
+def painted(folder, said, boxes, words):
+    """The paint.txt of an island with a map in MAPVIS: what's only in the folder, and under it what the page Paint says and a line for every other box and picture
+    there is. The name alone is enough for the game, and while nobody has said what they look like, the moves come out of the code."""
+    at = os.path.join(folder, "paint.txt")
+    own = own_words(folder, errors.read(at) if os.path.isfile(at) else "")
+    names = list(boxes) + [n[4:-4] for n in files(said or {}) if re.fullmatch(r"art/%s\.png" % manifest.NAME.pattern, n) and n != "art/stage.png"]
+    known = manifest.things_in(words) + manifest.things_in(own)
+    more = "\n".join("%s: %s" % (n, n.replace("_", " ")) for n in dict.fromkeys(names) if n not in known)
+    # MAPVIS only sends the words of a painted island, so before that the code says who does what
+    asked = [] if words else [(who, move) for tree in errors.trees(folder).values() for _, move, looks in errors.played(tree) if manifest.NAME.fullmatch(move)
+                              for who in (names if None in looks else sorted(looks))]
+    did = manifest.moves_in(own, [])
+    moves = ["%s, %s: %s" % (who, move, move.replace("_", " ")) for who, move in dict.fromkeys(asked) if "%s-%s" % (who, move) not in did]
+    if more:
+        head = re.search(r"^[ \t]*#*[ \t]*THINGS[ \t]*:?[ \t]*$", words, re.M)
+        words = "%s\n%s%s" % (words[:head.end()], more, words[head.end():]) if head else "\n\n".join(filter(None, [words, "THINGS\n" + more]))
+    if moves:
+        words = "\n\n".join(filter(None, [words, "MOVES\n" + "\n".join(moves)]))
+    return "\n\n".join(filter(None, [own, manifest.FROM_MAPVIS, words])) + "\n"
+
+
+def paint(folder):
+    """Writes the paint.txt of an island out of MAPVIS, because the check on GitHub can't ask there. What comes back is a sentence when MAPVIS didn't say
+    anything about its pictures. An island without a map in MAPVIS keeps the one somebody wrote."""
+    isle = manifest.read(folder)
+    slug = manifest.for_the_game(isle).get("map")
+    if isle.raw is None or not slug or slug in manifest.maps() or isle.map and brought(folder) is None:
+        return ""
+    with _lock:
+        said, how = now(slug)
+        boxes, words = boxes_in(said) or _was.boxes, words_in(said) or _was.words
+    if not said and how != "not ready":
+        return "  %s, so your pictures have the names from the last time%s." % (
+            why(SimpleNamespace(slug=slug, how=how)), ". Type  connect  to change that" if how == "connect" else "") if isle.from_mapvis or how != "missing" else ""
+    at, text = os.path.join(folder, "paint.txt"), painted(folder, said, boxes, words)
+    if not os.path.isfile(at) or errors.read(at) != text:
+        github.write(at, text.encode("utf-8"))
+    return ""
+
+
+def laid_out(folder, said, to, boxes, words=""):
     """Puts the island and its map from MAPVIS together in a folder of their own, and the game gets its files from there. What isn't painted yet is the box from
     the Scene, and that one only exists in here."""
     want = together(folder, said)
@@ -378,6 +447,11 @@ def laid_out(folder, said, to, boxes):
             want["art/%s.png" % name] = _file("boxes", "%s-%d-%d-%s.png" % ((name,) + box[:2] + (box[2][1:],)))
             if not os.path.isfile(want["art/%s.png" % name]):
                 store(want["art/%s.png" % name], drawn(*box))
+    # the game knows every name from there, also when the paint.txt in the folder is an older one
+    names, text = _file("shown", os.path.basename(os.path.dirname(to)), os.path.basename(to) + ".txt"), painted(folder, said, boxes, words)
+    if not os.path.isfile(names) or errors.read(names) != text:
+        store(names, text.encode("utf-8"))
+    want["paint.txt"] = names
     for name, at in want.items():
         put, now = os.path.join(to, *name.split("/")), os.stat(at)
         if not os.path.isfile(put) or (os.path.getsize(put), os.path.getmtime(put)) != (now.st_size, now.st_mtime):

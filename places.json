@@ -36,7 +36,7 @@
     {"id": "physics", "name": "Physics", "kind": "class", "water": "stem", "x": -3070, "y": -4580, "about": "You learn why things move, fall and crash the way they do.", "who": "free", "years": 1},
     {"id": "chemistry", "name": "Chemistry", "kind": "class", "water": "stem", "x": -1480, "y": -4220, "about": "You learn what everything is made of and what happens when you mix it.", "who": "done", "years": 2},
     {"id": "biology", "name": "Biology", "kind": "class", "water": "stem", "x": -3080, "y": -3590, "about": "You learn how living things work, all the way down to their cells.", "who": "done", "years": 3},
-    {"id": "earth-savers", "name": "Earth Savers", "kind": "club", "water": "stem", "x": -2240, "y": -3890, "about": "You help the environment and write articles.", "who": "ash", "years": 4},
+    {"id": "earth-savers", "name": "Earth Savers", "kind": "club", "water": "stem", "x": -2240, "y": -3890, "about": "You help the environment and write articles.", "who": "done", "years": 4},
     {"id": "health-science", "name": "Health Science", "kind": "class", "water": "stem", "x": -740, "y": -4010, "about": "You learn about the human body and practice basic skills for jobs in health care.", "who": "free"},
     {"id": "sports-medicine", "name": "Sports Medicine", "kind": "class", "water": "stem", "x": -2310, "y": -2970, "about": "You learn how to treat injuries and help athletes get better.", "who": "free", "years": 1},
     {"id": "hosa", "name": "HOSA", "kind": "club", "water": "stem", "x": -1330, "y": -3190, "about": "You practice medical skills, and you can compete at nationals.", "who": "done", "years": 4},

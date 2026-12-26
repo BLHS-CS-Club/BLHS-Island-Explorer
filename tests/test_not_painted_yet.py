@@ -101,6 +101,18 @@ class NotPaintedYet(AnIsland):
         open(os.path.join(self.at, "art", "soup_pot.png"), "wb").close()
         self.assertEqual(errors.still_gray(self.at, manifest.read(self.at)), "")
 
+    def test_a_later_year_can_have_a_gray_room_of_its_own(self):
+        at = os.path.join(self.at, "island.py")
+        with open(at, encoding="utf-8") as f:
+            code = f.read()
+        with open(at, "w", encoding="utf-8") as f:
+            f.write(code.replace('scene = "stage"', 'scene = {1: "stage", 2: "stage-2"}'))
+        for name in ("my_pan", "soup_pot", "stage"):
+            open(os.path.join(self.at, "art", name + ".png"), "wb").close()
+        self.assertEqual(errors.still_gray(self.at, manifest.read(self.at)), "The place of the game is a gray room until it's painted.")
+        open(os.path.join(self.at, "art", "stage-2.png"), "wb").close()
+        self.assertEqual(errors.still_gray(self.at, manifest.read(self.at)), "")
+
     def test_the_finished_islands_have_nothing_gray(self):
         for folder in manifest.islands():
             with self.subTest(island=os.path.basename(folder)):

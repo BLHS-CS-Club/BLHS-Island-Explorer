@@ -180,6 +180,7 @@ class AnIslandInTheGame(Reviewing):
             return "stop"
         said = self.review("", look, third)
         self.assertIn("practice/kelp by maya is in your game, next to its host. The checks passed.", said)
+        self.assertIn("Its island.json still needs: what it is, when it meets, how to join, ", said)
         self.assertEqual(said.count("the way it is in MAPVIS right now"), 1, "it's the same map in every year")
         self.assertIn("Your own island is back in the game.", said)
         self.assertEqual((self.show.island, review.here), ("starter", {}))

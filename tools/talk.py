@@ -137,7 +137,7 @@ def harbor(folder):
     """What somebody at the harbor calls over to him when he comes back from this island, as (when, the line)."""
     try:
         with open(os.path.join(folder, "island.json"), encoding="utf-8") as f:
-            says = json.load(f).get("people_say") or {}
+            says = (manifest.answered(json.load(f)) or {}).get("people_say") or {}
     except (OSError, ValueError, AttributeError):
         says = {}
     # a line with a last day can be heard too
@@ -222,7 +222,7 @@ def written(folder):
             for key, more in it.items() if isinstance(it, dict) else ((name, more) for more in it):
                 yield from inside(more, key)
     try:
-        yield from inside(json.loads(errors.read(os.path.join(folder, "island.json"))))
+        yield from inside(manifest.answered(json.loads(errors.read(os.path.join(folder, "island.json")))))
     except ValueError:
         pass
     for tree in errors.trees(folder).values():

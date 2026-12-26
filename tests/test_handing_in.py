@@ -77,7 +77,7 @@ class PretendGitHub(unittest.TestCase):
                    first_comes_first=lambda: None,
                    ask=lambda question: self.said.append(question) or (self.answers.pop(0) if self.answers else ""))
         # the first MAPVIS, which has no accounts. test_a_yes_in_mapvis.py has the one that knows who has a yes
-        self.patch(mapvis, mine=lambda: ("old", {}))
+        self.patch(mapvis, mine=lambda: ("old", {}), paint=lambda folder: "")
 
     @classmethod
     def forget(cls):

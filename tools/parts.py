@@ -15,7 +15,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from tools import github  # noqa: E402  (needs the path line above)
+from tools import errors, github  # noqa: E402  (needs the path line above)
 
 MANY = 14
 ISLAND = re.compile(r"(?:first|practice|islands)/[a-z0-9-]+(?=/)")
@@ -64,8 +64,11 @@ def one_island(at):
         return runs(ALWAYS)
     # the four who never look come later, and nobody stops them after a minute there
     github.without_looking = lambda folder: []
-    fine = True
-    for one in github.check(folder):
+    fine, found = True, github.check(folder)
+    if not at.startswith("first/"):
+        # nobody has to write these while he builds, and an island that comes in has all of them
+        found += errors.unwritten(folder)
+    for one in found:
         fine = False
         print("\n%s\n  %s" % (one["link"], one["say"]))
     if fine and at.startswith("first/"):

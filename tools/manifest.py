@@ -58,6 +58,16 @@ def show(value):
     return json.dumps(value, ensure_ascii=False)
 
 
+def typed(value, before=""):
+    """A whole island.json the way somebody would type it, with a line for every sentence."""
+    row = before + "  "
+    if isinstance(value, dict) and "text" not in value:
+        return "{\n%s\n%s}" % (",\n".join("%s%s: %s" % (row, show(k), typed(v, row)) for k, v in value.items()), before)
+    if isinstance(value, list) and len(value) > 1 and any(" " in str(v) for v in value):
+        return "[\n%s\n%s]" % (",\n".join(row + show(v) for v in value), before)
+    return show(value)
+
+
 def _apart(a, b):
     """How many letters are different. Two that changed places are one mistake."""
     d = [[i + j if not i or not j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
@@ -200,6 +210,10 @@ NAME = re.compile(r"[a-z][a-z0-9]*(_[a-z0-9]+)*")
 JUMPS, SOME, JUMP = re.compile(r"\b(jump|leap)(s|ing)?\b", re.I), 8, 13
 
 
+# in the paint.txt of an island with a map in MAPVIS, everything under this line gets written by tools/mapvis.py
+FROM_MAPVIS = "Everything under this line comes out of MAPVIS by itself."
+
+
 # scripts/islands/things.mjs in the engine reads a paint.txt the same way
 def _named(text, part):
     """What stands in front of the : in every line of one part of a paint.txt, and what comes after it."""
@@ -295,6 +309,72 @@ def _in_new_words(m):
     return {k: v for k, v in out.items() if v is not None}
 
 
+# ---- the sentences somebody still has to write --------------------------------------------
+
+# every sentence the game needs from somebody who makes an island: what it's called when it isn't there yet, and the question new
+# writes where it goes. %s is the name of the island or the school year
+ASKS = {
+    "about": ("what people do there", "Write in one sentence what people do in %s."),
+    "what": ("what it is", "Explain what it is to a new student who has never heard of it."),
+    "when": ("when it meets", "When and where does it meet? Like: Wednesdays after school in the library."),
+    "how_to_join": ("how to join", "How do you join? Like: Just come to the first meeting."),
+    "later_years": ("what you do in later years", "What do you do there when you come back in year %s?"),
+    "great": ("what people at school say", "What does somebody at school say when you did great? Like: You rode a chair past the moon?"),
+    "good": ("what people at school say", "What do they say when it went okay? Like: Somebody rode a chair to the moon. Was that you?"),
+    "rough": ("what people at school say", "What nice thing do they say when it went wrong? Like: I always fall off that chair."),
+    "yearbook": ("what goes in the yearbook", "What do you write under your photo? Like: I rode a graph."),
+}
+# a team and a class don't meet the way a club does
+ASKS_ELSEWHERE = {
+    "sport": {"when": ("when the season is", "When is the season? Like: It starts in August and ends in November."),
+              "how_to_join": ("how to get on the team", "How do you get on the team? Like: Come to tryouts in the first week.")},
+    "class": {"when": ("when you can take it", "When can you take it? Like: Any year from grade 10 to grade 12."),
+              "how_to_join": ("how to get into the class", "How do you get into it? Like: Ask for it when you choose your classes.")},
+}
+# somebody who only changed the example, or wrote the answer behind the question, still has to take the question out
+QUESTION = re.compile(r"\s*(%s)" % "|".join(re.escape(re.split(" Like: |%s", ask)[0]) for asks in (ASKS, *ASKS_ELSEWHERE.values()) for _, ask in asks.values()))
+
+
+def questions(kind, name, many, by):
+    """What new writes into an island.json where a sentence still goes. `many` is how many years people play it."""
+    ask = {field: words[1] for field, words in dict(ASKS, **ASKS_ELSEWHERE.get(kind, {})).items()}
+    return dict({"about": ask["about"] % name, "facts": {f: {"text": ask[f], "source": by} for f in _fields("facts")}},
+                **({"later_years": [ask["later_years"] % year for year in range(2, many + 1)]} if many > 1 else {}),
+                people_say={"great": [ask["great"]], "good": [ask["good"]], "rough": ask["rough"]}, extras={"yearbook": [ask["yearbook"]]})
+
+
+def answered(value):
+    """The same without the questions that are still in it, so the game only ever says what somebody wrote. None when nothing is left."""
+    if isinstance(value, str):
+        return None if QUESTION.match(value) else value
+    if not value or not isinstance(value, (dict, list)):
+        return value
+    if isinstance(value, list):
+        return [v for v in map(answered, value) if v is not None] or None
+    left = {k: v for k, v in ((k, answered(v)) for k, v in value.items()) if v is not None}
+    # where a fact is from says nothing without the fact
+    return None if "text" in value and "text" not in left else left or None
+
+
+def still_needs(isle, file="Your island.json"):
+    """The sentence about everything in an island.json that nobody has written yet, or an empty string."""
+    if isle.raw is None:
+        # nobody can read that file, and there's a sentence about that already
+        return ""
+    # what's written the wrong way isn't there yet
+    said = _right(_in_new_words(isle.raw), "island")
+    there = dict(said.get("facts") or {}, **said.get("people_say") or {}, about=said.get("about"), later_years=said.get("later_years"),
+                 yearbook=(said.get("extras") or {}).get("yearbook"))
+
+    def done(field):
+        # a question somebody left over his answer has to go too, because the finished game reads the file the way it is
+        text = there.get(field) or []
+        return answered(text) == text and (len(text) >= years(isle.folder, said) - 1 if field == "later_years" else bool(text))
+    ask = dict(ASKS, **ASKS_ELSEWHERE.get(wants(isle.folder, said).kind, {}))
+    needs = list(dict.fromkeys(words[0] for field, words in ask.items() if not done(field)))
+    return "%s still needs: %s." % (file, ", ".join(needs)) if needs else ""
+
+
 def wants(folder, said):
     """Which spot on the ocean an island gets, what it is, and what the game calls its map and its place."""
     classes, name = said.get("classes"), said.get("name")
@@ -360,8 +440,11 @@ def read(folder, at=None, now=None):
         if broken:
             faults.append(broken)
         else:
-            said, file = _in_new_words(raw), at + "/island.json"
-            wrong = _block(said, "island", file)
+            asked, file = _in_new_words(raw), at + "/island.json"
+            said = answered(asked) or {}
+            # a question that nobody has answered yet isn't a mistake, and every island needs an "about"
+            whole = dict(said, about=asked["about"]) if "about" in asked else said
+            wrong = _block(whole, "island", file)
             faults += wrong
             if not wrong:
                 it = wants(name, said)
@@ -372,7 +455,7 @@ def read(folder, at=None, now=None):
                 for key in ("classes", "every_year"):
                     if it.kind != "class" and key in said:
                         faults.append('"%s" in %s is only for a class, and this is a %s.' % (key, file, it.kind))
-                faults += dates.in_json(said, file, now)
+                faults += dates.in_json(whole, file, now)
                 if said.get("map") in WORDS["taken"] and name not in OWN:
                     faults.append('"map" in %s is "%s", and that\'s one of the game\'s own maps. Use one that you made.' % (file, said["map"]))
 
@@ -432,14 +515,15 @@ def read(folder, at=None, now=None):
         if "%s.webp" % p not in pictures:
             faults.append('%s/pictures/cover.json has a piece called "%s", and there\'s no %s.webp next to it.' % (at, p, p))
 
-    gray, moves = [], {}
+    gray, moves, words = [], {}, ""
     if "paint.txt" in has:
         with open(os.path.join(folder, "paint.txt"), encoding="utf-8-sig", errors="replace") as f:
             words = f.read()
         gray, moves = [n for n in things_in(words) if n + ".png" not in art], moves_in(words, art)
 
     return SimpleNamespace(folder=name, at=at, dir=folder, raw=raw, said=said, faults=faults, modules=modules,
-                           art=[f for f in art if PICTURE.fullmatch(f)], gray=gray, moves=moves, map=map_files, pictures=pictures, shape=shape, sizes=sizes, cover=cover)
+                           art=[f for f in art if PICTURE.fullmatch(f)], gray=gray, moves=moves, map=map_files, pictures=pictures, shape=shape, sizes=sizes, cover=cover,
+                           from_mapvis=FROM_MAPVIS in words)
 
 
 def faults(folder):
@@ -493,7 +577,7 @@ def for_the_game(isle):
     said = _right(isle.said, "island")
     if said.get("map") in WORDS["taken"]:
         del said["map"]
-    return dict(said, name=said.get("name") or isle.folder, about=said.get("about") or isle.folder, **files)
+    return dict(said, name=said.get("name") or isle.folder, about=said.get("about") or said.get("name") or isle.folder, **files)
 
 
 def _all_of(value):
@@ -555,6 +639,12 @@ def islands(repo=None):
     return [os.path.join(root, n) for n in names if os.path.isdir(os.path.join(root, n)) and not re.match(r"\.|__pycache__$", n)]
 
 
+def maps():
+    """What the maps of the finished islands are called. MAPVIS doesn't get asked about those."""
+    said = {os.path.basename(folder): _json(folder, "", "island.json")[0] for folder in islands() if os.path.isfile(os.path.join(folder, "island.json"))}
+    return {wants(name, _in_new_words(one)).map for name, one in said.items() if one}
+
+
 def finished():
     """The spots that have an island in islands/."""
     return {wants(i.folder, i.said).spot for i in map(read, islands()) if i.folder not in OWN}
@@ -564,8 +654,11 @@ def main(argv=()):
     folders = [os.path.abspath(a) for a in argv] or islands()
     bad = 0
     for folder in folders:
-        problems = faults(folder)
-        name = os.path.basename(folder)
+        isle = read(folder)
+        name, problems = isle.folder, isle.faults
+        if not problems and isle.at.startswith("islands/") and name not in OWN:
+            # nobody needs all of the sentences while he builds in practice, and everybody in the game does
+            problems = list(filter(None, [still_needs(isle, isle.at + "/island.json")]))
         bad += len(problems)
         print("\n    ".join([name] + problems) if problems else "%s  ok" % name)
     # somebody who only looks at their own folder doesn't need to hear about two others

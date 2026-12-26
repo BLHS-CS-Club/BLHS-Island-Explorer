@@ -19,7 +19,7 @@ from unittest import mock
 import play
 from tests import pump
 from tests.test_practice_and_examples import the_website
-from tools import github, manifest, mapvis, names
+from tools import errors, github, manifest, mapvis, names
 
 MAYA, FINN = "m" * 43, "f" * 43
 WEBSITE = the_website()
@@ -48,7 +48,7 @@ class PretendMapvis(BaseHTTPRequestHandler):
                 return self.no(401, "key")
             if not m or self.server.keys[who] not in m["people"]:
                 return self.no(404, "missing")
-            return self.has(m["now"], "now-%d" % m["rev"]) if m["now"] else self.no(404, "not ready", boxes=m.get("boxes") or {})
+            return self.has(m["now"], "now-%d" % m["rev"]) if m["now"] else self.no(404, "not ready", boxes=m.get("boxes") or {}, **self.sent(m.get("sent")))
         return self.has(m["live"], 1) if m and m["live"] else self.no(404, "missing")
 
     def do_POST(self):
@@ -59,6 +59,12 @@ class PretendMapvis(BaseHTTPRequestHandler):
 
     def no(self, status, code, **more):
         self.answer(status, json.dumps(dict(more, error=code, say="A sentence.")).encode("utf-8") if self.server.new else b'{"error":"no such map"}', "application/json")
+
+    def sent(self, words):
+        """What the page Paint says, when that comes along with a map that isn't ready yet."""
+        sha = hashlib.sha256(words or b"").hexdigest()
+        self.server.files[sha] = words
+        return {"folder": {"paint.txt": {"bytes": len(words), "sha256": sha, "url": "/file/" + sha}}} if words else {}
 
     def has(self, island, version):
         def one(name):
@@ -102,7 +108,7 @@ def pretend_mapvis(test):
     test.addCleanup(server.server_close)
     test.addCleanup(server.shutdown)
     for on, name, what in ((names, "AT", os.path.join(kept, "typings")), (mapvis, "KEPT", os.path.join(kept, "kept")),
-                           (mapvis, "AT", "http://127.0.0.1:%d" % server.server_port), (mapvis, "_was", SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None, boxes={}))):
+                           (mapvis, "AT", "http://127.0.0.1:%d" % server.server_port), (mapvis, "_was", SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None, boxes={}, words=""))):
         fake = mock.patch.object(on, name, what)
         fake.start()
         test.addCleanup(fake.stop)
@@ -329,6 +335,115 @@ class TheNewestMap(WithMapvis):
         self.assertIn("Spot = Literal['host', 'the_lid']", offered())
 
 
+class TheNamesOfThePictures(WithMapvis):
+    """Everything in the game has its name from MAPVIS already, so nobody writes it into paint.txt a second time. check and hand in do that, because GitHub can't ask MAPVIS."""
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(manifest.REPO, "tools", "gray", "game.py"), "rb") as f:
+            self.put("game.py", f.read())
+        self.server.maps["kelp"].update(now=None, live=None, boxes={"machine": [34, 44, "#2f918b"], "tennis_ball": [8, 8, "#d8e04a"]})
+        mapvis.keep_key(MAYA)
+
+    def paper(self):
+        with open(os.path.join(self.folder, "paint.txt"), encoding="utf-8") as f:
+            return f.read()
+
+    def asks_for(self, *names, more=""):
+        """The game is one of their own now, and these are the pictures in it."""
+        self.put("game.py", ("from minigame import Actor, Game\n\n\nclass MyGame(Game):\n    def start(self):\n%s%s" % (
+            "".join("        self.a_%s = Actor(\"%s\", 320, 80)\n" % (n, n) for n in names), more)).encode("utf-8"))
+        return [e["say"] for e in errors.in_the_code(self.folder) if "asks for" in e["say"]]
+
+    def test_the_scene_is_enough(self):
+        self.asks_for("machine", "tennis_ball")
+        self.assertEqual(mapvis.paint(self.folder), "")
+        self.assertEqual(self.paper(), manifest.FROM_MAPVIS + "\n\nTHINGS\nmachine: machine\ntennis_ball: tennis ball\n")
+        self.assertEqual((self.asks_for("machine", "tennis_ball"), manifest.read(self.folder).gray), ([], ["machine", "tennis_ball"]))
+        # somebody draws another box, and the old one is gone
+        self.server.maps["kelp"]["boxes"] = {"machine": [34, 44, "#2f918b"], "net": [60, 20, "#ffffff"]}
+        self.assertRegex(self.asks_for("net")[0], r"game\.py line 6 asks for a picture called net, and there isn't one\. .*If it's a new one, draw a box called net on the Scene in MAPVIS\.$")
+        mapvis.paint(self.folder)
+        self.assertEqual((self.asks_for("net"), manifest.read(self.folder).gray), ([], ["machine", "net"]))
+
+    def test_a_move_in_the_game_is_enough_too(self):
+        self.server.maps["kelp"]["boxes"]["net"] = [60, 20, "#ffffff"]
+        mapvis.paint(self.folder)
+        game = dict(more='        self.a_machine.play("shoot")\n        for one in [self.a_net]:\n            one.play("fly_away")\n')
+        self.assertRegex(self.asks_for("machine", "net", **game)[0], r'a move called shoot, and machine has none .* under Moves on the page Paint in MAPVIS, like "machine, shoot: what it looks like"\.$')
+        mapvis.paint(self.folder)
+        self.assertTrue(self.paper().endswith("\n\nMOVES\nmachine, shoot: shoot\n" + "".join("%s, fly_away: fly away\n" % n for n in ("machine", "tennis_ball", "net"))), self.paper())
+        self.assertEqual(self.asks_for("machine", "net", **game), [])
+        # there are words for it now, so a move without a line is a mistake again
+        self.server.maps["kelp"]["sent"] = b"THINGS\nmachine: a ball machine\n\nMOVES\nmachine, shoot: throws a ball out\n"
+        mapvis.paint(self.folder)
+        self.assertEqual([re.search(r"a move called (\w+)", say)[1] for say in self.asks_for("machine", "net", **game)], ["fly_away"])
+
+    def test_a_move_with_a_strange_name_stays_out(self):
+        self.asks_for("machine", more='        self.a_machine = Actor(5, 1, 1)\n        self.a_machine.play("Oh no:\\n")\n')
+        mapvis.paint(self.folder)
+        self.assertNotIn("MOVES", self.paper())
+
+    def test_what_somebody_wrote_on_the_page_paint_comes_along(self):
+        words = b"ISLAND\r\nA tennis court on a rock.\r\n\r\nTHINGS\r\nmachine: a ball machine\r\n\r\nMOVES\r\nmachine, shoot: throws a ball out\r\n"
+        self.server.maps["kelp"].update(now=painted("kelp", art__net_png=b"a net", art__stage_png=b"a room", paint_txt=words))
+        self.assertEqual(mapvis.paint(self.folder), "")
+        self.assertIn("ISLAND\nA tennis court on a rock.\n\nTHINGS\ntennis_ball: tennis ball\nnet: net\nmachine: a ball machine\n\nMOVES\nmachine, shoot: throws a ball out\n", self.paper())
+        isle = manifest.read(self.folder)
+        self.assertEqual((manifest.things_in(self.paper())[-3:], list(isle.moves), isle.map), (["tennis_ball", "net", "machine"], ["machine-shoot"], []))
+
+    def test_the_words_can_come_before_anything_is_painted(self):
+        self.server.maps["kelp"]["sent"] = b"THINGS\nmachine: a ball machine\n\nMOVES\nmachine, shoot: throws a ball out"
+        mapvis.paint(self.folder)
+        self.assertIn("THINGS\ntennis_ball: tennis ball\nmachine: a ball machine\n\nMOVES\nmachine, shoot: throws a ball out\n", self.paper())
+        self.assertEqual(manifest.read(self.show().came.folder).moves, {"machine-shoot": -8})
+
+    def test_the_running_game_knows_all_of_it_before_that(self):
+        self.put("paint.txt", b"THINGS\nold_thing: something from before")
+        self.server.maps["kelp"].update(now=painted("kelp", paint_txt=b"MOVES\nmachine, shoot: throws a ball out"))
+        self.asks_for("machine", more="        self.a_machine.play(\"shoot\")\n")
+        show = self.show()
+        self.assertEqual([e["say"] for e in show.checked if "asks for" in e["say"]], [])
+        self.assertEqual(manifest.read(show.came.folder).moves, {"machine-shoot": -8})
+        self.assertEqual(self.paper(), "THINGS\nold_thing: something from before", "the game only looks, and check and hand in write it")
+
+    def test_the_small_game_from_new_and_his_own_words_stay(self):
+        with open(os.path.join(manifest.REPO, "tools", "gray", "paint.txt"), "rb") as f:
+            self.put("paint.txt", f.read().rstrip() + b"\nlid: the lid of a big pot\n")
+        mapvis.paint(self.folder)
+        self.assertTrue(self.paper().startswith("THINGS\nfirst_thing: first thing\nsecond_thing: second thing\nthird_thing: third thing\nlid: the lid of a big pot\n\n" + manifest.FROM_MAPVIS), self.paper())
+        once = self.paper()
+        mapvis.paint(self.folder)
+        self.assertEqual(self.paper(), once)
+        # a file with a mistake in it can still ask for them
+        self.put("game.py", b"class MyGame(\n")
+        mapvis.paint(self.folder)
+        self.assertEqual(self.paper(), once)
+        self.asks_for("machine")
+        mapvis.paint(self.folder)
+        self.assertTrue(self.paper().startswith("THINGS\nlid: the lid of a big pot\n\n" + manifest.FROM_MAPVIS), self.paper())
+
+    def test_when_mapvis_does_not_say_anything_the_names_stay(self):
+        mapvis.paint(self.folder)
+        once, self.server.broken = self.paper(), True
+        self.assertEqual(mapvis.paint(self.folder), "  MAPVIS doesn't answer right now, so your pictures have the names from the last time.")
+        self.server.broken = False
+        del self.server.keys[MAYA]
+        self.assertEqual(mapvis.paint(self.folder), "  kelp is in MAPVIS, and you haven't said yet that it may show your maps on this computer, so your pictures have the names from the last time. "
+                                                    "Type  connect  to change that.")
+        self.assertEqual(self.paper(), once)
+
+    def test_an_island_without_a_map_in_mapvis_keeps_its_own(self):
+        self.put("paint.txt", b"THINGS\nfirst_thing: write here what it looks like, and give it a better name\n")
+        self.maps_asked()
+        self.write("island.json", '"kelp"', '"atc-1"')
+        self.assertEqual((mapvis.paint(self.folder), self.maps_asked()), ("", []), "that one is in the game already")
+        self.write("island.json", '"atc-1"', '"nowhere"')
+        self.assertEqual(mapvis.paint(self.folder), "")
+        self.assertIn("write here what it looks like", self.paper())
+        self.assertIn('write a line for it under THINGS in paint.txt, like "pot: what it looks like".', self.asks_for("pot")[0])
+
+
 class WhenSomethingIsWrong(WithMapvis):
     def test_without_internet_it_is_the_map_from_the_last_time(self):
         self.show()
@@ -476,6 +591,37 @@ class TheKey(WithMapvis):
         self.assertIn("map=kelp", back)
         self.assertEqual(mapvis.key(), MAYA)
         self.assertIn("map=kelp", self.go("/"))
+
+    def waits_for_the_key(self):
+        """Somebody types new on a computer that MAPVIS doesn't know. This is the state in the address that opens."""
+        self.made = []
+
+        def new_island(name=None, first=False):
+            if not mapvis.key():
+                raise mapvis.WhoIsIt("  who")
+            self.made.append(name)
+            return "chess"
+        self.patch(github, new_island=new_island, remember=lambda name: None)
+        self.patch(play, find_islands=lambda: {"mine": self.folder, "chess": self.folder})
+        self.assertTrue(play.follow(play.Handler.show, "new", ["new", "chess"]))
+        self.assertIn("Press Show them on that page, and then your island comes by itself.", self.said[-1])
+        return urllib.parse.parse_qs(urllib.parse.urlparse(self.opened[-1]).query)["state"][0]
+
+    def test_new_goes_on_by_itself_after_that(self):
+        self.go("/_play/mapvis?key=%s&state=%s" % (MAYA, self.waits_for_the_key()))
+        until = time.monotonic() + 10
+        while play.Handler.show.island != "chess" and time.monotonic() < until:
+            time.sleep(0.01)
+        self.assertEqual((self.made, play.Handler.show.island, play.Handler.waits), (["chess"], "chess", None))
+
+    def test_and_not_when_somebody_does_not_want_to(self):
+        self.go("/_play/mapvis?state=" + self.waits_for_the_key())
+        self.assertEqual((self.made, play.Handler.waits), ([], None))
+
+    def test_nobody_gets_a_question_they_cannot_answer(self):
+        with mock.patch.object(github.nobody, "asks", True, create=True), self.assertRaises(SystemExit) as out:
+            github.ask("  Which one, Low Tide or Chess? ")
+        self.assertEqual(str(out.exception), "  Which one, Low Tide or Chess?\n  Type  new  again, and then you can answer that.")
 
     def test_nobody_else_can_give_it_a_key(self):
         self.go("/")

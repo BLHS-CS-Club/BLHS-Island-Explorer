@@ -133,15 +133,22 @@ class Picking:
                                             "\n  SPORTS\n      Ash has a plan for all of these", "\n   4  Something else ",
                                             "Somebody is building these already: Calculus (leo) and Leo Club (leo).")]
         self.assertEqual(at, sorted(at))
-        self.assertEqual(self.json_of("physics"), {"name": "Physics", "about": "You learn why things move.", "spot": "physics", "kind": "class",
-                                                   "classes": next(s["courses"] for s in manifest.SPOTS if s["id"] == "physics"), "owner": "maya", "map": "physics"})
+        # the last ones are questions about what only he can write, and there are no later years when people take a class once
+        asked = {k: v for k, v in manifest.questions("class", "Physics", 1, "maya").items() if k != "about"}
+        self.assertEqual(list(asked), ["facts", "people_say", "extras"])
+        self.assertEqual(self.json_of("physics"), dict({"name": "Physics", "about": "You learn why things move.", "spot": "physics", "kind": "class",
+                                                        "classes": next(s["courses"] for s in manifest.SPOTS if s["id"] == "physics"), "owner": "maya", "map": "physics"}, **asked))
+        self.assertIn("There are questions in island.json too", said)
         self.assertIn('hello=["Can you help me for a minute?', handing.read(self.here, "practice/physics/island.py"))
         self.assertIn('title = "Physics"', handing.read(self.here, "practice/physics/game.py"))
         self.assertIn("so type  hand in  today", said)
         self.assertEqual(github.mine(), "physics")
         # and it can go on GitHub the way it is
         self.answers[:] = ["my island"]
-        self.assertTrue(github.hand_in(), self.told())
+        done, said = github.hand_in(), self.told()
+        self.assertTrue(done, said)
+        self.assertRegex(said, r"practice/physics/island\.json:10\n  Your island\.json still needs: what it is, when you can take it, how to get into the class, "
+                               r"what people at school say, what goes in the yearbook\.\n")
 
     def test_a_part_of_the_name(self):
         made, said = self.new("CULINARY", "culinary club")

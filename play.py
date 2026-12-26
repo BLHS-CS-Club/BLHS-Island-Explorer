@@ -129,11 +129,11 @@ def in_the_game():
         return None
 
 
-def check(folder, drawn=()):
-    """What is wrong with the island before the game even runs it, as a list of errors. drawn are the names of the pictures that only MAPVIS has."""
+def check(folder, shown=None):
+    """What is wrong with the island before the game even runs it, as a list of errors. shown is the island together with what MAPVIS has for it."""
     # it needs no map before it's handed in, so only the terminal says that there is none
     no_map = manifest.NO_MAP % manifest.read(folder).at
-    return errors.in_the_code(folder, drawn) + errors.in_the_json(folder, [f for f in manifest.faults(folder) if f != no_map])
+    return errors.in_the_code(folder, shown) + errors.in_the_json(folder, [f for f in manifest.faults(folder) if f != no_map])
 
 
 def say(text):
@@ -209,7 +209,7 @@ class Show:
             isle = manifest.read(self.came.folder, isle.at)
             # a box from the Scene stays one until somebody has painted it
             isle.boxes = self.came.gray
-        self.checked = check(self.folder, [f[:-4] for f in isle.art])
+        self.checked = check(self.folder, isle)
         # nobody has to paint the lighthouse, it's the same pictures for everybody
         gray = "" if rel(self.folder).startswith(("first/", "template/")) else errors.still_gray(self.folder, isle)
         if gray != (self.said_gray or ""):
@@ -400,6 +400,8 @@ class Handler(BaseHTTPRequestHandler):
     show = None
     # get the newest  brought a newer play.py
     again = False
+    # the new that waits until MAPVIS knows this computer, as the words somebody typed
+    waits = None
 
     def answer(self, status, body, ctype, extra=None):
         self.send_response(status)
@@ -422,8 +424,11 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/_play/mapvis":
             # MAPVIS sends somebody back here with a key, and after that the game opens
+            waits, Handler.waits = Handler.waits, None
             if mapvis.came_back(asked):
                 self.show.seen = None
+                if waits:
+                    threading.Thread(target=go_on, args=(self.show, waits), daemon=True).start()
             path, asked = "/", {}
         # the bare address goes to the game on whichever island is being played
         if path == "/" and "scene" not in asked:
@@ -661,6 +666,10 @@ def island_of(file):
     return next((n for n, f in find_islands().items() if file.startswith(os.path.normcase(f) + os.sep)), None)
 
 
+# one thing after the other, because new can go on by itself while somebody types
+_doing = threading.Lock()
+
+
 def typed(show, reviews=False):
     """Listens to what somebody types in the terminal while the game is running."""
     if reviews:
@@ -679,20 +688,29 @@ def typed(show, reviews=False):
         if name in github.STOP:
             stop()
         if name in ("review", "connect"):
+            Handler.waits = None
             (review.start if name == "review" else mapvis.connect)(show, PORT)
             continue
+        if not follow(show, what, words, name):
+            github.say("  play.py is a newer one too, so it starts again by itself.")
+            Handler.again = True
+            return Server.open[0].shutdown()
+
+
+def follow(show, what, words, name=None):
+    """Does what somebody typed, and the game goes along when another island comes out of it. False when there's a newer play.py now."""
+    with _doing:
         show.moving, was = bool(what), made_of() if what == "newest" else None
         try:
             name = do(what, words, show.island) if what else name
         except mapvis.WhoIsIt:
             show.moving = False
-            mapvis.connect(show, PORT)
-            github.say("  When the game is back, type  new  again.")
-            continue
+            first_connect(show, words)
+            return True
         except SystemExit as e:
             show.moving = False
             github.say(str(e))
-            continue
+            return True
         if name and name not in find_islands():
             github.say("  You can type  show me ,  list ,  check ,  hand in ,  get the newest ,  new ,  draw boat  or the name of an island here.")
         elif name and name != show.island:
@@ -702,10 +720,21 @@ def typed(show, reviews=False):
             say(playing(name))
             say(next_up(name))
         show.moving = False
-        if was and was != made_of():
-            github.say("  play.py is a newer one too, so it starts again by itself.")
-            Handler.again = True
-            return Server.open[0].shutdown()
+        return not was or was == made_of()
+
+
+def first_connect(show, words):
+    """MAPVIS has to know this computer before anybody gets an island, and what somebody typed goes on by itself after that."""
+    mapvis.connect(show, PORT)
+    Handler.waits = words
+    say("  Press Show them on that page, and then your island comes by itself.")
+
+
+def go_on(show, words):
+    """The new that somebody typed before MAPVIS knew this computer. The terminal listens to them again already, so nobody can answer a question in here."""
+    github.nobody.asks = True
+    say("  getting your island")
+    follow(show, "new", words)
 
 
 def start_again(island, year=None):
@@ -858,10 +887,10 @@ def main(argv):
     threading.Thread(target=typed, args=(Handler.show, reviews), daemon=True).start()
     threading.Thread(target=review.tell_mine, daemon=True).start()
 
-    if connects:
+    if connects and what == "new":
+        first_connect(Handler.show, words)
+    elif connects:
         mapvis.connect(Handler.show, PORT)
-        if what == "new":
-            say("  When the game is there, type  new  here, and you get the folder for your island.")
     elif github.opens:
         try:
             webbrowser.open(url)

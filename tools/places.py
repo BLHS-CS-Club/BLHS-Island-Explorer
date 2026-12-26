@@ -308,7 +308,7 @@ def small_game(name):
 def make(folder, p, nickname=None):
     """practice/<folder> with everything that's known about the place, and a small game in gray. What somebody wrote in the starter comes along instead of that game."""
     spot = next((s for s in manifest.SPOTS if s["id"] == p["id"]), {})
-    info = {"name": p["name"], "about": p.get("about") or "Write in one sentence what people do in %s." % p["name"]}
+    info = {"name": p["name"], "about": p.get("about")}
     if p["id"]:
         info.update(spot=p["id"], kind=p["kind"])
     if "courses" in spot:
@@ -330,9 +330,17 @@ def make(folder, p, nickname=None):
             if os.path.isfile(os.path.join(small, file)):
                 github.write(os.path.join(at, file), errors.read(os.path.join(small, file)).encode("utf-8"))
         elif not used and file.endswith((".py", ".txt")):
-            github.write(os.path.join(at, file), errors.read(os.path.join(GRAY, file)).replace(NAME, p["name"]).encode("utf-8"))
-    lines = ",\n".join("  %s: %s" % (json.dumps(k), manifest.show(v)) for k, v in info.items())
-    github.write(os.path.join(at, "island.json"), ("{\n%s\n}\n" % lines).encode("utf-8"))
+            text = errors.read(os.path.join(GRAY, file)).replace(NAME, p["name"])
+            if p.get("map"):
+                text = re.sub(r"# the same names are in paint\.txt.*", "# a box on the Scene of your island in MAPVIS shows up in here when you write its name instead of one of these", text)
+            github.write(os.path.join(at, file), text.encode("utf-8"))
+    if p.get("map"):
+        # its pictures get their names in MAPVIS, so there's nothing in here he has to write, and VS Code doesn't show it
+        github.write(os.path.join(at, "paint.txt"), mapvis.painted(at, None, {}, "").encode("utf-8"))
+    # where a sentence goes that only he can write, there's a question until he has
+    ask = manifest.questions(manifest.wants(folder, info).kind, p["name"], manifest.years(folder, info), info["owner"])
+    info.update(ask, about=info["about"] or ask["about"])
+    github.write(os.path.join(at, "island.json"), (manifest.typed(info) + "\n").encode("utf-8"))
     github.say("  made practice/%s with %s in it, and it's yours now" % (folder, "what you wrote in the starter" if used else "the small game %s" % os.path.basename(small) if small else "a small game"))
     if small:
         github.say("  You picked that one in MAPVIS and it works already, so change one thing in it and play it again.%s" % (" Three things to try first are on top of game.py." if "Three things to change" in game else ""))
@@ -342,6 +350,7 @@ def make(folder, p, nickname=None):
         github.say("  What people say is in practice/%s/island.py and the game is in game.py next to it, so open those two and make them your own." % folder)
         if p["id"]:
             github.say("  The page Floor and people of your island in MAPVIS writes the python lines for everybody and everything on it, so you can copy them from there.")
+    github.say("  There are questions in island.json too, like what people at school say after your game. The game leaves them out until you write your answer there.")
     if p["id"] and p["kind"] == "class" and "classes" not in info:
         github.say("  Nobody can pick %s in the game's schedule yet, so tell Ash that you're building it." % p["name"])
     if p.get("years") in (1, 2, 3):

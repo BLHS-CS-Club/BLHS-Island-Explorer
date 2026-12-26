@@ -1,0 +1,30 @@
+Everything under this line comes out of MAPVIS by itself.
+
+ISLAND
+The giant skeleton of a whale is the island: it lies in a long curve round a small bay, and the land follows it. It is one mighty skeleton out of old ivory bone, as long as a ship. Its huge skull with an open mouth and a warm lantern in it lies low at the left, thick curved ribs stand like a tunnel over the way, the spine is a row of big single vertebrae with tall spikes and climbs along the ridge, and the whole tail, two wide fins out of long bones, stands high on the cliff at the right. The bones are heavy and real, with cracks, chips and moss, and ropes, nets and teal, orange and red glass floats hang from them.
+In the bay the sea has gone out: rippled golden sand, tide pools, shells, corals, an old red rowboat, orange floats and nets. A waterfall foams down from the high cliff into a teal pool. Behind the ribs a camp with crooked driftwood huts with red shingle roofs, glowing windows, strings of lamps and a camp fire. On the right terrace an old yellow school bus with a garden on its roof. Steep cliffs with ledges, roots and ivy, dark firs, a tree with golden leaves, bushes with pink and purple flowers.
+A way of planks goes from the dock into the mouth and under the ribs to the camp. Wide worn stone stairs go down to the sand and up to the tail.
+
+
+GAME
+A beach in the evening, seen from above at an angle. Across the top are dark rocks with grass on them, and an old wooden rowboat lies there. Under the rocks is a wide strip of dry golden sand with a few footprints. Then comes wet dark sand that shines, with small puddles, shells and seaweed. At the very bottom is the edge of the sea. The sun is low and everything is golden, with long soft shadows. The middle of the beach is empty so somebody can run there.
+
+THINGS
+whale: the old dry skeleton of a whale lying on the ground, only bare pale bones and no skin, seen from the side. The big skull is on the left with its jaw wide open and warm orange lantern light inside, a row of tall curved ribs stands behind it, and a torn teal fishing net with orange floats hangs over the bones
+wave: a single long wave of sea water cut out on an empty background, much wider than high, seen from the front and a little from above. It has a thick bumpy crest of bright white foam along its whole top, clear teal water with soft light streaks below the foam, and a straight bottom edge. There is no beach, no sky and no sun in the picture
+foam: a long thin ribbon of bright white sea foam cut out on an empty background, like white lace with little bubbles, softly wavy from the left end to the right end. There is no water, no sand, no sky and no sun in the picture
+turtle: a big green sea turtle that lies on the sand and looks up, seen from above at an angle
+net: a piece of old fishing net with knots and two orange floats, bunched up
+tire: an old black car tire lying on its side, with some sand and seaweed on it
+bag: a thin white plastic bag full of wind, with two handles
+can: a dented silver soda can
+bottle: an empty green plastic bottle with a blue cap, standing up
+
+HOST
+The host is painted already.
+
+COVER
+A whale seen from very close, so it fills the whole picture.
+
+TROPHY
+a small golden whale tail that stands on a piece of dark driftwood with a teal net around it

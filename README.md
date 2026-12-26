@@ -55,7 +55,7 @@ You only write these:
 - `game.py` is the game. An island with a game for every school year has a few of them, and they're named after what happens in them.
 - `island.json` has the name, the host and the short texts.
 
-The painted pictures are in `art`. Nobody writes the rest, so VS Code hides it. `map` comes out of MAPVIS, `pictures` has small copies for the Map and the cards, and in a finished island `paint.txt` is the list of what got painted.
+The painted pictures are in `art`. Nobody writes the rest, so VS Code hides it. `map` comes out of MAPVIS, `pictures` has small copies for the Map and the cards, and `paint.txt` is the list of what gets painted, which `check` and `hand in` get out of MAPVIS for you.
 
 ## From an idea to a game
 
@@ -63,9 +63,9 @@ You have an idea and you've never made a game before. This is how you get there.
 
 1. Say your idea in one sentence, with what the player does in it. "An island about Marine Biology" isn't a game yet. "You let a net down into the sea and pull it up with as many animals in it as you can" is one.
 2. Look at the small games down here and find the one that moves the most like yours. Type its name in the terminal and play it. Then open its `island.py` in the folder `games` and read it from top to bottom, it's about 90 lines. If a line looks strange, `examples/12-carry` and `examples/15-more-and-more` do a lot of the same in easier words.
-3. Get your own folder with `new`. What people say is in `island.py` there, and the game is in `game.py`. Copy everything from the small game over what's in your `game.py`, except its last line with `island(...)`, and write `MyGame` where the name of its class is. If it has a `paint.txt` or a folder `art`, copy those too, and if it doesn't, take the three things out of your `paint.txt`.
+3. Get your own folder with `new`. What people say is in `island.py` there, and the game is in `game.py`. Copy everything from the small game over what's in your `game.py`, except its last line with `island(...)`, and write `MyGame` where the name of its class is. If it has a `paint.txt` or a folder `art`, copy those too.
 4. At the top of your copy are three things to change, from easy to hard. Do the easy one, save it and look at what happened. Then change one thing after the other until it's your game.
-5. Everything that isn't painted yet is a gray box with its name on it. Write `net: a round fishing net` under `THINGS` in your `paint.txt`, and `self.net = Actor("net", 320, 100)` in `start` puts a box called net on the screen. The screen is 640 wide and 300 tall, and a name with two words gets a `_`, like `trash_can`. The place can be gray too, that's `scene = "stage"`. `bounds = (0, 190, 640, 290)` are the left, the top, the right and the bottom end of where Thor can walk in it. Don't draw anything yet, because you'd have to do it again when the game changes.
+5. Everything that isn't painted yet is a box with its name on it. Draw a box called net on the Scene of your island in MAPVIS, and `self.net = Actor("net", 320, 100)` in `start` puts it on the screen. The screen is 640 wide and 300 tall, and a name with two words gets a `_`, like `trash_can`. The place can be gray too, that's `scene = "stage"`. `bounds = (0, 190, 640, 290)` are the left, the top, the right and the bottom end of where Thor can walk in it. Don't draw anything yet, because you'd have to do it again when the game changes.
 6. Let two people play it, and don't help them. Where they get stuck is what you change next.
 7. When they want to play it again, draw it. `draw net` opens a page for that, or you write down what it looks like and it gets painted.
 
@@ -97,7 +97,7 @@ Most of it is one word. When somebody runs, stops or lands, there's dust, and yo
 | something that goes wrong and costs points | `self.bad(who, "Missed", minus=10)` |
 | everybody jumping and cheering | `self.cheer()`, for something big |
 | three rows of people who watch | `crowd("stand", rows=3)` |
-| somebody who throws, dances or falls over | `self.thor.play("throw")`, and what that looks like is a line under `MOVES` in `paint.txt` |
+| somebody who throws, dances or falls over | `self.thor.play("throw")`, and what that looks like is a line under Moves on the page Paint in MAPVIS |
 | a screen that shakes when something heavy lands | `box.thump()` |
 | dots that show where something is going to land | `self.aim(ball, x, y)` |
 | a ball that flies somewhere and bounces by itself | `ball = Ball("ball", 100, 260)` and then `ball.send(500, 260, 1.5)` |
@@ -197,10 +197,10 @@ Now two people play it, and after that somebody can paint a net.
 | `island.py` | where the game starts, with everybody who's there and what they say |
 | more `.py` files | the rest of your code. `from kitchen import Kitchen` gets your game out of `kitchen.py` |
 | `art` | a folder with your own pictures for your game, as `.png` files. `draw boat` in the terminal opens a page where you can draw one called boat |
-| `paint.txt` | what your island looks like, before somebody has painted it |
+| `paint.txt` | the names of your pictures and what they look like. That comes out of MAPVIS, so you never write in it |
 | `map` and `pictures` | the painted island. Ash puts these in when it's done |
 
-`examples/skeleton` is a whole island, so you can look up how each part goes. In `island.json` only `name` and `about` have to be there, and you add the others when you need them:
+`examples/skeleton` is a whole island, so you can look up how each part goes. In `island.json` only `name` and `about` have to be there while you build. `new` also writes a question everywhere a sentence goes that only you can write, like when it meets or what people at school say. The game leaves a question out until your own sentence is there. Before your island goes into the game it needs all of them, and `check` and `hand in` tell you which ones are missing. You add the others when you need them:
 
 | in `island.json` | what you write there |
 | --- | --- |
@@ -279,9 +279,9 @@ When the school year is over, a sentence with a room or a time in it isn't said 
 
 ## What your island looks like
 
-Write it in `paint.txt`, in your own words: the island from above, the place your game is in, the things in it, and who you talk to. There's a finished one in `examples/skeleton` that you can copy and change. A painting costs money, so Ash has to say yes before yours gets made.
+Write it on the page Paint of your island in MAPVIS, in your own words: the island from above, the place your game is in, the things in it, and who you talk to. `examples/skeleton/paint.txt` shows you how somebody wrote a whole one. A painting costs money, so Ash has to say yes before yours gets made.
 
-People and things can also do something in your game, like throw a ball or open up. Every one of those gets a line under `MOVES` in `paint.txt`, like `girl-braids, shoot: jumps and throws the ball up with both hands`, and in your game it's `self.girl.play("shoot")`. You don't have to wait for the painting, because until then she hops and has the word over her head. When something goes on and on, like running, write `again and again` in its line and `again=True` in python. A thing that's made of parts, like the arm of a robot, can turn and grow without any painting. `examples/17-moves` has both of them in 40 lines.
+People and things can also do something in your game, like throw a ball or open up. Every one of those gets a line under Moves on that page, like `girl-braids, shoot: jumps and throws the ball up with both hands`, and in your game it's `self.girl.play("shoot")`. You don't have to wait for the painting, because until then she hops and has the word over her head. When something goes on and on, like running, write `again and again` in its line and `again=True` in python. A thing that's made of parts, like the arm of a robot, can turn and grow without any painting. `examples/17-moves` has both of them in 40 lines.
 
 When you have a painting, you draw in [MAPVIS](https://github.com/ashwath-polali/MAPVIS) where people can walk and give the spots their names. Those names are what you write in `@on_talk` and `guide_to`, and VS Code shows them to you while you type.
 
@@ -297,7 +297,7 @@ thing("chest", at="by_the_tree", hidden=True)
 
 ## Handing it in
 
-Type `hand in`. First it plays your island in all four years, and if there's a mistake, it tells you the line and nothing gets sent. After that four people who never look at the screen try to win your game. One of them only presses Space, for example, and if he gets a star, a wrong try has to cost something. Then it asks you what you did, puts your folder on GitHub and opens the page for your pull request. Without Git it opens your folder and a page on GitHub, and tells you what to drag where. At the end you see lines nobody at school would say, if there are any. They don't stop anything, so change them when you have time.
+Type `hand in`. First it plays your island in all four years, and if there's a mistake, it tells you the line and nothing gets sent. After that four people who never look at the screen try to win your game. One of them only presses Space, for example, and if he gets a star, a wrong try has to cost something. Then it asks you what you did, puts your folder on GitHub and opens the page for your pull request. Without Git it opens your folder and a page on GitHub, and tells you what to drag where. At the end it says which sentences your `island.json` still needs, and the check on GitHub stays red until you wrote all of them. You also see lines nobody at school would say, if there are any. They don't stop anything, so change them when you have time.
 
 After a minute there's a comment on that page with a link that plays your island in the real game. Ash plays it too, and when he says yes, it's in, and your map and your pictures are in your folder with it. If something is still missing, he writes it down for you. You read it on that page, and the terminal shows it the next time you play. Then you change it and type `hand in` again.
 

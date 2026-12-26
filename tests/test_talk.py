@@ -118,6 +118,10 @@ class WhatItHears(Listening):
         line = next(text for who, _, _, piece in talk.heard() for text in piece if who == "host" and len(text.split()) > talk.SAME)
         self.assertIn("somebody on basketball says that too", self.hears(line)[0][0])
 
+    def test_a_question_in_island_json_is_not_something_people_say(self):
+        folder = self.island(WHOLE % (["Hi."], ["Mondays, room 206."]), **manifest.questions("club", "Maya", 4, "maya"))
+        self.assertEqual((talk.harbor(folder), [text for text in talk.written(folder) if manifest.QUESTION.match(text)]), ([], []))
+
     def test_what_the_harbor_calls_over_to_him_counts_too(self):
         two = ["I was at the game, and you were great.", "I saw your boat, and it was fast.", "I heard the song, and I liked it."]
         folder = self.island(WHOLE % (["Who took the ladder?"], ["Mondays."]), people_say={"great": two, "rough": "Good job out there."})

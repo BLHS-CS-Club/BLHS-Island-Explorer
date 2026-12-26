@@ -463,6 +463,9 @@ class Round:
             say("  %s by %s is in your game, next to its host. %s." % (pr.at, pr.who, CHECKS[pr.checks].capitalize()))
         else:
             say("  #%d is from %s. You can only look at it on GitHub, at %s ." % (pr.number, pr.who, pr.url))
+        needs = pr.at and pr.folder and manifest.still_needs(manifest.read(pr.folder, pr.at), "Its island.json")
+        if needs:
+            say("  " + needs)
         for sentence in pr.heads_up:
             say("  GitHub says: " + clean(sentence))
         if pr.wrong:
