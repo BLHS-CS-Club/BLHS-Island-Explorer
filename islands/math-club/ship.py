@@ -853,7 +853,6 @@ class SolveForX(Job, Game):
         self.fade("y3_harbor", 1, 1.4)
         self.darkness = 0
         yield 1.2
-        self.sound("bell")
         self.score += 10 * len(self.crates)
         self.cheer(self.team, 2)
         self.runner.hop(20)

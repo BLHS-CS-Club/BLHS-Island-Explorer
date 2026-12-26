@@ -118,7 +118,7 @@ def hand_over(k, who):
             who.bar = 1
             who.points += max(4, 10 - int((k.time - plate.since) / 2))
             k.burst("stars", who, 4)
-            k.sound("pop")
+            k.sound("plate")
             k.last, k.served = k.time, k.served + 1
             return
 

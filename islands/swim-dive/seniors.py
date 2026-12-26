@@ -441,7 +441,7 @@ class SeniorSplash(Pool):
             self.sound("plop")
             self.run(self.tens(x))
             self.shout("Awww, too clean!")
-            self.sound("aww")
+            self.sound("groan")
         else:
             self.water(x, 1)
             self.sound("splash")

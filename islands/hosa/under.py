@@ -291,7 +291,7 @@ class UnderTheBed(Game):
             ball.hop(26)
             self.after(0.9, ball.remove)
             self.thor.say("Achoo!", 1)
-            self.sound("blow")
+            self.sound("sneeze")
             self.slowed = 0.4
             # the next ones of hers shine, so one mistake doesn't turn into three
             for o in self.forks:
@@ -564,7 +564,7 @@ class UnderTheBed(Game):
         self.hole = Actor("hole", x + 292, 335, z=47, shadow=False)
         self.thor.picture = "thor"
         yield self.heart.toss(x + 292, 336, 0.5, 60, z=62)
-        self.sound("drop")
+        self.sound("mat")
         yield self.heart.grow(0.7, 0.2)
         # from here on it's in the picture of the rip, and that one closes a bit more with every stitch
         self.heart.remove()

@@ -178,7 +178,6 @@ class Library(Game):
         if sum(1 for n in self.asked if n) != 3:
             return
         self.closing, self.waiting = True, [0, 1.2]
-        self.sound("chime")
         self.tells()
         t = 0
         while t < 9 and not all(self.asked):
@@ -203,7 +202,7 @@ class Library(Game):
             old.remove()
             new.y, new.z = -100, -442
         self.run(comes())
-        self.sound("chime")
+        self.sound("page")
 
     def tells(self):
         need = [GRADES[i] for i in range(4) if not self.asked[i]]

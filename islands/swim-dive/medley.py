@@ -808,7 +808,7 @@ class FourStrokes(Pool):
         Words(big, 320, 72, size=3, color=AMBER, layer="screen").pop()
         Words("You were %.1f seconds faster than the light." % apart if won else "The light was %.1f seconds faster than you." % apart, 320, 92, plate=True, layer="screen")
         if not won and not first:
-            self.sound("aww")
+            self.sound("groan")
         self.cheer(None, 4)
         self.fans.wave(1.6)
         for i, name in enumerate(("fly", "breast", "back")):                       # the other three don't wait for the stairs

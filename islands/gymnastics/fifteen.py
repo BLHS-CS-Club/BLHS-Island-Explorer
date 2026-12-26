@@ -166,7 +166,7 @@ class FifteenDays(Hall):
             self.comes(self.bars.ahead[0])
 
     def fell(self):
-        self.sound("aww" if self.bars.fallen % 3 == 1 else "drop")
+        self.sound("mat")
         if self.axle:
             self.tower.team[1].say("That was too long!" if self.bars.daze > 1 else "Wait for the bell!", 1.3)
 
@@ -247,7 +247,7 @@ class FifteenDays(Hall):
 
     def circle(self, many):
         """The bell rings every time he's all the way around, everybody counts, and it's three more flips right away."""
-        self.sound("dong")
+        self.sound("flip")
         self.shake(2 + many // 2, 0.2)
         if self.left > 0 or many < 2:
             self.tally["clock"] += TURN

@@ -189,7 +189,6 @@ class Drummer(Game):
 
     def to_the_gate(self):
         self.gates_on = False
-        self.sound("bell")
         yield self.until(lambda: not self.gates, 4)
         self.part, self.copy = "sprint", 0
         self.call("The gate's shutting! Drum as fast as you can!")
@@ -421,7 +420,7 @@ class Drummer(Game):
             self.heads += 2 if gate.need == DUCK else 0
             if gate.through == 10:
                 self.fast += 40
-                self.sound("chime")
+                self.sound("wave")
                 self.float("All twenty!", (self.boat.x + 230, 150), "good")
         else:
             for one in self.boat.all:

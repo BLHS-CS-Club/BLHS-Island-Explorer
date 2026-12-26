@@ -595,7 +595,7 @@ class NoPeeking(Game):
     def sneezes(self, who):
         """Everybody jumps."""
         self.shake(7, 0.4)
-        self.sound("blow")
+        self.sound("big_sneeze")
         self.push += 120
         x, y = who.x, who.y - who.z
         self.burst("drops", (x + 30, y - 90), 12)
@@ -806,7 +806,6 @@ class NoPeeking(Game):
         self.call("They want one with everybody")
         for who in (captain, artist):
             who.pop(1.15)
-        self.sound("chime")
         yield 0.5
         dx, up = LOW["dragon_awake"]
         dragon = self.a_voice(Actor("dragon_awake", -90, 150, shadow=False), -104, 50)
@@ -970,7 +969,7 @@ class NoPeeking(Game):
         best.hook.attach(ribbon, x - 320, y - HOOK)
         best.push += 70 if x < 320 else -70
         self.sound("board")
-        self.sound("win")
+        self.sound("clap_hall")
         self.darkness = 0.4
         self.shake(5, 0.25)
         self.burst("stars", (x, y), 10)

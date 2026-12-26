@@ -20,7 +20,7 @@ def arriving():
     for number in ROCKS:
         if new:
             yield wait(250)
-            yield sound("chime" if number == ROCKS[-1] else "plop")
+            yield sound("plop")
             yield fx("spark", anchor="block_%d" % number)
         yield show("block_%d" % number)
         yield show("light_%d" % number, False)

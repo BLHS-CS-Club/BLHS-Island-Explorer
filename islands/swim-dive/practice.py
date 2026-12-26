@@ -674,7 +674,7 @@ class KeepRight(Pool):
             f.pop(0.8)
             self.free.append(f)
         if self.line:
-            self.sound("drop")
+            self.sound("splash")
         self.line = self.line[:-many]
         self.line_up()
 

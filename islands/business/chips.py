@@ -179,7 +179,6 @@ class Chips(Till):
         """The sun breaks through the fog, and the whole sea turns gold."""
         self.run(self.turns_gold())
         self.fog_goes = True
-        self.sound("chime")
 
     def turns_gold(self):
         far, morning, near = self.gold
@@ -286,7 +285,7 @@ class Chips(Till):
         yield self.until(lambda: self.score > bill, 7)
         self.point()
         yield 0.5
-        self.sound("bell")
+        self.sound("school_bell")
         yield self.banner("The first bell", "It's 7:25, and everybody has to go to class", 2)
         self.closes("The first bell", "You started with five bags of chips, and now you have $%d." % self.score)
 
@@ -429,7 +428,7 @@ class Chips(Till):
             return bag.remove()
         to.lift(bag)
         self.count += 1
-        self.sound("pop")
+        self.sound("sold")
         to.wish.remove()
         to.wish = None
         self.burst("stars", (to.x, DECK - 50), 3)
@@ -479,7 +478,6 @@ class Chips(Till):
         bag.bar, bag.lit = None, False
         who.lift(bag)
         self.count += 1
-        self.sound("pop")
         worth = 4 if who.wants == "cocoa" else bag.pays
         self.coins.append(Actor("bill" if worth > 1 else "coin", who.x - 16, ROWS[who.row] + 13, z=TOPS, row=who.row, worth=worth, age=0, shadow=False))
         nexts = [w for w in self.lines[who.row] if not w.coming and w is not who]

@@ -486,7 +486,7 @@ class Tryout(Evening):
 
     def sits(self):
         self.burst("dust", self.thor, 10)
-        self.sound("drop")
+        self.sound("fall_grass")
 
     def crack(self, p, much):
         """The bat hits it, and for a moment nothing moves."""

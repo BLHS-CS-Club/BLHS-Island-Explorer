@@ -200,7 +200,7 @@ class Tryouts(Soccer):
             self.leans = 320
         sign = Words("%s goalkeeper" % team, 320, BAR + 48, 2, "#ffe9a8", plate=True)
         self.after(2, sign.remove)
-        self.sound("bell")
+        self.sound("whistle")
 
     def dive(self):
         """He jumps where the ball is going right now, so whoever bends it after that gets it past him."""
@@ -521,7 +521,7 @@ class Tryouts(Soccer):
         """The ball went off the cliff, and a bit later he can hear where it came down."""
         if self.state == "done":
             return
-        self.sound("ding")
+        self.sound("far_ship")
         self.ship.pop(1.4)
         self.ship.say(("Hey!", "Not again!", "We're keeping this one!")[self.at_sea % 3], 1.5)
         self.at_sea += 1
@@ -831,7 +831,6 @@ class Tryouts(Soccer):
         b = self.ball
         self.state = "over"
         self.sound("catch")
-        self.sound("aww")
         self.bad(k, "Saved")
         b.send(b.x + 90 * (1 if b.x > 320 else -1), 300, 0.8)
         self.after(0.5, k.say, "That was close.", 1.4)

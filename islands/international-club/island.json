@@ -34,7 +34,7 @@
     }
   },
   "extras": {
-    "game_sounds": {"tick": ["tap", 0.35, 1.25], "clack": ["board", 0.5, 1.1], "plate": ["crate", 0.45, 1.2], "think": ["plop", 0.35, 1.7], "huh": ["knock", 0.5, 0.9],
+    "game_sounds": {"far_firework": ["firework", 0.5, 0.95], "tick": ["tap", 0.35, 1.25], "clack": ["board", 0.5, 1.1], "plate": ["plate", 0.7], "think": ["plop", 0.35, 1.7], "huh": ["knock", 0.5, 0.9],
       "pour": ["plop", 0.5, 0.8], "snip": ["stick", 0.4, 1.4], "tile": ["tap", 0.7, 1.1], "shake": ["sand", 0.4, 1.6], "puff": ["sand", 0.8, 0.8],
       "door": ["door_open", 0.8, 1], "shove": ["hurdle", 0.22, 0.8], "thunder": ["thunder", 1], "creak": ["hull", 0.35, 1.2], "match": ["pencil", 0.5, 1.4], "squeak": ["cork_pop", 0.3, 1.5], "bump": ["hull", 0.5, 1.3], "gulp": ["plop", 0.8, 0.6], "slurp": ["paper", 0.6, 1.3], "bubbles": ["bubbles", 0.9], "splat": ["fruit", 0.6, 0.8],
       "stomp": ["board", 0.8, 0.8], "stamp_in": ["card", 0.5, 1.3]},

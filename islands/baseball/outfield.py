@@ -382,7 +382,7 @@ class Outfield(Field):
     def lands(self):
         self.z = self.vz = self.kicked = 0
         self.burst("dust", (self.thor.x, GROUND), 6)
-        self.sound("drop")
+        self.sound("fall_grass")
         if self.early:
             self.leap()
 
@@ -834,7 +834,7 @@ class Outfield(Field):
             self.float("Out!", (HOLE, 70), "good")
             self.cheer_all(1.6)
         else:
-            self.sound("aww")
+            self.sound("groan")
         yield .8
         g.remove()
 
@@ -1026,7 +1026,7 @@ class Outfield(Field):
                 self.burst("confetti", (100 + 150 * k, 70), 12)
             self.banner(score, "Ten runs ahead after five innings, so it's over.", 2.6)
         else:
-            self.sound("aww")
+            self.sound("groan")
             runs = "%d run%s" % (abs(ahead), "" if abs(ahead) == 1 else "s")
             self.banner(score, ("Only %s ahead, so we have to keep playing." if ahead > 0 else "%s behind, and four more innings to go.") % runs if ahead else "It's a tie, so we have to keep playing.", 2.6)
         yield 2.8

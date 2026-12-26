@@ -483,7 +483,7 @@ class FourInches(Hall):
         """That one is his."""
         self.float(text, at, "good")
         self.burst("stars", at, 5 + int(self.open * 2))
-        self.sound("chime" if self.open > 5 else "right")
+        self.sound("right")
 
     def out_of_ten(self, raw):
         """The closer it gets to a ten, the slower it goes up."""

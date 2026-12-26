@@ -46,6 +46,7 @@
   "extras": {
     "photo": [0.48, 0.27],
     "game_sounds": {
+      "fans": ["cheer_stadium", 0.35], 
       "pop": ["cork_pop", 0.6],
       "whoosh": ["cloth", 0.7, 1.2],
       "flutter": ["sail", 0.35, 1.5]

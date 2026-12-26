@@ -729,14 +729,14 @@ class Cake(Game):
             if self.gap <= 0 and self.left > 0:
                 self.rider = Actor("goat_chew", 0, 0, shadow=False)
                 self.eats = 2
-                self.sound("bell")
+                self.sound("cow_bell")
                 self.run(self.calls_honk())
         else:
             self.eats -= dt
             if self.eats <= 0 and self.left > 0:
                 self.eats = 1.5
                 self.left -= 1
-                self.sound("pop")
+                self.sound("leaves")
 
     def learns(self, dt):
         """The first two tips wait for him, and he only has to drive under them."""

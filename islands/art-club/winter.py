@@ -877,7 +877,7 @@ class WinterNight(Game):
         yield 0.3
         for lamp in lamps:
             lamp.pop(1.5)
-        self.sound("chime")
+        self.sound("switch")
 
     def strings(self, x, y):
         """One lamp every few steps along his line."""

@@ -376,7 +376,7 @@ class Dog(Job):
                     self.game.sound("right")
                     self.game.burst("hearts", (self.dog.x, self.dog.y - 90), 4)
                 else:
-                    self.game.sound("aww")
+                    self.game.sound("bark")
                     self.game.shake(4, .2)
                 self.phase, self.left = "sit", .34
                 if self.rival:

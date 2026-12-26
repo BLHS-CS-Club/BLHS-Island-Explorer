@@ -823,7 +823,7 @@ class Market(Game):
             dark.x, dark.y = self.thor.x, self.thor.y + 352
             yield
         dark.remove()
-        self.sound("chime")
+        self.sound("breaker")
         self.tell("¡Volvió la luz!", "The lights are back on.")
 
     def new_mind(self, who):

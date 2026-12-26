@@ -59,7 +59,7 @@
       "chain": ["metal", 0.3, 0.8],
       "foam": ["plop", 0.9, 0.7],
       "bonk": ["knock", 0.9, 0.7],
-      "spring": ["board", 0.8, 1.4],
+      "spring": ["springboard", 0.8],
       "steps": ["tap", 0.3, 0.7],
       "pick": ["chalk"],
       "drop": ["board", 0.7]

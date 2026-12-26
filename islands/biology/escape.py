@@ -506,7 +506,7 @@ class Escape(Top):
                 self.gulps()
             else:
                 him.pop(1.2)
-                self.sound("drop")
+                self.sound("bubbles")
                 self.burst("drops", (him.x, him.y + 30), 4)
 
     def is_seen(self, dt):
@@ -890,7 +890,7 @@ class Escape(Top):
             yield
         him.x, him.y = 290, 138
         him.pop(1.3)
-        self.sound("drop")
+        self.sound("bubbles")
         self.free = True
         self.tells()
         self.shows_space()

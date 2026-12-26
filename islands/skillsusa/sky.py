@@ -686,7 +686,7 @@ class LookUp(Game):
                 w = Actor("whisker_%d" % n, 320 + side * 78, 172 + n * 11, joint=(76, 20), shadow=False, layer="air", flip=side > 0, scale=0.3)
                 w.grow(1, 0.3)
                 self.whiskers.append(w)
-        self.sound("bell")
+        self.sound("lantern")
         self.harbor.arms(2)
         yield 1.7
 

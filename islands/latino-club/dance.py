@@ -395,7 +395,6 @@ class Dance(Game):
         self.point()
         self.freeze(0.1)
         self.sound("crowd")
-        self.sound("win")
         self.burst("confetti", (c.first.x, c.first.y - 30), 20)
         first = c.first
         for one in ([] if isinstance(first, Puppet) else [first]) + c.people:
@@ -456,7 +455,6 @@ class Dance(Game):
             if i == 8:
                 self.kite()
             yield 0.2
-        self.sound("win")
         self.sound("crowd")
         for i in range(7):
             self.run(self.rocket(self.camera + (90, 560, 200, 470, 60, 590, 320)[i], (70, 60, 44, 48, 110, 100, 30)[i], i % 3))

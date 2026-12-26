@@ -267,7 +267,7 @@ class Olympia(Football):
             one.line_up(x, y)
         ball.x, ball.y, ball.z = 318, 252, 0
         yield 0.75
-        self.sound("drop")
+        self.sound("kick")
         yield ball.toss(604, 220, 0.9, 90, 24)
         self.holder, self.stopped = them, False
         self.float("Get him!", them, "bad")
@@ -425,7 +425,7 @@ class Olympia(Football):
                     if one is self.thor:
                         self.float("Got him", one, "good")
                     self.shake(3, 0.2)
-                    self.sound("drop")
+                    self.sound("pads")
                     self.burst("dust", them)
                     self.at_x = max(110, them.x)
                     back.speed = 126
@@ -567,7 +567,7 @@ class StateFinal(Olympia):
             one.line_up(x, y, 0.1)
         self.ball.x, self.ball.y, self.ball.z = 600, MIDDLE, 0
         yield from self.tell("They're kicking it to you", "Run up and down to get around them, and jump when they dive.", 2.4)
-        self.sound("drop")
+        self.sound("kick")
         yield self.ball.toss(76, MIDDLE, 1.2, 120, 22)
         self.sound("catch")
         self.holder, self.spot_x, self.stopped, self.last = thor, thor.x, False, None
@@ -669,7 +669,7 @@ class StateFinal(Olympia):
             one.line_up(x, y)
         ball.x, ball.y, ball.z = 130, MIDDLE, 0
         yield from self.tell("Onside kick", "It can bounce anywhere, so get to it first.", 2.2)
-        self.sound("drop")
+        self.sound("kick")
         self.point(ball)
         thor.speed = 200
         for n in range(9):

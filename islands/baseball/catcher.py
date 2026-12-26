@@ -613,7 +613,7 @@ class Catcher(Field):
     def runs_off(self):
         """It was a hit, so he's off to first base, right past us."""
         self.tell("That was a hit. He's on first base")
-        self.sound("aww")
+        self.sound("step_dirt")
         b = self.batter
         b.picture = "jv_braids"
         b.hop(12, 0.3)
@@ -713,7 +713,7 @@ class Catcher(Field):
         if self.held:                                  # he held on to it for too long
             self.held, self.mitt.picture = None, "jv_mitt"
             self.bad(r, "Safe!")
-            self.sound("aww")
+            self.sound("slide_in")
         elif self.thrown:
             yield self.until(lambda: r.on_base or r.out)
         else:
@@ -832,7 +832,7 @@ class Catcher(Field):
             self.shake(5, 0.2)
             self.stamp("SAFE!", RED)
             self.bad(self.mitt, None)
-            self.sound("aww")
+            self.sound("groan")
         yield 0.95
         self.held, self.mitt.picture = None, "jv_mitt"
         self.slider = None
@@ -1109,7 +1109,7 @@ class Catcher(Field):
             self.out("OUT!")
         else:
             self.stamp("SAFE!", RED)
-            self.sound("aww")
+            self.sound("groan")
         self.shake(8, 0.4)
         self.run(self.rain_stops())
         yield 0.2
@@ -1152,7 +1152,7 @@ class Catcher(Field):
         one.dir = dx / far, dy / far
         one.swings = 0
         self.pals = tuple(self.pals) + (one,)
-        self.sound("drop")
+        self.sound("fall_grass")
         self.shake(2, 0.1)
         self.run(self.arrives_there(one, says))
         return one

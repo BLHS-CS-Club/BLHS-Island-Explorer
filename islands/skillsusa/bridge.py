@@ -355,7 +355,6 @@ class LetItRun(Game):
         self.changed += 1
         self.points_at = 0.6
         self.sound("key")
-        self.sound("chime")
         hole.word = Words("break", hole.x, 150, color="#ffffff", layer="air")
         hole.word.pop(1.5)
         self.gives_back_the_key()
@@ -765,7 +764,7 @@ class LetItRun(Game):
             self.caught()
 
     def comes_down(self, s):
-        self.sound("stone")
+        self.sound("stone_lands")
         self.shake(2, 0.2)
         self.burst("smoke", (s.x, ROAD + 10), 8)
         turn, fall = random.choice((-1, 1)) * random.randint(18, 40), 40.0

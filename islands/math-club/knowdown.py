@@ -368,7 +368,7 @@ class Knowdown(Job, Game):
         elif off <= 4:
             self.nice("So close!")
         elif off > 14:
-            self.sound("aww")
+            self.sound("page")
 
     def one(self, name, want, seconds, low, high, paper=False):
         """One thing flies, he cuts it, and it gets weighed. The next one is in the air while the scale still swings."""
@@ -400,7 +400,7 @@ class Knowdown(Job, Game):
                 self.earn(self.rounds)
         self.rivals.remove(worst)
         worst.say("Aww.", 1.2)
-        self.sound("stone")
+        self.sound("rock")
         self.run(self.sinks(worst))
         self.off = self.cuts = 0
         for who in self.rivals:

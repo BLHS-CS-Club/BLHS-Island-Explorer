@@ -189,7 +189,7 @@ class Saturday(Landings):
 
     def falls(self, i):
         self.good[i] = False
-        self.game.sound("aww")
+        self.game.sound("mat")
         self.done(i)
 
     def vaults(self, dt):

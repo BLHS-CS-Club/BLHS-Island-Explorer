@@ -463,7 +463,7 @@ class Pin:
             # she has to start again from one
             self.number.text, self.count = "", 0
             game.bad(None, minus=10)
-            game.sound("aww")
+            game.sound("mat")
 
     def wait(self, dt):
         game = self.game

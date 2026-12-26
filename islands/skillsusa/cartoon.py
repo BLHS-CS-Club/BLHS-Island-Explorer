@@ -305,7 +305,7 @@ class Cartoon(Game):
         it.who.shadow = it.who.lit = True
         it.who.pop(1.3)
         self.burst("stars", (it.who.x, it.who.y - 28), 6)
-        self.sound({"dog": "bark", "gran": "bell", "cat": "purr"}.get(kind, "right"))
+        self.sound({"dog": "bark", "gran": "laugh", "cat": "purr"}.get(kind, "right"))
         for a in self.cheese:                   # that was the mouse's film
             a.remove()
         self.cheese = []
@@ -611,7 +611,7 @@ class Cartoon(Game):
         elif i == 2:
             self.sound("page")
         elif i == 6:
-            self.sound("bell")
+            self.sound("laugh")
         elif i == 7:
             self.sound("whistle")
             self.burst("smoke", (x - 18, y - 44), 4)

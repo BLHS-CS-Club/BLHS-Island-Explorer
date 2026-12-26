@@ -749,7 +749,7 @@ class Mirror(Game):
         self.score = max(0, self.score - 40)
         self.row = 0
         self.float("-40", (it.x, 130), "bad")
-        self.sound("aww")
+        self.sound("knock")
         self.count.body.say("Close one.", 0.9)
         it.glide(it.x + (240 if it.x > 320 else -240), it.y, 0.6)
         self.after(0.6, it.remove)

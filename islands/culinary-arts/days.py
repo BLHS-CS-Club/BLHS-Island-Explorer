@@ -45,7 +45,7 @@ def food_bank(k):
 
 def chef(k):
     """Everybody else has to go to class, and he wants one of everything."""
-    k.sound("bell")
+    k.sound("school_bell")
     k.closing = True
     dishes = [s.dish for s in k.stoves]
     yield from guest(k, CHEF, " ".join(d for i, d in enumerate(dishes) if d not in dishes[:i]), k.clock + 5)

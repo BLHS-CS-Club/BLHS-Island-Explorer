@@ -54,6 +54,7 @@
   },
   "extras": {
     "game_sounds": {
+      "ball_down": ["ball", 0.4, 0.8], 
       "stands_stomp": ["stomp_once", 0.8],
       "stands_clap": ["clap_once", 0.7],
       "flag_off": ["flag_rip", 1],

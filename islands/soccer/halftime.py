@@ -319,7 +319,7 @@ class Halftime(Soccer):
             self.luck(False)
             self.streak = 0
             if self.tail:
-                self.sound("aww")
+                self.sound("cloth")
                 self.shake(3)
                 self.let_go()
             self.dino.wiggle()
@@ -710,7 +710,7 @@ class Halftime(Soccer):
         self.number.alpha = 0
         yield 0.5
         self.float("+%d" % points, (x, 150), "good")
-        self.sound("win" if inside else "aww")
+        self.sound("win" if inside else "groan")
         if inside:
             self.growl()
             self.burst("confetti", (x, 170), 24)

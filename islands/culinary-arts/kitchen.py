@@ -181,7 +181,7 @@ class Kitchen(Game):
         elif s.bar >= 1 and s.picture == s.raw:
             self.fill(s, s.dish)
             s.flash()
-            self.sound("chime")
+            self.sound("pan")
 
     def waste(self, s, why, tip, points=5):
         """That goes in the garbage, and food costs money."""

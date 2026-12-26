@@ -269,7 +269,7 @@ class Giants(Game):
         elif self.moth:
             pass
         elif enough:
-            self.sound("aww")
+            self.sound("cloth")
             self.float("Leap on 8!", (clamp(self.cat.x, 70, 570), 144), "bad")
         elif leaps and up:
             self.float("Not enough people!", (clamp(self.cat.x, 90, 550), 144), "bad")

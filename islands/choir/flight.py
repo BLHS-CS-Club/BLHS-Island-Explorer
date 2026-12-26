@@ -256,7 +256,6 @@ class Flight(Game):
                     half.hic = 0.28
                     self.fast -= 24
         half.hiccups = False
-        self.sound("chime")
         self.say_now("Come by the docks, they want to come along")
         yield self.until(lambda: self.way > end)
 

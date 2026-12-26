@@ -30,6 +30,7 @@
     }
   },
   "extras": {
+    "game_sounds": {"runs_in": ["step_stone", 0.5, 1.1], "scoots": ["cloth", 0.4, 1.1], "sits": ["step_wood", 0.4, 0.9]},
     "host_voice": [5],
     "photo": [0.5, 0.21],
     "photo": [0.5, 0.21],

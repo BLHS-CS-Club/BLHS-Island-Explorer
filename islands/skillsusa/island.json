@@ -60,6 +60,7 @@
     "host_voice": [4],
     "photo": [0.55, 0.31],
     "game_sounds": {
+      "stone_lands": ["rock", 0.5], 
       "pick": [
         "card"
       ],

@@ -33,7 +33,7 @@ class Shelves(Library):
         self.call("April. Your paper is due tomorrow.")
         for who in self.crowd:
             who.state = "goes"
-        self.sound("bell")
+        self.sound("school_bell")
         self.rains = self.every(3.5, self.sound, "rain")
         yield 1.5
         black = Box(320, 340, 760, 420, "#07060c", layer="screen", alpha=0)

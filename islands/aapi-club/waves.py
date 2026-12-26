@@ -429,7 +429,7 @@ class Waves(Game):
         self.y, self.flying, self.was = y, False, s
         if self.part == "thrown":
             self.part, self.fast = "hook", 380
-            self.sound("chime")
+            self.sound("wave")
             self.call("Those stars are called Maui's Fishhook in Hawaii", seconds=5)
             return
         at = (self.x, y + self.lift)
@@ -771,7 +771,6 @@ class Waves(Game):
             if self.flying and near < 70 and self.y < SEA - 34:
                 self.flocks.remove(flock)
                 self.fast = self.across = min(760, self.across + 110)
-                self.sound("chime")
                 self.sound("wings")
                 self.flying_with += flock
                 for one in flock:

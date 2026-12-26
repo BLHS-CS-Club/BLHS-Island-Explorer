@@ -504,7 +504,7 @@ class OnYourPaws(Game):
 
     def lands(self, side, well):
         paw = self.paw[side]
-        self.sound("pop" if well else "drop")
+        self.sound("hand" if well else "slips")
         self.bend = 0.45 if well else 1
         x, y = paw.x, self.feet
         if well:
@@ -623,7 +623,7 @@ class OnYourPaws(Game):
         self.falls += 1
         side = 1 if self.tilt > 0 else -1
         began, was, pose, foot = self.time, self.tilt, self.pose, self.foot
-        self.sound("aww")
+        self.sound("mat")
         self.mood = 0.2
         self.high = self.up = 0
         # in the hill the others have their hands full, so she drops into his own two paws. before that the one next to him steps in
@@ -784,7 +784,7 @@ class OnYourPaws(Game):
             yield self.until(lambda: self.beat >= goal + 2 * i)
             if i == 4:
                 Actor(None, 96, 13, z=-150, shadow=False).say("Achoo!", 1.2)
-                self.sound("pop")
+                self.sound("sneeze")
                 for one in self.near:
                     one.tips = random.choice(SIDES)
                 self.turning += random.choice((-34, 34)) * self.easier

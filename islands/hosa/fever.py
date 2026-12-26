@@ -533,7 +533,6 @@ class Fever(Game):
         meaning = Words(means, 320, 330, size=2, color="#ffe6a8", plate=True)
         meaning.glide(320, 296, 0.3)
         self.after(3.4, meaning.remove)
-        self.sound("bell" if where is Eye else "chime")
         self.refills()
         for c in wrong:
             self.adds(c)
@@ -690,7 +689,6 @@ class Fever(Game):
                 for k, tile in enumerate(self.rack.tiles + self.rack.given):
                     if k in teal or not teal:
                         tile.up = 1
-                self.sound("chime")
             for cell in cells:
                 cell.x -= 15
                 cell.z += 2.4 * math.sin(i * 0.2 + cell._id)
@@ -856,8 +854,7 @@ class Fever(Game):
             yield 0.16
         yield 0.55
         self.light = 2.6
-        self.sound("blow")
-        self.sound("cork_pop")
+        self.sound("big_sneeze")
         self.shake(13, 0.6)
         feather.remove()
         yield from self.flies_out()
@@ -917,7 +914,7 @@ class Fever(Game):
             yield 0.09
         yield 0.7
         self.says = Words("%.1f" % self.temp, 508, 128, size=4, color="#8ff0d8" if self.temp < 100.4 else "#ffc070")
-        self.sound("win" if self.temp < 102 else "chime")
+        self.sound("win" if self.temp < 102 else "right")
         self.face.feels("happy", 9)
         self.face.says("Ophthalmologist.", 2)
         yield 2.4

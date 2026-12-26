@@ -52,6 +52,7 @@
   },
   "extras": {
     "game_sounds": {
+      "rope_bell": ["cow_bell", 0.55, 1.15], 
       "far_whistle": [
         "whistle",
         0.4

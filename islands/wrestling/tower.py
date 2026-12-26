@@ -81,7 +81,7 @@ class Rope:
 
     def rings(self):
         self.rung = 1.0
-        self.game.sound("bell")
+        self.game.sound("rope_bell")
         self.game.burst("sparks", (self.x, 70), 6)
 
 
@@ -626,7 +626,7 @@ class Juniors(Mat):
         """Every practice has them. After that all their hands stick to him."""
         tower = self.tower
         crate = Actor("oranges", 700, GROUND + 8, joint="bottom")
-        self.sound("bell")
+        self.sound("paper")
         self.tell("Orange slices!", "Their hands are sticky now, so they hold on longer.", 4)
         yield crate.glide(430, GROUND + 8, 0.8)
         for kid in self.kids:
@@ -712,7 +712,7 @@ class Juniors(Mat):
             self.slow(1.5, speed=0.4)
             self.sound("whoosh")
         else:
-            self.sound("aww")
+            self.sound("groan")
         for i, kid in enumerate(reversed(them)):
             side = way if i % 2 == 0 else -way
             kid.act, kid.does = "script", "flies"

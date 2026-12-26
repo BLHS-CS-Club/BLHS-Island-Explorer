@@ -431,7 +431,7 @@ class Snow(Part):
         """The water is ice now, and everybody slides across it with both hands in the air."""
         game, hands = self.game, self.hands
         game.call("No school today!")
-        game.sound("win")
+        game.sound("step_snow")
         hands.show(1)
         hands.be("applause")
         hands.z = 30

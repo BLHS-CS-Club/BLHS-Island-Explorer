@@ -1122,7 +1122,6 @@ class HoldStill(Game):
         self.stage_now = "collar"
         self.top_line()
         rim = self.bring_thing(RIM)
-        self.sound("bell")
         yield self.until(lambda: rim.done)
         yield 0.5
         self.looks("eyes_happy", 2)
@@ -1187,7 +1186,6 @@ class HoldStill(Game):
         yield 0.15
         yield hammer.turn(50, 0.25)
         yield hammer.turn(-70, 0.09)
-        self.sound("bell")
         self.sound("metal")
         self.shiver = 0.8
         self.shake(3, 0.3)

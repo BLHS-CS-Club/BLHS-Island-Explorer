@@ -269,7 +269,7 @@ class State(Game):
             yield
         if lost[0] in self.pack.all:
             lost[0].say("That's the golf flag!", 1.8, big=True)
-        self.sound("aww")
+        self.sound("laugh")
         yield 0.35
         for n, one in enumerate(lost):                                  # and back
             one.flip = True
@@ -538,7 +538,7 @@ class State(Game):
         first, before = not one.beaten, one.beaten
         one.beaten = self.time
         if first or self.time - before > 9:
-            self.sound("chime")
+            self.sound("fans")
             self.shouts("You're past the %s!" % one.name if first else "You're in front again!")
         if first and one.year > 1:
             self.run(self.answers(one))
@@ -796,7 +796,7 @@ class State(Game):
             if behind:                                                  # everybody who comes in after him is a star
                 self.earn(one.year)
             else:
-                self.sound("chime")
+                pass
             times.append(Words(clock(int(one.seconds * TEN)), spots[one.year - 1], 288, 2, plate=True, color=COLORS[one.year - 1]))
             yield 0.25
         watch.text = clock(mine)
@@ -829,7 +829,7 @@ class State(Game):
         self.thor.face, self.thor.picture = "south", "state_cheers"
         for one in self.old:
             one.cheer()
-        self.sound("bell")
+        self.sound("shutter")
         self.burst("confetti", (GATE - 80, 120), 24)
         self.burst("confetti", (GATE + 80, 120), 24)
         for one in [self.thor] + [one.body for one in self.old]:

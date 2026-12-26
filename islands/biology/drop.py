@@ -785,7 +785,6 @@ class Drop(Top):
                 yield 0.07
         self.score = self.many
         self.job("%d cells, and you started as one" % self.many)
-        self.sound("chime")
         yield 1.6
         self.finish("%d cells!" % self.many, "You started as one. Everybody who's alive did, you too.")
 

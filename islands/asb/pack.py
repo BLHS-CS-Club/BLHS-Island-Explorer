@@ -258,7 +258,7 @@ class PackTheGym(Game):
                     who.glide(place(self.row, seat)[0], place(self.row, 0)[1], 0.16)
             if moved and self.time > self.quiet:
                 self.quiet = self.time + 0.3
-                self.sound("drop")
+                self.sound("scoots")
 
     shown = None
     quiet = 0
@@ -290,7 +290,7 @@ class PackTheGym(Game):
             if group.tuba:
                 who.tuba.toss(x + 34, y, 0.33, 40)
         self.rows[self.row] = sorted(self.rows[self.row] + group.who, key=lambda who: who.seat)
-        self.sound("pop")
+        self.sound("sits")
         self.next_one()
         if self.taken(self.row) == SEATS:
             self.after(0.4, self.full, self.row, self.rows[self.row])

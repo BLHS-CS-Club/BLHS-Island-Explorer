@@ -63,6 +63,7 @@
       ]
     },
     "game_sounds": {
+      "buoy": ["bell", 0.4], 
       "pick": [
         "cloth",
         0.6,

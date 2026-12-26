@@ -679,7 +679,7 @@ class Heart(Room):
         judge = self.judges[2]
         self.job("Somebody's phone rings. Say it again!", "%d words without looking" % self.score)
         for says, seconds in (("That's not mine.", 1), ("It's mine.", 0.8)):
-            self.sound("bell")
+            self.sound("phone_buzz")
             judge.wiggle()
             judge.say(says, seconds)
             yield seconds + 0.1

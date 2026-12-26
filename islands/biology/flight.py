@@ -465,7 +465,7 @@ class Flight(Top):
             self.score += 5
             self.float("%d in a row  +5" % self.in_a_row if self.light == "blue" else "+5", (spot[0], spot[1] - 26), "good")
             self.burst("stars", spot, 8)
-        self.sound("crab")
+        self.sound("moth")
         self.burst("sparks", spot, 4)
         if WORTH[kind] > 1 and self.light == "blue":
             self.float("+%d" % WORTH[kind], (spot[0] + 34, spot[1] - 8), "good")

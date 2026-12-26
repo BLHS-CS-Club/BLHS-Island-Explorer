@@ -325,7 +325,7 @@ class Boots(Feast):
         self.burst("smoke", (x, FLOOR - 80), 16)
         self.burst("stars", (x, FLOOR - 90), 8)
         self.shake(4, 0.25)
-        self.sound("pop")
+        self.sound("cloth")
         self.freeze(0.07)
         self.form = Actor(picture, x, FLOOR)
         self.crown_ = Actor("small_crown", 0, 0, shadow=False)
@@ -434,7 +434,7 @@ class Boots(Feast):
         self.row = 0
         self.wins((SPOT[place], 150))
         self.learns(word)
-        self.sound("chime")
+        self.sound("page")
         self.clear_form()
         self.mood = "gone"
         yield 0.65
@@ -451,7 +451,7 @@ class Boots(Feast):
             self.beaten += 1
             self.wins((f.x, 150))
             self.learns(word)
-            self.sound("chime")
+            self.sound("page")
             way = 1 if f.x > self.cat.x else -1
             while -60 < f.x < 700:
                 f.x += way * 4
@@ -518,7 +518,7 @@ class Boots(Feast):
         k.remove()
         o.x, o.y, o.alpha, o.angle, o.scale = 200, FLOOR, 1, 0, 1
         self.burst("smoke", (200, FLOOR - 70), 14)
-        self.sound("pop")
+        self.sound("cloth")
         o.pop(1.12)
         self.speed = min(142, self.speed + 7)
         self.mood, self.timer = "walks", 2.2
@@ -561,7 +561,7 @@ class Boots(Feast):
             yield
         way = 1 if self.cat.x > o.x else -1
         self.says_it("Atchoum !", 1.1)
-        self.sound("blow")
+        self.sound("sneeze")
         self.shake(6, 0.35)
         self.stamped += 1
         w = Actor(None, o.x + 34 * way, FLOOR + 6, way=way, size=1, n=self.stamped, high=True)
@@ -860,7 +860,7 @@ class Boots(Feast):
         self.ogre.alpha = 0
         self.burst("smoke", (self.ogre.x, FLOOR - 70), 18)
         self.shake(8, 0.5)
-        self.sound("pop")
+        self.sound("cloth")
         # there he goes, up onto his own table
         m = Actor("mouse", self.ogre.x, FLOOR + 4)
         m.attach(Actor("small_crown", scale=0.6), 9, -23)

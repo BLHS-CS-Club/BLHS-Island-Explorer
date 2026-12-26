@@ -11,7 +11,7 @@ import unittest
 
 import play
 from tests import pump
-from tools import errors, manifest
+from tools import button, errors, manifest
 
 STEPS = os.path.join(pump.GAMES, "steps")
 WHOLE = [name for name in sorted(os.listdir(pump.GAMES)) if name != "steps"]
@@ -56,8 +56,8 @@ class TheGamesToCopyFrom(unittest.TestCase):
                 source = read(pump.GAMES, name, "island.py")
                 self.assertLessEqual(code_lines(source), 80 if name == "deep-net" else 70)
                 self.assertGreaterEqual(code_lines(source), 40)
-                # it's all in one file
-                self.assertEqual([f for f in os.listdir(os.path.join(pump.GAMES, name)) if f.endswith(".py")], ["island.py"])
+                # it's all in one file. the small ones for the play button aren't part of it
+                self.assertEqual([f for f in os.listdir(os.path.join(pump.GAMES, name)) if f.endswith(".py") and f not in button.NAMES], ["island.py"])
 
     def test_the_first_thing_in_each_one_is_what_to_change(self):
         for name in WHOLE:

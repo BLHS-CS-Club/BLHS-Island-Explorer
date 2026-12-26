@@ -370,7 +370,7 @@ class Clockwork(Game):
             for n, bell in enumerate(self.row(self.k).bells):
                 if abs(bell.x - self.thor.x) < 14 and not bell.swings:
                     bell.swings = 24
-                    self.sound("rings")
+                    self.sound("swings")
                     self.burst("stars", (bell.x, bell.y - 60), 5)
         if self.beat < self.lands:
             return
@@ -635,7 +635,7 @@ class Clockwork(Game):
                 self.rung += 1
                 bell.swings = 26
                 self.after(.8, self.calm, bell)
-                self.sound("rings")
+                self.sound("swings")
                 self.burst("stars", (bell.x, bell.y - 60), 7)
                 if n > 16:
                     self.float(str(n - 16), (bell.x, bell.y - 100), "good")

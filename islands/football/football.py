@@ -577,7 +577,7 @@ class Football(Game):
             self.tip = ("Put a sharp turn in his line.", "The guy on him can't turn that fast.")
         else:
             self.tip = ("Wait until he says he's open.", "Then click, or press Space.")
-        self.sound("drop")
+        self.sound("slap")
         self.announce("They knocked it down.")
         self.float("He wasn't open", who, "bad")
         self.ball.toss(x + 14, min(LOW, y + 12), 0.4, 10)
@@ -643,7 +643,7 @@ class Football(Game):
     def tackle(self, who, guard):
         who.fall(0.9)
         guard.fall(0.8)
-        self.sound("drop")
+        self.sound("pads")
         self.shake(3, 0.2)
         self.burst("dust", who)
         self.float("%d yards" % max(2, (who.x - self.spot_x) / 5), (who.x, who.y - 50), "good")
@@ -816,7 +816,7 @@ class Football(Game):
         good = off < 21
         self.short = min(-1, self.short - 1) if good else max(1, self.short + 1)
         if 15 < off < 21:
-            self.sound("drop")
+            self.sound("metal")
             self.shake(2, 0.15)
         if good:
             self.score += 1

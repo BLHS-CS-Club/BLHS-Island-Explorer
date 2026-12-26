@@ -371,7 +371,6 @@ class Hall(Game):
                 self.after(random.random() * 0.3, one.hop, random.uniform(6, 12), 0.25)
             self.live.pops()
         elif self.said and "..." not in self.said and self.saw < 0.1:
-            self.sound("chime")
             self.float("Every word!", (320, 262), "good")
         yield 0.75
 
@@ -588,7 +587,7 @@ class Hall(Game):
         """Everybody goes home at once, and everybody wants to be on TV."""
         self.keeps()
         self.cuts()
-        self.sound("bell")
+        self.sound("school_bell")
         self.shake(4)
         self.evening = 1
         self.run(self.asked_("That's the bell! Get as many as you can."))
@@ -612,7 +611,7 @@ class Hall(Game):
         yield 2.6
         for k in range(5):
             self.after(0.18 * k, self.horn.hop, 4, 0.14)
-        self.noise("RIIING", self.horn, 26, 0, 84, 1.1, "bell")
+        self.noise("RIIING", self.horn, 26, 0, 84, 1.1, "school_bell")
         yield from self.aired()
         for i, one in enumerate(who):
             one.glide(-50 if i < 4 else 690, one.y, 1.2)

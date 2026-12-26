@@ -176,7 +176,7 @@ class SixGo(Game):
         if how == "stuck":
             self.cheer(self.garden.fans, 1.2)
         elif how == "towel":
-            self.sound("aww")
+            self.sound("cloth")
         self.after(0.25, self.judged, v)
 
     def judged(self, v):

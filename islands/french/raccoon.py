@@ -563,8 +563,7 @@ class Raccoon(Game):
 
     def lights_up(self, lamp):
         """A lamp goes on behind every door of that floor."""
-        self.sound("win")
-        self.sound("glass")
+        self.sound("switch")
         self.run(self.warms(self.glow[lamp.floor]))
         self.darkness = max(0.2, self.darkness - 0.14)
         lamp.shines = 96

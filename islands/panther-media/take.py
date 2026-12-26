@@ -871,7 +871,7 @@ class Take(Game):
         for text, target, long in ((None, "girl", 2.3), ("Now the dragon!", "dragon", 2.7), ("Now the corn dog!", "corndog", 2.5)):
             if text:
                 self.call(text, "%d of 12 moments %s on film" % (self.score, "is" if self.score == 1 else "are"))
-                self.sound("chime")
+                self.sound("film")
             if target == "corndog":                     # up it goes, out of her hand and right into his mouth
                 x, y = self.girl.x + 18 - self.far, self.girl.y - self.girl.z - 40
                 self.girl.drop(self.corndog)
@@ -987,7 +987,7 @@ class Take(Game):
             if why or random.random() < 0.3:            # somebody turns around and looks for him
                 head = random.choice(self.heads)
                 head.picture = head.picture[:2] + random.choice(("left", "right"))
-        self.sound("crowd" if self.score else "aww")
+        self.sound("crowd" if self.score else "groan")
         for n, head in enumerate(self.heads):
             head.picture = head.picture[:2] + "front"
             head.hop(10 + 4 * (n % 3), 0.3)

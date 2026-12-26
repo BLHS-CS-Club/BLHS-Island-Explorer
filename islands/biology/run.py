@@ -566,7 +566,6 @@ class Run(Top):
         if won > 60:
             self.score += won // 10 * 10
             self.float("+%d" % (won // 10 * 10), (320, 150), "good")
-            self.sound("chime")
         # whoever let it run only a little gets to see the rest of it
         while self.ran < 0.8:
             self.ran += self.dt * 0.7

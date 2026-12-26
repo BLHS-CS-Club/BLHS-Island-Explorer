@@ -321,7 +321,6 @@ class Row(Game):
         n = self.count
         self.count += 1
         who.wakes("What? Which one?" if who is self.late_one else AWAKE[n % len(AWAKE)] if n % 2 == 0 else None)
-        self.sound("pop")
 
     def awake(self):
         return sum(not k.asleep for k in self.kids)
@@ -675,8 +674,8 @@ class Row(Game):
             return
         n = getattr(self, "tick_n", 0)
         self.tick_n = n + 1
-        self.sound(("wood_low", "wood_soft", "wood_high", "wood_soft")[n % 4])
-        if n % 4 == 0:
+        if n % 4 == 0:                          # only the big beat, the rest of it is in the paddles
+            self.sound("wood_low")
             self.banged = now
         self.ticks += self.beat / 4
 

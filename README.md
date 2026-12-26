@@ -24,7 +24,7 @@ An island for the game starts in [MAPVIS](https://mapvis-csc.vercel.app). Pick a
 
 When it has a yes, type `new` in the terminal. The first time, a page in MAPVIS asks if this is your computer, and one click is enough. Then you get a folder for your island in `practice`, and the game opens it right away with a small game in it. What you put on the Scene in MAPVIS is on the screen of that game, under the same names, and everything is a gray box with its name on it until somebody has painted it. If your idea doesn't have a yes yet, `new` says what comes next.
 
-Who stands where and what lies around is on the page Spots of your map in MAPVIS. For everybody and everything you put there it writes the line of python, so you only have to copy it into `island.py`.
+Who stands where and what lies around is on the page Floor and people of your map in MAPVIS. For everybody and everything you put there it writes the line of python, so you only have to copy it into `island.py`.
 
 Everybody sees on the ocean who builds which island, so nobody makes the same one twice. If you want to build something that has no place there, ask Ash first if it fits in the game.
 
@@ -46,6 +46,16 @@ When the game isn't running, put `.\play` in front, like `.\play hand in`. On a 
 The quickest way to a good island is somebody to talk to and a small game, and [down here](#from-an-idea-to-a-game) is how you get from your idea to one. The folder `examples` has ten small games too, 08 to 17, and each one shows you something new. Open one, press run and play it, and then write your own with that file next to it. [docs/VOCABULARY.md](docs/VOCABULARY.md) has every word you can use, and every picture, person and place you can put in a game.
 
 ![The title of the game, with Thor on the pier next to his ship](docs/screenshots/title.png)
+
+## What's in the folder of an island
+
+You only write these:
+
+- `island.py` says who stands where, what they say and what starts the game. That's 40 to 90 lines in most islands.
+- `game.py` is the game. An island with a game for every school year has a few of them, and they're named after what happens in them.
+- `island.json` has the name, the host and the short texts.
+
+The painted pictures are in `art`. Nobody writes the rest, so VS Code hides it. `map` comes out of MAPVIS, `pictures` has small copies for the Map and the cards, and in a finished island `paint.txt` is the list of what got painted.
 
 ## From an idea to a game
 

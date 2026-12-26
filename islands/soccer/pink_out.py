@@ -296,7 +296,7 @@ class PinkOut(Run):
             to = min(self.far - self.lead, self.goal_at - 560)
             self.camera = max(0, to if abs(to - self.camera) < 40 else self.camera + (to - self.camera) * min(1, dt * 5))
         if self.pace > 120:
-            self.heard("wet_feet", 0.21)
+            self.heard("wet_feet", 0.42)
         for r in self.them:
             # white jerseys are all you can see when the lights are out
             r.shines = 36 if self.darkness > 0.4 else 0
@@ -703,7 +703,7 @@ class PinkOut(Run):
         b = self.ball
         self.theirs += 1
         self.sound("net")
-        self.sound("aww")
+        self.sound("groan")
         self.shake(5, 0.3)
         self.home.wiggle()
         b.toss(26, LANES[aim], 0.24, 4)
@@ -788,7 +788,6 @@ class PinkOut(Run):
         b, g = self.ball, self.goalie
         self.state = "saved"
         self.sound("catch")
-        self.sound("aww")
         self.float(text, (g.x - 20, g.y - 74), "bad")
         b.stop()
         b.x, b.y, b.z = (g.x - 40, g.y + 1, 8) if x else (g.x - 16, g.y + 1, 30)
@@ -991,7 +990,6 @@ class PinkOut(Run):
             self.thor.jump(26, 0.45)
         g.jump(20, 0.4)
         self.sound("catch")
-        self.sound("aww")
         b.toss(g.x - 12, g.y, 0.2, 4, z=34)
         yield 1
         if self.score > self.theirs:

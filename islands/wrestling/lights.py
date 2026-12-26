@@ -168,7 +168,7 @@ class LightsOut(Mat):
 
     def quiet(self):
         """Ohhh."""
-        self.sound("aww")
+        self.sound("groan")
         if self.stomps:
             self.stomps = 92
 
@@ -612,7 +612,7 @@ class LampPin:
         """The light is on them. With both shoulders down it counts."""
         game = self.game
         if abs(self.tip) > 9:
-            game.sound("aww")
+            game.sound("groan")
             game.rows[1].say("His shoulder is up!", 1.4)
             return
         self.count += 1

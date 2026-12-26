@@ -182,7 +182,7 @@ class OneDot(Game):
             self.missed = not self.guessed
             if self.missed:
                 self.gone_by.append(name)
-                self.sound("aww")
+                self.sound("pom")
         yield from self.chase()
 
     def on_beat(self, more):
@@ -643,7 +643,7 @@ class OneDot(Game):
             self.gap = max(30, self.gap - 14)
         else:
             self.gone_by.append("puddle")
-            self.sound("aww")
+            self.sound("step_water")
             self.gap += 16
         self.tells("Stay behind the rope")
 
@@ -822,7 +822,7 @@ class OneDot(Game):
         yield 1
         # and there he is
         self.waves = True
-        self.sound("chime")
+        self.sound("cheer_gym")
         self.tv.pop(1.12)
         yield 1.9
         n = self.filled

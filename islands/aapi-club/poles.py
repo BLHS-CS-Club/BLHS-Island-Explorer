@@ -296,14 +296,16 @@ class Poles(Game):
 
     # ---- the poles
 
+    def wood(self, word):
+        """The poles are loud while he finds the beat, and softer the longer he dances."""
+        self.sound(word + ("" if self.time < 20 else "_soft" if self.time < 50 else "_far"))
+
     def knocks(self, pair, count):
         """They hit the floor on one and on two, and on three they clap. Whoever is in there with both feet on the floor gets caught."""
         near = abs(pair.x - self.thor.x) < WIDE * 0.8
         if count == 2:
             if near or pair.late == 0 and pair.n == 3:
-                self.sound("clack")
-            elif abs(pair.x - self.thor.x) < 300:
-                self.sound("clacks")
+                self.wood("clack")
             self.puffs(pair)
             if self.inside() is pair and not self.running and self.does_ != "hops":
                 if self.does_ == "jumps" and self.thor.z > 4:
@@ -311,7 +313,7 @@ class Poles(Game):
                 else:
                     self.pending = (pair, self.time + 0.07)
         elif near:
-            self.sound("knock_low" if count == 0 else "knock_high")
+            self.wood("knock_low" if count == 0 else "knock_high")
 
     pending = None
 
@@ -325,7 +327,7 @@ class Poles(Game):
         self.does_, self.until_ = "apart", self.time + self.beat
         self.after(max(0.02, self.thor.z / 300), self.look, "thor_apart")
         self.gets(3)
-        self.sound("pop")
+        self.sound("feet")
         self.taught = max(self.taught, 2)
         self.easy_pair = pair
         if pair.jumps == 3:
@@ -569,7 +571,7 @@ class Poles(Game):
         for p in self.pairs:
             if p.n <= self.wave and not getattr(p, "done", False):
                 p.done = True
-                self.sound("clack")
+                self.wood("clack")
                 self.shake(2, 0.08)
                 self.burst("dust", (p.x, 262), 4)
                 if p.n >= self.spot // 2 and self.passed < len(PIER):
@@ -609,7 +611,6 @@ class Poles(Game):
         self.look("thor", "east")
         yield 0.5
         self.thor.toss(end, 236, 0.25, 30)
-        self.sound("pop")
         yield 0.4
         self.look("thor_lands")
         self.cheer(None, 1.4)

@@ -668,7 +668,7 @@ class Plate(Game):
         self.lost += len(gone)
         self.lean, self.slip = self.lean * 0.35, 0.0
         self.shake(4)
-        self.sound("aww")
+        self.sound("plate")
         self.bad(self.thor)
         self.counts()
 
@@ -812,7 +812,7 @@ class Plate(Game):
             up = int((it.z - 20) / 58)
             if 0 <= up < 4 and not self.floors[up].shines:
                 self.floors[up].shines = 74
-                self.sound("chime")
+                self.sound("switch")
             while dark and len(dark) > len(self.candles + self.line + self.lamps) * (1 - (k + 1) / n):
                 self.goes_on(*dark.pop(0))
             self.darkness = 0.84 - 0.44 * (k + 1) / n if self.out else 0.4
@@ -862,7 +862,7 @@ class Plate(Game):
         self.thor.face = "west"
 
     def goes_off(self, color, x, y):
-        self.sound("firework" if chance(0.4) else "pop")
+        self.sound("far_firework")
         burst, light = Actor(color + "-1", x, y, layer="floor", shadow=False), Actor(None, x, y - 48, shines=90)
         for n in range(2, 9):
             yield 0.09

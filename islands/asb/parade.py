@@ -296,7 +296,7 @@ class Parade(Game):
         self.free = self.time + 9
         self.join(cook)
         cook.holds = "donut"
-        self.sound("win")
+        self.sound("hey")
         self.burst("confetti", cook, 16)
         self.tell("Free donuts!", "For a moment everybody comes along.", 4)
         self.after(9, self.counted)
@@ -365,7 +365,7 @@ class Parade(Game):
         self.there.append(who)
         self.inside += self.each
         self.count.text = str(int(self.inside + 0.5))
-        self.sound("pop")
+        self.sound("runs_in")
         who.speed, who.holds = 260, "flag-teal"
         self.run(self.find_a_place(who, GATE + random.randint(50, 470), random.randint(TOP + 24, BOTTOM)))
 

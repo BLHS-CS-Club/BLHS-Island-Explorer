@@ -223,14 +223,12 @@ class Spoon(Game):
 
     def splash(self, x, y, many=8):
         self.burst("drops", (x, y), many)
-        self.sound("plop")
 
     # ---- mouths
 
     def opens(self, f, seconds=8):
         f.wants = seconds
         f.hop(10)
-        self.sound("think")
 
     def shuts(self, f, why="sigh"):
         f.wants = 0
@@ -324,7 +322,6 @@ class Spoon(Game):
         if (self.score + n) // 10 > self.tens:
             self.tens = (self.score + n) // 10
             self.cheer(self.friends, 0.9)
-            self.sound("chime")
         self.score += n
         self.streak += 1
         self.float(text or "+%d" % n, at, "good")
@@ -846,7 +843,6 @@ class Spoon(Game):
         b = Actor("broth_bubble", x, y, shadow=False, joint="bottom", scale=0.2)
         yield b.grow(1.1, 0.8)
         b.remove()
-        self.sound("pop")
         self.burst("drops", (x, y - 8), 9)
         self.burst("smoke", (x, y - 20), 3)
         for f in self.foods + [self]:
@@ -874,14 +870,12 @@ class Spoon(Game):
             self.shuts(f, None)
             f.chews = 0
         self.thor.picture = "thor_eats"
-        self.sound("chime")
         start, self.clock, most = self.time, self.clock and min(self.clock, 21), 0
         while self.time < start + 15.5:
             t = self.time - start
             now = 2 if t < 5 else 3 if t < 9.5 else 5
             if now == 5 and most < 5:
                 self.call("All of them at once!", None)
-                self.sound("chime")
             most = now
             if len(self.offers) < most:
                 self.run(self.offer(3 if t < 3 else 2.6 if most < 5 else 2.2))
@@ -994,7 +988,6 @@ class Spoon(Game):
         for o in list(self.offers):
             yield self.until(lambda: not self.offers, 0.5)
         self.call("One last bite! Get under it!", None)
-        self.sound("chime")
         x = 210 if self.boat.x > 320 else 430
         big = self.big = Actor("dumpling_big", x, 226, z=246, layer="air", joint="bottom")
         parts = [(f, self.four_sticks()) for f in self.friends]

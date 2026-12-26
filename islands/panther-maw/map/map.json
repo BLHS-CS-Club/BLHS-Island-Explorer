@@ -1,0 +1,310 @@
+{
+  "id": "panther-maw",
+  "w": 688,
+  "h": 384,
+  "base": {
+    "w": 688,
+    "h": 384,
+    "ox": 0,
+    "oy": 0
+  },
+  "class": "room",
+  "title": "Panther's Maw",
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    164,
+    106
+  ],
+  "character": {
+    "heightPx": 20,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 54,
+  "yScale": 0.7200000286102295,
+  "stairs": [],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 122
+    },
+    {
+      "id": 2,
+      "baseline": 156
+    },
+    {
+      "id": 3,
+      "baseline": 187
+    },
+    {
+      "id": 4,
+      "baseline": 300
+    },
+    {
+      "id": 5,
+      "baseline": 269
+    },
+    {
+      "id": 6,
+      "baseline": 239
+    },
+    {
+      "id": 7,
+      "baseline": 236
+    },
+    {
+      "id": 8,
+      "baseline": 268
+    },
+    {
+      "id": 9,
+      "baseline": 301
+    }
+  ],
+  "anchors": [
+    {
+      "name": "east_tunnel",
+      "kind": "door",
+      "x": 531,
+      "y": 117,
+      "r": 14,
+      "to": "maw-east",
+      "label": "The East Gallery",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "maw_entrance",
+      "kind": "door",
+      "x": 158,
+      "y": 95,
+      "r": 18,
+      "to": "hub",
+      "toAnchor": "panthers_maw",
+      "label": "The Harbor",
+      "meta": {
+        "docId": 1
+      }
+    },
+    {
+      "name": "west_tunnel",
+      "kind": "door",
+      "x": 139,
+      "y": 318,
+      "r": 20,
+      "to": "maw-west",
+      "label": "The West Gallery",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "chart_table",
+      "kind": "post",
+      "x": 288,
+      "y": 229,
+      "r": 10,
+      "stand": [
+        295,
+        213
+      ],
+      "placement": "chart_table",
+      "facing": "south-west",
+      "label": "Open the year sheet",
+      "meta": {
+        "ring": [
+          1,
+          -7
+        ],
+        "when": "always",
+        "docId": 7,
+        "shape": "circle"
+      }
+    },
+    {
+      "name": "counselor",
+      "kind": "post",
+      "x": 378,
+      "y": 177,
+      "r": 14,
+      "stand": [
+        381,
+        191
+      ],
+      "placement": "counselor",
+      "facing": "north-east",
+      "label": "The Counselor",
+      "meta": {
+        "ring": [
+          -7,
+          -1
+        ],
+        "docId": 10
+      }
+    },
+    {
+      "name": "hearth",
+      "kind": "post",
+      "x": 356,
+      "y": 211,
+      "r": 20,
+      "stand": [
+        341,
+        219
+      ],
+      "placement": "hearth",
+      "facing": "north-east",
+      "label": "Advisory",
+      "meta": {
+        "ring": [
+          -1,
+          -6
+        ],
+        "docId": 9
+      },
+      "ring": [
+        -2,
+        1
+      ]
+    },
+    {
+      "name": "outfitter",
+      "kind": "post",
+      "x": 426,
+      "y": 202,
+      "r": 14,
+      "stand": [
+        420,
+        201
+      ],
+      "placement": "outfitter",
+      "facing": "north-east",
+      "label": "The Outfitter",
+      "meta": {
+        "ring": [
+          -5,
+          -5
+        ],
+        "docId": 11
+      }
+    },
+    {
+      "name": "principal_desk",
+      "kind": "post",
+      "x": 191,
+      "y": 116,
+      "r": 14,
+      "stand": [
+        227,
+        133
+      ],
+      "placement": "principal_desk",
+      "facing": "north-east",
+      "label": "Principal Panther",
+      "meta": {
+        "ring": [
+          -5,
+          -4
+        ],
+        "docId": 8
+      }
+    },
+    {
+      "name": "trophy_wall",
+      "kind": "post",
+      "x": 290,
+      "y": 203,
+      "r": 14,
+      "stand": [
+        298,
+        201
+      ],
+      "placement": "the_trophy_wall",
+      "facing": "north-west",
+      "label": "The Trophy Wall",
+      "meta": {
+        "ring": [
+          4,
+          -11
+        ],
+        "docId": 12
+      }
+    },
+    {
+      "name": "the_hall",
+      "kind": "region",
+      "x": 355,
+      "y": 204,
+      "r": 14,
+      "rect": [
+        273,
+        166,
+        439,
+        249
+      ],
+      "label": "The Hall",
+      "meta": {
+        "docId": 6,
+        "shape": "rect"
+      }
+    },
+    {
+      "name": "arrive_maw",
+      "kind": "spawn",
+      "x": 185,
+      "y": 115,
+      "r": 14,
+      "stand": [
+        185,
+        114
+      ],
+      "facing": "south-east",
+      "meta": {
+        "docId": 2
+      }
+    }
+  ],
+  "events": [
+    {
+      "id": 1,
+      "type": "door",
+      "x": 158,
+      "y": 95,
+      "r": 18,
+      "label": "The Harbor",
+      "to": "hub"
+    },
+    {
+      "id": 3,
+      "type": "door",
+      "x": 531,
+      "y": 117,
+      "r": 14,
+      "label": "The East Gallery",
+      "to": "maw-east"
+    },
+    {
+      "id": 4,
+      "type": "door",
+      "x": 139,
+      "y": 318,
+      "r": 20,
+      "label": "The West Gallery",
+      "to": "maw-west"
+    }
+  ],
+  "contract": 2,
+  "slug": "panther-maw",
+  "version": 8
+}

@@ -524,7 +524,7 @@ class Show(Game):
         self.trying = False
         self.call("They're turning on their phones.")
         self.light = "phones"
-        self.sound("aww")
+        self.sound("groan")
         for who in with_phones[4:]:
             self.hold_up_phone(who)
             yield 0.05

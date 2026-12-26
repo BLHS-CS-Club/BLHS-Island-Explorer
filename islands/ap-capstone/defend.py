@@ -179,7 +179,7 @@ class Defend(Shelves):
             self.good((320, 110), 50 + 5 * int(self.burns))
             who.say(praise, 2)
         else:
-            self.sound("aww")
+            self.sound("pen")
             who.say("Hm. Let's go on.", 1.6)
             self.goal_now = None
         self.part = "listens"
@@ -270,7 +270,7 @@ class Defend(Shelves):
                 self.heading = True
                 self.call(self.goal_now, "now fly right through the big shadow")
                 self.point(self.heart)
-                self.sound("chime")
+                self.sound("page")
             if (self.x - MIDDLE[0]) ** 2 + ((self.y - MIDDLE[1]) * 1.2) ** 2 < 74 ** 2:
                 self.tears()
         else:

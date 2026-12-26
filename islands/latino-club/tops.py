@@ -256,7 +256,6 @@ class Tops(Game):
             self.lost += 1
             self.cheer(self.kids, 1.4)
             random.choice(self.kids).say("We got the panther!", 1.6)
-            self.sound("aww")
             return
         self.outs += 1
         self.score = self.outs

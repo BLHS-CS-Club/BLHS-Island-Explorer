@@ -297,7 +297,7 @@ class Hunger(Game):
         self.cans, self.stack = [], []
         yield .5
         yield self.bag.toss(him.x, LINE + 1, .5, 70, 72)
-        self.sound("drop")
+        self.sound("metal")
         hand = flat("hunger_shadow", him.x, LINE + 14, 344)
         yield .5
         arm = Actor("hunger_arm", him.x, LINE + 6, z=330, shadow=False)
@@ -685,7 +685,7 @@ class Hunger(Game):
         for i in range(5):
             for n, one in enumerate(some):
                 one.hop(10 + n % 3 * 4, .3)
-            self.sound("chime" if i == 0 else "pop")
+            self.sound("laugh") if i == 0 else None
             for k in range(20):
                 him.picture = "night_thor_%d" % (WIN + (i * 20 + k) // 5 % 11)
                 yield
@@ -768,7 +768,7 @@ class Hunger(Game):
         """One of the three is full. It sleeps, and its mouth doesn't open any more."""
         face = self.faces[i]
         face.asleep, face.shivers, face.open, face.mood = True, False, False, "sleep"
-        self.sound("chime")
+        self.sound("snore")
         self.float("Full", (face.x, face.deep), "good")
 
     # ---- the food

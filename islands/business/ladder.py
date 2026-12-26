@@ -90,7 +90,7 @@ class Ladder(Till):
         yield self.until(lambda: self.count)
         self.point()
         self.first, self.clock = None, self.day
-        self.sound("bell")
+        self.sound("school_bell")
         self.news("10:27, first lunch", "You can carry three things at once", 5)
         self.lunch = True
         yield from self.when(80)
@@ -98,7 +98,7 @@ class Ladder(Till):
         yield from self.when(66)
         yield from self.truck()
         self.wants, self.waits_for = ("chips", "chips", "chips", "chips", "shirt", "hoodie", "beanie"), 21
-        self.sound("bell")
+        self.sound("school_bell")
         self.news("11:28, second lunch", "Everybody wants chips", 4)
         self.lunch = True
         yield from self.when(39)
@@ -521,7 +521,7 @@ class Ladder(Till):
         who.bar = None
         who.lift(thing)
         who.hop(14)
-        self.sound("pop")
+        self.sound("sold")
         self.till.pop(1.12)
         self.earns((who.x, 236), PAYS[thing.what])
         self.burst("stars", (who.x, DOWN), 4)
@@ -558,7 +558,7 @@ class Ladder(Till):
             who.lift(more)
             who.hop(18)
             self.earns((who.x + 20, 214), PAYS[what])
-            self.sound("pop")
+            self.sound("sold")
 
     # ---- the cat
 

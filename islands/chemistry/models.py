@@ -61,7 +61,7 @@ class Models(Flex):
 
     def passing(self, seconds):
         """The bell rings, and everybody comes through here on the way to the next class."""
-        self.sound("bell")
+        self.sound("school_bell")
         self.tell("The bell rang!", "Everybody walks through here now. Throw when nobody's in the way.", 4)
         self.others, end = shuffled(STUDENTS), self.time + seconds
         while self.time < end:

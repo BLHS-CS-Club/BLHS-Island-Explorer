@@ -8,7 +8,7 @@ from unittest import mock
 
 from tests import pump
 from tests import test_handing_in as handing
-from tools import github, manifest, places
+from tools import errors, github, manifest, places
 
 STARTER = handing.STARTER
 # a few places the way they are in places.json, so the tests don't change when somebody finishes an island
@@ -73,6 +73,27 @@ class WhatIsOnTheList(unittest.TestCase):
                     self.assertEqual((wants.spot, wants.kind, isle.said["owner"], isle.said["name"]), (p["id"], p["kind"], "maya", p["name"]))
                     self.assertEqual(manifest.still_gray(isle), ["first_thing", "second_thing", "third_thing"])
                     self.assertEqual(github.play_through(os.path.join(repo, "practice", folder)), [])
+
+    def test_the_small_game_somebody_picked_in_mapvis_is_in_the_folder(self):
+        repo, said = tempfile.mkdtemp(), []
+        self.addCleanup(shutil.rmtree, repo)
+        games = [n for n in os.listdir(places.GAMES) if n != "steps"] + ["net-1"]
+        self.assertEqual(len(games), 10)
+        with mock.patch.multiple(github, REPO=repo, with_git=lambda: False, say=said.append):
+            for start in games:
+                with self.subTest(start=start):
+                    places.make(start, {"id": None, "name": "Surf Club", "map": "surf-club", "start": start}, "maya")
+                    folder = os.path.join(repo, "practice", start)
+                    isle, game = manifest.read(folder), errors.read(os.path.join(folder, "game.py"))
+                    self.assertEqual((isle.faults, isle.said["map"]), ([], "surf-club"))
+                    self.assertIn("class MyGame(", game)
+                    self.assertNotIn("\nisland(", game)
+                    self.assertEqual(github.play_through(folder), [])
+            self.assertIn("  made practice/find-it with the small game find-it in it, and it's yours now", said)
+            # a name that isn't one of them, or one that leads out of the folder, gets what everybody gets
+            for start in ("something", "../tools", "steps", "", None):
+                places.make("other", {"id": None, "name": "Surf Club", "map": "surf-club", "start": start}, "maya")
+                self.assertIn("first_thing", errors.read(os.path.join(repo, "practice", "other", "game.py")))
 
 
 class Picking:

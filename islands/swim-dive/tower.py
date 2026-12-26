@@ -563,7 +563,7 @@ class NoSplash(Pool):
         did = ("%s flip%s" % (flips(halves), "" if halves < 3 else "s") if halves else "no flips") + (
             " and %d twist%s" % (self.twists, "s" * (self.twists > 1)) if self.twists else "")
         if not self.right:
-            self.sound("aww")
+            self.sound("page")
             for j in self.judges:                       # they look at each other
                 j.face = random.choice(("east", "west", "south"))
                 self.after(1, setattr, j, "face", "south-west")
@@ -575,7 +575,7 @@ class NoSplash(Pool):
             self.sound("right")
             self.cheer(self.judges[:3], 1)
         elif note < 5:
-            self.sound("aww")
+            self.sound("groan")
         self.call(self.how_it_was(note), TOLD.get(self.n, did), 1.7)
         self.float("+%d" % points, (SIDE + 6, WATER - 60), "good" if points > 60 else "plain")
 

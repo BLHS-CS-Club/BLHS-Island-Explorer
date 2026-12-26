@@ -325,7 +325,7 @@ class Pencil(Game):
         """The pencil lands, he sneezes, and the whole hall is full of paper."""
         self.boy.hush()
         self.boy.say("CHOO!", 1.6, big=True)
-        self.sound("blow")
+        self.sound("sneeze")
         self.shake(6, 0.4)
         self.pencil.turn(self.pencil.angle + 400, 0.4)
         self.pencil.glide(478, 274, 0.35)
@@ -339,7 +339,7 @@ class Pencil(Game):
         self.run(self.is_back())
         yield 0.4
         self.sound("stick")
-        self.sound("bell")
+        self.sound("school_bell")
         self.sheet.alpha = 0
         self.writer.face = "south"
         for who in self.others:

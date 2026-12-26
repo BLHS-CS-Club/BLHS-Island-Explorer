@@ -887,7 +887,7 @@ class HoleTwo(Game):
             self.float({3: "Par, 3", 4: "Birdie, 4", 5: "Hole in one, 5"}[points], (ball.x, max(112, self.flat() - 14)), "good")
             self.sound("right")
             if points == 5:
-                self.sound("bell")
+                self.sound("ship_horn")
                 self.burst("stars", (self.green, self.flat()), 14)
         else:
             self.theirs += points

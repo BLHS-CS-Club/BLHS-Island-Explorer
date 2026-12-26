@@ -58,6 +58,7 @@
   },
   "extras": {
     "game_sounds": {
+      "moth": ["wings", 0.35, 1.4], 
       "bite": ["drop", 0.4, 1.4],
       "gulp": ["plop", 0.6, 0.7],
       "block": ["tap", 1, 1.4],

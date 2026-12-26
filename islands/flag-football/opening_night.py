@@ -261,7 +261,7 @@ class OpeningNight(FirstGame):
         self.down_there = one = Actor("slips0" if how == "slips" else "thor_sits", thor.x, thor.y + 1, scale=BIG, flip=way < 0, tint=self.field.air)
         thor.alpha = 0
         self.float(why, (thor.x, 150), "bad")
-        self.sound("splash" if how == "slips" else "drop")
+        self.sound("splash" if how == "slips" else "fall_grass")
         self.glad(self.lake, 1)
         self.run(self.slides(one, way) if how == "slips" else self.sits(one))
 
@@ -739,7 +739,7 @@ class OpeningNight(FirstGame):
         self.comes(OURS[:4], [(-way * x, y) for x, y in ((62, 4), (190, 4), (94, -26), (246, -12))], 0.2)
         for one in self.team:
             one.glad = self.time + 30
-        self.sound("aww")
+        self.sound("groan")
         yield 0.3
         self.clears([320 + way * x for x in (38, 164, 228)] + [320 - way * x for x in (62, 190, 94, 246, 7 * YARD)])
         yield 2.3

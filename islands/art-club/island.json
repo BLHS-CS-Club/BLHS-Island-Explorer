@@ -47,6 +47,7 @@
   "extras": {
     "host_voice": [4],
     "game_sounds": {
+      "big_sneeze": ["sneeze", 1.5, 0.8], 
       "breath": ["wave", 0.4, 1.7],
       "squeak": ["chalk", 0.25, 1.7],
       "quack": ["gull", 0.5, 0.7],

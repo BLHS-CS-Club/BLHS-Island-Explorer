@@ -322,7 +322,7 @@ class OnFeet(Feet):
         game.bad(minus=10)
         game.easier(.06)
         game.lifts("red")
-        game.sound("aww")
+        game.sound("mat")
         game.shake(4, .2)
 
     def began_pin(self, one):

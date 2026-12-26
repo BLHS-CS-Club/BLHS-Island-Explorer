@@ -766,7 +766,7 @@ class Mud(Game):
         self.sun = Actor("sun_disc", 0, 84, scale=0.72, z=0, layer="floor", shadow=False, joint="middle", alpha=0)
         self.sun_at = 452
         self.halo.y, self.sun.y, self.halo.z, self.sun.z = -400, -399, -484, -483
-        self.sound("bell")
+        self.sound("blackbird")
         self.run(self.get_warm())
         for i in range(5):
             self.run(self.bird(i))
@@ -976,7 +976,6 @@ class Mud(Game):
             yield gus.glide(gus.x + 12, gus.y, 0.24)
         gus.angle, gus.picture = 0, "mud_front_gus"
         gus.hop(14, 0.3)
-        self.sound("bell")
         self.party = True
         self.run(self.mud_fight())
         goose = Actor("goose", self.camera - 20, BASE + 32, shadow=False)

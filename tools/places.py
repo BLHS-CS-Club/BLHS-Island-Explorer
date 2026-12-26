@@ -18,6 +18,7 @@ KINDS = (("class", "CLASSES"), ("club", "CLUBS"), ("sport", "SPORTS"))
 # the small game a new island starts with, and the two words in there that turn into the name of the place
 GRAY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gray")
 NAME = "Your Place"
+GAMES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "games")
 # the game calls this place something nobody would look for
 FOLDERS = {"orchestra": "guitar"}
 
@@ -199,7 +200,7 @@ def with_a_yes(said, name=""):
     if isle.get("idea") != "yes":
         raise SystemExit("  %s\n  %s/map/%s/idea" % (NEXT.get(isle.get("idea"), NEXT[None]) % isle["title"], mapvis.AT, isle["slug"]))
     p = next((p for p in look()[0] if p["id"] and p["id"] == isle.get("spot")), None)
-    return dict(p or {"id": None, "name": as_a_name(isle["title"]), "by": None, "who": "new"}, map=isle["slug"], title=isle["title"])
+    return dict(p or {"id": None, "name": as_a_name(isle["title"]), "by": None, "who": "new"}, map=isle["slug"], title=isle["title"], **({"start": isle["start"]} if isle.get("start") else {}))
 
 
 # ---- picking one --------------------------------------------------------------------------
@@ -292,6 +293,18 @@ def folder_of(p):
 
 # ---- the folder ---------------------------------------------------------------------------
 
+def small_game(name):
+    """The folder of the small game somebody picked in MAPVIS, and how it looks as his game.py: his island.py asks for MyGame, and it has the last line with island(...) already."""
+    for root in (GAMES, os.path.join(GAMES, "steps")):
+        if name and name in (os.listdir(root) if os.path.isdir(root) else ()) and os.path.isfile(os.path.join(root, name, "island.py")):
+            text = errors.read(os.path.join(root, name, "island.py")).replace("\r\n", "\n")
+            last = re.search(r"^island\(.*?\bgame=(\w+)", text, re.M | re.S)
+            if last:
+                text = text[:last.start()].rstrip().replace("from grape import island\n", "") + "\n"
+                return os.path.join(root, name), re.sub(r"\b%s\b" % last.group(1), "MyGame", text)
+    return None, None
+
+
 def make(folder, p, nickname=None):
     """practice/<folder> with everything that's known about the place, and a small game in gray. What somebody wrote in the starter comes along instead of that game."""
     spot = next((s for s in manifest.SPOTS if s["id"] == p["id"]), {})
@@ -306,19 +319,29 @@ def make(folder, p, nickname=None):
     info.update(owner=nickname or folder, map=p.get("map") or folder)
     at, starter = os.path.join(github.REPO, "practice", folder), os.path.join(github.REPO, "practice", "starter")
     used = os.path.isdir(starter) and not github.untouched("starter")
+    small, game = (None, None) if used else small_game(p.get("start"))
     for file in sorted(os.listdir(starter if used else GRAY)):
         if used and file.endswith(".py"):
             github.write(os.path.join(at, file), errors.read(os.path.join(starter, file)).encode("utf-8"))
+        elif small and file == "game.py":
+            github.write(os.path.join(at, file), game.encode("utf-8"))
+        elif small and file == "paint.txt":
+            # its things have pictures already, or they're in a paint.txt of its own
+            if os.path.isfile(os.path.join(small, file)):
+                github.write(os.path.join(at, file), errors.read(os.path.join(small, file)).encode("utf-8"))
         elif not used and file.endswith((".py", ".txt")):
             github.write(os.path.join(at, file), errors.read(os.path.join(GRAY, file)).replace(NAME, p["name"]).encode("utf-8"))
     lines = ",\n".join("  %s: %s" % (json.dumps(k), manifest.show(v)) for k, v in info.items())
     github.write(os.path.join(at, "island.json"), ("{\n%s\n}\n" % lines).encode("utf-8"))
-    github.say("  made practice/%s with %s in it, and it's yours now" % (folder, "what you wrote in the starter" if used else "a small game"))
+    github.say("  made practice/%s with %s in it, and it's yours now" % (folder, "what you wrote in the starter" if used else "the small game %s" % os.path.basename(small) if small else "a small game"))
+    if small:
+        github.say("  You picked that one in MAPVIS and it works already, so change one thing in it and play it again.%s" % (" Three things to try first are on top of game.py." if "Three things to change" in game else ""))
     if not used:
-        github.say("  Everything in the game is a gray box with its name on it until somebody has painted it.")
+        if not small:
+            github.say("  Everything in the game is a gray box with its name on it until somebody has painted it.")
         github.say("  What people say is in practice/%s/island.py and the game is in game.py next to it, so open those two and make them your own." % folder)
         if p["id"]:
-            github.say("  The page Spots of your map in MAPVIS writes the python lines for the people and things on it, so you can copy them from there.")
+            github.say("  The page Floor and people of your island in MAPVIS writes the python lines for everybody and everything on it, so you can copy them from there.")
     if p["id"] and p["kind"] == "class" and "classes" not in info:
         github.say("  Nobody can pick %s in the game's schedule yet, so tell Ash that you're building it." % p["name"])
     if p.get("years") in (1, 2, 3):

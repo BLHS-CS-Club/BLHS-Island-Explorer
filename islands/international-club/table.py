@@ -851,7 +851,6 @@ class Table(Game):
             self.feed(f, len(glad))
         if len(glad) > 1:
             self.float("%s at once!" % {2: "Two", 3: "Three", 4: "Four"}.get(len(glad), "All"), (CX, CY), "good")
-            self.sound("chime")
         turned, self.went = self.went, 0
         if hungry and not glad and turned > 20 and self.fed and self.part == "food":
             # one seat at a time is fine as long as he's on his way to somebody

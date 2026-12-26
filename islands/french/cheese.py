@@ -158,7 +158,7 @@ class Cheese(Game):
         self.wheel.swings = 0
         self.shake(8, 0.5)
         self.sound("hull")
-        self.sound("stone")
+        self.sound("rock")
         self.bump = 1
         self.run(self.heart())
         yield 1.2

@@ -135,7 +135,7 @@ class Boats(Game):
         if hull.there:
             self.gone_home += 1
             hull.people[-1].say("We're cold", 2)
-            self.sound("aww")
+            self.sound("leave")
             yield from self.leaves(hull)
 
     def leaves(self, hull):

@@ -391,7 +391,7 @@ class Final(Run):
             b.send(x + random.choice([-80, 80]), 216, 0.7)
         else:
             self.sound("net")
-            self.sound("aww")
+            self.sound("groan")
             b.toss(x, LINE + 6, 0.3, 4)
             self.whistle()
             self.news(FLAGS[self.flags % len(FLAGS)], 1.8)
@@ -552,7 +552,6 @@ class Final(Run):
         who.angle = -80 * side
         who.thump(4)
         self.whistle(2)
-        self.sound("aww")
         who.say("The tail!", 1.4)
         c = Actor("yellow-card", t.x + side * 34, t.y, z=66, layer="screen", shadow=False)
         c.pop(1.7)
@@ -1011,7 +1010,7 @@ class Final(Run):
 
     def caught(self):
         t, b = self.thor, self.ball
-        self.sound("aww")
+        self.sound("groan")
         b.toss(b.x + 120, b.y, 0.8, 30)
         t.play("duck", stay=True)
         for m in self.pack:
@@ -1078,7 +1077,7 @@ class Final(Run):
             self.sound("knock")
             m.say("Not today.", 1.4)
             b.toss(b.x - 140, b.y + 20, 0.7, 40)
-            self.sound("aww")
+            self.sound("groan")
             yield 1.4
             self.whistle(3)
             yield 0.6

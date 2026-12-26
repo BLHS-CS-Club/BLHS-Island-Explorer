@@ -566,7 +566,7 @@ class Lot(Game):
             self.bounces(coin, SEWS[0], SEWS[1] - 14)
             return
         self.paid_in += worth
-        if self.clinks % 2 == 0:
+        if self.clinks % 4 == 0:
             self.sound("clink")
         if self.paid_in >= HOODIE:
             self.paid_in -= HOODIE
@@ -578,7 +578,6 @@ class Lot(Game):
             self.run(self.piles(it, len(self.pile) - 1))
 
     def piles(self, it, i):
-        self.sound("drop")
         yield it.toss(PILE[0] + i % 2 * 5, GROUND - 0.5 + i / 100, 0.3, 30, GROUND - PILE[1] + i * 6)
         it.ready = True
 
@@ -780,7 +779,7 @@ class Lot(Game):
         self.bag = None
         if paid:
             self.praise(who, "Paid!")
-            self.sound("chime")
+            self.sound("coins")
             who.say("Thank you", 1.4)
         else:
             self.loses(self.newest(), "She took your %s", who)
@@ -1061,7 +1060,7 @@ class Lot(Game):
         it.remove()
         self.worn[name] = Actor("straw-hat", x, y, shadow=False, tint=self.dye)
         self.worn[name].pop(1.2)
-        self.sound("pop")
+        self.sound("cloth")
 
     def wears(self):
         """The hats go along with the two of them, also when the pig gets fatter."""
@@ -1185,7 +1184,7 @@ class Lot(Game):
         self.paid_at = self.time
         self.pumped = min(self.air, self.pumped + worth)
         self.big.picture = "big_%d" % int(self.pumped / self.air * 6)
-        if self.clinks % 2 == 0:
+        if self.clinks % 4 == 0:
             self.sound("clink")
         if self.pumped >= self.air:
             self.counts()
@@ -1227,7 +1226,7 @@ class Lot(Game):
                 who.bar = None
                 who.attach(Actor("hoodie_on", 0, 0, shadow=False), 0, -12)
                 who.pop(1.15)
-                self.sound("pop")
+                self.sound("cloth")
             if i == 3 and good:
                 self.man.face = "south"
                 self.man.attach(Actor("hoodie_on", 0, 0, shadow=False), 0, -12)

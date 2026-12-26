@@ -984,7 +984,7 @@ class Final(Field):
             self.why = ""
             self.judge.say(("Strike one!", "Strike two!", "Strike three!")[n - 1], 1)
             yield 1
-        self.sound("aww")
+        self.sound("groan")
         self.job()
         yield self.banner("3 to 0", "Sumner wins, and you're second in the whole state.", 2.4)
         self.finish("Second in the state", "You hit %d of %d good balls." % (self.hits, GOOD))
@@ -1134,7 +1134,7 @@ class Final(Field):
 
     def once_more(self):
         """It's over there, but it isn't down yet, and the gull likes our side better."""
-        self.sound("aww")
+        self.sound("groan")
         self.float("Too far left!", (POLE - 90, 120), "bad")
         bird = Actor("gull-flap", -40, 60, layer="air", shadow=False)
         low = self.off_by

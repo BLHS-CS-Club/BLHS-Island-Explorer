@@ -467,7 +467,7 @@ class Eight(Game):
                 if d < 34:
                     k.mood, k.side = "has", 1 if k.x > w.x else -1
                     k.pop(1.2)
-                    self.sound("pop")
+                    self.sound("cloth")
                 else:
                     du, dv = (w.u - k.u) / d * 330 * dt, (w.v - k.v) / d * 330 * dt
                     k.u, k.v, flip, name = k.u + du, k.v + dv, du < 0, "r%d" % step

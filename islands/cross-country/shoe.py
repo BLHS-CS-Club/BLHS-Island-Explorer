@@ -235,7 +235,7 @@ class Shoe(Game):
         yield self.until(lambda: self.thor.far > one.far - 310)
         self.talk(one, "Ah... ah...", 1.4)
         yield 1.4
-        self.sound("pop")
+        self.sound("sneeze")
         self.burst("dust", one, 8)
         kid = Kid("straw", one.far, TOP + 2, 26)
         kid.counts, kid.hop = False, 190
@@ -976,7 +976,7 @@ class Shoe(Game):
     def lands(self):
         g = self.giant
         self.shake(4, 0.2)
-        self.sound("stone")
+        self.sound("rock")
         self.burst("dust", (g.far - 50, g.y), 4)
         self.burst("dust", (g.far + 50, g.y), 4)
         for one in self.others:
@@ -1153,7 +1153,6 @@ class Shoe(Game):
         yield 0.7
         shoe = Actor("shoe", FINISH + 4, TOP - 2, z=150, shadow=False)
         glow = Actor("farm_glow", FINISH + 4, 0, layer="air", shadow=False, alpha=0)
-        self.sound("bell")
         who = None if won else self.winner()
         at = (me.x, me.y) if won or not who else (who.far, self.ground(who))
         for step in range(50):

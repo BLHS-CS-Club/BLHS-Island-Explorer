@@ -104,7 +104,7 @@ class YesAnd(Game):
         self.turn += 1
         girl.say(text, seconds, big=True)
         girl.hop(10, 0.25)
-        self.sound("pop")
+        self.sound("hey")
 
     def switch(self, place, mode, act):
         """The lamp clicks off while he's in the air, and when it clicks on he's somewhere else."""

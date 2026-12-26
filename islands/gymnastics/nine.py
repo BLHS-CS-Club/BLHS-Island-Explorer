@@ -318,7 +318,7 @@ class NinePointSix(Game):
         self.size = 1
         self.thor.thump(4)
         self.bad(self.thor, "Let go earlier!")
-        self.sound("aww")
+        self.sound("mat")
         s.vx *= 0.7
 
     # ---- the beat

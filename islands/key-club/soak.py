@@ -481,7 +481,7 @@ class Soak(Game):
         if n > self.lit:
             self.lit = n
             self.house.picture = "house%d" % n
-            self.sound("chime")
+            self.sound("switch")
             x, y = PANES[n - 1]
             self.burst("stars", (x + 9, y + 30), 8)
 

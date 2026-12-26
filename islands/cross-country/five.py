@@ -283,7 +283,7 @@ class Five(Game):
         big[1 if won else 0].glide(big[1 if won else 0].x, 262, 0.5)
         big[1 if won else 0].color = "#7f93a0"
         big[0 if won else 1].grow(1.25, 0.2)
-        self.sound("win" if won else "aww")
+        self.sound("win" if won else "groan")
         if won:
             self.earn(self.wins)
             self.burst("confetti", big[0], 18)
@@ -792,7 +792,7 @@ class Five(Game):
         for x, total, color in ((140, 27 if won else 28, "#8ff0e4"), (500, 28 if won else 27, "#d9b8ff")):
             row.append(Words(str(total), x, 216, size=3, color=color, plate=True))
             row[-1].pop(1.4)
-        self.sound("win" if won else "aww")
+        self.sound("win" if won else "groan")
         self.sound("moo")
         if won:
             self.earn(self.wins)

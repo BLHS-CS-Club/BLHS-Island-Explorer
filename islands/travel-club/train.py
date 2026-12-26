@@ -743,7 +743,7 @@ class NightTrain(Game):
                 it.done = True
                 self.good((self.camera + self.near, SEA - self.air - 60), 5)
                 if it.what == "buoy":
-                    self.sound("bell")
+                    self.sound("buoy")
                 elif it.what == "seals":
                     it.hop(12, 0.3)
                     it.say("Arf! Arf!", 1)

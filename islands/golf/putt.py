@@ -209,10 +209,8 @@ class Putt(Game):
 
     def _again(self, why):
         if why == "dent":
-            self.sound("stone")
+            self.sound("rock")
             self.shake(3, 0.2)
-        else:
-            self.sound("aww")
         yield 0.35
         self.float("One more hit", (320, 150), "bad")
         to = clamp(self.x, -150, 150) * 0.6 + way(self.hole, self.z) * 0.4
@@ -430,7 +428,6 @@ class Putt(Game):
         self.somebody("Whoa!", True)
 
     def past_it(self):
-        self.sound("aww")
         yield 0.3
         self.float("One more hit", (320, 150), "bad")
         self.hits += 1

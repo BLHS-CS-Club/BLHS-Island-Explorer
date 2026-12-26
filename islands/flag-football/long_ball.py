@@ -507,7 +507,7 @@ class LongBall(OpeningNight):
         ball = self.pigskin
         why = self.why_not if self.does_now else "Jump!" if close else "Too far away"
         self.bad(self.down_there or self.thor, why)
-        self.sound("aww")
+        self.sound("ball_down")
         if self.covers and not self.last:
             # she has it over her head, and everybody in purple is happy
             self.has_it = self.covers[0]
@@ -937,7 +937,7 @@ class LongBall(OpeningNight):
         self.comes(SUMNER[:5], [(-way * x, y) for x, y in ((60, -16), (130, 2), (196, -14), (262, 4), (-6, -40))], 0.2)
         for one in self.team[4:]:
             one.glad = self.time + 60
-        self.sound("aww")
+        self.sound("groan")
         yield 0.3
         self.clears([320 + way * x for x in (62, 190, 94, 246)] + [320 - way * x for x in (60, 130, 196, 262)])
         yield 0.4
@@ -945,7 +945,7 @@ class LongBall(OpeningNight):
         thor.alpha = 0
         self.down_there = Actor("thor_sits", thor.x, FEET + 1, scale=BIG, flip=way < 0, tint=NIGHT)
         self.down_there.thump(1)
-        self.sound("drop")
+        self.sound("fall_grass")
         yield 2.3
         self.the_end()
 
