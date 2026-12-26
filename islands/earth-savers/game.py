@@ -18,7 +18,7 @@ class MyGame(Game):
     bounds = (20, 116, 620, SEA - 8)          # left, top, right, bottom
     clock = 90
     lives = 3
-    goals = {1: (300, 1300, 2900), 2: (700, 1900, 4000), 3: (700, 1800, 3900), 4: (700, 1900, 4000)}
+    goals = {1: (300, 1300, 2900), 2: (700, 1900, 4100), 3: (700, 1800, 3900), 4: (700, 1900, 4000)}
     school = "Earth Savers meets on {days} from {time} in {where}."
 
     def start(self):
@@ -26,6 +26,8 @@ class MyGame(Game):
         self.foam = Actor("foam", 320, 185, layer="floor")     # how far the wave will come
         self.wave = Actor("wave", 320, SEA, joint="top", layer="air")
         self.thor = self.player(320, 140)
+        self.friends = [Actor("boy-hoodie", 120, 146), Actor("girl-braids", 530, 146)]
+        self.late = False
         self.turtle = None
         self.job = "Bring the trash to the whale"
         self.kinds = ["bottle", "bottle", "can"]
@@ -60,7 +62,7 @@ class MyGame(Game):
             self.foam.y = 150
             yield from self.waves(2)
         else:
-            self.banner("Two waves in a row", "Stay up here until the second one is gone.")
+            self.banner("Two waves in a row", "After the first one, wait on the dry sand.")
             yield from self.waves(4, twice=True)
         if self.level < 2:
             self.banner("It's getting windy", "The next wave has bags, and they blow away.")
@@ -77,6 +79,8 @@ class MyGame(Game):
         """A turtle is out there in an old net, and it can't get back into the water."""
         self.banner("A turtle is stuck", "Go next to it and hold Space to cut the net.")
         self.job = "Hold Space next to the turtle"
+        if not self.foam.lit:
+            self.call(self.job)
         self.turtle = Actor("turtle", random.choice([160, 480]), 266, bar=0)
         self.net = Actor("net", self.turtle.x + 20, 267)
         self.point(self.turtle)
@@ -157,6 +161,27 @@ class MyGame(Game):
             self.turtle = None
             self.point()
             self.job = "Bring the trash to the whale"
+            if not self.foam.lit:
+                self.call(self.job)
+            self.cheer(self.friends)
             self.turtles -= 1
             if self.turtles:
                 self.after(12, self.stuck)
+
+    def time_up(self):
+        """A turtle in a net gets 15 more seconds, and what he still carries counts too."""
+        if self.turtle and not self.late:
+            self.late = True
+            self.clock = 15
+            self.banner("The turtle is still stuck", "You have 15 more seconds to cut the net.")
+        else:
+            self.clock = None
+            self.run(self.ending())
+
+    def ending(self):
+        self.me = None
+        self.drop_off()
+        yield 1.5
+        self.cheer(self.friends)
+        yield 1.5
+        self.finish()
