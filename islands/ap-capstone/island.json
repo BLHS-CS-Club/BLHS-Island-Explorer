@@ -1,0 +1,67 @@
+{
+  "name": "AP Seminar and Research",
+  "about": "You find out who said it first, and a year later you ask the whole school a question of your own.",
+  "later_years": [
+    "In AP Research you ask people from every grade, save your paper in a storm and defend it."
+  ],
+  "spot": "ap-capstone",
+  "run_by": "{who}",
+  "classes": [
+    "ap-seminar",
+    "ap-research"
+  ],
+  "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, English and Electives, and the page about the AP Capstone Diploma",
+  "badges": {
+    "ap-capstone-seminar": "Says Who",
+    "ap-capstone-research": "Defended It"
+  },
+  "people_say": {
+    "great": [
+      "Is it true that you found out who started the thing with the pool?",
+      "You're the one with the clipboard. Everybody answered you."
+    ],
+    "good": [
+      "I heard there's a pool on the third floor. Did you check that?",
+      "Did you get your whole paper back from the library?"
+    ],
+    "rough": "Nobody at lunch knows what's true anymore."
+  },
+  "facts": {
+    "what": {
+      "text": "AP Seminar and AP Research are two classes that go together at Bonney Lake High. In AP Seminar you look at one topic from different sides and find out which sources you can trust. In AP Research you work on one question of your own for a whole year.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, pages 1, 23 and 34, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "when": {
+      "text": "They're classes during the school day. AP Seminar is part of Honors 10th Grade English, and AP Research is an elective in 11th or 12th grade.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, pages 1, 23 and 34"
+    },
+    "how_to_join": {
+      "text": "Pick Honors 10th Grade English with AP Seminar for 10th grade. After that you can choose AP Research in 11th or 12th grade.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, pages 1, 23 and 34"
+    }
+  },
+  "extras": {
+    "host_voice": [3],
+    "photo": [0.51, 0.33],
+    "yearbook": [
+      "I found out who said there's a pool on the third floor.",
+      "I asked everybody one question and then I had to answer 4."
+    ],
+    "report": {
+      "by_year": [
+        "AP Seminar is part of Honors 10th Grade English, and you present alone and with a team.",
+        "The paper in AP Research has 4,000 to 5,000 words, and at the end you defend it."
+      ]
+    },
+    "game_sounds": {
+      "rain": ["wash", 0.3, 1],
+      "slam": ["wardrobe_close", 0.7, 1.3],
+      "rip": ["paper", 1, 0.7],
+      "plug": ["cork_pop", 1, 0.35],
+      "duck": ["gull", 0.5, 1.8],
+      "case": ["pins", 0.6, 0.5],
+      "crash": ["wardrobe_close", 1, 0.5],
+      "lamp": ["bottle", 0.6, 1.2]
+    }
+  }
+}

@@ -1,0 +1,130 @@
+<!doctype html>
+<!-- the page that  draw boat  opens: a small grid to draw one picture on, and play.py puts it in the art folder of the island -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Draw a picture</title>
+<style>
+@font-face { font-family: Harbor; src: url(/fonts/Harbor.ttf); }
+@font-face { font-family: Deckhand; src: url(/fonts/Deckhand.ttf); }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; gap: 28px; padding: 16px; background: #0c1b1f; color: #f2e8d2; font: 16px/1.25 Deckhand, Consolas, monospace; user-select: none; }
+#paper { position: relative; width: min(94vh, 600px); aspect-ratio: 1; flex: none; border: 2px solid #b98a4a; background: conic-gradient(#24383c 25%, #1c2d31 0 50%, #24383c 0 75%, #1c2d31 0) 0 0 / calc(200% / var(--n)) calc(200% / var(--n)); touch-action: none; cursor: crosshair; }
+#pic { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+#lines { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgba(242, 232, 210, .1) 1px, transparent 1px) 0 0 / calc(100% / var(--n)) 100%, linear-gradient(rgba(242, 232, 210, .1) 1px, transparent 1px) 0 0 / 100% calc(100% / var(--n)); }
+main { width: 340px; display: grid; gap: 14px; }
+h1 { margin: 0; font: 400 24px/1 Harbor, Deckhand, monospace; }
+p { margin: 0; }
+.row { display: flex; gap: 6px; }
+button { font: 16px/1 Harbor, Deckhand, monospace; color: #f2e8d2; background: #14292e; border: 2px solid #4b5f5f; padding: 8px 10px; cursor: pointer; }
+button:is(:hover, :focus-visible) { border-color: #f2e8d2; outline: none; }
+button[aria-pressed=true] { border-color: #7fd3bd; color: #7fd3bd; }
+#colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+#colors button { aspect-ratio: 1; padding: 0; }
+#colors button[aria-pressed=true] { border-color: #f2e8d2; box-shadow: 0 0 0 2px #0c1b1f, 0 0 0 4px #7fd3bd; }
+#save { background: #e6a63f; border-color: #f0c878; color: #2b1a0b; padding: 11px 18px; }
+#save:disabled { background: #14292e; border-color: #4b5f5f; color: #8b9b97; cursor: default; }
+#small { image-rendering: pixelated; }
+.end { display: flex; align-items: end; justify-content: space-between; min-height: 72px; }
+.quiet { color: #a9b5ab; }
+#said { min-height: 60px; color: #7fd3bd; user-select: text; }
+</style>
+</head>
+<body>
+<div id="paper"><canvas id="pic"></canvas><div id="lines"></div></div>
+<main>
+  <h1 id="name"></h1>
+  <div id="colors" role="group" aria-label="Color"></div>
+  <div class="row" id="tools" role="group" aria-label="Tool">
+    <button data-tool="draw">Draw</button><button data-tool="fill">Fill</button><button data-tool="erase">Erase</button><button id="undo">Undo</button>
+  </div>
+  <div class="row" id="sizes" role="group" aria-label="Size"></div>
+  <p class="quiet">Most things in the game are about 32 wide. You can look through everything you leave empty, and the right mouse button erases.</p>
+  <div class="end"><canvas id="small"></canvas><button id="save" disabled>Save</button></div>
+  <p id="said" role="status"></p>
+</main>
+<script>
+const $ = (id) => document.getElementById(id), name = new URLSearchParams(location.search).get('name') || 'picture'
+const COLORS = '181425 262b44 3a4466 5a6988 8b9bb4 c0cbdc ffffff ead4aa 3e2731 733e39 b86f50 c28569 e8b796 e4a672 d77643 be4a2f a22633 e43b44 ff6b6b f6757a f77622 feae34 fee761 fff3b0 193c3e 265c42 3e8948 63c74d 124e89 0099db 2ce8f5 68386c'.split(' ')
+const pic = $('pic'), at = pic.getContext('2d', { willReadFrequently: true }), small = $('small'), before = []
+let tool = 'draw', color = '#' + COLORS[0], last = null
+
+function press(group, on) { for (const b of $(group).querySelectorAll('button')) if (b.id !== 'undo') b.setAttribute('aria-pressed', b === on) }
+function sized(n, keep) {
+  const was = keep && Object.assign(document.createElement('canvas'), { width: pic.width, height: pic.height })
+  if (was) was.getContext('2d').drawImage(pic, 0, 0)
+  pic.width = pic.height = n
+  $('paper').style.setProperty('--n', n)
+  // the feet stay where they are
+  if (was) at.drawImage(was, Math.round((n - was.width) / 2), n - was.height)
+  press('sizes', $('size' + n)); show()
+}
+function show() {
+  small.width = small.height = pic.width; small.style.width = pic.width * 2 + 'px'
+  small.getContext('2d').drawImage(pic, 0, 0)
+  $('save').disabled = !edges()
+}
+/** the smallest box around what's drawn, so nothing stands in the air in the game */
+function edges() {
+  const { width: w, height: h } = pic, d = at.getImageData(0, 0, w, h).data
+  let l = w, t = h, r = -1, b = -1
+  for (let i = 3; i < d.length; i += 4) if (d[i]) { const x = (i >> 2) % w, y = Math.floor((i >> 2) / w); l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y) }
+  return r < 0 ? null : [l, t, r - l + 1, b - t + 1]
+}
+function remember() { before.push([pic.width, at.getImageData(0, 0, pic.width, pic.height)]); if (before.length > 60) before.shift(); $('said').textContent = '' }
+function undo() { const was = before.pop(); if (!was) return; if (was[0] !== pic.width) sized(was[0]); at.putImageData(was[1], 0, 0); show() }
+function dot(x, y, how) { if (how === 'erase') at.clearRect(x, y, 1, 1); else { at.fillStyle = color; at.fillRect(x, y, 1, 1) } }
+function line(a, b, how) { const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1); for (let i = 0; i <= n; i++) dot(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n), how) }
+function fill([x, y]) {
+  const w = pic.width, d = new Uint32Array(at.getImageData(0, 0, w, w).data.buffer), from = d[y * w + x], todo = [[x, y]]
+  while (todo.length) {
+    const [a, b] = todo.pop()
+    if (a < 0 || b < 0 || a >= w || b >= w || d[b * w + a] !== from) continue
+    d[b * w + a] = from + 1; dot(a, b, 'draw')
+    todo.push([a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1])
+  }
+}
+const spot = (e) => { const r = pic.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * pic.width), Math.floor((e.clientY - r.top) / r.height * pic.height)] }
+
+for (const c of COLORS) {
+  const b = $('colors').appendChild(Object.assign(document.createElement('button'), { title: '#' + c }))
+  b.style.background = '#' + c
+  b.onclick = () => { color = '#' + c; press('colors', b); if (tool === 'erase') $('tools').querySelector('[data-tool=draw]').click() }
+}
+for (const n of [16, 32, 48, 64]) {
+  const b = $('sizes').appendChild(Object.assign(document.createElement('button'), { id: 'size' + n, textContent: n }))
+  b.onclick = () => { remember(); sized(n, true) }
+}
+for (const b of $('tools').querySelectorAll('[data-tool]')) b.onclick = () => { tool = b.dataset.tool; press('tools', b) }
+$('undo').onclick = undo
+addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'z' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); undo() } })
+$('paper').oncontextmenu = (e) => e.preventDefault()
+$('paper').onpointerdown = (e) => {
+  $('paper').setPointerCapture(e.pointerId); remember()
+  const how = e.button === 2 ? 'erase' : tool
+  if (how === 'fill') fill(spot(e))
+  else { last = [spot(e), how]; line(last[0], last[0], how) }
+  show()
+}
+$('paper').onpointermove = (e) => { if (!last) return; const to = spot(e); line(last[0], to, last[1]); last[0] = to; show() }
+$('paper').onpointerup = $('paper').onpointercancel = () => { last = null }
+
+$('save').onclick = async () => {
+  const [x, y, w, h] = edges(), out = Object.assign(document.createElement('canvas'), { width: w, height: h })
+  out.getContext('2d').drawImage(pic, -x, -y)
+  const body = await new Promise((done) => out.toBlob(done, 'image/png'))
+  try {
+    const got = await (await fetch('/_play/draw?name=' + encodeURIComponent(name), { method: 'POST', body })).json()
+    $('said').textContent = got.at ? `It's saved in ${got.at}. Write Actor("${name}", 100, 200) in your start and you see it in your game.` : got.say
+  } catch { $('said').textContent = "That didn't work, because the game isn't running in the terminal anymore. Start it again and press Save once more." }
+}
+
+$('name').textContent = document.title = name + '.png'
+press('colors', $('colors').firstChild); press('tools', $('tools').firstElementChild); sized(32)
+// one that's there already goes on where it was
+const there = new Image()
+there.onload = () => { const n = [16, 32, 48, 64].find((n) => n >= Math.max(there.width, there.height)); if (!n) return; sized(n); at.drawImage(there, Math.round((n - there.width) / 2), n - there.height); show() }
+there.src = '/_play/draw.png?name=' + encodeURIComponent(name)
+</script>
+</body>
+</html>

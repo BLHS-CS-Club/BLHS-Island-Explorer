@@ -1,0 +1,56 @@
+ISLAND
+A pile of giant soft foam cubes in teal, black, cream and rose. On top lies a big square gymnastics floor, calm and blue with a white border. Behind it a huge wooden balance beam on two teal posts goes across everything. On it a giant friendly black panther does a handstand: strong arms, his big upside down head looks at us from between them, both thick legs with soft paws are in the air, a long tail hangs in a curve and his teal shirt slides down. On the right stands a cream hall with a glass roof and one huge round window that glows orange. Behind it a yellow building crane holds a wooden bar on its hook. On the floor lie a big teal painted rock, a small black one and a chalk bowl. A long empty teal banner hangs under the beam. Dark firs grow between the cubes. One wide, plain, straight flight of steps with flat rails goes down to a stone landing with an empty notice board and a wooden dock.
+
+GAME
+A tall gymnastics hall in golden evening light, seen straight from the side like a stage.
+
+The wall is made of glass and light rose wood. In the middle of it is one huge round window with a frame of light wood, as high as the whole wall. Through it you see the low orange sun, a big snowy mountain, a row of dark firs and one yellow building crane.
+
+On the left and on the right of the window hang plain teal curtains from the top down to the floor.
+
+The whole bottom of the picture is a deep pit full of big soft foam cubes in teal, black, cream and rose, from the left edge to the right edge. There are no people, no bars and no ropes in the picture.
+
+MOVES
+thor, swing: turns to the right, lifts both arms straight up over his head and hangs from his hands like from a high bar, with his whole body long and straight and his legs together, and stays like that
+thor, tuck: turns to the right, crouches down and rolls himself up into a small round ball, with his knees at his chest, his head down and both arms around his legs, and stays like that
+thor, balance: lifts one knee, stretches both arms far out to the sides like wings, and stays like that on one straight leg
+thor, handstand: puts both hands flat on the ground, kicks up into a handstand with straight arms, holds still up there with both legs together straight up, then opens his legs wide to both sides into a split in the air, and stays like that on his hands
+thor, split: stands on his hands with both legs together straight up in the air, then opens his legs wide to both sides into a split up there, and stays like that
+thor, cheers: stands there facing us, throws both arms straight up over his head and laughs, and stays like that
+thor, sits: sits on the floor facing us with both legs out in front of him, and stays like that
+team_braids, walk: walks to the right with calm steps, again and again
+team_curls, walk: walks to the right with calm steps, again and again
+team_red_braids, walk: walks to the right with calm steps, again and again
+team_blond_curls, walk: walks to the right with calm steps, again and again
+team_black_headscarf, walk: walks to the right with calm steps, again and again
+sumner_one, walk: walks to the right with calm steps, again and again
+sumner_two, walk: walks to the right with calm steps, again and again
+sumner_three, walk: walks to the right with calm steps, again and again
+
+THINGS
+bar_end: the round end of a light wooden bar, seen from the side
+crane_hook: a big yellow iron crane hook on a short piece of steel rope
+mat: a thick soft orange gymnastics mat, long and flat, seen straight from the side
+foam_teal: one soft teal foam cube
+foam_black: one soft black foam cube
+foam_white: one soft cream foam cube
+beam_mat: a long wooden balance beam seen from its end, so it gets narrower toward the back, lying on a flat blue mat
+judge_table: a small dark table with a white cloth and one sheet of paper on it, seen from the front
+eye_open: a big open teal eye
+eye_shut: a big closed eye with long lashes
+floor_mat: a big flat blue gymnastics floor with a white border, seen from the front and a little from above
+floor_speaker: a tall black loudspeaker with two round speakers
+vault_board: a low springboard of light wood that goes up toward the right, seen from the side
+vault_table: a blue vaulting table with a thick round top on one gray leg, seen from the side
+vault_runway: a long flat blue runner with one white line along the middle
+vault_mat: a thick yellow landing mat, seen from the side
+state_medal: a round gold medal on a teal ribbon
+
+HOST
+The host is painted already.
+
+COVER
+Two hands white with chalk hold on to a wooden bar, seen from very close, and a cloud of chalk glows in the orange evening light. Behind them is one huge round window with a snowy mountain in it.
+
+TROPHY
+a small golden panther doing a handstand on a tiny wooden beam

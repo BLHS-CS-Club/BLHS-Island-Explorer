@@ -1,0 +1,87 @@
+{
+  "name": "AAPI Club",
+  "about": "You dance in the row of the AAPI Club, and at the celebration in spring about 650 people watch.",
+  "later_years": [
+    "The club from Sumner shows you Tinikling, and you hop between bamboo poles before they shut.",
+    "You ride a canoe over huge waves at night, and a star shows you the way to an island.",
+    "No bus runs in the snow, so you drum on the big dragon boat, and twenty people do everything you do."
+  ],
+  "spot": "aapi-club",
+  "run_by": "{who}",
+  "source": "The school's club list, read in June 2026, and the Sumner-Bonney Lake School District newsletter from April 2, 2026",
+  "badges": {
+    "aapi-club-monday": "Wide Awake",
+    "aapi-club-poles": "Everything but the Tail",
+    "aapi-club-waves": "Three Paws High",
+    "aapi-club-drummer": "Twenty Copycats"
+  },
+  "people_say": {
+    "great": ["The whole bay was full of lights last night. Was that you?", "How did you get out of those poles so fast?", "Was that canoe in the air?", "Did that whole boat just duck?"],
+    "good": ["At the end everybody looked at you. Did you see that?", "Is your tail okay?", "Why is your jacket so wet?", "Who gave you a drum?"],
+    "rough": "Do they really dance that early in the morning?"
+  },
+  "facts": {
+    "what": {
+      "text": "The Asian American Pacific Islander (AAPI) Club is a club at Bonney Lake High. In March 2026 it did a Samoan dance at the district's Community Cultural Celebration, and about 650 people came.",
+      "source": "Sumner-Bonney Lake School District newsletter, April 2, 2026"
+    },
+    "when": {
+      "text": "The club meets on {days} from {time} in {where}. {host} is the advisor.",
+      "source": "Bonney Lake High School's club page, read in June 2026"
+    },
+    "how_to_join": {
+      "text": "Go to a meeting. The school doesn't list a grade or a tryout for it.",
+      "source": "Bonney Lake High School's club page, read in June 2026"
+    }
+  },
+  "extras": {
+    "host_voice": [5],
+    "photo": [0.52, 0.33],
+    "yearbook": [
+      "I started the last wave, and 650 people did it after me.",
+      "My tail got caught in Tinikling about nine times.",
+      "A whale threw our canoe up to the stars.",
+      "I ducked, and then twenty people and a dragon ducked."
+    ],
+    "report": {
+      "by_year": [
+        "AAPI Club meets on {days} from {time}, in {where}.",
+        "The Asia Pacific New Year Celebration is in the Tacoma Dome every winter, and a different country is the host every time.",
+        "In March 2026 the club did a Samoan dance for about 650 people.",
+        "{host} is the advisor, and nobody has to try out."
+      ]
+    },
+    "game_sounds": {
+      "slap": ["board", 0.9, 0.85],
+      "slaps": ["board", 0.22, 1.05],
+      "clap": ["stick", 1, 1.1],
+      "claps": ["stick", 0.25, 1.25],
+      "arms": ["cloth", 0.8, 1.1],
+      "arm": ["cloth", 0.22, 1.25],
+      "feet": ["tap", 0.45, 1.3],
+      "clack": ["stick", 0.8, 1.1],
+      "clacks": ["hurdle", 0.16, 1.5],
+      "knock_low": ["stick", 0.7, 0.8],
+      "knock_high": ["stick", 0.7, 1.0],
+      "bump": ["board", 0.5, 1.3],
+      "ouch": ["board", 0.8, 0.9],
+      "boing": ["rope", 0.8, 1.5],
+      "gate": ["crate", 1, 0.7],
+      "burst": ["firework", 0.8, 0.9],
+      "wood_low": ["tap", 0.9, 0.55],
+      "wood_high": ["tap", 0.7, 0.85],
+      "wood_soft": ["tap", 0.25, 0.7],
+      "oops": ["plop", 0.6, 0.7],
+      "stroke": ["splash", 0.4, 1.1],
+      "big_stroke": ["splash_big", 0.7, 1],
+      "bonk": ["board", 0.7, 1.2],
+      "pick": ["plop"],
+      "drop": ["splash"],
+      "pop": ["plop", 1, 1.3],
+      "whoosh": ["cloth"],
+      "bonks": ["board", 0.25, 1.25],
+      "far_away": ["cheer_kids", 0.3]
+    },
+    "game_ground": "wood"
+  }
+}

@@ -1,0 +1,5 @@
+THINGS
+star: a colorful star of folded paper with long tassels, a piñata full of candy
+
+MOVES
+star, burst: swells up for a moment and bursts into a big cloud of small bits of colorful paper and wrapped candies that fly out to all sides and fall down, and only the small golden ring at the top stays

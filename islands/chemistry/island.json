@@ -1,0 +1,48 @@
+{
+  "name": "Chemistry",
+  "about": "A lab class about atoms and what happens when you mix things. You fix broken models of molecules.",
+  "later_years": [
+    "In AP Chemistry you dye everybody's white shirts for three theme nights."
+  ],
+  "spot": "chemistry",
+  "classes": ["chemistry", "ap-chemistry"],
+  "source": "2024-2025 SBLSD Course Catalog, Science, and the College Board's page about the AP Chemistry exam",
+  "badges": {
+    "chemistry-molecules": "Molecule Maker",
+    "chemistry-fridays": "Three Fridays"
+  },
+  "people_say": {
+    "great": ["You fixed every one of those molecule models? I counted them.", "Everybody at the game was wearing a shirt from your chemistry class."],
+    "good": ["Why is there foam all over the hallway after your chemistry class?", "Are you the one who dyed the shirts for Friday?"],
+    "rough": "I walked through your chemistry class today. Sorry about that."
+  },
+  "facts": {
+    "what": {
+      "text": "Chemistry at Bonney Lake High is a lab class for a whole year about atoms, bonds, reactions, gases and energy. AP Chemistry comes after it, and Bonney Lake is the only school in the district that has it.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, page 49, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "when": [
+      {"text": "It's a class during the school day. The AP Chemistry exam is on Thursday, May 6, 2027, in the afternoon, and it takes three hours and fifteen minutes.", "until": "2027-05-06",
+        "source": "https://apstudents.collegeboard.org/courses/ap-chemistry/assessment (December 2026)"},
+      {"text": "It's a class during the school day, and it goes the whole year.",
+        "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, page 49"}
+    ],
+    "how_to_join": {
+      "text": "Take Biology first. Then you can choose Chemistry in 10th, 11th or 12th grade. For AP Chemistry you need Chemistry and Algebra 2, or a teacher who recommends you.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, page 49"
+    }
+  },
+  "extras": {
+    "photo": [0.39, 0.28],
+    "yearbook": [
+      "I put the models back together and got foam in my shoes.",
+      "Half the student section wore a shirt I dyed in chemistry."
+    ],
+    "report": {
+      "by_year": [
+        "Chemistry is a whole year, and you can take it after Biology.",
+        {"text": "The AP exam is on Thursday, May 6, 2027. 77 out of 100 people get a 3 or better.", "until": "2027-05-06"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "name": "Cross Country",
+  "about": "You race Sumner through a pumpkin patch for a shoe on a trophy.",
+  "later_years": [
+    "It rains at the biggest race of the year, and you slide and fly over every hill.",
+    "Your team races up a hill, and only the first five count, so you keep them fast with high fives.",
+    "You run state against three younger versions of you."
+  ],
+  "spot": "cross-country",
+  "source": "WIAA Handbook and season dates 2026-27, the WIAA pages about state, the school's own sports page, and the paper from September and October 2024 and October 2025",
+  "badges": {
+    "cross-country-shoe": "The Shoe",
+    "cross-country-mud": "Mud Day",
+    "cross-country-five": "First Five",
+    "cross-country-fog": "Through the Fog"
+  },
+  "people_say": {
+    "great": [
+      "Is that a real shoe?",
+      "Was there a person under all that mud?",
+      "I've never seen that many high fives.",
+      "Were there four of you?"
+    ],
+    "good": [
+      "Did somebody really fall in the pond?",
+      "Are you going to get in the car like that?",
+      "Who came in fifth?",
+      "I lost you in the fog. Were there really geese?"
+    ],
+    "rough": "I get tired just driving up that hill."
+  },
+  "facts": {
+    "what": {
+      "text": "Cross country is a fall sport for girls and boys, on varsity and JV. A course can't be longer than 5 kilometers, which is a little more than 3 miles. Seven people run for varsity, and only the first five count.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf (December 4, 2026) and the school's own sports page (June 2026)"
+    },
+    "when": [{
+      "text": "The next season starts on Monday, August 23, 2027, and state is on November 6, 2027. In 2026 it was on the Sun Willows golf course in Pasco.", "until": "2027-11-06",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026) and https://www.wiaa.com/2026-27-tournament-dates-welcome/ (December 23, 2026)"
+    }, {"text": "The first practice is always in August, and state is always in early November. In 2026 it was on the Sun Willows golf course in Pasco.", "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026) and https://www.wiaa.com/2026-27-tournament-dates-welcome/ (December 23, 2026)"}],
+    "how_to_join": {
+      "text": "There are no tryouts. You need a physical exam before your first practice, and it counts for 24 months. The coaches are Coach Revell and {host}.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf (December 4, 2026), the school's own sports page (June 2026), and https://www.maxpreps.com/wa/bonney-lake/bonney-lake-panthers/cross-country/girls/staff/ (2026-27)"
+    }
+  },
+  "extras": {
+    "photo": [0.48, 0.27],
+    "game_sounds": {
+      "pop": ["cork_pop", 0.6],
+      "whoosh": ["cloth", 0.7, 1.2],
+      "flutter": ["sail", 0.35, 1.5]
+    },
+    "game_ground": "dirt",
+    "yearbook": [
+      "I raced Sumner through a pumpkin patch for a shoe.",
+      "I flew over the biggest race of the year.",
+      "I lit up a whole hill for our number five.",
+      "I raced three younger versions of me at state."
+    ],
+    "report": {
+      "by_year": [
+        "Every fall Bonney Lake and Sumner race for The Shoe. It's a real shoe on a trophy.",
+        "79 schools came to the big race at Fort Steilacoom in 2024.",
+        "Seven people run for varsity, and only the first five count.",
+        "The state race of 2026 was on the Sun Willows golf course in Pasco."
+      ]
+    }
+  }
+}

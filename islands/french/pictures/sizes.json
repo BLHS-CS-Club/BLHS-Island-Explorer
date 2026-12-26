@@ -1,0 +1,5 @@
+{
+  "sea": {"w": 532, "h": 458, "x": -266, "y": -229, "person": 27, "people": "counter painter"},
+  "host": {"who": "host", "w": 56, "h": 67, "x": 3, "y": 6, "n": 22, "loop": [5, 16], "back": false},
+  "trophy": [39, 52]
+}

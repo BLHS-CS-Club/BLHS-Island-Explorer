@@ -1,0 +1,46 @@
+ISLAND
+An island of boats, no rock, no grass. Nine boats lie in a ring around one big round floor and point outwards. At the back stands a leaning tower of giant soup bowls: a red bowl with cream petals upside down on eight cream posts, the roof over a round table with stools, on it a jade green bowl with a cream zigzag, a flat red plate, a yellow pot with blue diamonds and two handles, and a white bowl with a blue rim, full of noodle soup with two egg halves, herbs and dark red chopsticks. The floor is a calm mosaic: cream tiles, a flower of eight green petals, a ring of plain colors, one piece still grey. The boats: a white and green ferry, a plum boat with a stage and a dark blue green curtain, a blue boat with a whiteboard, a clock and school desks, a yellow school bus on a red raft, five small wooden boats. On the floor a food stand, a silver soup pot, a notice board, a box of tiles. A straight plank dock.
+
+GAME
+The stage of a modern school theater, seen straight from the front, in warm stage light.
+
+A heavy dark blue green velvet curtain with deep even folds is closed and hangs from the top edge down to the floor, from the left wall to the right wall.
+
+At the left edge and at the right edge is a narrow strip of plain cream wall with one thin straight line of blue light from top to bottom.
+
+The stage's floor is an empty strip of plain orange brown boards from the left edge to the right edge, with a straight dark front edge. Nothing stands or hangs on the stage.
+
+THINGS
+pho: a white bowl with a blue rim, full of noodle soup with green herbs
+red_soup: a dark blue bowl full of bright red soup
+salad: a round wooden bowl full of green salad with small tomatoes
+gimbap: a white plate with round slices of gimbap, white rice with a thin black edge and yellow, orange and green in the middle
+dumplings: a white plate with a pile of white dumplings
+delight: a white plate with a pile of pink and white cubes of Turkish Delight
+tacos: a white plate with three yellow tacos next to each other
+flatbread: a white plate with a stack of round golden flat bread
+melon: a white plate with three slices of watermelon
+cake_9: a whole round white cake with pink icing and four burning candles on a white plate, 46x40
+slice: one slice of white cake with pink icing on a small white plate
+thought: an empty round white thought cloud with a thin dark edge
+noodles: a big heap of wet yellow noodles that hang down on both sides like hair, seen from the front
+pot: a big shiny silver soup pot with two handles, full to the rim, seen from the side
+party_plate: an empty flat white plate, seen from the side
+long_table: a long table with a plain red cloth down to the floor, seen from the front, 480x44
+round_table: a round table with a plain purple cloth down to the floor and a white top, seen from the front and a little from above, 150x58
+paper_plate: a flat white paper plate, seen from the side, 56x10
+p_pho: a white bowl with a blue rim and noodles on top, seen exactly from the side, 44x20
+p_dumplings: a neat row of white dumplings, seen exactly from the side, 40x12
+p_delight: a neat row of pink and white cubes, seen exactly from the side, 40x13
+p_tacos: a neat row of yellow tacos, seen exactly from the side, 40x14
+p_flatbread: a flat stack of round golden bread, seen exactly from the side, 40x10
+p_melon: one big flat slice of watermelon, seen exactly from the side, 40x14
+
+HOST
+The host is painted already.
+
+COVER
+A big white bowl of noodle soup seen from straight above, with two halves of an egg, green herbs and a pair of dark red chopsticks, and steam over it. All around it, so close that they touch, are the round rims of many other bowls and plates in jade green, bright red, saffron yellow and deep blue, all of them full of food.
+
+TROPHY
+a small golden round table with a golden soup bowl on it and three thin golden curls of steam

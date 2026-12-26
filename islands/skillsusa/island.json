@@ -1,0 +1,127 @@
+{
+  "name": "SkillsUSA",
+  "about": "A club for people who make things, like food, robots, cartoons and video games.",
+  "later_years": [
+    "You make a cartoon and play everybody in it, first the mouse and then the cat that's after it.",
+    "You weld a giant panther out of scrap metal, and she wakes up before you're done.",
+    "You're at state in programming, and the panther you welded runs over a long bridge on your program."
+  ],
+  "spot": "skillsusa",
+  "run_by": "{who}",
+  "source": "the school's own club page, read in June 2026 (docs/blhs/sourced-facts.md), https://www.cstawa.org/washingtons-2026-skillsusa-finalists-in-cs-it/, https://skillsusawashington.org/wp-content/uploads/2025/04/Top-3-Finalist-by-Contest.pdf and https://skillsusawashington.org/slsc-2027/",
+  "badges": {
+    "skillsusa-house": "The Whole Pier Came",
+    "skillsusa-cartoon": "Caught Myself",
+    "skillsusa-panther": "She Purrs",
+    "skillsusa-bridge": "It Ran by Itself"
+  },
+  "people_say": {
+    "great": [
+      "Did she just wink?",
+      "Were you really everybody in that cartoon?",
+      "Does she bite?",
+      "How did she get over that bridge?"
+    ],
+    "good": [
+      "Was that a potato?",
+      "The dog was my favorite.",
+      "Is she purring?",
+      "What did the red one mean?"
+    ],
+    "rough": "Is it supposed to look like that?"
+  },
+  "facts": {
+    "what": {
+      "text": "SkillsUSA is a club with contests in things people do at work, and it isn't only building. At state there are contests in 2D animation, making video games, cyber security, robots, welding, cooking and American Sign Language. At state in April 2026 BLHS won gold and bronze in Computer Programming, and in 2025 gold and silver in Advertising Design.",
+      "source": "https://www.cstawa.org/washingtons-2026-skillsusa-finalists-in-cs-it/ and https://skillsusawashington.org/wp-content/uploads/2025/04/Top-3-Finalist-by-Contest.pdf"
+    },
+    "when": [
+      {
+        "text": "SkillsUSA meets on {days} from {time} in {where}. State is March 25 to 27, 2027 at Clover Park Technical College in Lakewood, and nationals are June 21 to 25 in Atlanta.",
+        "until": "2027-03-27",
+        "source": "the school's own club page, read in June 2026 (docs/blhs/sourced-facts.md), https://skillsusawashington.org/slsc-2027/ and https://skillsusawashington.org/our-spotlight-events/"
+      },
+      {
+        "text": "SkillsUSA meets on {days} from {time} in {where}. Nationals are June 21 to 25, 2027 in Atlanta.",
+        "until": "2027-06-25",
+        "source": "the school's own club page, read in June 2026 (docs/blhs/sourced-facts.md) and https://skillsusawashington.org/our-spotlight-events/"
+      },
+      {
+        "text": "SkillsUSA meets on {days} from {time} in {where}. Ask {host} when state is.",
+        "source": "the school's own club page, read in June 2026 (docs/blhs/sourced-facts.md)"
+      }
+    ],
+    "how_to_join": {
+      "text": "Go to a meeting in {where} on {days} at {start time}, or ask {host}. The school doesn't list a grade or a tryout for it.",
+      "source": "the school's own club page, read in June 2026 (docs/blhs/sourced-facts.md)"
+    }
+  },
+  "extras": {
+    "host_voice": [4],
+    "photo": [0.55, 0.31],
+    "game_sounds": {
+      "pick": [
+        "card"
+      ],
+      "drop": [
+        "crate",
+        0.4,
+        1.3
+      ],
+      "munch": [
+        "fruit",
+        0.7,
+        1.4
+      ],
+      "pow": [
+        "pinata",
+        0.9,
+        1.1
+      ],
+      "whoosh": [
+        "rope",
+        0.6,
+        1.2
+      ],
+      "bumps": [
+        "crate",
+        0.45,
+        1.1
+      ],
+      "lantern": [
+        "cloth",
+        0.4,
+        1.3
+      ],
+      "town": [
+        "cheer_stadium",
+        0.5
+      ],
+      "iron_paws": [
+        "step_metal",
+        0.35,
+        0.9
+      ],
+      "iron_lands": [
+        "step_metal",
+        0.9,
+        0.8
+      ]
+    },
+    "game_ground": "wood",
+    "yearbook": [
+      "I drew ads in the sky until a giant panther winked at me.",
+      "I chased myself through a whole house at midnight.",
+      "I welded a panther, and she wanted to play.",
+      "I wrote one if, and my panther ran over the whole bridge."
+    ],
+    "report": {
+      "by_year": [
+        "You draw an ad again so that everybody can tell what it is. BLHS won gold and silver in Advertising Design at state in 2025.",
+        "State has a contest for 2D animation, and others for making video games, robots, cooking and American Sign Language.",
+        "Welding is one of the contests at state. You do the job right there, in front of judges.",
+        "You find the line that's wrong and change it. BLHS won gold and bronze in that at state in April 2026."
+      ]
+    }
+  }
+}

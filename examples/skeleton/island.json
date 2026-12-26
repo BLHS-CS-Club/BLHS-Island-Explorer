@@ -1,0 +1,42 @@
+{
+  "name": "Culinary Club",
+  "about": "You cook dinner for everybody, and you have to know what goes into it.",
+  "later_years": [
+    "The recipe goes away after two seconds, so you have to remember it.",
+    "Somebody moves the food around after every dish.",
+    "You have to use everything in the right order."
+  ],
+  "spot": "culinary-club",
+  "owner": "CS Club",
+  "source": "the clubs page on blhs.sumnersd.org",
+  "map": "atc-1",
+  "badges": {
+    "cook-first": "First Dinner",
+    "cook-no-recipe": "No Recipe Needed",
+    "cook-messy": "Messy Kitchen",
+    "cook-chef": "Head Chef"
+  },
+  "people_say": {
+    "great": [
+      "Did you really cook for everybody?",
+      "I heard you don't need the recipes anymore.",
+      "How do you find anything in that kitchen?",
+      "So you're the head chef now?"
+    ],
+    "rough": "I ate it anyway."
+  },
+  "facts": {
+    "what": {
+      "text": "A club where people cook together and see what it's like to do that as a job. It also has a team that goes to cooking competitions.",
+      "source": "the clubs page on blhs.sumnersd.org"
+    },
+    "when": {
+      "text": "The {days} at {time} in {where}. The competition team meets on the other Tuesdays.",
+      "source": "the clubs page on blhs.sumnersd.org"
+    },
+    "how_to_join": {
+      "text": "You just show up when it meets.",
+      "source": "the clubs page on blhs.sumnersd.org"
+    }
+  }
+}

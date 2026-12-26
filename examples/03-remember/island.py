@@ -7,10 +7,10 @@ from vine import get, say, set_flag
 def talk():
     # flags is the list of things this island has written down so far
     flags = yield get("flags")
-    if "met" in flags:
-        yield say("Oh hey, you're back, good to see you.", who="host")
+    if "door" in flags:
+        yield say("It's still open.", who="host")
         return
 
-    yield say("First time here? I'm the president, by the way.", who="host")
+    yield say("Can you close the door?", who="host")
     # write it down, so next time the lines at the top run instead
-    yield set_flag("met")
+    yield set_flag("door")

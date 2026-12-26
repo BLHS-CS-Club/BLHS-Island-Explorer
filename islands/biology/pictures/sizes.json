@@ -1,0 +1,5 @@
+{
+  "sea": {"w": 439, "h": 457, "x": -219.5, "y": -228.5, "person": 27, "people": "rain_jacket gardener"},
+  "host": {"who": "host", "w": 55, "h": 68, "x": 6, "y": 6, "n": 33, "loop": [6, 22], "back": false},
+  "trophy": [35, 49]
+}

@@ -1,0 +1,11 @@
+{
+  "host": {"who": "host", "w": 84, "h": 120, "x": 6, "y": -44, "n": 25, "loop": [6, 19], "back": false},
+  "sea": {
+    "w": 532,
+    "h": 431,
+    "x": -266,
+    "y": -215.5,
+    "person": 27,
+    "people": "softball little_brother dad"
+  }
+}

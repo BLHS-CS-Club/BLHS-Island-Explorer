@@ -1,40 +1,37 @@
 """Checks this repo's copies of the engine's python have not drifted.
 
-vine.py, grape.py, the vendored islands and islands.json are compared byte for
-byte with the game checkout next door. Run `python tools/sync.py` to fix a
+vine.py, grape.py, the vendored islands and the words of island.json are compared
+byte for byte with the game checkout next door. Run `python tools/sync.py` to fix a
 failure, and set BLHS_GAME if your game checkout is not in a sibling folder.
 """
+import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 
-from tools import manifest
+from tools import errors, manifest, sync, vocabulary
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME = os.environ.get("BLHS_GAME") or os.path.join(os.path.dirname(HERE), "AdventureGame")
 ENGINE_PY = os.path.join(GAME, "src", "vine", "py")
 
-# every file this repo vendors out of the engine
-VENDORED = ("vine.py", "grape.py")
-# the roster rows that cross the other way, from here into the engine
-CROSSES = (("islands.json", os.path.join("src", "game", "roster", "member-islands.json")),)
-
 # whole island folders vendored from the engine, which keeps the master copy
 VENDORED_ISLANDS = (
     ("panther-maw", os.path.join("public", "grapes", "panther-maw")),
-    ("castaway", os.path.join("public", "grapes", "castaway")),
     ("the-hub", os.path.join("public", "grapes", "the-hub")),
 )
 
 
 class TheCopiesAreTheSameFiles(unittest.TestCase):
     def test_byte_for_byte(self):
-        for name in VENDORED:
-            theirs = os.path.join(ENGINE_PY, name)
+        for name, theirs_rel in sync.FROM_ENGINE:
+            theirs = os.path.join(GAME, theirs_rel)
             if not os.path.isfile(theirs):
                 self.skipTest(
                     "no game checkout at %s. Expected on a member's machine, not on "
-                    "Ash's. Set BLHS_GAME if yours is somewhere else." % ENGINE_PY)
+                    "Ash's. Set BLHS_GAME if yours is somewhere else." % GAME)
             with self.subTest(file=name):
                 with open(theirs, encoding="utf-8") as f:
                     engine = f.read()
@@ -43,6 +40,49 @@ class TheCopiesAreTheSameFiles(unittest.TestCase):
                 self.assertEqual(
                     ours, engine,
                     "%s has drifted from the engine's copy. Run: python tools/sync.py" % name)
+
+
+class ThePythonHasTheSameWords(unittest.TestCase):
+    """The game runs a small python in the browser, and tools/errors.py has a list of what's in it."""
+
+    ASK = """
+const { pathToFileURL } = require('node:url')
+import(pathToFileURL(process.argv[1] + '.mjs')).then(async ({ loadMicroPython }) => {
+  const py = await loadMicroPython({ url: process.argv[1] + '.wasm', stdout: console.log })
+  for (const name of process.argv.slice(2)) py.runPython(`print(*[n for n in sorted(dir(${name === 'str' ? name : `__import__("${name}")`})) if n[0] != "_"])`)
+})
+"""
+
+    def test_the_words_in_each_of_them(self):
+        python = os.path.join(GAME, "node_modules", "@micropython", "micropython-webassembly-pyscript", "micropython")
+        if not os.path.isfile(python + ".wasm") or not shutil.which("node"):
+            self.skipTest("no game checkout with its node_modules at %s" % GAME)
+        said = subprocess.run(["node", "-e", self.ASK, python] + list(errors.SMALL), capture_output=True, text=True, timeout=120)
+        self.assertEqual(said.stdout.strip().split("\n"), list(errors.SMALL.values()), said.stderr)
+
+
+class ThePicturesAreTheSameList(unittest.TestCase):
+    def test_the_names(self):
+        if not os.path.isdir(ENGINE_PY):
+            self.skipTest("no game checkout at %s" % GAME)
+        with open(os.path.join(HERE, "pictures.json"), encoding="utf-8") as f:
+            self.assertEqual(f.read(), sync.pictures(GAME), "Run: python tools/sync.py")
+
+
+class TheWordsArePutOnThePage(unittest.TestCase):
+    def test_the_page_has_every_word(self):
+        intents = os.path.join(GAME, vocabulary.INTENTS)
+        if not os.path.isfile(intents):
+            self.skipTest("no game checkout at %s" % GAME)
+        with open(intents, encoding="utf-8") as ts, open(os.path.join(HERE, "vine.py"), encoding="utf-8") as py:
+            page = vocabulary.render(ts.read(), py.read())
+        with open(vocabulary.DOC, encoding="utf-8") as f:
+            self.assertEqual(f.read(), page, "Run: python tools/vocabulary.py")
+
+    def test_every_picture_person_and_place_is_on_the_sheet(self):
+        known = vocabulary.pictures()
+        self.assertEqual(vocabulary.names_on(vocabulary.SHEET), known["things"] + known["people"] + known["places"],
+                         "Run: python tools/vocabulary.py")
 
 
 class TheVinesOwnIslandsAreTheSameFolders(unittest.TestCase):
@@ -68,38 +108,37 @@ class TheVinesOwnIslandsAreTheSameFolders(unittest.TestCase):
                         engine = f.read()
                     with open(os.path.join(ours, name), encoding="utf-8") as f:
                         mine = f.read()
+                    if name == "island.json":
+                        # the engine's has every file it found in the folder written on its two lists
+                        mine, engine = manifest.for_the_game(manifest.read(ours)), json.loads(engine)
+                        mine["modules"].sort()
+                        engine["modules"].sort()
                     self.assertEqual(
                         mine, engine,
                         "islands/%s/%s has drifted from the engine's copy. "
                         "Run: python tools/sync.py" % (folder, name))
 
 
-class TheRosterRowsCrossed(unittest.TestCase):
-    """islands.json here and member-islands.json in the engine hold the same rows."""
+class TheRowsAreTheSameRows(unittest.TestCase):
+    """An island's line in the game's list, which play.py writes here and the game writes when it gets built."""
 
-    def test_the_engine_has_the_same_rows(self):
-        for ours_name, theirs_rel in CROSSES:
-            theirs = os.path.join(GAME, theirs_rel)
-            if not os.path.isfile(theirs):
-                self.skipTest("no game checkout at %s" % GAME)
-            with self.subTest(file=ours_name):
-                with open(theirs, encoding="utf-8") as f:
-                    engine = f.read()
-                with open(os.path.join(HERE, ours_name), encoding="utf-8") as f:
-                    ours = f.read()
+    def test_every_island_has_the_same_one(self):
+        theirs = os.path.join(GAME, "public", "grapes", "islands.json")
+        if not os.path.isfile(theirs):
+            self.skipTest("no game checkout at %s" % GAME)
+        with open(theirs, encoding="utf-8") as f:
+            engine = {i["folder"]: i for i in json.load(f)["islands"]}
+        ours = [i for i in map(manifest.read, manifest.islands()) if i.folder not in manifest.OWN]
+        self.assertEqual([i.folder for i in ours], list(engine))
+        for isle in ours:
+            with self.subTest(island=isle.folder):
                 self.assertEqual(
-                    ours, engine,
-                    "%s has not been carried into the engine. Run: python tools/sync.py"
-                    % ours_name)
-
-
-class TheRegistryMatchesTheFolders(unittest.TestCase):
-    def test_every_row_names_a_folder_that_exists(self):
-        self.assertEqual(manifest.registry_faults(), [])
+                    manifest.row(isle, isle.shape), engine[isle.folder],
+                    "The game has another islands/%s. Run there: node scripts/vendor-islands.mjs" % isle.folder)
 
 
 class TheFormatRulesAgree(unittest.TestCase):
-    """tools/manifest.py and the engine's grape-source.ts hold the same format rules."""
+    """tools/words.json and the engine's grape-source.ts hold the same format rules."""
 
     SOURCE = os.path.join(ENGINE_PY, "grape-source.ts")
 
@@ -122,17 +161,13 @@ class TheFormatRulesAgree(unittest.TestCase):
         return eval(m.group(1).replace("_", ""))       # noqa: S307 - our own source
 
     def test_the_reserved_names_are_the_same_list(self):
-        self.assertEqual(self.strings("TAKEN"), sorted(manifest.TAKEN))
+        ours = manifest.WORDS["python"] + [f[:-3] for f in manifest.WORDS["brought"]]
+        self.assertEqual(self.strings("TAKEN"), sorted(set(ours)))
 
     def test_the_engine_owned_names_are_the_same_list(self):
-        self.assertEqual(self.strings("ENGINE_OWNED"), sorted(manifest.ENGINE_OWNED))
+        self.assertEqual(self.strings("ENGINE_OWNED"), sorted(manifest.WORDS["brought"]))
 
-    def test_the_seasons_are_the_same_list(self):
-        self.assertEqual(self.strings("SEASONS"), sorted(manifest.SEASONS))
-
-    def test_the_numbers_are_the_same_numbers(self):
-        self.assertEqual(self.number("FORMAT"), manifest.FORMAT)
-        self.assertEqual(self.number("TEXT_MAX"), manifest.TEXT_MAX)
+    def test_the_most_files_an_island_can_have(self):
         self.assertEqual(self.number("MAX_MODULES"), manifest.MAX_MODULES)
 
 

@@ -1,0 +1,79 @@
+{
+  "name": "Culinary Arts",
+  "about": "A class where you learn to cook. People order at your food window, and you make it for them.",
+  "later_years": [
+    "You make breakfast for the Holiday Bazaar, the craft fair here at school.",
+    "You cook at the state contest, with the dinner our school won with in 2025.",
+    "You run the kitchen as the Culinary Arts Manager, and two cooks help you."
+  ],
+  "spot": "culinary-arts",
+  "classes": ["culinary-1", "culinary-2", "culinary-3"],
+  "every_year": true,
+  "run_by": "{who}",
+  "source": "2024-2025 SBLSD Course Catalog, Culinary Arts, and the district's news from February 19, 2026",
+  "badges": {
+    "culinary-food-window": "Food Window",
+    "culinary-breakfast": "Holiday Bazaar",
+    "culinary-coastal-comfort": "Coastal Comfort",
+    "culinary-manager": "Kitchen Manager"
+  },
+  "people_say": {
+    "great": [
+      "I ate at your food window today. The soup was so good.",
+      "I had breakfast at the Holiday Bazaar, and then I had it again.",
+      "You cooked a whole dinner in one hour? I can't even make eggs.",
+      "I was at your big dinner. The line went so fast."
+    ],
+    "good": [
+      "What are you guys making tomorrow?",
+      "I saw you making toast at the bazaar.",
+      "How did the state cooking contest go?",
+      "You run the kitchen now? Do you still get to cook?"
+    ],
+    "rough": "I was in line at the food window my whole lunch."
+  },
+  "facts": {
+    "what": {
+      "text": "Culinary Arts at Bonney Lake High is a cooking class with three levels. The first two are one semester each and start in 9th grade, and the third is a whole year. Students who did well can be the Culinary Arts Manager. The school's team won the state cooking contest in March 2025.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Culinary Arts. Manager: https://app.smore.com/n/zu370 (February 19, 2026). State contest: https://wahospitality.org/bonney-lake-rogers-take-home-honors-in-prostart-invitational/ (March 6, 2025)"
+    },
+    "when": [
+      {
+        "text": "The classes are during the school day.",
+        "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Culinary Arts"
+      },
+      {
+        "text": "The state contest is on March 19, 2027 in Pullman.",
+        "source": "https://www.whaef.org/pages/prostart (December 23, 2026)",
+        "until": "2027-03-19"
+      },
+      {
+        "text": "Nationals are from April 23 to 25, 2027 in Baltimore.",
+        "source": "https://www.whaef.org/pages/prostart (December 23, 2026)",
+        "until": "2027-04-25"
+      }
+    ],
+    "how_to_join": {
+      "text": "Choose Culinary Arts 1 when you pick your classes. You need it for Culinary Arts 2, and you need that one for Culinary Arts 3.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Culinary Arts"
+    }
+  },
+  "extras": {
+    "photo": [0.49, 0.18],
+    "yearbook": [
+      "I cooked at the food window, and people came back for more.",
+      "I made breakfast for everybody at the Holiday Bazaar.",
+      "I cooked fish, ribs and cheesecake at the state contest.",
+      "I ran the kitchen, and I had two cooks."
+    ],
+    "report": {
+      "by_year": [
+        "The Culinary Arts Club meets on the {days of culinary-club} at {time of culinary-club} in {where of culinary-club}.",
+        "FCCLA is a club where you practice for jobs like cooking. It meets on {days of fccla} at {start time of fccla} in {where of fccla}.",
+        "Culinary Arts 3 is a whole year, and you can take it again as a senior.",
+        "Students who finished the classes and did well can be the Culinary Arts Manager."
+      ]
+    },
+    "game_link": "kitchen"
+  }
+}

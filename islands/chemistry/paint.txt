@@ -1,0 +1,40 @@
+ISLAND
+An island of round white stone terraces with a pool of glowing liquid in each. At the back on the left a round glass flask as big as a house lies tipped over in a black iron stand, half full of bright red liquid that pours out of its long neck into the first pool. Every pool runs over into the next one, red, orange, yellow, green, blue and violet, in a big bow down to the shore. Behind the yard stands a tall dark wall of small colored squares. On the left is a low school trailer with cream walls, a flat grey roof, two lit windows, a blue door and a low wooden deck. In the middle is a yard of cream tiles with teal and green diamonds, and a black table with green, blue and orange glass bottles. Violet and teal crystals grow between dark firs. One wide, plain, straight flight of white steps with flat stone rails and nothing next to it goes down to a stone landing with an empty notice board and a wooden dock.
+
+GAME
+The wide part of a school hallway, seen straight from the front like a stage, on a rainy day with the ceiling lamps on.
+
+The top of the wall is a wide flat band of terracotta orange from the left edge to the right edge. Below it the wall is cream, and its bottom is sage green with a rail of light orange wood.
+
+In the middle is one very big window with a frame of light orange wood. Through it you see a dark blue grey sky full of rain clouds, a low row of dark green firs at the bottom and one thin white building crane far away.
+
+On the left and on the right of the window stands a tall open shelf of light orange wood with three empty boards.
+
+In front of the window a long table with a black top and sage green cabinet doors goes from the left shelf to the right shelf. The table is empty.
+
+The floor in front of it is an empty strip of shiny cream tiles with a few dark green diamonds and a stripe of terracotta orange tiles along the wall, from the left edge to the right edge.
+
+THINGS
+hydrogen: a small shiny round white glass ball
+oxygen: a shiny round bright red glass ball
+carbon: a shiny round dark grey glass ball
+nitrogen: a shiny round deep blue glass ball
+chlorine: a big shiny round green glass ball
+jar: an empty round clear glass jar with a brown cork
+full_jar: a round glass jar with a brown cork, full of glowing white light
+peroxide: a tall brown glass bottle with a white label and an open top
+flame: a wide blue gas flame with an orange tip
+burette: a long thin glass tube with thin marks on it and a red tap at the bottom, held by a small black clamp
+glass: an empty clear glass beaker
+burner: a silver gas burner, a metal pipe on a round black foot, with no flame
+rack: a small light wood rack with five thin glass tubes in it, filled with red, orange, green, blue and violet liquid
+flask: a small pointed glass flask, half full of bright yellow liquid
+
+HOST
+The host is painted already.
+
+COVER
+The inside of a glass beaker seen from very close. One drop has just fallen into clear liquid, and a cloud of bright pink curls down from it like a ribbon. Behind the glass a row of round bottles glows in red, orange, yellow, green, blue and violet.
+
+TROPHY
+a small golden stand with a model of water on it, one big red ball and two small white ones on golden sticks

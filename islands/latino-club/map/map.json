@@ -1,0 +1,799 @@
+{
+  "id": "latino-club",
+  "w": 560,
+  "h": 464,
+  "base": {
+    "w": 467,
+    "h": 382,
+    "ox": 52,
+    "oy": 28
+  },
+  "class": "island",
+  "title": "Latino Club",
+  "meta": {
+    "pier": [
+      107,
+      376
+    ],
+    "bearing": 45,
+    "berth": [
+      90,
+      384
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/latino-club/spec.json",
+      "builtAt": "2026-12-25T11:15:06.982Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    128,
+    365
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        162,
+        291,
+        221,
+        347
+      ],
+      "px": 1595
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 192
+    },
+    {
+      "id": 2,
+      "baseline": 192
+    },
+    {
+      "id": 3,
+      "baseline": 192
+    },
+    {
+      "id": 4,
+      "baseline": 192
+    },
+    {
+      "id": 5,
+      "baseline": 192
+    },
+    {
+      "id": 6,
+      "baseline": 192
+    },
+    {
+      "id": 7,
+      "baseline": 192
+    },
+    {
+      "id": 8,
+      "baseline": 192
+    },
+    {
+      "id": 9,
+      "baseline": 192
+    },
+    {
+      "id": 10,
+      "baseline": 192
+    },
+    {
+      "id": 11,
+      "baseline": 192
+    },
+    {
+      "id": 12,
+      "baseline": 192
+    },
+    {
+      "id": 13,
+      "baseline": 192
+    },
+    {
+      "id": 14,
+      "baseline": 192
+    },
+    {
+      "id": 15,
+      "baseline": 192
+    },
+    {
+      "id": 16,
+      "baseline": 192
+    },
+    {
+      "id": 17,
+      "baseline": 192
+    },
+    {
+      "id": 18,
+      "baseline": 192
+    },
+    {
+      "id": 19,
+      "baseline": 192
+    },
+    {
+      "id": 20,
+      "baseline": 193
+    },
+    {
+      "id": 21,
+      "baseline": 198
+    },
+    {
+      "id": 22,
+      "baseline": 201
+    },
+    {
+      "id": 23,
+      "baseline": 201
+    },
+    {
+      "id": 24,
+      "baseline": 201
+    },
+    {
+      "id": 25,
+      "baseline": 201
+    },
+    {
+      "id": 26,
+      "baseline": 200
+    },
+    {
+      "id": 27,
+      "baseline": 197
+    },
+    {
+      "id": 28,
+      "baseline": 190
+    },
+    {
+      "id": 29,
+      "baseline": 184
+    },
+    {
+      "id": 30,
+      "baseline": 184
+    },
+    {
+      "id": 31,
+      "baseline": 184
+    },
+    {
+      "id": 32,
+      "baseline": 184
+    },
+    {
+      "id": 33,
+      "baseline": 184
+    },
+    {
+      "id": 34,
+      "baseline": 184
+    },
+    {
+      "id": 35,
+      "baseline": 184
+    },
+    {
+      "id": 36,
+      "baseline": 184
+    },
+    {
+      "id": 37,
+      "baseline": 184
+    },
+    {
+      "id": 38,
+      "baseline": 184
+    },
+    {
+      "id": 39,
+      "baseline": 184
+    },
+    {
+      "id": 40,
+      "baseline": 184
+    },
+    {
+      "id": 41,
+      "baseline": 184
+    },
+    {
+      "id": 42,
+      "baseline": 184
+    },
+    {
+      "id": 43,
+      "baseline": 184
+    },
+    {
+      "id": 44,
+      "baseline": 184
+    },
+    {
+      "id": 45,
+      "baseline": 184
+    },
+    {
+      "id": 46,
+      "baseline": 184
+    },
+    {
+      "id": 47,
+      "baseline": 184
+    },
+    {
+      "id": 48,
+      "baseline": 184
+    },
+    {
+      "id": 49,
+      "baseline": 184
+    },
+    {
+      "id": 50,
+      "baseline": 234
+    },
+    {
+      "id": 51,
+      "baseline": 233
+    },
+    {
+      "id": 52,
+      "baseline": 231
+    },
+    {
+      "id": 53,
+      "baseline": 230
+    },
+    {
+      "id": 54,
+      "baseline": 228
+    },
+    {
+      "id": 55,
+      "baseline": 226
+    },
+    {
+      "id": 56,
+      "baseline": 224
+    },
+    {
+      "id": 57,
+      "baseline": 223
+    },
+    {
+      "id": 58,
+      "baseline": 221
+    },
+    {
+      "id": 59,
+      "baseline": 219
+    },
+    {
+      "id": 60,
+      "baseline": 218
+    },
+    {
+      "id": 61,
+      "baseline": 216
+    },
+    {
+      "id": 62,
+      "baseline": 214
+    },
+    {
+      "id": 63,
+      "baseline": 213
+    },
+    {
+      "id": 64,
+      "baseline": 211
+    },
+    {
+      "id": 65,
+      "baseline": 209
+    },
+    {
+      "id": 66,
+      "baseline": 207
+    },
+    {
+      "id": 67,
+      "baseline": 208
+    },
+    {
+      "id": 68,
+      "baseline": 210
+    },
+    {
+      "id": 69,
+      "baseline": 212
+    },
+    {
+      "id": 70,
+      "baseline": 214
+    },
+    {
+      "id": 71,
+      "baseline": 216
+    },
+    {
+      "id": 72,
+      "baseline": 218
+    },
+    {
+      "id": 73,
+      "baseline": 220
+    },
+    {
+      "id": 74,
+      "baseline": 222
+    },
+    {
+      "id": 75,
+      "baseline": 224
+    },
+    {
+      "id": 76,
+      "baseline": 226
+    },
+    {
+      "id": 77,
+      "baseline": 227
+    },
+    {
+      "id": 78,
+      "baseline": 229
+    },
+    {
+      "id": 79,
+      "baseline": 209
+    },
+    {
+      "id": 80,
+      "baseline": 212
+    },
+    {
+      "id": 81,
+      "baseline": 214
+    },
+    {
+      "id": 82,
+      "baseline": 216
+    },
+    {
+      "id": 83,
+      "baseline": 219
+    },
+    {
+      "id": 84,
+      "baseline": 221
+    },
+    {
+      "id": 85,
+      "baseline": 223
+    },
+    {
+      "id": 86,
+      "baseline": 225
+    },
+    {
+      "id": 87,
+      "baseline": 228
+    },
+    {
+      "id": 88,
+      "baseline": 230
+    },
+    {
+      "id": 89,
+      "baseline": 232
+    },
+    {
+      "id": 90,
+      "baseline": 235
+    },
+    {
+      "id": 91,
+      "baseline": 237
+    },
+    {
+      "id": 92,
+      "baseline": 239
+    },
+    {
+      "id": 93,
+      "baseline": 242
+    },
+    {
+      "id": 94,
+      "baseline": 244
+    },
+    {
+      "id": 95,
+      "baseline": 246
+    },
+    {
+      "id": 96,
+      "baseline": 249
+    },
+    {
+      "id": 97,
+      "baseline": 251
+    },
+    {
+      "id": 98,
+      "baseline": 253
+    },
+    {
+      "id": 99,
+      "baseline": 256
+    },
+    {
+      "id": 100,
+      "baseline": 256
+    },
+    {
+      "id": 101,
+      "baseline": 212
+    },
+    {
+      "id": 102,
+      "baseline": 211
+    },
+    {
+      "id": 103,
+      "baseline": 210
+    },
+    {
+      "id": 104,
+      "baseline": 209
+    },
+    {
+      "id": 105,
+      "baseline": 208
+    },
+    {
+      "id": 106,
+      "baseline": 208
+    },
+    {
+      "id": 107,
+      "baseline": 207
+    },
+    {
+      "id": 108,
+      "baseline": 213
+    },
+    {
+      "id": 109,
+      "baseline": 214
+    },
+    {
+      "id": 110,
+      "baseline": 215
+    },
+    {
+      "id": 111,
+      "baseline": 223
+    },
+    {
+      "id": 112,
+      "baseline": 226
+    },
+    {
+      "id": 113,
+      "baseline": 229
+    },
+    {
+      "id": 114,
+      "baseline": 231
+    },
+    {
+      "id": 115,
+      "baseline": 230
+    },
+    {
+      "id": 116,
+      "baseline": 227
+    },
+    {
+      "id": 117,
+      "baseline": 225
+    },
+    {
+      "id": 118,
+      "baseline": 222
+    },
+    {
+      "id": 119,
+      "baseline": 224
+    },
+    {
+      "id": 120,
+      "baseline": 226
+    },
+    {
+      "id": 121,
+      "baseline": 229
+    },
+    {
+      "id": 122,
+      "baseline": 232
+    },
+    {
+      "id": 123,
+      "baseline": 235
+    },
+    {
+      "id": 124,
+      "baseline": 236
+    },
+    {
+      "id": 125,
+      "baseline": 237
+    },
+    {
+      "id": 126,
+      "baseline": 236
+    },
+    {
+      "id": 127,
+      "baseline": 233
+    },
+    {
+      "id": 128,
+      "baseline": 229
+    },
+    {
+      "id": 129,
+      "baseline": 227
+    },
+    {
+      "id": 130,
+      "baseline": 224
+    },
+    {
+      "id": 131,
+      "baseline": 222
+    },
+    {
+      "id": 132,
+      "baseline": 221
+    },
+    {
+      "id": 133,
+      "baseline": 244
+    },
+    {
+      "id": 134,
+      "baseline": 247
+    },
+    {
+      "id": 135,
+      "baseline": 249
+    },
+    {
+      "id": 136,
+      "baseline": 252
+    },
+    {
+      "id": 137,
+      "baseline": 255
+    },
+    {
+      "id": 138,
+      "baseline": 259
+    },
+    {
+      "id": 139,
+      "baseline": 260
+    },
+    {
+      "id": 140,
+      "baseline": 257
+    },
+    {
+      "id": 141,
+      "baseline": 254
+    },
+    {
+      "id": 142,
+      "baseline": 252
+    },
+    {
+      "id": 143,
+      "baseline": 250
+    },
+    {
+      "id": 144,
+      "baseline": 248
+    },
+    {
+      "id": 145,
+      "baseline": 245
+    },
+    {
+      "id": 146,
+      "baseline": 244
+    },
+    {
+      "id": 147,
+      "baseline": 246
+    },
+    {
+      "id": 148,
+      "baseline": 257
+    },
+    {
+      "id": 149,
+      "baseline": 258
+    },
+    {
+      "id": 150,
+      "baseline": 238
+    },
+    {
+      "id": 151,
+      "baseline": 241
+    },
+    {
+      "id": 152,
+      "baseline": 244
+    },
+    {
+      "id": 153,
+      "baseline": 246
+    },
+    {
+      "id": 154,
+      "baseline": 249
+    },
+    {
+      "id": 155,
+      "baseline": 251
+    },
+    {
+      "id": 156,
+      "baseline": 254
+    },
+    {
+      "id": 157,
+      "baseline": 252
+    },
+    {
+      "id": 158,
+      "baseline": 257
+    },
+    {
+      "id": 159,
+      "baseline": 257
+    },
+    {
+      "id": 160,
+      "baseline": 263
+    },
+    {
+      "id": 161,
+      "baseline": 265
+    },
+    {
+      "id": 162,
+      "baseline": 267
+    },
+    {
+      "id": 163,
+      "baseline": 271
+    },
+    {
+      "id": 164,
+      "baseline": 272
+    },
+    {
+      "id": 165,
+      "baseline": 269
+    },
+    {
+      "id": 166,
+      "baseline": 267
+    },
+    {
+      "id": 167,
+      "baseline": 265
+    },
+    {
+      "id": 168,
+      "baseline": 265
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 261,
+      "y": 268,
+      "r": 11,
+      "stand": [
+        274,
+        273
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the girl with the paper",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 164,
+      "y": 244,
+      "r": 18,
+      "stand": [
+        151,
+        251
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 272,
+      "y": 261,
+      "r": 14,
+      "stand": [
+        272,
+        261
+      ],
+      "label": "game",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "latino-club"
+}

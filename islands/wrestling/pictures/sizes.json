@@ -1,0 +1,5 @@
+{
+  "sea": {"w": 512, "h": 437, "x": -256, "y": -218.5, "person": 27, "people": "junior teammate"},
+  "host": {"who": "host", "w": 42, "h": 69, "x": 18, "y": 5, "n": 25, "loop": [5, 10], "back": false},
+  "trophy": [40, 54]
+}

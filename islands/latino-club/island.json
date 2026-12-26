@@ -1,0 +1,148 @@
+{
+  "name": "Latino Club",
+  "about": "Nine kites want to come down, and everybody has a different word for them.",
+  "later_years": [
+    "It's winter night, and all the little kids' wooden tops are against yours.",
+    "You carry a paper giant that tips over all the time, and everybody wants a high five.",
+    "It's dark on the plaza, and everybody you walk past gets in line behind you."
+  ],
+  "spot": "latino-club",
+  "source": "Bonney Lake High School's list of clubs, https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs, and the district newsletter of January 8, 2026",
+  "badges": {
+    "latino-club-paper": "Nine Words",
+    "latino-club-winter": "Winter Night",
+    "latino-club-line": "Front of the Line",
+    "latino-club-lamps": "Still Standing"
+  },
+  "people_say": {
+    "great": [
+      "Which one was the piscucha again?",
+      "My little sister wants to go to your club now.",
+      "Your panther gave me a high five from all the way up there.",
+      "I was somewhere in the back of that line. I never even saw you."
+    ],
+    "good": [
+      "There's still a kite in the tree.",
+      "There's a wooden top stuck in the snow over there.",
+      "Was it heavy, carrying a panther that big?",
+      "My grandma got in line too. She never does that."
+    ],
+    "rough": "Somebody's kite landed on the gym."
+  },
+  "facts": {
+    "what": {
+      "text": "Latino Club is one of the clubs at Bonney Lake High. In December 2025 it helped at the winter night for elementary school kids.",
+      "source": "Sumner-Bonney Lake School District newsletter, January 8, 2026, https://app.smore.com/n/x4e6u-sblsd-news"
+    },
+    "when": {
+      "text": "Certain mornings from {time} in {where}. It's in the morning, so you can go even if you have practice after school.",
+      "source": "Bonney Lake High School's list of clubs, https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    },
+    "how_to_join": {
+      "text": "Ask {host} when the next one is, and go. The school doesn't list a grade or a tryout for it.",
+      "source": "Bonney Lake High School's list of clubs, https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "smack": [
+        "catch",
+        1,
+        1.15
+      ],
+      "crash": [
+        "crate",
+        0.8,
+        0.7
+      ],
+      "rustle": [
+        "paper",
+        0.5,
+        0.8
+      ],
+      "lamps": [
+        "breaker",
+        0.7
+      ],
+      "fold": [
+        "page",
+        0.5,
+        1.5
+      ],
+      "open": [
+        "map_open",
+        0.9
+      ],
+      "snip": [
+        "card",
+        1,
+        1.3
+      ],
+      "tick": [
+        "card",
+        0.35,
+        1.8
+      ],
+      "pin": [
+        "stick",
+        0.5
+      ],
+      "pick": [
+        "card"
+      ],
+      "drop": [
+        "paper"
+      ],
+      "pop": [
+        "page"
+      ],
+      "whoosh": [
+        "cloth"
+      ],
+      "wind": [
+        "wings",
+        0.8,
+        0.6
+      ],
+      "slam": [
+        "crate",
+        1,
+        0.7
+      ],
+      "tock": [
+        "tap",
+        0.9,
+        0.8
+      ],
+      "rumble": [
+        "hull",
+        1,
+        0.7
+      ],
+      "plop": [
+        "sand",
+        0.9,
+        1.2
+      ]
+    },
+    "game_ground": "wood",
+    "photo": [
+      0.5,
+      0.4
+    ],
+    "yearbook": [
+      "Nine kites were up before school, and all of us were late.",
+      "The little kids threw every top they had at me.",
+      "I gave half the town a high five from inside a paper giant.",
+      "By the end of the night we were all in one line."
+    ],
+    "report": {
+      "by_year": [
+        "Latino Club meets on certain mornings from {time} in {where}.",
+        "The club helped at the winter night for elementary school kids in December 2025.",
+        "It meets in the morning, so you can go even if you have practice after school.",
+        "{host} knows which mornings the club meets."
+      ]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "sea": {"w": 431, "h": 392, "x": -215.5, "y": -191, "person": 27, "people": "net lost snacks"},
+  "host": {"who": "host", "w": 132, "h": 80, "x": -26, "y": 0, "n": 25, "loop": [6, 18], "back": false},
+  "trophy": [36, 45]
+}

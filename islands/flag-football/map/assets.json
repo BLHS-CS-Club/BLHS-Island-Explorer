@@ -1,0 +1,1771 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 328,
+      "y": 331,
+      "scale": 0.3013,
+      "scaleX": 0.3013,
+      "scaleY": 0.3013,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        568,
+        235,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            276,
+            122,
+            80,
+            80
+          ],
+          [
+            357,
+            122,
+            80,
+            80
+          ],
+          [
+            438,
+            122,
+            80,
+            80
+          ],
+          [
+            519,
+            122,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            600,
+            122,
+            80,
+            80
+          ],
+          [
+            681,
+            122,
+            80,
+            80
+          ],
+          [
+            762,
+            122,
+            80,
+            80
+          ],
+          [
+            843,
+            122,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            924,
+            122,
+            80,
+            80
+          ],
+          [
+            1005,
+            122,
+            80,
+            80
+          ],
+          [
+            1086,
+            122,
+            80,
+            80
+          ],
+          [
+            1167,
+            122,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1248,
+            122,
+            80,
+            80
+          ],
+          [
+            1329,
+            122,
+            80,
+            80
+          ],
+          [
+            1410,
+            122,
+            80,
+            80
+          ],
+          [
+            1491,
+            122,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1572,
+            122,
+            80,
+            80
+          ],
+          [
+            1653,
+            122,
+            80,
+            80
+          ],
+          [
+            1734,
+            122,
+            80,
+            80
+          ],
+          [
+            1815,
+            122,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            1896,
+            122,
+            80,
+            80
+          ],
+          [
+            1,
+            235,
+            80,
+            80
+          ],
+          [
+            82,
+            235,
+            80,
+            80
+          ],
+          [
+            163,
+            235,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            244,
+            235,
+            80,
+            80
+          ],
+          [
+            325,
+            235,
+            80,
+            80
+          ],
+          [
+            406,
+            235,
+            80,
+            80
+          ],
+          [
+            487,
+            235,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            568,
+            235,
+            80,
+            80
+          ],
+          [
+            649,
+            235,
+            80,
+            80
+          ],
+          [
+            730,
+            235,
+            80,
+            80
+          ],
+          [
+            811,
+            235,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "ff-left-flag",
+      "group": "effects",
+      "frames": [
+        "assets/ff-left-flag/0.png",
+        "assets/ff-left-flag/1.png",
+        "assets/ff-left-flag/2.png",
+        "assets/ff-left-flag/3.png",
+        "assets/ff-left-flag/4.png",
+        "assets/ff-left-flag/5.png",
+        "assets/ff-left-flag/6.png",
+        "assets/ff-left-flag/7.png",
+        "assets/ff-left-flag/8.png",
+        "assets/ff-left-flag/9.png",
+        "assets/ff-left-flag/10.png",
+        "assets/ff-left-flag/11.png",
+        "assets/ff-left-flag/12.png",
+        "assets/ff-left-flag/13.png",
+        "assets/ff-left-flag/14.png",
+        "assets/ff-left-flag/15.png",
+        "assets/ff-left-flag/16.png",
+        "assets/ff-left-flag/17.png",
+        "assets/ff-left-flag/18.png",
+        "assets/ff-left-flag/19.png"
+      ],
+      "fps": 9,
+      "x": 134,
+      "y": 190,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 4.5,
+      "framesAt": [
+        [
+          1,
+          1,
+          60,
+          120
+        ],
+        [
+          62,
+          1,
+          60,
+          120
+        ],
+        [
+          123,
+          1,
+          60,
+          120
+        ],
+        [
+          184,
+          1,
+          60,
+          120
+        ],
+        [
+          245,
+          1,
+          60,
+          120
+        ],
+        [
+          306,
+          1,
+          60,
+          120
+        ],
+        [
+          367,
+          1,
+          60,
+          120
+        ],
+        [
+          428,
+          1,
+          60,
+          120
+        ],
+        [
+          489,
+          1,
+          60,
+          120
+        ],
+        [
+          550,
+          1,
+          60,
+          120
+        ],
+        [
+          611,
+          1,
+          60,
+          120
+        ],
+        [
+          672,
+          1,
+          60,
+          120
+        ],
+        [
+          733,
+          1,
+          60,
+          120
+        ],
+        [
+          794,
+          1,
+          60,
+          120
+        ],
+        [
+          855,
+          1,
+          60,
+          120
+        ],
+        [
+          916,
+          1,
+          60,
+          120
+        ],
+        [
+          977,
+          1,
+          60,
+          120
+        ],
+        [
+          1038,
+          1,
+          60,
+          120
+        ],
+        [
+          1099,
+          1,
+          60,
+          120
+        ],
+        [
+          1160,
+          1,
+          60,
+          120
+        ]
+      ]
+    },
+    {
+      "id": "ff-right-flag",
+      "group": "effects",
+      "frames": [
+        "assets/ff-right-flag/0.png",
+        "assets/ff-right-flag/1.png",
+        "assets/ff-right-flag/2.png",
+        "assets/ff-right-flag/3.png",
+        "assets/ff-right-flag/4.png",
+        "assets/ff-right-flag/5.png",
+        "assets/ff-right-flag/6.png",
+        "assets/ff-right-flag/7.png",
+        "assets/ff-right-flag/8.png",
+        "assets/ff-right-flag/9.png",
+        "assets/ff-right-flag/10.png",
+        "assets/ff-right-flag/11.png",
+        "assets/ff-right-flag/12.png",
+        "assets/ff-right-flag/13.png",
+        "assets/ff-right-flag/14.png",
+        "assets/ff-right-flag/15.png",
+        "assets/ff-right-flag/16.png",
+        "assets/ff-right-flag/17.png",
+        "assets/ff-right-flag/18.png",
+        "assets/ff-right-flag/19.png"
+      ],
+      "fps": 9,
+      "x": 211,
+      "y": 146,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 8.5,
+      "framesAt": [
+        [
+          1221,
+          1,
+          54,
+          112
+        ],
+        [
+          1276,
+          1,
+          54,
+          112
+        ],
+        [
+          1331,
+          1,
+          54,
+          112
+        ],
+        [
+          1386,
+          1,
+          54,
+          112
+        ],
+        [
+          1441,
+          1,
+          54,
+          112
+        ],
+        [
+          1496,
+          1,
+          54,
+          112
+        ],
+        [
+          1551,
+          1,
+          54,
+          112
+        ],
+        [
+          1606,
+          1,
+          54,
+          112
+        ],
+        [
+          1661,
+          1,
+          54,
+          112
+        ],
+        [
+          1716,
+          1,
+          54,
+          112
+        ],
+        [
+          1771,
+          1,
+          54,
+          112
+        ],
+        [
+          1826,
+          1,
+          54,
+          112
+        ],
+        [
+          1881,
+          1,
+          54,
+          112
+        ],
+        [
+          1936,
+          1,
+          54,
+          112
+        ],
+        [
+          1991,
+          1,
+          54,
+          112
+        ],
+        [
+          1,
+          122,
+          54,
+          112
+        ],
+        [
+          56,
+          122,
+          54,
+          112
+        ],
+        [
+          111,
+          122,
+          54,
+          112
+        ],
+        [
+          166,
+          122,
+          54,
+          112
+        ],
+        [
+          221,
+          122,
+          54,
+          112
+        ]
+      ]
+    },
+    {
+      "id": "ff-buckle",
+      "group": "effects",
+      "frames": [
+        "assets/ff-buckle/0.png",
+        "assets/ff-buckle/1.png",
+        "assets/ff-buckle/2.png",
+        "assets/ff-buckle/3.png",
+        "assets/ff-buckle/4.png",
+        "assets/ff-buckle/5.png",
+        "assets/ff-buckle/6.png",
+        "assets/ff-buckle/7.png",
+        "assets/ff-buckle/8.png",
+        "assets/ff-buckle/9.png",
+        "assets/ff-buckle/10.png",
+        "assets/ff-buckle/11.png",
+        "assets/ff-buckle/12.png",
+        "assets/ff-buckle/13.png",
+        "assets/ff-buckle/14.png",
+        "assets/ff-buckle/15.png",
+        "assets/ff-buckle/16.png",
+        "assets/ff-buckle/17.png",
+        "assets/ff-buckle/18.png",
+        "assets/ff-buckle/19.png"
+      ],
+      "fps": 9,
+      "x": 178,
+      "y": 98,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 76.5,
+      "framesAt": [
+        [
+          892,
+          235,
+          48,
+          60
+        ],
+        [
+          941,
+          235,
+          48,
+          60
+        ],
+        [
+          990,
+          235,
+          48,
+          60
+        ],
+        [
+          1039,
+          235,
+          48,
+          60
+        ],
+        [
+          1088,
+          235,
+          48,
+          60
+        ],
+        [
+          1137,
+          235,
+          48,
+          60
+        ],
+        [
+          1088,
+          235,
+          48,
+          60
+        ],
+        [
+          1039,
+          235,
+          48,
+          60
+        ],
+        [
+          990,
+          235,
+          48,
+          60
+        ],
+        [
+          941,
+          235,
+          48,
+          60
+        ],
+        [
+          892,
+          235,
+          48,
+          60
+        ],
+        [
+          1186,
+          235,
+          48,
+          60
+        ],
+        [
+          1235,
+          235,
+          48,
+          60
+        ],
+        [
+          1284,
+          235,
+          48,
+          60
+        ],
+        [
+          1333,
+          235,
+          48,
+          60
+        ],
+        [
+          1382,
+          235,
+          48,
+          60
+        ],
+        [
+          1333,
+          235,
+          48,
+          60
+        ],
+        [
+          1284,
+          235,
+          48,
+          60
+        ],
+        [
+          1235,
+          235,
+          48,
+          60
+        ],
+        [
+          1186,
+          235,
+          48,
+          60
+        ]
+      ]
+    },
+    {
+      "id": "ff-lights",
+      "group": "effects",
+      "frames": [
+        "assets/ff-lights/0.png",
+        "assets/ff-lights/1.png",
+        "assets/ff-lights/2.png",
+        "assets/ff-lights/3.png",
+        "assets/ff-lights/4.png",
+        "assets/ff-lights/5.png",
+        "assets/ff-lights/6.png",
+        "assets/ff-lights/7.png"
+      ],
+      "fps": 5,
+      "x": 424,
+      "y": 248,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1431,
+          235,
+          68,
+          50
+        ],
+        [
+          1500,
+          235,
+          68,
+          50
+        ],
+        [
+          1569,
+          235,
+          68,
+          50
+        ],
+        [
+          1638,
+          235,
+          68,
+          50
+        ],
+        [
+          1707,
+          235,
+          68,
+          50
+        ],
+        [
+          1776,
+          235,
+          68,
+          50
+        ],
+        [
+          1845,
+          235,
+          68,
+          50
+        ],
+        [
+          1914,
+          235,
+          68,
+          50
+        ]
+      ]
+    },
+    {
+      "id": "ff-squirrel",
+      "group": "effects",
+      "frames": [
+        "assets/ff-squirrel/0.png",
+        "assets/ff-squirrel/1.png",
+        "assets/ff-squirrel/2.png",
+        "assets/ff-squirrel/3.png",
+        "assets/ff-squirrel/4.png",
+        "assets/ff-squirrel/5.png",
+        "assets/ff-squirrel/6.png",
+        "assets/ff-squirrel/7.png",
+        "assets/ff-squirrel/8.png",
+        "assets/ff-squirrel/9.png",
+        "assets/ff-squirrel/10.png",
+        "assets/ff-squirrel/11.png",
+        "assets/ff-squirrel/12.png",
+        "assets/ff-squirrel/13.png",
+        "assets/ff-squirrel/14.png",
+        "assets/ff-squirrel/15.png",
+        "assets/ff-squirrel/16.png",
+        "assets/ff-squirrel/17.png",
+        "assets/ff-squirrel/18.png",
+        "assets/ff-squirrel/19.png",
+        "assets/ff-squirrel/20.png",
+        "assets/ff-squirrel/21.png",
+        "assets/ff-squirrel/22.png",
+        "assets/ff-squirrel/23.png",
+        "assets/ff-squirrel/24.png",
+        "assets/ff-squirrel/25.png",
+        "assets/ff-squirrel/26.png",
+        "assets/ff-squirrel/27.png",
+        "assets/ff-squirrel/28.png",
+        "assets/ff-squirrel/29.png",
+        "assets/ff-squirrel/30.png",
+        "assets/ff-squirrel/31.png",
+        "assets/ff-squirrel/32.png",
+        "assets/ff-squirrel/33.png",
+        "assets/ff-squirrel/34.png",
+        "assets/ff-squirrel/35.png",
+        "assets/ff-squirrel/36.png",
+        "assets/ff-squirrel/37.png",
+        "assets/ff-squirrel/38.png"
+      ],
+      "fps": 7,
+      "x": 434,
+      "y": 384,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 16.5,
+      "framesAt": [
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          111,
+          316,
+          29,
+          26
+        ],
+        [
+          141,
+          316,
+          29,
+          26
+        ],
+        [
+          141,
+          316,
+          29,
+          26
+        ],
+        [
+          111,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          111,
+          316,
+          29,
+          26
+        ],
+        [
+          141,
+          316,
+          29,
+          26
+        ],
+        [
+          111,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          171,
+          316,
+          29,
+          26
+        ],
+        [
+          171,
+          316,
+          29,
+          26
+        ],
+        [
+          81,
+          316,
+          29,
+          26
+        ],
+        [
+          171,
+          316,
+          29,
+          26
+        ],
+        [
+          171,
+          316,
+          29,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "ff-crow",
+      "group": "effects",
+      "frames": [
+        "assets/ff-crow/0.png",
+        "assets/ff-crow/1.png",
+        "assets/ff-crow/2.png",
+        "assets/ff-crow/3.png",
+        "assets/ff-crow/4.png",
+        "assets/ff-crow/5.png",
+        "assets/ff-crow/6.png",
+        "assets/ff-crow/7.png",
+        "assets/ff-crow/8.png",
+        "assets/ff-crow/9.png",
+        "assets/ff-crow/10.png",
+        "assets/ff-crow/11.png",
+        "assets/ff-crow/12.png",
+        "assets/ff-crow/13.png",
+        "assets/ff-crow/14.png",
+        "assets/ff-crow/15.png",
+        "assets/ff-crow/16.png",
+        "assets/ff-crow/17.png"
+      ],
+      "fps": 8,
+      "x": 402,
+      "y": 272,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1,
+          316,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          41,
+          316,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1,
+          316,
+          39,
+          30
+        ],
+        [
+          41,
+          316,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1,
+          316,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          41,
+          316,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ],
+        [
+          1983,
+          235,
+          39,
+          30
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-1",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-1/0.png",
+        "assets/ff-ball-1/1.png"
+      ],
+      "fps": 1.5,
+      "x": 152,
+      "y": 264,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 152,
+        "fromY": 264,
+        "toX": 171,
+        "toY": 275,
+        "cycle": 26,
+        "travel": 1.4,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 26
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-2",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-2/0.png",
+        "assets/ff-ball-2/1.png"
+      ],
+      "fps": 1.5,
+      "x": 171,
+      "y": 275,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 171,
+        "fromY": 275,
+        "toX": 184,
+        "toY": 287,
+        "cycle": 26,
+        "travel": 1.1,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 24.6
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-3",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-3/0.png",
+        "assets/ff-ball-3/1.png",
+        "assets/ff-ball-3/2.png",
+        "assets/ff-ball-3/3.png"
+      ],
+      "fps": 10,
+      "x": 184,
+      "y": 287,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 184,
+        "fromY": 287,
+        "toX": 186,
+        "toY": 311,
+        "cycle": 26,
+        "travel": 0.5,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 23.5
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          233,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ],
+        [
+          233,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-4",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-4/0.png",
+        "assets/ff-ball-4/1.png"
+      ],
+      "fps": 1.5,
+      "x": 186,
+      "y": 311,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 186,
+        "fromY": 311,
+        "toX": 216,
+        "toY": 325,
+        "cycle": 26,
+        "travel": 2,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 23
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-5",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-5/0.png",
+        "assets/ff-ball-5/1.png"
+      ],
+      "fps": 1.5,
+      "x": 216,
+      "y": 325,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 216,
+        "fromY": 325,
+        "toX": 259,
+        "toY": 338,
+        "cycle": 26,
+        "travel": 2.7,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 21
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-6",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-6/0.png",
+        "assets/ff-ball-6/1.png",
+        "assets/ff-ball-6/2.png",
+        "assets/ff-ball-6/3.png"
+      ],
+      "fps": 10,
+      "x": 259,
+      "y": 338,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 259,
+        "fromY": 338,
+        "toX": 264,
+        "toY": 359,
+        "cycle": 26,
+        "travel": 0.5,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 18.3
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          233,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ],
+        [
+          233,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-7",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-7/0.png",
+        "assets/ff-ball-7/1.png"
+      ],
+      "fps": 1.5,
+      "x": 264,
+      "y": 359,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 264,
+        "fromY": 359,
+        "toX": 262,
+        "toY": 375,
+        "cycle": 26,
+        "travel": 1,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 17.8
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-8",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-8/0.png",
+        "assets/ff-ball-8/1.png"
+      ],
+      "fps": 1.5,
+      "x": 262,
+      "y": 375,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 262,
+        "fromY": 375,
+        "toX": 256,
+        "toY": 385,
+        "cycle": 26,
+        "travel": 0.8,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 16.8
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-9",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-9/0.png",
+        "assets/ff-ball-9/1.png",
+        "assets/ff-ball-9/2.png",
+        "assets/ff-ball-9/3.png"
+      ],
+      "fps": 10,
+      "x": 256,
+      "y": 385,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 256,
+        "fromY": 385,
+        "toX": 255,
+        "toY": 405,
+        "cycle": 26,
+        "travel": 0.5,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": false,
+        "faceMotion": false,
+        "phase": 16
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          233,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ],
+        [
+          233,
+          316,
+          15,
+          15
+        ]
+      ]
+    },
+    {
+      "id": "ff-ball-10",
+      "group": "effects",
+      "frames": [
+        "assets/ff-ball-10/0.png",
+        "assets/ff-ball-10/1.png"
+      ],
+      "fps": 1.5,
+      "x": 255,
+      "y": 405,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -280,
+      "life": {
+        "kind": "cross",
+        "fromX": 255,
+        "fromY": 405,
+        "toX": 238,
+        "toY": 418,
+        "cycle": 26,
+        "travel": 3,
+        "swayAmp": 0,
+        "swayWaves": 0,
+        "fade": true,
+        "faceMotion": false,
+        "phase": 15.5
+      },
+      "framesAt": [
+        [
+          201,
+          316,
+          15,
+          15
+        ],
+        [
+          217,
+          316,
+          15,
+          15
+        ]
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

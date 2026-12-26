@@ -1,0 +1,474 @@
+{
+  "id": "bandstand-1",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 492,
+    "h": 468,
+    "ox": 13,
+    "oy": 19
+  },
+  "class": "island",
+  "title": "Band",
+  "meta": {
+    "berth": [
+      468,
+      417
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/bandstand-1/spec.json",
+      "builtAt": "2026-12-24T20:38:44.647Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    414,
+    396
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        354,
+        349,
+        391,
+        388
+      ],
+      "px": 839
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        188,
+        253,
+        227,
+        284
+      ],
+      "px": 706
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 234
+    },
+    {
+      "id": 2,
+      "baseline": 245
+    },
+    {
+      "id": 3,
+      "baseline": 247
+    },
+    {
+      "id": 4,
+      "baseline": 244
+    },
+    {
+      "id": 5,
+      "baseline": 241
+    },
+    {
+      "id": 6,
+      "baseline": 238
+    },
+    {
+      "id": 7,
+      "baseline": 234
+    },
+    {
+      "id": 8,
+      "baseline": 231
+    },
+    {
+      "id": 9,
+      "baseline": 228
+    },
+    {
+      "id": 10,
+      "baseline": 226
+    },
+    {
+      "id": 11,
+      "baseline": 251
+    },
+    {
+      "id": 12,
+      "baseline": 267
+    },
+    {
+      "id": 13,
+      "baseline": 282
+    },
+    {
+      "id": 14,
+      "baseline": 284
+    },
+    {
+      "id": 15,
+      "baseline": 300
+    },
+    {
+      "id": 16,
+      "baseline": 308
+    },
+    {
+      "id": 17,
+      "baseline": 315
+    },
+    {
+      "id": 18,
+      "baseline": 318
+    },
+    {
+      "id": 19,
+      "baseline": 327
+    },
+    {
+      "id": 20,
+      "baseline": 339
+    },
+    {
+      "id": 21,
+      "baseline": 337
+    },
+    {
+      "id": 22,
+      "baseline": 336
+    },
+    {
+      "id": 23,
+      "baseline": 334
+    },
+    {
+      "id": 24,
+      "baseline": 332
+    },
+    {
+      "id": 25,
+      "baseline": 330
+    },
+    {
+      "id": 26,
+      "baseline": 328
+    },
+    {
+      "id": 27,
+      "baseline": 326
+    },
+    {
+      "id": 28,
+      "baseline": 342
+    },
+    {
+      "id": 29,
+      "baseline": 350
+    },
+    {
+      "id": 30,
+      "baseline": 352
+    },
+    {
+      "id": 31,
+      "baseline": 351
+    },
+    {
+      "id": 32,
+      "baseline": 350
+    },
+    {
+      "id": 33,
+      "baseline": 348
+    },
+    {
+      "id": 34,
+      "baseline": 345
+    },
+    {
+      "id": 35,
+      "baseline": 343
+    },
+    {
+      "id": 36,
+      "baseline": 367
+    },
+    {
+      "id": 37,
+      "baseline": 391
+    },
+    {
+      "id": 38,
+      "baseline": 392
+    },
+    {
+      "id": 39,
+      "baseline": 426
+    },
+    {
+      "id": 40,
+      "baseline": 333
+    },
+    {
+      "id": 41,
+      "baseline": 336
+    },
+    {
+      "id": 42,
+      "baseline": 339
+    },
+    {
+      "id": 43,
+      "baseline": 342
+    },
+    {
+      "id": 44,
+      "baseline": 345
+    },
+    {
+      "id": 45,
+      "baseline": 348
+    },
+    {
+      "id": 46,
+      "baseline": 351
+    },
+    {
+      "id": 47,
+      "baseline": 354
+    },
+    {
+      "id": 48,
+      "baseline": 361
+    },
+    {
+      "id": 49,
+      "baseline": 364
+    },
+    {
+      "id": 50,
+      "baseline": 367
+    },
+    {
+      "id": 51,
+      "baseline": 370
+    },
+    {
+      "id": 52,
+      "baseline": 373
+    },
+    {
+      "id": 53,
+      "baseline": 376
+    },
+    {
+      "id": 54,
+      "baseline": 379
+    },
+    {
+      "id": 55,
+      "baseline": 382
+    },
+    {
+      "id": 56,
+      "baseline": 385
+    },
+    {
+      "id": 57,
+      "baseline": 388
+    },
+    {
+      "id": 58,
+      "baseline": 391
+    },
+    {
+      "id": 59,
+      "baseline": 394
+    },
+    {
+      "id": 60,
+      "baseline": 397
+    },
+    {
+      "id": 61,
+      "baseline": 400
+    },
+    {
+      "id": 62,
+      "baseline": 242
+    },
+    {
+      "id": 63,
+      "baseline": 262
+    },
+    {
+      "id": 64,
+      "baseline": 251
+    },
+    {
+      "id": 65,
+      "baseline": 253
+    },
+    {
+      "id": 66,
+      "baseline": 257
+    },
+    {
+      "id": 67,
+      "baseline": 259
+    },
+    {
+      "id": 68,
+      "baseline": 261
+    },
+    {
+      "id": 69,
+      "baseline": 262
+    },
+    {
+      "id": 70,
+      "baseline": 263
+    },
+    {
+      "id": 71,
+      "baseline": 264
+    },
+    {
+      "id": 72,
+      "baseline": 265
+    },
+    {
+      "id": 73,
+      "baseline": 266
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 233,
+      "y": 302,
+      "r": 11,
+      "stand": [
+        252,
+        304
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Mr. Cain",
+      "meta": {
+        "ring": [
+          9,
+          6
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_stand",
+      "kind": "post",
+      "x": 245,
+      "y": 284,
+      "r": 14,
+      "stand": [
+        257,
+        289
+      ],
+      "facing": "north-west",
+      "label": "the music stand",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 300,
+      "y": 235,
+      "r": 18,
+      "stand": [
+        301,
+        249
+      ],
+      "facing": "north",
+      "label": "the notice board",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "woodwinds",
+      "kind": "post",
+      "x": 172,
+      "y": 294,
+      "r": 13,
+      "stand": [
+        172,
+        294
+      ],
+      "label": "the woodwinds",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "brass",
+      "kind": "post",
+      "x": 306,
+      "y": 297,
+      "r": 13,
+      "stand": [
+        306,
+        297
+      ],
+      "label": "the brass",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "percussion",
+      "kind": "post",
+      "x": 266,
+      "y": 327,
+      "r": 13,
+      "stand": [
+        266,
+        327
+      ],
+      "label": "the percussion",
+      "meta": {
+        "docId": 6
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "bandstand-1"
+}

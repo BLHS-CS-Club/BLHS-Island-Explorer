@@ -5,20 +5,24 @@
   "title": "The Hub",
   "owner": "the vine",
   "entry": "island.py",
-  "modules": ["island.py", "lines.py"],
+  "modules": [
+    "people.py",
+    "heard.py",
+    "island.py"
+  ],
   "content": {
     "what": {
-      "text": "The central island: the ship sails itself in, three people on the way up from the dock say one line each, and the third points at the tunnel into the mountain.",
-      "source": "docs/ops/BRIEF-YEAR-ONE.md beats 2 and 3, and docs/ops/ARC-MANIFEST.md for the names"
+      "text": "The island in the middle. The school is inside the mountain, and the ship ties up at its dock.",
+      "source": "docs/ops/BRIEF-YEAR-ONE.md"
     },
     "when": {
-      "text": "Right after the beach, for about ninety seconds, and every time a student walks back out of the mountain.",
+      "text": "Right after the beach, and any time you come back from another island.",
       "source": "docs/ops/BRIEF-YEAR-ONE.md"
     },
     "how_to_join": {
-      "text": "You do not join it. Every run lands here.",
+      "text": "You don't join it. Everybody starts here.",
       "source": "unknown"
     },
-    "blurb": "the crossing, the dock, the tunnel"
+    "blurb": "where the school is"
   }
 }

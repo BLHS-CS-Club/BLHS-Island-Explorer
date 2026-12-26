@@ -1,0 +1,6 @@
+THINGS
+boat: a small white fishing boat from the side, with a red stripe and a short mast
+net: a round fishing net on a wooden ring, seen from the side
+herring: a small silver fish that swims to the right
+squid: a pink squid that swims to the right
+octopus: a big red octopus with its arms behind it, swimming to the right

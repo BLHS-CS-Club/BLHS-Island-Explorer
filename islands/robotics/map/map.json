@@ -1,0 +1,264 @@
+{
+  "id": "workshop-1",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 453,
+    "h": 417,
+    "ox": 28,
+    "oy": 26
+  },
+  "class": "island",
+  "title": "Panther Robotics",
+  "meta": {
+    "berth": [
+      96,
+      432
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/workshop-1/spec.json",
+      "builtAt": "2026-12-24T20:21:12.841Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    134,
+    404
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        180,
+        304,
+        254,
+        389
+      ],
+      "px": 3744
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 230
+    },
+    {
+      "id": 2,
+      "baseline": 232
+    },
+    {
+      "id": 3,
+      "baseline": 235
+    },
+    {
+      "id": 4,
+      "baseline": 237
+    },
+    {
+      "id": 5,
+      "baseline": 240
+    },
+    {
+      "id": 6,
+      "baseline": 243
+    },
+    {
+      "id": 7,
+      "baseline": 245
+    },
+    {
+      "id": 8,
+      "baseline": 248
+    },
+    {
+      "id": 9,
+      "baseline": 250
+    },
+    {
+      "id": 10,
+      "baseline": 287
+    },
+    {
+      "id": 11,
+      "baseline": 286
+    },
+    {
+      "id": 12,
+      "baseline": 289
+    },
+    {
+      "id": 13,
+      "baseline": 288
+    },
+    {
+      "id": 14,
+      "baseline": 285
+    },
+    {
+      "id": 15,
+      "baseline": 292
+    },
+    {
+      "id": 16,
+      "baseline": 349
+    },
+    {
+      "id": 17,
+      "baseline": 411
+    },
+    {
+      "id": 18,
+      "baseline": 409
+    },
+    {
+      "id": 19,
+      "baseline": 412
+    },
+    {
+      "id": 20,
+      "baseline": 415
+    },
+    {
+      "id": 21,
+      "baseline": 418
+    },
+    {
+      "id": 22,
+      "baseline": 418
+    },
+    {
+      "id": 23,
+      "baseline": 414
+    },
+    {
+      "id": 24,
+      "baseline": 412
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 268,
+      "y": 299,
+      "r": 11,
+      "stand": [
+        250,
+        304
+      ],
+      "placement": "host",
+      "facing": "north-east",
+      "label": "Mr. Vander Hoek",
+      "meta": {
+        "ring": [
+          -9,
+          6
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_robot",
+      "kind": "post",
+      "x": 310,
+      "y": 287,
+      "r": 14,
+      "stand": [
+        318,
+        295
+      ],
+      "facing": "north-west",
+      "label": "the robot",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 374,
+      "y": 240,
+      "r": 18,
+      "stand": [
+        362,
+        250
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "the_tyres",
+      "kind": "post",
+      "x": 174,
+      "y": 287,
+      "r": 13,
+      "stand": [
+        176,
+        287
+      ],
+      "label": "the tyres by the shed",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "the_tubes",
+      "kind": "post",
+      "x": 170,
+      "y": 292,
+      "r": 13,
+      "stand": [
+        172,
+        293
+      ],
+      "label": "the metal tubes",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "the_bench",
+      "kind": "post",
+      "x": 180,
+      "y": 282,
+      "r": 13,
+      "stand": [
+        180,
+        282
+      ],
+      "label": "the workbench",
+      "meta": {
+        "docId": 6
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "workshop-1"
+}

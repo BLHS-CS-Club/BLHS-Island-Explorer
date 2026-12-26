@@ -1,0 +1,658 @@
+{
+  "id": "flag-football",
+  "w": 560,
+  "h": 464,
+  "base": {
+    "w": 532,
+    "h": 431,
+    "ox": 25,
+    "oy": 7
+  },
+  "class": "island",
+  "title": "Flag Football",
+  "meta": {
+    "pier": [
+      517,
+      406
+    ],
+    "bearing": 315,
+    "berth": [
+      535,
+      416
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/flag-football/spec.json",
+      "builtAt": "2026-12-25T16:04:56.308Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    487,
+    391
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        400,
+        333,
+        443,
+        372
+      ],
+      "px": 948
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        316,
+        270,
+        361,
+        315
+      ],
+      "px": 1132
+    },
+    {
+      "value": 90,
+      "connects": [
+        80,
+        100
+      ],
+      "rect": [
+        234,
+        208,
+        280,
+        253
+      ],
+      "px": 1164
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 205
+    },
+    {
+      "id": 2,
+      "baseline": 206
+    },
+    {
+      "id": 3,
+      "baseline": 209
+    },
+    {
+      "id": 4,
+      "baseline": 203
+    },
+    {
+      "id": 5,
+      "baseline": 199
+    },
+    {
+      "id": 6,
+      "baseline": 197
+    },
+    {
+      "id": 7,
+      "baseline": 194
+    },
+    {
+      "id": 8,
+      "baseline": 192
+    },
+    {
+      "id": 9,
+      "baseline": 189
+    },
+    {
+      "id": 10,
+      "baseline": 187
+    },
+    {
+      "id": 11,
+      "baseline": 184
+    },
+    {
+      "id": 12,
+      "baseline": 182
+    },
+    {
+      "id": 13,
+      "baseline": 179
+    },
+    {
+      "id": 14,
+      "baseline": 177
+    },
+    {
+      "id": 15,
+      "baseline": 174
+    },
+    {
+      "id": 16,
+      "baseline": 172
+    },
+    {
+      "id": 17,
+      "baseline": 169
+    },
+    {
+      "id": 18,
+      "baseline": 167
+    },
+    {
+      "id": 19,
+      "baseline": 164
+    },
+    {
+      "id": 20,
+      "baseline": 162
+    },
+    {
+      "id": 21,
+      "baseline": 159
+    },
+    {
+      "id": 22,
+      "baseline": 157
+    },
+    {
+      "id": 23,
+      "baseline": 154
+    },
+    {
+      "id": 24,
+      "baseline": 152
+    },
+    {
+      "id": 25,
+      "baseline": 149
+    },
+    {
+      "id": 26,
+      "baseline": 147
+    },
+    {
+      "id": 27,
+      "baseline": 146
+    },
+    {
+      "id": 28,
+      "baseline": 146
+    },
+    {
+      "id": 29,
+      "baseline": 146
+    },
+    {
+      "id": 30,
+      "baseline": 166
+    },
+    {
+      "id": 31,
+      "baseline": 165
+    },
+    {
+      "id": 32,
+      "baseline": 166
+    },
+    {
+      "id": 33,
+      "baseline": 160
+    },
+    {
+      "id": 34,
+      "baseline": 157
+    },
+    {
+      "id": 35,
+      "baseline": 156
+    },
+    {
+      "id": 36,
+      "baseline": 156
+    },
+    {
+      "id": 37,
+      "baseline": 159
+    },
+    {
+      "id": 38,
+      "baseline": 159
+    },
+    {
+      "id": 39,
+      "baseline": 159
+    },
+    {
+      "id": 40,
+      "baseline": 159
+    },
+    {
+      "id": 41,
+      "baseline": 160
+    },
+    {
+      "id": 42,
+      "baseline": 162
+    },
+    {
+      "id": 43,
+      "baseline": 163
+    },
+    {
+      "id": 44,
+      "baseline": 163
+    },
+    {
+      "id": 45,
+      "baseline": 163
+    },
+    {
+      "id": 46,
+      "baseline": 163
+    },
+    {
+      "id": 47,
+      "baseline": 163
+    },
+    {
+      "id": 48,
+      "baseline": 177
+    },
+    {
+      "id": 49,
+      "baseline": 177
+    },
+    {
+      "id": 50,
+      "baseline": 177
+    },
+    {
+      "id": 51,
+      "baseline": 177
+    },
+    {
+      "id": 52,
+      "baseline": 177
+    },
+    {
+      "id": 53,
+      "baseline": 176
+    },
+    {
+      "id": 54,
+      "baseline": 174
+    },
+    {
+      "id": 55,
+      "baseline": 172
+    },
+    {
+      "id": 56,
+      "baseline": 172
+    },
+    {
+      "id": 57,
+      "baseline": 197
+    },
+    {
+      "id": 58,
+      "baseline": 212
+    },
+    {
+      "id": 59,
+      "baseline": 212
+    },
+    {
+      "id": 60,
+      "baseline": 214
+    },
+    {
+      "id": 61,
+      "baseline": 217
+    },
+    {
+      "id": 62,
+      "baseline": 220
+    },
+    {
+      "id": 63,
+      "baseline": 223
+    },
+    {
+      "id": 64,
+      "baseline": 226
+    },
+    {
+      "id": 65,
+      "baseline": 229
+    },
+    {
+      "id": 66,
+      "baseline": 232
+    },
+    {
+      "id": 67,
+      "baseline": 231
+    },
+    {
+      "id": 68,
+      "baseline": 226
+    },
+    {
+      "id": 69,
+      "baseline": 226
+    },
+    {
+      "id": 70,
+      "baseline": 225
+    },
+    {
+      "id": 71,
+      "baseline": 224
+    },
+    {
+      "id": 72,
+      "baseline": 225
+    },
+    {
+      "id": 73,
+      "baseline": 225
+    },
+    {
+      "id": 74,
+      "baseline": 226
+    },
+    {
+      "id": 75,
+      "baseline": 226
+    },
+    {
+      "id": 76,
+      "baseline": 243
+    },
+    {
+      "id": 77,
+      "baseline": 243
+    },
+    {
+      "id": 78,
+      "baseline": 245
+    },
+    {
+      "id": 79,
+      "baseline": 245
+    },
+    {
+      "id": 80,
+      "baseline": 243
+    },
+    {
+      "id": 81,
+      "baseline": 242
+    },
+    {
+      "id": 82,
+      "baseline": 240
+    },
+    {
+      "id": 83,
+      "baseline": 240
+    },
+    {
+      "id": 84,
+      "baseline": 249
+    },
+    {
+      "id": 85,
+      "baseline": 257
+    },
+    {
+      "id": 86,
+      "baseline": 258
+    },
+    {
+      "id": 87,
+      "baseline": 263
+    },
+    {
+      "id": 88,
+      "baseline": 285
+    },
+    {
+      "id": 89,
+      "baseline": 297
+    },
+    {
+      "id": 90,
+      "baseline": 301
+    },
+    {
+      "id": 91,
+      "baseline": 303
+    },
+    {
+      "id": 92,
+      "baseline": 306
+    },
+    {
+      "id": 93,
+      "baseline": 307
+    },
+    {
+      "id": 94,
+      "baseline": 304
+    },
+    {
+      "id": 95,
+      "baseline": 315
+    },
+    {
+      "id": 96,
+      "baseline": 319
+    },
+    {
+      "id": 97,
+      "baseline": 319
+    },
+    {
+      "id": 98,
+      "baseline": 345
+    },
+    {
+      "id": 99,
+      "baseline": 347
+    },
+    {
+      "id": 100,
+      "baseline": 351
+    },
+    {
+      "id": 101,
+      "baseline": 353
+    },
+    {
+      "id": 102,
+      "baseline": 356
+    },
+    {
+      "id": 103,
+      "baseline": 356
+    },
+    {
+      "id": 104,
+      "baseline": 374
+    },
+    {
+      "id": 105,
+      "baseline": 393
+    },
+    {
+      "id": 106,
+      "baseline": 397
+    },
+    {
+      "id": 107,
+      "baseline": 400
+    },
+    {
+      "id": 108,
+      "baseline": 399
+    },
+    {
+      "id": 109,
+      "baseline": 397
+    },
+    {
+      "id": 110,
+      "baseline": 400
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 328,
+      "y": 331,
+      "r": 11,
+      "stand": [
+        341,
+        336
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the girl with the flag belts",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 463,
+      "y": 349,
+      "r": 19,
+      "stand": [
+        452,
+        363
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 272,
+      "y": 257,
+      "r": 14,
+      "stand": [
+        272,
+        257
+      ],
+      "facing": "north",
+      "label": "the field",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "rack",
+      "kind": "post",
+      "x": 297,
+      "y": 228,
+      "r": 14,
+      "stand": [
+        297,
+        228
+      ],
+      "facing": "north",
+      "label": "the flag belts",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "top",
+      "kind": "post",
+      "x": 197,
+      "y": 186,
+      "r": 14,
+      "stand": [
+        197,
+        186
+      ],
+      "facing": "east",
+      "label": "the end zone",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "under_the_flags",
+      "kind": "post",
+      "x": 165,
+      "y": 184,
+      "r": 14,
+      "stand": [
+        165,
+        184
+      ],
+      "label": "under_the_flags",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "bench",
+      "kind": "post",
+      "x": 426,
+      "y": 312,
+      "r": 14,
+      "stand": [
+        426,
+        312
+      ],
+      "label": "bench",
+      "meta": {
+        "docId": 7
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "flag-football"
+}

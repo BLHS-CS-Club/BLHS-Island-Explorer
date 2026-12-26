@@ -1,0 +1,63 @@
+{
+  "name": "Game Design",
+  "about": "You learn to program by making video games, and other people play them.",
+  "later_years": [
+    "In Game Design II you make the last boss fair, and then you have to beat him."
+  ],
+  "spot": "game-design",
+  "run_by": "{host}",
+  "classes": ["game-design-1", "game-design-2"],
+  "source": "2024-2025 SBLSD Course Catalog, Intro to Programming through Video Game Design I and II, and the state's SkillsUSA pages from 2025 and 2026",
+  "people_say": {
+    "great": [
+      "Did you really pull a whole ship through the air in Game Design?",
+      "Everybody keeps talking about the boss in your game."
+    ],
+    "good": [
+      "I played the level you made. The whale is great.",
+      "I beat the boss in your game with one heart left."
+    ],
+    "rough": "I fell right through a hole in your game."
+  },
+  "badges": {
+    "game-design-level": "Level Builder",
+    "game-design-boss": "Final Boss"
+  },
+  "facts": {
+    "what": {
+      "text": "Intro to Programming through Video Game Design I and II are two classes at Bonney Lake High. You use game design software to make worlds, program what the characters do, and make and test video games. BLHS won gold and bronze in Computer Programming at the SkillsUSA state championship in April 2026, and making a video game is a contest there too.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Information and Technology, p. 37. Medals: https://www.cstawa.org/washingtons-2026-skillsusa-finalists-in-cs-it. Contests: https://skillsusawashington.org/wp-content/uploads/2025/04/Top-3-Finalist-by-Contest.pdf"
+    },
+    "when": [
+      {
+        "text": "They're classes during the school day. Each one is one semester, so both of them together are one school year.",
+        "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, at a glance table p. 10"
+      },
+      {
+        "text": "The SkillsUSA state championship is from March 25 to 27, 2027 at Clover Park Technical College in Lakewood.",
+        "source": "https://skillsusawashington.org/slsc-2027",
+        "until": "2027-03-27"
+      }
+    ],
+    "how_to_join": {
+      "text": "Choose Video Game Design I when you pick your classes. It's open to 9th to 12th grade, and you don't have to take anything first. You need it for Video Game Design II.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Information and Technology, p. 37"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "paw_coin": ["tap", 0.4, 1.5]
+    },
+    "photo": [0.57, 0.34],
+    "yearbook": [
+      "I stopped a whole game in the middle of a jump.",
+      "I got to decide how many hearts the kraken has."
+    ],
+    "report": {
+      "by_year": [
+        "Game Design II is one semester too, and you need Game Design I for it.",
+        {"text": "You can enter your own video game at SkillsUSA. State is from March 25 to 27, 2027 in Lakewood.", "until": "2027-03-27"}
+      ]
+    }
+  }
+}

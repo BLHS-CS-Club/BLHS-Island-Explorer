@@ -1,0 +1,14 @@
+{
+  "shut": 400,
+  "open": 440,
+  "sounds": ["golf", "plop"],
+  "bump": 4,
+  "pieces": [
+    {"src": "cover-sky", "at": [-12, 0], "from": [0, -300], "idle": [7, 0, 2600]},
+    {"src": "cover-left", "at": [0, 122], "from": [-410, 0]},
+    {"src": "cover-right", "at": [350, 0], "from": [410, 0]},
+    {"src": "cover-mole", "at": [160, 302], "from": [-410, 0], "idle": [0, -4, 460]},
+    {"src": "cover-flag", "at": [338, 50], "from": [0, -230], "wait": 120},
+    {"src": "cover-sheep", "at": [237, 125], "from": [0, -280], "wait": 200, "idle": [0, 2, 1100]}
+  ]
+}

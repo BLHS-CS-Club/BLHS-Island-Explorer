@@ -1,0 +1,26 @@
+ISLAND
+A tall round lighthouse with three white and two red bands stands on a cliff of dark rock at the back. On top is a round glass room full of warm yellow light, with an iron railing and a red roof. A small white cottage leans on it, and a string of colorful little flags runs down to the right. A thin waterfall drops from the cliff into a round basin, and a stream runs under a small wooden bridge to the sea. On the left is a blue green boat shed with a wide lit door and round buoys on its wall. In front of it a big broken wooden sailing ship lies on its side with a torn cream sail. Something took one huge round bite out of its brown hull, and the hole is dark inside. On the right a plank bridge goes to a rock with a golden bell in a wooden frame. At the front are a stone landing with an empty notice board, a black anchor, one small blue and white boat on the sand and a wooden dock. Dark firs at the back.
+
+GAME
+A wide bay with one small harbor, seen straight from the front like the stage of a game.
+
+At the top is a narrow strip of peach and gold morning sky with a few long thin clouds, and under it a low row of dark green hills goes from the left edge to the right edge. Below the hills the deep teal sea fills almost the whole picture. It's calm, wide and empty, with thin lines of white foam and small soft waves all over it.
+
+In the middle at the bottom is one small round harbor with lighter, still water in it. Two low curved walls of gray stone go around it, one on the left and one on the right, and leave a wide gap between them at the back. A small lamp with warm light stands at the end of each wall, and a short wooden dock lies at the front. In the two corners at the bottom are flat black rocks with white foam around them.
+
+THINGS
+ship: a small round wooden sailing ship that sails to the right, with two full cream sails, a big red flag that flies on top of its mast, and one small glowing yellow lantern that hangs in the middle of it
+pirate: a small round wooden sailing ship that sails to the right, with two full black sails, nothing at all on top of its bare mast, and one small glowing yellow lantern that hangs in the middle of it
+wreck: the front half of a broken wooden sailing ship that sticks up steeply out of the water, with a torn cream sail
+rock: a black pointed rock that sticks up out of the sea, with a ring of white foam around its foot
+light: a perfectly round disc of plain pale yellow light, the same brightness everywhere and without an outline
+fog: a wide flat bank of soft pale gray fog with round edges
+whale: a small round blue whale that swims to the right and blows a little fountain of water up
+shark: the dark gray back fin of a shark that cuts through the water to the right, with white foam behind it
+tentacle: one thick purple arm of an octopus with round suckers on it, that comes straight up out of the water and curls at its tip
+barrel: a small brown wooden barrel with two iron bands, that floats on its side in the water
+buoy: a red and white striped buoy that floats in the water, with a small round lamp on top
+bottle: a green glass bottle with a rolled up letter in it, that floats in the water
+
+COVER
+The old gray planks of a dock seen from straight above, covered with thick coils of yellow rope, a fishing net with round cork floats, a brass lantern, a small iron anchor, some shells and a folded red flag.

@@ -1,9 +1,11 @@
-"""Checks every island in the repo loads, imports, and obeys the manifest rules."""
+"""Checks every island in the repo loads, imports, and has nothing wrong in its folder."""
 import json
 import os
+import re
 import shutil
 import tempfile
 import unittest
+from datetime import date
 
 from tests import pump
 from tools import manifest
@@ -18,11 +20,12 @@ class EveryIslandInTheRepo(unittest.TestCase):
             with self.subTest(island=os.path.basename(folder)):
                 self.assertEqual(manifest.faults(folder), [])
 
-    def test_no_two_claim_the_same_id(self):
-        self.assertEqual(manifest.collisions(), [])
+    def test_no_two_want_the_same_thing(self):
+        isles = [manifest.read(f) for f in manifest.islands() if os.path.basename(f) not in manifest.OWN]
+        self.assertEqual(manifest.between(isles), [])
 
     def test_each_one_actually_imports(self):
-        # a manifest can be correct about a file that does not parse, so import it
+        # a folder can be right about a file that does not parse, so import it
         for folder in manifest.islands():
             island = os.path.basename(folder)
             with self.subTest(island=island):
@@ -47,276 +50,166 @@ class EveryIslandInTheRepo(unittest.TestCase):
                         "reach the engine" % (getattr(fn, "__name__", key), island))
 
 
-class TheRulesActuallyRefuse(unittest.TestCase):
-    """Each test breaks one thing and checks the complaint names that field."""
+class InAFolder(unittest.TestCase):
+    """An island nobody has made, in a folder of its own that goes away again."""
 
-    GOOD = {
-        "format": 1,
-        "programme": "test-club",
-        "map": "test-shore",
-        "title": "A Test",
-        "season": "Winter",
-        "owner": "atc",
-        "entry": "island.py",
-        "modules": ["island.py"],
-        "content": {
-            "what": {"text": "A thing that does not exist.", "source": "unknown"},
-            "when": {"text": "Never.", "source": "unknown"},
-            "how_to_join": {"text": "You cannot.", "source": "unknown"},
-            "blurb": "a fixture for tests",
-        },
-    }
-    GONE = object()          # sentinel: leave this field out entirely
+    # the smallest one that works
+    RIGHT = {"island.json": {"name": "Chess Club", "about": "You learn how to play chess."}, "island.py": "",
+             "map/map.json": {"w": 512, "h": 512}, "map/scene.png": "", "map/levels.png": ""}
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        self.folder = os.path.join(self.dir, "test-island")
-        os.makedirs(self.folder)
         self.addCleanup(shutil.rmtree, self.dir)
 
-    def write(self, folder=None, **changes):
-        m = dict(self.GOOD)
-        for key, value in changes.items():
-            if value is self.GONE:
-                m.pop(key, None)
-            else:
-                m[key] = value
-        where = folder or self.folder
-        with open(os.path.join(where, "island.json"), "w", encoding="utf-8") as f:
-            json.dump(m, f)
-        return manifest.faults(where)
+    def put(self, at, files):
+        """Writes the files into the folder, and None takes one away."""
+        for name, what in files.items():
+            path = os.path.join(self.dir, *at.split("/"), *name.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            if what is None:
+                if os.path.exists(path):
+                    os.remove(path)
+                continue
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(what if isinstance(what, str) else json.dumps(what))
 
-    def touch(self, *names, **kw):
-        where = kw.get("folder") or self.folder
-        for n in names:
-            with open(os.path.join(where, n), "w", encoding="utf-8") as f:
-                f.write("# a module\n")
+    def read(self, at="islands/chess", now=None):
+        return manifest.read(os.path.join(self.dir, *at.split("/")), at, now)
 
-    def only(self, problems):
-        self.assertEqual(len(problems), 1, problems)
-        return problems[0]
+    def island(self, **said):
+        return dict(self.RIGHT["island.json"], **said)
 
-    # ---- the shape of the file ----------------------------------------------
 
-    def test_a_correct_one_passes(self):
-        self.touch("island.py")
-        self.assertEqual(self.write(), [])
+class TheSentencesAreTheOnesTheGameSays(InAFolder):
+    """mistakes.json has a folder for every sentence, and the engine's own checker is tested with the same ones."""
 
-    def test_no_island_json_at_all(self):
-        self.assertIn("island.json", self.only(manifest.faults(self.folder)))
+    def test_every_mistake(self):
+        with open(os.path.join(pump.REPO, "tests", "mistakes.json"), encoding="utf-8") as f:
+            mistakes = json.load(f)
+        self.assertGreater(len(mistakes), 50)
+        for i, it in enumerate(mistakes):
+            with self.subTest(say=it["say"]):
+                self.dir, before = os.path.join(self.dir, str(i)), self.dir
+                at = it.get("at", "islands/chess")
+                self.put(at, dict(self.RIGHT, **{f: w for f, w in it["folder"].items() if not f.startswith("../")}))
+                for f, what in it["folder"].items():
+                    if f.startswith("../"):
+                        _, other, name = f.split("/", 2)
+                        self.put("islands/" + other, dict(self.RIGHT, **{name: what}))
+                day = date.fromisoformat(it["day"]) if "day" in it else None
+                isles = [self.read("islands/" + n, day) for n in sorted(os.listdir(os.path.join(self.dir, "islands")))]
+                said = [s for isle in isles for s in isle.faults] + manifest.between([isle for isle in isles if not isle.faults])
+                self.assertEqual(said, it["say"])
+                self.dir = before
 
-    def test_unreadable_json(self):
-        with open(os.path.join(self.folder, "island.json"), "w", encoding="utf-8") as f:
-            f.write("{ not json")
-        self.assertIn("not valid JSON", self.only(manifest.faults(self.folder)))
 
-    def test_json_that_is_not_an_object(self):
-        with open(os.path.join(self.folder, "island.json"), "w", encoding="utf-8") as f:
-            f.write("[1, 2, 3]")
-        self.assertIn("has to be an object", self.only(manifest.faults(self.folder)))
+class WhatIsInTheFolder(InAFolder):
+    def setUp(self):
+        super().setUp()
+        self.put("islands/chess", self.RIGHT)
+
+    def only(self):
+        said = self.read().faults
+        self.assertEqual(len(said), 1, said)
+        return said[0]
+
+    def test_the_smallest_one_there_is_works(self):
+        self.assertEqual(self.read().faults, [])
 
     def test_a_byte_order_mark_is_read_rather_than_refused(self):
-        # a Windows editor can save island.json with a BOM, and the loader reads it
-        self.touch("island.py")
-        with open(os.path.join(self.folder, "island.json"), "w", encoding="utf-8-sig") as f:
-            json.dump(self.GOOD, f)
-        self.assertEqual(manifest.faults(self.folder), [])
+        # a Windows editor can save island.json with one, and the game reads it
+        self.put("islands/chess", {"island.json": "\ufeff" + json.dumps(self.island())})
+        self.assertEqual(self.read().faults, [])
 
-    def test_a_folder_name_that_is_not_a_slug(self):
-        shouted = os.path.join(self.dir, "Test_Island")
-        os.makedirs(shouted)
-        self.touch("island.py", folder=shouted)
-        problems = self.write(folder=shouted)
-        self.assertTrue(any("folder name" in p for p in problems), problems)
+    def test_a_missing_field_is_named_and_the_others_are_not_needed(self):
+        for field in ("name", "about"):
+            said = self.island()
+            del said[field]
+            self.put("islands/chess", {"island.json": said})
+            self.assertIn('needs a%s "%s"' % ("n" if field == "about" else "", field), self.only())
 
-    def test_the_content_section_is_required(self):
-        self.touch("island.py")
-        self.assertIn("`content`", self.only(self.write(content=self.GONE)))
+    def test_a_number_and_a_yes_are_not_the_same(self):
+        # True == 1 in Python, so a boolean has to be told apart by its type
+        self.put("islands/chess", {"island.json": self.island(classes=["band"], kind="class", every_year=1)})
+        self.assertIn('"every_year": true', self.only())
+        self.put("islands/chess", {"island.json": self.island(extras={"dock": [True, 3]})})
+        self.assertIn('"dock": [463, 433]', self.only())
 
-    def test_a_fact_with_no_source_is_refused_and_unknown_is_not(self):
-        self.touch("island.py")
-        bare = dict(self.GOOD["content"])
-        bare["what"] = {"text": "BLHS opened in 2005."}
-        self.assertIn("content.what.source", self.only(self.write(content=bare)))
-        # "unknown" is a valid source and passes
-        said = dict(self.GOOD["content"])
-        said["what"] = {"text": "Nobody has published this.", "source": "unknown"}
-        self.assertEqual(self.write(content=said), [])
+    def test_a_fact_needs_to_say_where_it_is_from(self):
+        self.put("islands/chess", {"island.json": self.island(facts={"what": {"text": "BLHS opened in 2005."}})})
+        self.assertIn('"what" in islands/chess/island.json needs a "source"', self.only())
+        # "unknown" is an answer, for when you looked and nobody has written it down
+        self.put("islands/chess", {"island.json": self.island(facts={"what": {"text": "Nobody knows.", "source": "unknown"}})})
+        self.assertEqual(self.read().faults, [])
 
-    def test_a_blurb_that_is_a_paragraph(self):
-        self.touch("island.py")
-        long = dict(self.GOOD["content"])
-        long["blurb"] = "one two three four five six seven eight"
-        self.assertIn("content.blurb", self.only(self.write(content=long)))
+    def test_a_file_works_by_being_in_the_folder(self):
+        self.put("islands/chess", {"questions.py": "", "art/tree.png": ""})
+        got = manifest.for_the_game(self.read())
+        self.assertEqual((got["modules"], got["art"]), (["island.py", "questions.py"], ["tree.png"]))
 
-    def test_a_meeting_time_nobody_sourced(self):
-        self.touch("island.py")
-        meets = dict(self.GOOD["content"])
-        meets["meets"] = [{"day": "Tuesday", "time": "2:10", "room": "200 Flex"}]
-        self.assertIn("meets[0].source", self.only(self.write(content=meets)))
+    def test_a_name_that_only_works_on_windows(self):
+        # imports fine there, and the website can't find it
+        self.put("islands/chess", {"Questions.PY": ""})
+        self.assertIn("islands/chess/Questions.PY needs a simpler name", self.only())
 
-    def test_a_missing_field_is_named(self):
-        self.touch("island.py")
-        self.assertIn("`owner`", self.only(self.write(owner=self.GONE)))
+    def test_too_many_files(self):
+        self.put("islands/chess", {"part%d.py" % i: "" for i in range(manifest.MAX_MODULES)})
+        self.assertIn("has %d .py files in it" % (manifest.MAX_MODULES + 1), self.only())
 
-    def test_a_field_nobody_has_heard_of_is_named(self):
-        # a mistyped key is otherwise silent, since nothing ever reads it
-        self.touch("island.py")
-        self.assertIn("`sesaon`", self.only(self.write(sesaon="Fall")))
-
-    # ---- the version --------------------------------------------------------
-
-    def test_a_future_format_is_refused_by_number(self):
-        self.touch("island.py")
-        self.assertIn("format 1", self.only(self.write(format=2)))
-
-    def test_a_format_that_is_not_a_number_at_all(self):
-        # True == 1 in Python, so a boolean has to be refused by type
-        self.touch("island.py")
-        for value in (True, 1.0, "1", None):
-            with self.subTest(format=value):
-                self.assertIn("`format`", self.only(self.write(format=value)))
-
-    # ---- the ids ------------------------------------------------------------
-
-    def test_programme_and_map_may_not_be_the_same_id(self):
-        self.touch("island.py")
-        self.assertIn("different key spaces", self.only(self.write(map="test-club")))
-
-    def test_a_shouted_id_is_not_a_slug(self):
-        self.touch("island.py")
-        self.assertIn("`programme`", self.only(self.write(programme="TestClub")))
-
-    def test_an_underscored_id_is_not_a_slug(self):
-        self.touch("island.py")
-        self.assertIn("`programme`", self.only(self.write(programme="test_club")))
-
-    def test_a_double_hyphen_is_not_a_slug(self):
-        self.touch("island.py")
-        self.assertIn("`programme`", self.only(self.write(programme="test--club")))
-
-    # ---- what a person reads ------------------------------------------------
-
-    def test_a_blank_owner(self):
-        self.touch("island.py")
-        self.assertIn("`owner`", self.only(self.write(owner="   ")))
-
-    def test_a_title_with_a_line_break_in_it(self):
-        self.touch("island.py")
-        self.assertIn("`title`", self.only(self.write(title="Line one\nLine two")))
-
-    def test_a_title_nobody_can_fit_on_screen(self):
-        self.touch("island.py")
-        self.assertIn("`title`", self.only(self.write(title="T" * 200)))
-
-    def test_a_season_outside_the_vocabulary(self):
-        self.touch("island.py")
-        self.assertIn("`season`", self.only(self.write(season="Summer")))
-
-    def test_no_season_at_all_is_allowed(self):
-        self.touch("island.py")
-        self.assertEqual(self.write(season=self.GONE), [])
-
-    # ---- the modules --------------------------------------------------------
-
-    def test_a_module_that_is_not_there(self):
-        self.touch("island.py")
-        problems = self.write(modules=["island.py", "questions.py"])
-        self.assertIn("questions.py", self.only(problems))
-
-    def test_a_file_on_disk_that_nobody_listed(self):
-        # a file the manifest does not list is never fetched
-        self.touch("island.py", "questions.py")
-        self.assertIn("never fetches it", self.only(self.write()))
-
-    def test_a_subfolder_inside_an_island(self):
-        # a nested island folder is unfetchable, so an island stays one flat folder
-        self.touch("island.py")
-        os.makedirs(os.path.join(self.folder, "content"))
-        self.assertIn("one flat folder", self.only(self.write()))
-
-    def test_an_entry_outside_the_modules(self):
-        self.touch("island.py")
-        self.assertIn("`entry`", self.only(self.write(entry="main.py")))
-
-    def test_a_module_with_a_path_in_it(self):
-        self.touch("island.py")
-        problems = self.write(modules=["island.py", "sub/thing.py"])
-        self.assertIn("one flat folder", problems[0])
-
-    def test_the_same_file_listed_twice(self):
-        self.touch("island.py")
-        problems = self.write(modules=["island.py", "island.py"])
-        self.assertTrue(any("twice" in p for p in problems), problems)
-
-    def test_a_filename_python_cannot_import(self):
-        self.touch("island.py", "my.island.py")
-        problems = self.write(modules=["island.py", "my.island.py"])
-        self.assertTrue(any("after `import`" in p for p in problems), problems)
-
-    def test_a_shouted_extension(self):
-        # imports fine on Windows, 404s on GitHub, which is where it is fetched
-        self.touch("island.py", "Questions.PY")
-        problems = self.write(modules=["island.py", "Questions.PY"])
-        self.assertTrue(any("case-sensitive" in p or "after `import`" in p
-                            for p in problems), problems)
-
-    def test_a_module_named_after_one_python_already_has(self):
-        self.touch("island.py", "random.py")
-        problems = self.write(modules=["island.py", "random.py"])
-        self.assertTrue(any("already uses" in p for p in problems), problems)
-
-    def test_shipping_the_engines_own_module(self):
-        self.touch("island.py", "vine.py")
-        problems = self.write(modules=["island.py", "vine.py"])
-        self.assertTrue(any("the game provides" in p for p in problems), problems)
+    def test_the_first_kind_of_island_json_still_works(self):
+        self.put("islands/chess", {"island.json": {
+            "format": 1, "programme": "chess", "map": "chess-1", "title": "Chess Club", "owner": "sam", "entry": "island.py",
+            "content": {"what": {"text": "Chess.", "source": "unknown"}, "blurb": "people play chess here", "stickers": {"first-game": "Won a game"}}}})
+        isle = self.read()
+        self.assertEqual(isle.faults, [])
+        self.assertEqual((isle.said["name"], isle.said["about"], isle.said["badges"]), ("Chess Club", "people play chess here", {"first-game": "Won a game"}))
 
 
-class TwoIslandsInOneRepo(unittest.TestCase):
-    """Two islands in one repo may not share a programme or map id."""
+class WhatAPullRequestCanBring(unittest.TestCase):
+    """The guard on GitHub looks at the names of the files, and an island needs all of these."""
 
-    def setUp(self):
-        self.repo = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.repo)
+    def test_the_files_of_an_island_get_through(self):
+        with open(os.path.join(pump.REPO, ".github", "workflows", "pr-guard.yml"), encoding="utf-8") as f:
+            name = re.compile(re.search(r'NAME = re\.compile\(r"(.+)"\)', f.read()).group(1))
+        for f in ("island.json", "paint.txt", "island.py", "market.py", "art/pan-2.png", "map/map.json", "pictures/cover-1.webp"):
+            self.assertTrue(name.fullmatch(f), f)
+        for f in ("notes.txt", "art/paint.txt", "paint.txt.exe", "run.bat", "map/../island.json"):
+            self.assertFalse(name.fullmatch(f), f)
 
-    def island(self, name, programme, map_id):
-        folder = os.path.join(self.repo, "islands", name)
-        os.makedirs(folder)
-        with open(os.path.join(folder, "island.json"), "w", encoding="utf-8") as f:
-            json.dump({"format": 1, "programme": programme, "map": map_id,
-                       "title": name, "owner": "atc", "entry": "island.py",
-                       "modules": ["island.py"],
-                       "content": {
-                           "what": {"text": "x", "source": "unknown"},
-                           "when": {"text": "x", "source": "unknown"},
-                           "how_to_join": {"text": "x", "source": "unknown"},
-                           "blurb": "a b c d",
-                       }}, f)
-        return folder
 
-    def test_two_islands_that_do_not_clash(self):
-        self.island("a", "chess", "chess-room")
-        self.island("b", "pep", "gym")
-        self.assertEqual(manifest.collisions(self.repo), [])
+class WhatTheGameGets(InAFolder):
+    def test_what_is_wrong_stays_out_and_the_rest_goes_on(self):
+        self.put("islands/chess", dict(self.RIGHT, **{"My Game.py": "", "island.json": self.island(
+            name="The Chess Club of Bonney Lake High School", spot="moon", kind="club", extras={"air": "plazza", "ground": "sand"})}))
+        isle = self.read()
+        self.assertEqual(len(isle.faults), 4)
+        got = manifest.row(isle, isle.shape)
+        self.assertEqual(got, {"folder": "chess", "map": {"w": 512, "h": 512}, "island": {
+            "name": "chess", "about": "You learn how to play chess.", "kind": "club", "extras": {"ground": "sand"}}})
+        self.assertEqual(manifest.for_the_game(isle)["modules"], ["island.py"])
 
-    def test_the_same_programme_twice(self):
-        self.island("a", "chess", "chess-room")
-        self.island("b", "chess", "gym")
-        self.assertTrue(manifest.collisions(self.repo))
+    def test_nobody_who_only_made_it_or_wrote_it_down_is_in_it(self):
+        self.put("islands/chess", dict(self.RIGHT, **{"island.json": self.island(
+            owner="sam", facts={"when": {"text": "Tuesdays.", "source": "the school's website"}})}))
+        said = manifest.row(self.read(), {})["island"]
+        self.assertNotIn("owner", said)
+        self.assertEqual(said["facts"], {"when": {"text": "Tuesdays."}})
 
-    def test_one_islands_programme_is_anothers_map(self):
-        # programme ids and map ids share one key space in the roster
-        self.island("a", "chess", "chess-room")
-        self.island("b", "pep", "chess")
-        self.assertTrue(manifest.collisions(self.repo))
+    def test_a_borrowed_map_brings_what_is_said_about_it(self):
+        self.put("islands/chess", dict(self.RIGHT, **{"island.json": self.island(extras={"air": "garden"})}))
+        said = manifest.row(self.read(), {}, extras={"air": "plaza", "ground": "stone"}, alive="abc")
+        self.assertEqual((said["island"]["extras"], said["alive"]), ({"air": "garden", "ground": "stone"}, "abc"))
 
-    def test_a_broken_manifest_does_not_take_the_sweep_down_with_it(self):
-        self.island("a", "chess", "chess-room")
-        bad = os.path.join(self.repo, "islands", "b")
-        os.makedirs(bad)
-        with open(os.path.join(bad, "island.json"), "w", encoding="utf-8") as f:
-            f.write("[]")
-        self.assertEqual(manifest.collisions(self.repo), [])
+    def test_a_locked_trophy_has_its_size_in_sizes_json(self):
+        self.put("islands/chess", dict(self.RIGHT, **{"pictures/trophy.png": "BLHS Art and nobody can read the rest", "pictures/sizes.json": {"trophy": [64, 72]}}))
+        isle = self.read()
+        self.assertEqual((isle.faults, manifest.row(isle, {})["sizes"]), ([], {"trophy": [64, 72]}))
+
+    def test_manifest_has_the_name_of_the_folder_in_it(self):
+        self.put("islands/chess", dict(self.RIGHT, **{"island.json": self.island(badges={"first-game": "Won a game"}, owner="sam")}))
+        got = manifest.in_python(self.read())
+        self.assertEqual([got[k] for k in ("programme", "map", "title", "owner", "entry")], ["chess", "chess-map", "Chess Club", "sam", "island.py"])
+        self.assertEqual(got["content"]["stickers"], {"first-game": "Won a game"})
 
 
 if __name__ == "__main__":

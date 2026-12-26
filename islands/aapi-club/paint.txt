@@ -1,0 +1,39 @@
+ISLAND
+A steep green hill over a small harbor. On the hill stands a wooden dragon boat as big as a house, like an animal on long legs: its legs are its own twenty wooden paddles with flat red and gold blades on the grass. The boat is long, open and empty, teal with rows of painted scales, a thick gold rim and ten plain benches, a curled tail with orange flames at the left end and a proud friendly dragon head with gold horns and an orange mane at the right end. In front of it lies a wide open yard of calm light jade stone with a big red drum on a wooden stand, a teal painted rock with a black panther on it and a small black rock in front of a red brick wall, two bamboo poles, and one cream classroom with an orange door. One wide plain flight of light stone steps goes down to the landing. Three long narrow boats in red, purple and orange lie side by side in the water, and round paper lanterns float around it.
+
+GAME
+A wide calm lake early on a spring morning, seen from the side.
+
+The top third is a soft peach sky with a pale sun on the left and a huge snowy mountain, Mount Rainier, right of the middle. A low line of blue green hills runs along the far shore.
+
+Everything below is water, pale jade far away and deep teal in front, with thin quiet ripples and a little mist. The water is empty from the left edge to the right edge.
+
+THINGS
+boat: a very long low wooden dragon boat from the side, going to the right, teal with a gold edge and painted scales, a curled tail at the left end and a proud dragon head with a gold mane at the right end, with nobody in it
+boat_two: the same long boat in purple and gold
+crew: fourteen teenagers from the side looking right, only down to the waist, each in a teal life jacket, all different
+others: the same fourteen teenagers in purple life jackets
+thor_paddles: the panther from the side looking right, only down to the waist, in a teal life jacket
+paddle: a light wooden paddle standing upright with a short handle on top and a wide blade at the bottom
+ring: a thin round ring of warm white light
+puddles: ten small round ripples on water in one long row
+bow_wave: a low curl of white foam in front of a boat, going to the right
+buoy: a small round orange buoy with a white stripe
+stump: an old grey tree stump that sticks out of a lake
+stump_above: an old tree stump in the water seen from straight above, with rings in the wood
+above: a long narrow dragon boat with twenty people and twenty paddles seen from straight above, going to the right
+wake: the white water behind a fast boat seen from straight above
+gust: a patch of dark ruffled water with small white waves, seen from straight above
+canoe: a teal outrigger canoe with six people in teal life jackets, seen from the side, the float on two wooden arms toward us
+motorboat: a small white motorboat with a red stripe, from the side
+branch: a long leafy green branch that hangs straight down
+low_lanterns: five round glowing paper lanterns in orange and yellow on a string that hangs low
+
+HOST
+The host is painted already.
+
+COVER
+Twenty wooden paddles hit the water at the same moment, seen from very close and very low, with drops flying everywhere in warm morning light. Behind them the teal side of a long boat with a gold edge, and far away a snowy mountain.
+
+TROPHY
+a small golden dragon boat standing on tiny golden paddles like on legs

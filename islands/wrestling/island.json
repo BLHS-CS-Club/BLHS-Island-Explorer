@@ -1,0 +1,100 @@
+{
+  "name": "Wrestling",
+  "about": "Wrestling is a winter sport for girls and boys. You pin people in the dark under one big lamp.",
+  "later_years": [
+    "The little kids have wrestling practice. They climb on you, and you swing them over to the ropes.",
+    "You and another wrestler roll down the hill to Sumner. Stay on top until the whistle blows.",
+    "You're at state in the Tacoma Dome. Win three matches there, and you're the state champion."
+  ],
+  "spot": "wrestling",
+  "source": "WIAA Handbook and season dates 2026-27, the WIAA page about Mat Classic, and the Bonney Lake recreation guide, fall 2026",
+  "badges": {
+    "wrestling-lights-out": "Lights Out",
+    "wrestling-juniors": "Pinned by a Kid",
+    "wrestling-down-the-hill": "The Sumner Match",
+    "wrestling-mat-classic": "State Tournament"
+  },
+  "people_say": {
+    "great": [
+      "I was at the match with the lights off. You pinned one after the other.",
+      "My little sister climbed on you at wrestling practice. She wants to do it again.",
+      "Was that you in the snowball? It went right past my house.",
+      "I saw your last match at state. Your shadow was as big as a house."
+    ],
+    "good": [
+      "Did you really wrestle in the dark? I could only see the lamp.",
+      "My brother's five, and he climbed on you at wrestling practice. He says he won.",
+      "There's a hole in my snowman, and it looks like somebody's head.",
+      "You were at state? How do you even find your mat in the Tacoma Dome?"
+    ],
+    "rough": "I tried wrestling once. I got pinned before I knew that it had started."
+  },
+  "facts": {
+    "what": {
+      "text": "Wrestling is a winter sport for girls and boys, on varsity and JV. A pin takes two seconds with both shoulders on the mat, and then the match is over. Girls have their own matches and their own champions at state.",
+      "source": "https://www.wiaa.com/tournament-xwr/?sportid=4 (December 23, 2026) and https://en.wikipedia.org/wiki/Scholastic_wrestling"
+    },
+    "when": [
+      {
+        "text": "The next season starts on Monday, November 15, 2027, and you need 9 days of practice before your first match. State is called Mat Classic and it's in the Tacoma Dome.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026) and https://www.wiaa.com/tournament-xwr/?sportid=4",
+        "until": "2027-11-15"
+      },
+      {
+        "text": "Practice starts in the middle of November, and you need 9 days of it before your first match. State is called Mat Classic and it's in the Tacoma Dome.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026) and https://www.wiaa.com/tournament-xwr/?sportid=4"
+      }
+    ],
+    "how_to_join": {
+      "text": "Nobody gets cut. You need a physical exam before your first practice, and it counts for 24 months. Kids can start at five, with Panther Junior Wrestling at Mountain View Middle School.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf (December 4, 2026) and the City of Bonney Lake recreation guide, fall 2026"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "far_whistle": [
+        "whistle",
+        0.4
+      ],
+      "clonk": [
+        "breaker",
+        0.9
+      ],
+      "creak": [
+        "hull",
+        0.35
+      ],
+      "last_slap": [
+        "slap",
+        1.5,
+        0.9
+      ],
+      "kid_lands": [
+        "mat",
+        0.5,
+        1.25
+      ]
+    },
+    "photo": [
+      0.5,
+      0.25
+    ],
+    "yearbook": [
+      "It was so dark that I tackled the referee.",
+      "I got pinned by the smallest kid in the whole gym.",
+      "We rolled to Sumner because nobody could blow the whistle.",
+      "I ran past five mats in the Tacoma Dome before I found mine."
+    ],
+    "report": {
+      "by_year": [
+        "Wrestling is for girls and boys, and nobody gets cut.",
+        "Kids from five on can join Panther Junior Wrestling. It practices at Mountain View Middle School.",
+        "A pin takes two seconds with both shoulders on the mat.",
+        {
+          "text": "State is called Mat Classic. The 4A wrestlers are there on February 19 and 20, 2027.",
+          "until": "2027-02-20"
+        }
+      ]
+    }
+  }
+}

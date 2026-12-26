@@ -1,0 +1,4 @@
+{
+  "host": {"who": "host", "w": 51, "h": 67, "x": 22, "y": 9, "n": 25, "loop": [3, 14], "back": false},
+  "sea": {"w": 481, "h": 480, "x": -240.5, "y": -228.5, "person": 27, "people": "foam_kid films"}
+}

@@ -1,0 +1,59 @@
+{
+  "name": "Sign Language",
+  "about": "A language class where you talk with your hands. You don't have to know any signs yet.",
+  "later_years": [
+    "You go to the state contest with a team of five and tell a story with your hands from A to Z."
+  ],
+  "spot": "asl",
+  "classes": ["asl-1", "asl-2"],
+  "source": "2024-2025 SBLSD Course Catalog, American Sign Language I and II, and the district's news from April 16, 2026",
+  "badges": {
+    "asl-big-hands": "Big Hands",
+    "asl-a-to-z": "A to Z"
+  },
+  "people_say": {
+    "great": [
+      "Thanks for getting me out of the rain on Monday.",
+      "Did I really see a school bus fly to the ASL contest?"
+    ],
+    "good": [
+      "I was stuck on the stairs until your boat came.",
+      "How did you get a Q into your ABC story?"
+    ],
+    "rough": "The only sign I know is thank you."
+  },
+  "facts": {
+    "what": {
+      "text": "American Sign Language is a language class at Bonney Lake High. You learn to talk with your hands and get to know Deaf culture. In March 2026 five students went to the state contest, the first one for their class. They won the part called ABC Story, a story with the hand shapes from A to Z in order, and came third overall.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, American Sign Language I and II. Contest: https://app.smore.com/n/zp0teu (April 16, 2026). ABC story: https://en.wikipedia.org/wiki/American_Sign_Language_literature"
+    },
+    "when": {
+      "text": "It's a class during the school day, and it goes all year. You can take the first one in any grade and the second one from 10th grade on.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, American Sign Language I and II"
+    },
+    "how_to_join": {
+      "text": "Sign up for it in the spring, when you pick your classes for the next year. You don't need anything for the first one, and for the second one you need the first.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, American Sign Language I and II"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "lamp": ["bottle", 0.6, 1.2],
+      "tin": ["metal", 0.35, 1.5]
+    },
+    "ground": "stone",
+    "quiet": true,
+    "photo": [0.45, 0.26],
+    "songs": ["sea-4", "school", "evening", "sea-2", "yearbook"],
+    "yearbook": [
+      "I got everybody to class in the rain with two giant hands.",
+      "I woke up the moon with an ABC story in sign language."
+    ],
+    "report": {
+      "by_year": [
+        "Sign language counts for the Seal of Biliteracy, the same as Spanish and French.",
+        "There was a sign language contest at the SkillsUSA state championships in 2025, too."
+      ]
+    }
+  }
+}

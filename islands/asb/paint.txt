@@ -1,0 +1,32 @@
+ISLAND
+A round hill that is one big school stand. Four curved rows of wide low wooden benches with teal and white fronts go around its front like big steps, all empty. One wide straight stone staircase goes up through the middle to a flat round top of pale paving, and nothing stands on it or beside it. At the back a ship's mast towers over everything, and a whole giant bright teal T-shirt with a white paw hangs from its beam like a sail, on two clothespins. Small teal, white and peach flags run down from it. Left of the mast is a small gym, red brick below, cream metal above, with teal double doors. Right of it a long white paper with teal brush strokes hangs on a frame. Around the foot runs a dark street with a yellow line, a teal food truck with a giant pink donut on its roof at its left end and an orange one with a giant corn dog at the right. Red flowers, lamps, firs, a landing with a notice board, a dock.
+
+GAME
+The big stand of a school gym, seen exactly from the front.
+
+Five long straight rows of empty light wooden benches go across the whole picture from the left edge to the right edge, one above the other like five wide steps, each with a plain grey front. They are calm and even and all the same, without any stairs, rails or gaps in them.
+
+Below the first row is a strip of the gym floor: smooth light wood with one thin black and one thin teal line along it, flat and completely empty.
+
+Above the last row is a wall of plain cream painted blocks with one thin teal and one thin black line. Four plain white cloth banners hang on it, and in the middle is one small dark scoreboard without any lights on. High up on the right the wall is open, and behind a grey green railing lies a second, small gym with a basketball hoop in warm light. No posts and no teal walls.
+
+THINGS
+street: one side of a street in a small town on a fall evening from the side, a wide picture, 688x212. Four small wooden houses with lit windows behind a lawn, strings of small teal, white and peach flags from lamp to lamp, a thick row of dark firs behind them and a sunset, orange behind the firs and violet above them. It goes on over both ends
+road: the street in front of them, 256x212. A pale sidewalk with a bright curb, an empty dark grey road with two thin yellow lines along its middle, and another curb with a sidewalk at the bottom. It goes on over both ends
+gate: one thick square gate post of red brick with a flat cream stone cap and a round glowing lamp on top, seen straight from the front
+cannon: a short fat tube of shiny teal metal that lies on its side, wide open at its right end, closed and round at its left end, with two gold rings around it, without wheels and without a stand
+purple_cannon: the same short fat tube lying on its side again, wide open at its right end, but of shiny dark purple metal with two silver rings around it, without wheels and without a stand
+phone: a black phone standing upright with a very bright white screen
+donut: a round donut with thick pink icing, small colored sprinkles and a hole in the middle, seen straight from the front
+food_truck: a teal food truck seen from its side, with an open window, a striped awning and one giant pink donut on its roof
+tuba: a big shiny golden tuba that stands upright, with its wide round bell at the top
+paw_box: a black wooden box as high as a knee, seen from the front and a little from above, with one big teal panther paw on its front
+
+HOST
+The host is painted already.
+
+COVER
+Hundreds of small pieces of paper confetti in teal, white, black and gold, seen from very close. They lie thick on a light brown wooden gym floor with one black painted line across it, and in between lie one folded teal T-shirt, two wooden drumsticks and one pink donut with a bite missing.
+
+TROPHY
+a small shiny teal T-shirt cannon with two gold rings on a black wooden stand

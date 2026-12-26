@@ -1,0 +1,27 @@
+Everything here is painted. The gym, the commons and the stadium are put together out of paintings other islands have, the SunDome is painted as one half and seen twice, and the team in tracksuits is made by team.py out of the students everybody has.
+
+ISLAND
+A giant round music box stands open on a rock shaped like a star. The box is a low wide drum, dark plum purple with two gold bands, and its round floor is calm, smooth light wood. Around the back edge stand eleven plain golden statues in long coats, all the same, both arms up, a fluffy teal pom-pom in each hand, and one round golden base at the right end is empty. Behind them stands the huge round lid, one smooth mirror in a thick gold frame with a soft orange and pink shine. A big brass crank with a red ball sticks out of the right side. On the left part of the floor lie five small yellow tape stars. In front are a low red brown brick wall, a big teal rock, a small black rock and on the right a yellow school bus. Dark firs and a tall stadium light stand on the points. One wide straight flight of plain light stone steps goes down the front to a stone landing with an empty notice board and a wooden dock.
+
+GAME
+The inside of a school gym at a big game in the evening, seen straight from the front and a little from above.
+
+The lower two thirds is one wide floor of shiny light wood, flat and completely empty. It goes from the left edge to the right edge and down to the bottom edge, with a thin black line and a thin teal line along its back edge.
+
+Behind the floor are four long empty rows of light wood benches with grey fronts from the left edge to the right edge.
+
+Above the benches is a wall of cream painted blocks with a thin teal line and a thin black line on it. Over the lines three small white banners with a black paw hang on the left, a second small gym behind a railing is in the middle, and a dark scoreboard hangs on the right.
+
+THINGS
+floor_star: a yellow star out of tape, flat on the floor
+pom_teal: a round fluffy teal pom-pom
+pom_white: a round fluffy white pom-pom
+
+HOST
+The host is painted already.
+
+COVER
+Six golden dancers in a row in front of the sunset in the mirror, and the last stand is empty.
+
+TROPHY
+a small golden music box with an open round lid and one tiny golden dancer on it with one leg high up in the air

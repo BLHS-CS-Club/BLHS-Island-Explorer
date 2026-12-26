@@ -13,13 +13,13 @@ TASKS = [
 @on_start
 def arriving():
     yield island_tasks(TASKS)
-    # the player clicks this line at the top of the screen to open the list
+    # the player clicks this line at the bottom of the screen to open the list
     yield objective("Finish your list.")
 
 
 @on_talk("host")
 def president():
-    yield say("Hi, go take a look at our trophies.", who="host")
+    yield say("Did you see our trophies?", who="host")
     yield task_done("president")
 
 

@@ -5,3 +5,8 @@ __pycache__/
 node_modules/
 NIGHT-REPORT*.md
 python/
+.mine
+/.first
+old/
+download.json
+/.vscode/typings/

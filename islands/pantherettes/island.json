@@ -1,0 +1,76 @@
+{
+  "name": "The Pantherettes",
+  "about": "The Pantherettes are our dance team. Everybody moves when you move, and little kids join in.",
+  "later_years": [
+    "It's halftime in thick fog, and the old dance team is back. Everybody can see your giant shadow.",
+    "You swing from line to line inside a giant music box, and somebody always has to catch you.",
+    "You're at state in Yakima, in a line of thirteen, and in the middle of the dance the music stops."
+  ],
+  "spot": "pantherettes",
+  "run_by": "Ask {athletic director}, the athletic director",
+  "source": "The school paper about the Pantherettes, https://www.thebonneylakeinsider.com/post/bonney-lake-high-school-pantherettes.html (April 23, 2024), and the WIAA results for dance and drill, March 2026",
+  "badges": {
+    "pantherettes-kids": "All Eight of You",
+    "pantherettes-halftime": "Taller Than the Lights",
+    "pantherettes-military": "Like Clockwork",
+    "pantherettes-kick": "Kept Counting"
+  },
+  "people_say": {
+    "great": [
+      "My little sister got a pom-pom from you. She takes it everywhere.",
+      "I sat in the top row, and a giant panther jumped right over me.",
+      "I saw your line turn at halftime against Sumner. How does nobody let go?",
+      "The music stopped at state and you all just kept kicking. I had goosebumps."
+    ],
+    "good": [
+      "Were you the one with all the little kids and pom-poms? They were so cute.",
+      "What was that in the fog at halftime? I thought it was a real panther.",
+      "Don't you get dizzy when your line turns like that?",
+      "I watched the dance team at state. Whose shoe was that on the judges' table?"
+    ],
+    "rough": "I tried one of your dances at home, and I ran right into our couch."
+  },
+  "facts": {
+    "what": {
+      "text": "The Pantherettes are the dance and drill team of Bonney Lake High. They dance at games and at contests, and they teach dance classes for the town's little kids in the commons. By 2024 they had won state 11 times, and in March 2026 they came second in kick.",
+      "source": "https://www.thebonneylakeinsider.com/post/bonney-lake-high-school-pantherettes.html (April 23, 2024), the WIAA 4A dance and drill results (March 2026), and the City of Bonney Lake recreation guides, fall 2025 and winter 2025-26"
+    },
+    "when": [
+      {
+        "text": "This school year the season goes from November 16, 2026 to March 27, 2027. That's the day of 4A state in the SunDome in Yakima. In 2024 the team practiced at least nine hours a week, all year long.",
+        "source": "https://www.wiaa.com/2026-27-tournament-dates-welcome/ and the school paper from April 23, 2024",
+        "until": "2027-03-27"
+      },
+      {
+        "text": "The season goes from the middle of November to the end of March, and state is in the SunDome in Yakima. In 2024 the team practiced at least nine hours a week, all year long.",
+        "source": "https://www.wiaa.com/2026-27-tournament-dates-welcome/ and the school paper from April 23, 2024"
+      }
+    ],
+    "how_to_join": {
+      "text": "The team gets picked in the spring, before the school year it's for. Ask {athletic director}, the athletic director, when tryouts are and how you sign up.",
+      "source": "docs/ops/winter-2026/data/sports.json, dance-drill"
+    }
+  },
+  "extras": {
+    "game_sounds": {"clack": ["switch", 0.3, 0.8], "clap": ["catch", 0.8, 1.1], "giant_lands": ["mat", 0.9, 0.6], "rings": ["bell", 0.5, 1], "bong": ["bell", 1, 0.5],
+                    "golden": ["trophy", 0.5, 1], "pom": ["leaves", 0.7, 1.3], "ticks": ["clock_tick", 0.5, 1], "lid": ["chest", 0.8, 0.9], "swish": ["cloth", 0.5, 1.3]},
+    "photo": [
+      0.51,
+      0.26
+    ],
+    "yearbook": [
+      "Eight of us moved like one person. Then the kids joined in.",
+      "At halftime my shadow was as big as the stands.",
+      "I held on to the whole dance team, one hand at a time.",
+      "The drums stopped at state, and we kept kicking."
+    ],
+    "report": {
+      "by_year": [
+        "The Pantherettes teach dance classes for little kids in the commons, and then the kids dance at a real game.",
+        "At a football game in November former Pantherettes come back and dance along at halftime.",
+        "There are six kinds of routines at state: dance, hip hop, kick, military, pom and prop.",
+        "State for dance teams is in Yakima at the end of March, and the next team gets picked in the spring."
+      ]
+    }
+  }
+}

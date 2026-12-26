@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # the oldest python a member might have, so a test that only passes on a
       # new one fails here rather than on somebody's laptop
@@ -24,6 +26,15 @@ jobs:
 
       - name: every island loads, and the manifests are right
         run: python tools/manifest.py
+
+      # a lighthouse goes in when all twelve things work and it isn't a copy, and the same check runs on everybody's own computer
+      - name: all twelve things work in a lighthouse
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --name-only --diff-filter=d "origin/${{ github.base_ref }}...HEAD" -- first | cut -d/ -f1,2 | sort -u | while read -r folder; do
+            [ -f "$folder/island.json" ] || continue
+            python tools/steps.py done "$folder" || exit 1
+          done
 
       - name: the skeleton and the CS Club island
         run: python -m unittest tests.test_skeleton tests.test_the_club -v

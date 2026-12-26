@@ -1,0 +1,169 @@
+ISLAND
+An island of white rock cut into big straight blocks, with a long, calm turquoise swimming pool on top. At the back on the left stands a white diving tower as tall as a lighthouse, with four wide platforms with teal edges one over the other, a teal ladder up its side and a small glowing lantern with a pointed teal roof on top. A big dark blue paw print with four round toes, made of tiles, lies on the bottom of the pool. Next to it are six lanes with ropes of white and teal floats and a white starting block at the end of each. At the back a small waterfall runs out of the rock into the pool, next to long stone seats and a black scoreboard with glowing bars. On the right the pool pours over its edge into a lower basin. Three big windows in the front wall show clear light blue water. The deck is pale, calm stone, with a round rock painted shiny teal and a crate of goggles. Wide plain steps go down to a dock.
+
+GAME
+The edge of an outdoor swimming pool on Senior Night, seen straight from the side, late in the evening, under a deep violet and pink sky with the first stars. A string of round warm lamps hangs across the whole picture near the top.
+
+On the left big plain pale stone steps go down from the upper left to the water, high enough to sit on, with nobody on them. On the right stands the foot of a tall white diving tower with two warm lit windows, on a deck of pale stone that ends at the water with a straight wall.
+
+Between the steps and the tower is the pool, cut open so you look into it from the side: a wide empty box with dark blue tiles at its back wall and no water in it. Behind the pool is a low white wall, and behind that a long empty stand. Far away you see the dark sea.
+
+THINGS
+fly_swimmer: a teenage swimmer lying on his belly in the water, seen from the side, his head on the right, in a black cap and goggles, his body bent like a dolphin, with no arms at all
+free_swimmer: a teenage swimmer lying on his belly in the water, seen from the side, his head on the right, in a teal cap and goggles, his legs kicking, with no arms at all
+diver: a teenage swimmer in a white cap stretched out like an arrow with both arms in front of him, seen from the side, his head on the right
+diver_teal: the same one with lighter skin
+arm: one straight bare arm from the shoulder on the left to the flat hand on the right, in plain light grey, because the game dyes it
+flags: a rope across the pool with a row of little teal and white flags that hang down, seen from the side, so it's one tall narrow row
+soaked_thor: the dark grey panther from the game standing completely soaked, his fur hanging down flat, water dripping from it, not happy at all
+tuck_thor: the same panther rolled up into a tight ball with his paws around his knees, seen from the side
+swim_thor_1: the same panther swimming under water to the right, both arms stretched out in front of him, legs together
+swim_thor_2: the same panther swimming under water to the right, both arms pulled back at his sides, legs apart
+dawn: the pool of the team early in the morning, straight from the side: long dark teal water with a rim of mossy stones, a wooden fence with lanterns behind it, black fir trees, a snowy mountain, a warm orange sky, and a small waterfall out of the rocks on the right
+morning: the same sky a little later, light gold and pink
+sun: the sun, small and pale gold
+firs: the black fir trees that stand in front of the sun
+light_net: a wide net of thin light lines that lies on the water
+lane: people in the water from the side, heads to the right, five of them one under the other, first with their own caps and then with teal ones: crawl, backstroke, breaststroke and butterfly in three steps each, with a kickboard, both arms up, in the air and under water
+laps_thor: Thor in the water from the side: he paddles like a cat, takes a breath, swims crawl in three steps, is under water, is rolled up, and has both arms up
+whirl: one big whirlpool, seen a little from above, twelve steps of one turn
+thor_towel: Thor with a big towel around him, wet and happy
+shaft: a piece of a thick round tower out of dark stones with ivy, which fits on top of itself
+battlement: the top of that tower
+cove: the foot of the tower, a low stone wall with a light in the water, a wooden dock on posts and a small waterfall
+ledge: a wooden platform on beams that sticks out of the tower
+torch: a burning torch in an iron holder
+below: the pool cut open under the water, teal tiles, light that falls in from above, and a big round paw as a mosaic out of small dark blue tiles
+air_ball: Thor rolled up in the air with his arms around his knees
+air_long: Thor from the side, stretched out like an arrow, both arms over his head
+air_front: the same one from the front, in the middle of a twist
+air_back: and from behind, with the stripes on the back of his head
+air_flat: Thor flat on his belly, with his arms out in front of him
+cards: eleven small dark boards on a stick with the numbers 0 to 10
+fins: a pair of teal swim fins, one with its blade bent up, and one with it bent down
+dive_sign: a dark sign with a teal rim that hangs at the tower
+sign_post: the wooden post that sign stands on
+cloud_bank: a wide bank of clouds in the evening
+cloud_1: a small cloud in the evening
+cloud_2: another one, longer
+cloud_3: another one, rounder
+evening: a big calm evening sky, violet at the top and warm orange at the bottom, with a few long clouds
+bay: a whole harbor seen from high up in warm evening light, small islands, boats like toys and a wide shining sea, with the sky's color at its upper edge
+umbrella: an open teal umbrella, seen from the side
+surface: a long thin line of small light waves, the top of the water seen from the side
+bubble: one small round air bubble with a white shine
+fan_teal_cap: a little boy who watches, in a teal swim cap with a striped towel around his neck
+fan_white_cap: a little boy who watches, in a white swim cap with an orange towel around his neck
+fan_little_girl: a little girl who watches with a teal towel around her shoulders
+fan_towel: a boy who watches, with glasses, a black hoodie and a teal towel around his neck
+fan_hoodie: a boy who watches in a teal team hoodie with a small white paw
+fan_dad: a dad with a short beard in a teal and black jacket who holds his phone up and films all of it
+big_panther: the panther's mother, a tall dark grey panther in a black and teal letterman jacket, she looks proud
+small_panther: the panther's little sister, a small dark grey panther in a teal T-shirt
+cap_teal: a round rubber swim cap in bright teal
+hall: a huge dark swimming hall at night, straight from the side, hanging lamps with cold cones of light, steep empty stands, small amber lamps and teal banners
+under: the inside of a pool at night, straight from the side, beams of light, small dark tiles, bright at the top and nearly black at the bottom
+far_water: a long strip of dark teal water with a net of light on it
+rope: a piece of a lane rope, small worn dark teal discs and two white ones on a steel cable, half under water and dark, because it's close to us
+rope_red: the same piece in red, for the last meters
+far_rope: only the tops of the same discs, for the ropes between the other lanes
+far_rope_red: only the tops of the red ones
+start_block: a starting block out of worn white stone with a step, a steel grip, puddles on its slanted black top and a small 4 on it
+end_left: the end of the hall and of the pool, dark wall tiles, a warm lamp over a wooden bench with a towel and a bag, a teal banner, a thick black column on the right, under it the wall of the pool
+end_right: the other end of the pool, a wooden post on the left, steel pipes, a clock and a bench in the light of a warm lamp, under it the wall of the pool
+wall_light: the end of the pool under water once more, tiles on the left and water on the right, with a strong white light right at the wall that fades out to both sides (the game gives it its color)
+far_deck: the other side of the pool, a rail and wet tiles with small lamps on them that shine in the puddles
+timer_1: a woman in a white jacket with a clipboard who looks at a stopwatch, seen from the side
+timer_2: a man in a white jacket who holds a stopwatch up
+waits_back: a swimmer with brown skin, a teal cap and goggles who stands there in a teal T-shirt
+waits_breast: a swimmer with light skin, a mint green cap and goggles who stands there in a teal T-shirt
+waits_fly: a swimmer with dark skin, a black cap and goggles who stands there in a teal T-shirt
+cheers_back: the same one with the teal cap with both arms up
+cheers_breast: the same one with the mint green cap with both arms up
+cheers_fly: the same one with the black cap with both arms up
+glint: the thin bright line on top of the water, broken in many places
+crown: a small crown of teal water with drops over it
+doll_back: the upper body of a swimmer with brown skin and a teal cap who lies on his back and looks straight up, seen from the side, without arms
+legs_back: the legs of a swimmer with brown skin and a teal cap who lies on his back
+arm_back: one arm of a swimmer with brown skin and a teal cap who lies on his back, from the shoulder on the left to the hand on the right
+ball_back: the whole body rolled up into a ball, a swimmer with brown skin and a teal cap who lies on his back
+doll_breast: the upper body of a swimmer with light skin and a mint green cap, seen from the side, without arms
+legs_breast: the legs of a swimmer with light skin and a white cap
+arm_breast: one arm of a swimmer with light skin and a white cap, from the shoulder on the left to the hand on the right
+ball_breast: the whole body rolled up into a ball, a swimmer with light skin and a mint green cap
+doll_fly: the upper body of a swimmer with dark skin and a black cap, seen from the side, without arms
+legs_fly: the legs of a swimmer with dark skin and a black cap
+arm_fly: one arm of a swimmer with dark skin and a black cap, from the shoulder on the left to the hand on the right
+ball_fly: the whole body rolled up into a ball, a swimmer with dark skin and a black cap
+doll_free: the upper body of the panther with a teal swim cap and green goggles, seen from the side, without arms
+legs_free: the legs of the panther with a teal swim cap and green goggles
+arm_free: one arm of the panther with a teal swim cap and green goggles, from the shoulder on the left to the hand on the right
+ball_free: the whole body rolled up into a ball, the panther with a teal swim cap and green goggles
+doll_scared: the upper body of the panther with the teal swim cap and one huge scared eye
+doll_back_laughs: the one who swims on her back, with her mouth open because they won
+doll_breast_laughs: the same for the one who swims breaststroke
+doll_fly_laughs: the same for the one who swims butterfly
+party: a party at an outdoor pool at night, straight from the front: an old stone tower with an open door and warm light, a tall wooden stand with burning lamps, firs, a violet sky and a dark teal pool with golden lights in it
+high: a huge bright moon with a ring of light, stars and big dark clouds with pale edges
+springboard: a wooden diving board on two iron feet, straight from the side
+two_friends: two girls with dark braids in teal T-shirts who hold hands
+duck_boy: a boy who hugs a rubber duck as big as he is
+gown: a girl in a dark blue graduation gown with her arms out
+sail_thor: Thor in the air with his arms wide open and one leg up
+umbrella_open: an open teal umbrella
+umbrella_broken: a teal umbrella that flipped inside out
+goggles_girl: the host from the front, with goggles on her head
+splash_1: a splash with three jets of water over a wide crown, size 1 of 5
+splash_2: a splash with three jets of water over a wide crown, size 2 of 5
+splash_3: a splash with three jets of water over a wide crown, size 3 of 5
+splash_4: a splash with five jets of water over a wide crown, size 4 of 5
+splash_5: a splash with five jets of water over a wide crown, size 5 of 5
+night_cloud_1: a dark cloud at night with pale edges
+night_cloud_2: a dark cloud at night with pale edges
+night_cloud_3: a dark cloud at night with pale edges
+stand_curls: a boy with short dark curls and brown skin in a teal T-shirt who can't wait
+stand_blond: a boy with light hair in a teal T-shirt who can't wait
+stand_glasses: a boy with red hair and glasses in a teal T-shirt who can't wait
+stand_left: a girl with one long dark braid in a teal T-shirt who can't wait
+stand_right: a girl with two dark braids in a teal T-shirt who can't wait
+stand_dark: a boy with black hair in a teal T-shirt who can't wait
+roll_curls: a boy with short dark curls and brown skin in a teal T-shirt, rolled up like a cannonball
+sail_curls: a boy with short dark curls and brown skin in a teal T-shirt in the air, with his arms and legs out
+roll_blond: a boy with light hair in a teal T-shirt, rolled up like a cannonball
+sail_blond: a boy with light hair in a teal T-shirt in the air, with his arms and legs out
+roll_glasses: a boy with red hair and glasses in a teal T-shirt, rolled up like a cannonball
+sail_glasses: a boy with red hair and glasses in a teal T-shirt in the air, with his arms and legs out
+roll_left: a girl with one long dark braid in a teal T-shirt, rolled up like a cannonball
+sail_left: a girl with one long dark braid in a teal T-shirt in the air, with his arms and legs out
+roll_right: a girl with two dark braids in a teal T-shirt, rolled up like a cannonball
+sail_right: a girl with two dark braids in a teal T-shirt in the air, with his arms and legs out
+roll_dark: a boy with black hair in a teal T-shirt, rolled up like a cannonball
+sail_dark: a boy with black hair in a teal T-shirt in the air, with his arms and legs out
+wet_curls: a boy with short dark curls and brown skin in the pool, soaked, with both arms up
+wet_blond: a boy with light hair in the pool, soaked, with both arms up
+wet_glasses: a boy with red hair and glasses in the pool, soaked, with both arms up
+wet_left: a girl with one long dark braid in the pool, soaked, with both arms up
+wet_right: a girl with two dark braids in the pool, soaked, with both arms up
+wet_dark: a boy with black hair in the pool, soaked, with both arms up
+wet_duck: the boy with the rubber duck in the pool, with only the top of him over the water
+wet_gown: the girl in the graduation gown in the pool, with only the top of him over the water
+wet_thor: Thor, all wet, in the pool, with only the top of him over the water
+stand_dry: everybody in the stands on Senior Night, 43 of them, ten in a row, each one with another coat or other hair
+stand_wet: the same people soaking wet, laughing, with both arms up and a splash around their feet
+stand_back: the same wet people without the splash, for the rows further up
+stand_pool: the same wet people in the pool, with the water up to their hips
+wet_floor: the stones in front of the stands when they are wet, dark and shiny, with every lantern in them once more
+wall: the biggest splash there is, two high waves that fall over to both sides and eight jets of water between them
+moonbow: a rainbow
+glass_drop: one drop of water
+string_lights: a string of small warm light bulbs
+senior_sign: a wooden board on two ropes that says SENIOR NIGHT
+
+HOST
+The host is painted already.
+
+COVER
+The view straight down from the end of a very high white diving platform. At the bottom of the picture are two furry dark grey panther feet with their claws in the teal edge. Far below, as small as a stamp, lies a turquoise pool with lanes in a harbor in warm evening light, and one white gull flies between him and the water.
+
+TROPHY
+a pair of golden swimming goggles on a small white starting block

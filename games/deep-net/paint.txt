@@ -1,0 +1,10 @@
+GAME
+The sea seen from the side, like the front of an aquarium. The top fifth is a bright morning sky with a few small clouds, and under it is the calm surface of the water. The rest is clear green water that gets darker further down, with a bottom of sand and a few low rocks at the very bottom. The water is empty.
+
+THINGS
+boat: a small white fishing boat from the side, with a red stripe and a short mast
+net: a round fishing net on a wooden ring, seen from the side
+herring: a small silver fish that swims to the right
+squid: a pink squid that swims to the right
+octopus: a big red octopus with its arms behind it, swimming to the right
+seal: a gray seal with spots that swims to the right with its mouth open

@@ -17,13 +17,13 @@ QUESTION = {
 
 @on_talk("host")
 def talk():
-    yield say("I've got one question for you.", who="host")
+    yield say("Do you know when we meet?", who="host")
     # play runs the question and gives back a score from 0 to 4,
     # or None if the player closed it without answering
     score = yield play("club_day", title="One question", items=[QUESTION])
     if score is None:
-        yield say("Come back whenever you want to try it.", who="host")
+        yield say("You can look it up.", who="host")
     elif score == 4:
         yield say("Perfect.", who="host")
     else:
-        yield say("Not quite, so talk to me again if you want another try.", who="host")
+        yield say("Put it in your phone.", who="host")

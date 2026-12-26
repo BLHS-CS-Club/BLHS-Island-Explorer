@@ -1,0 +1,72 @@
+{
+  "name": "Key Club",
+  "about": "Key Club helps people in town. On Halloween you go from door to door and collect food, not candy.",
+  "later_years": [
+    "You stand on a stage, and everybody pays a dollar to throw a water balloon at you.",
+    "Hunger himself sits behind the wall on Halloween, and you feed him cans until he's full.",
+    "You help people in town all year long, because you need 40 hours before graduation."
+  ],
+  "spot": "key-club",
+  "run_by": "{who}",
+  "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs, and the Bonney Lake Insider from October 28, 2024",
+  "badges": {
+    "key-club-truck": "Cans, Not Candy",
+    "key-club-sheet": "Soak the Panther",
+    "key-club-raccoons": "We Scare Hunger",
+    "key-club-driver": "Forty Hours"
+  },
+  "people_say": {
+    "great": [
+      "Did you really jump off Sky Island with a trash bag?",
+      "I paid four dollars and I still didn't hit you.",
+      "I think my can of beans is what made him full.",
+      "You washed our bus. It has never been that clean."
+    ],
+    "good": [
+      "Was that you at my door with a trash bag?",
+      "Are you dry again?",
+      "Did my cans really land in his mouth?",
+      "You walked my dog. Now he waits for you every day."
+    ],
+    "rough": "I still have some cans at home if Key Club needs more."
+  },
+  "facts": {
+    "what": {
+      "text": "Key Club at Bonney Lake High does service around town. Every Halloween since 2015 its members go from door to door in costumes with big trash bags and collect cans for the food bank. They call it We Scare Hunger. In 2024 almost 50 students went to Sky Island, Brookside, Falling Water and Tehaleh, and adults from Kiwanis drove them. It won the prize for the best single project two years in a row, at the district convention and at the international one.",
+      "source": "Club: https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs. We Scare Hunger: https://www.thebonneylakeinsider.com/post/key-club-s-we-scare-hunger-gears-up-to-fight-food-shortage-this-halloween (October 28, 2024)"
+    },
+    "when": {
+      "text": "{days} from {time} in {where}.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs, and https://pnwkeyclub.org (November 17, 2026)"
+    },
+    "how_to_join": {
+      "text": "You don't have to try out for Key Club. Come to {where} on {a day} at {start time}, or ask {host}, who is the advisor.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "extras": {
+    "photo": [
+      0.43,
+      0.39
+    ],
+    "game_sounds": {
+      "can": ["metal", 0.35, 1.25],
+      "truck_horn": ["car_horn", 1, 0.85],
+      "growl": ["stomach", 1, 0.6]
+    },
+    "yearbook": [
+      "I went up to Sky Island and came down on a trash bag.",
+      "I'm a cat, and I pulled that rope myself.",
+      "I fed the thing that sat over our town.",
+      "I washed a whale. It counted for two hours."
+    ],
+    "report": {
+      "by_year": [
+        "Key Club meets on {days} from {time} in {where}. The advisor is {host}.",
+        "We Scare Hunger is on Halloween. Adults from Kiwanis drive, and the food goes to the food bank.",
+        "The District Convention is in Seattle in March. Students from more than 150 clubs go there.",
+        "With 40 hours of volunteering every year and a GPA over 3.0 you can get the navy cord at graduation."
+      ]
+    }
+  }
+}

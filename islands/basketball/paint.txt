@@ -1,0 +1,29 @@
+ISLAND
+An old warehouse of dark red brick in a harbor with a basketball court on its flat roof. The court is teal with cream lines, a clay red field under the hoop and one big cream paw print inside a ring. At the back left a hoop stands as tall as a lighthouse, with a white board with a teal rim and an iron net. At the back right a round water tank on four wooden legs is painted like a huge orange basketball. Between them are a wooden stand and an empty black score board with five lamps. A wire fence with lamps runs along the back with a cream paper on it that shows two teal paw prints. One huge teal paw print is painted on the sunny brick wall. The other wall has lit windows, a sliding door and an empty teal banner, and a yellow school bus with black stripes is parked in front of it. Iron stairs go down to a quay of pale stone with crates, potted trees, ivy, an empty notice board, rowboats and a wooden dock.
+
+GAME
+A basketball court on the flat roof of an old brick warehouse in a harbor, seen straight from the side in the evening.
+
+The lower third is the floor of the court, flat and completely empty: teal in the middle, clay red at the left and at the right end, with one thin cream line along its back and one along its front. Below it is a narrow stone edge.
+
+Behind the floor a low wall of red brick with a pale stone top goes straight across from the left edge to the right edge. Four wide sheets of cream paper hang on it, and each of them has one big teal paw print painted on it.
+
+Close to the left edge and close to the right edge stands one thick black post with a short arm on its inner side. On each arm is a white backboard with a teal rim, seen exactly from its side, so it is only a narrow upright white strip. There are no rings and no nets on them.
+
+In the middle behind the wall a wide empty black score board with a wooden frame stands on two posts. Left of it a round orange water tank painted like a basketball with black seams stands on four wooden legs. Farther back are brick houses with rows of warm lit windows, a few masts of ships and a strip of calm violet water.
+
+The sky takes the upper half: violet at the top, then rose, then orange and pale gold above the water, with a few long thin peach clouds. The low sun comes from the right and lies on the floor in one long warm stripe.
+
+THINGS
+net: a thick orange iron ring with a net of silver iron chains hanging down from it, seen from the side
+ball_rack: a low steel rack on four small wheels with one long empty shelf
+chalk_cross: two short thick white chalk lines that cross in the middle, flat on the ground, seen from the side so they look squashed
+
+HOST
+The host is painted already.
+
+COVER
+The orange leather of a basketball seen from very close, with small round bumps all over it and two thick black seams that cross, and a piece of a silver chain net that lies over its upper left side with every link shining in warm evening light.
+
+TROPHY
+an orange basketball that sits in a short silver net of chains on a small black stand

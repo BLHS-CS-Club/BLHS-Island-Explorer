@@ -1,0 +1,56 @@
+ISLAND
+A perfectly round island with a calm floor of square cream tiles like graph paper and a few single sea green tiles. On it stands a giant wooden drawing compass, as tall as a lighthouse: two long honey colored legs with wood grain, a thick brass hinge with a knob on top, a steel needle in the middle of the floor, and a thick red pencil at the edge, on the thin dark circle it drew all the way around. The low round wall is a yellow ruler with thin black marks. At the back on the left stands a huge blackboard in a wooden frame with one hill in white chalk. Next to it are a green set square and a pink and blue eraser as big as a car. A dark clock with plain red glass hangs on a post, and a blue protractor lies on the floor. In front are two black tables with black chairs under a string of lamps. Wide plain steps go down to a yellow ruler with an empty notice board and a wooden dock. Dark firs stand behind it.
+
+GAME
+An old open theater of white marble by the sea at night, seen straight from the front. Broken columns with vines stand on the left and on the right, an old tree leans in, and behind the floor is a low wall and the dark sea under a sky full of stars.
+
+THINGS
+board: a green school blackboard from very close, a wide picture, 640x384. A light wooden frame runs along the top edge and along the bottom edge, and under the board is a wooden tray with a few pieces of colored chalk. The board is empty, with soft traces of wiped chalk
+chalk_school: a school with tall windows and a slanted roof, only thin white chalk lines, 244x124
+chalk_rock: a big round rock with a flat top, only thin white chalk lines, 132x84
+chalk_goal: a football goal with two tall posts, only thin white chalk lines, 208x124
+chalk_mountain: one big mountain with snow on top, only thin white chalk lines, 340x132
+sponge: a yellow and grey kitchen sponge that stands up, as tall as a door, wet, seen from the side, 56x104
+y3_harbor: a quiet old harbor at sunrise with fog between dark firs, wooden houses with lit windows, masts and a snowy mountain far away, a wide picture, 688x384
+y3_storm: the open sea at night in a storm, purple black clouds, one big bolt of lightning, foam on the waves and a lighthouse on a rock, a wide picture, 688x384
+y3_ship: an old wooden sailing ship seen exactly from the side, dark red planks, a teal stripe with golden edges, small lit windows and a white railing, 440x150
+y3_crates: a wooden crate with iron corners and a light board on its front, seen exactly from the front, 40x44
+y3_goat: a white mountain goat with thick shaggy fur, long dark horns and a beard, seen from the side, looking to the right, 78x68
+y3_octopus: a fat red orange octopus with a big round head, sitting on its curled arms, 78x65
+y3_wave: one giant dark teal storm wave with claws of white foam that bends over to the right like a hook, seen from the side, see-through under the hook, 320x188
+y3_spray: a tall fan of white and ice blue spray, the way a wave breaks on a ship, 256x224
+y3_foam: a low heap of white foam, 169x39
+y3_ripples: a flat strip of torn white foam on calm water, seen from the side, 500x12
+y4_post: the golden post of a giant old scale with a round foot, seen from the front, 64x166
+y4_beam: the long golden beam of a giant old scale with a knob in the middle and a ring at each end, seen from the front, 252x42
+y4_pan: a round golden pan on three chains, seen from the front, 108x150
+y4_dial: a golden half circle with a green stone on top, seen from the front, 92x52
+paw: a big teal paw print made of thick wood, hanging flat, seen from the front, 160x120
+painted_rock: a big rock with hard flat faces, painted teal all over, with a few runs of white and blue paint, seen from the front, 160x120
+the_shoe: a golden running shoe with two blue stripes, seen from the side, its toe on the right, 160x120
+flex_chair: a grey school chair with legs like the runners of a sled, seen from the side, its back on the left, 160x120
+black_stairs: solid stairs made of black steel blocks, seen from the side, ten steps that go up to the right, each with a light grey edge, 160x120
+school_bus: a yellow school bus seen from the side, its front on the right, 160x120
+washington: the shape of the state of Washington cut out of a thick board, and on it fir forests, a row of mountains, golden hills and a blue river, seen from the front, 160x120
+rainier: Mount Rainier from far away, all of it, with a broad round top full of snow, blue ice between dark ridges and a straight foot, seen from the front, 480x140
+dot: a small ring of white chalk
+dot_lit: a small glowing yellow ball of chalk
+mark: a tiny white chalk dot
+y1_dusk: Mount Rainier over a sea of clouds at sunset, cut from the sky and the clouds the game already had, 688x384
+y1_night: the same mountain and the same clouds under a giant moon, 688x384
+y1_rider: a young dark panther in a teal shirt who rides on a school chair with runners like a sled, four poses, 384x96
+y2_hall: a huge flooded temple hall under the ground from the side, old grey green stone, broken columns, and the stone head of a panther in the back wall, 688x380
+y2_big: a huge heavy old stone ball with a smooth dark plate in front for a number, 134x134
+y2_large: a big heavy old stone ball with a smooth dark plate in front for a number, 96x95
+y2_middle: a round heavy old stone ball with a smooth dark plate in front for a number, 90x89
+y2_small: a small heavy old stone ball with a smooth dark plate in front for a number, 70x70
+chalk_piece: a short thick piece of white chalk, lying slanted
+
+HOST
+The host is painted already.
+
+COVER
+A wooden drawing compass with a brass head and a short red pencil in it, standing on graph paper on a desk, seen from very close. It has drawn a perfect dark circle, and next to it lie a yellow ruler, a pink eraser and three pieces of chalk. Warm evening light comes from the right.
+
+TROPHY
+a small gold drawing compass with its two legs open, standing on a round base

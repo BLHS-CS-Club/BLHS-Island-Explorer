@@ -1,0 +1,4 @@
+{
+  "sea": {"w": 470, "h": 499, "x": -235, "y": -242, "person": 27, "people": "painter hungry"},
+  "host": {"who": "host", "w": 78, "h": 70, "x": 16, "y": 4, "n": 23, "loop": [4, 13], "back": false}
+}

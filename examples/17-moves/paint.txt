@@ -1,0 +1,3 @@
+MOVES
+girl-braids, dribble: runs to the right and bounces a yellow ball on the ground, again and again
+girl-braids, shoot: jumps and throws a yellow ball up to the right with both hands

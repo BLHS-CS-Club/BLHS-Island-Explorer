@@ -1,0 +1,67 @@
+{
+  "name": "ASB",
+  "about": "The student government. They plan the assemblies, the homecoming parade and Pack the Gym.",
+  "later_years": [
+    "You lead the homecoming parade through town and get people to come along.",
+    "You find everybody a seat at Pack the Gym, the big night for our Special Olympics team.",
+    "We play against Sumner, and they have a T-shirt cannon too."
+  ],
+  "spot": "asb",
+  "run_by": "{who}",
+  "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs",
+  "badges": {
+    "asb-assembly": "Woke Up the Whole Gym",
+    "asb-parade": "In Front of the Parade",
+    "asb-pack-the-gym": "Packed the Gym",
+    "asb-both-sides": "Both Sides of the Gym"
+  },
+  "facts": {
+    "what": {
+      "text": "Every student at Bonney Lake High School is in ASB. The officers and the Executive Council run it, and they plan things like the homecoming parade, theme nights and Pack the Gym. The ASB card costs {asb price}, and home games are free with it.",
+      "source": "BLHS Student Handbook 2025-2026, p.1 and p.13. Parade: https://www.thebonneylakeinsider.com, September 24, 2024. Pack the Gym: https://app.smore.com/n/zu370, February 19, 2026"
+    },
+    "when": {
+      "text": "Homecoming is in the fall. The parade goes down 104th Street to Food Truck Alley and the stadium, and after it there's a pep rally for the whole town. One Saturday in September more than 400 students help clean up the town, and the Heart of the Panther evening is in June.",
+      "source": "Parade and pep rally: https://www.thebonneylakeinsider.com, September 24, 2024. Cleanup day: the same paper, October 5 and November 19, 2024. Heart of the Panther: https://app.smore.com/n/3h917t"
+    },
+    "how_to_join": {
+      "text": "You're in it already. If you want to plan things, ask {who}.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "extras": {
+    "host_voice": [5],
+    "photo": [0.5, 0.21],
+    "photo": [0.5, 0.21],
+    "photo": [0.5, 0.21],
+    "yearbook": [
+      "I got the whole gym to spell BLHS in T-shirts.",
+      "I led the homecoming parade down 104th Street.",
+      "I found everybody a seat at Pack the Gym.",
+      "Sumner had a T-shirt cannon too, and it got really loud."
+    ],
+    "report": {
+      "by_year": [
+        "You're in ASB already, like everybody at school. The card costs {asb price}, and home games are free with it.",
+        "Clubs and teams walk in the homecoming parade every fall.",
+        "If you want to plan things like this, ask {who}.",
+        "In June there's Heart of the Panther, an evening where the staff picks students for the good things they did."
+      ]
+    }
+  },
+  "people_say": {
+    "great": [
+      "I could hear that assembly all the way from the parking lot.",
+      "That was the longest homecoming parade I've ever seen.",
+      "I had to scoot over like ten times at Pack the Gym.",
+      "We were so much louder than Sumner."
+    ],
+    "good": [
+      "I caught a T-shirt at the assembly, but it's a small.",
+      "I saw you walk in front of the homecoming parade.",
+      "I got a pretty good seat at Pack the Gym.",
+      "I didn't know Sumner has a T-shirt cannon too."
+    ],
+    "rough": "It was a little quiet. I clapped the whole time."
+  }
+}

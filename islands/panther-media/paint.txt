@@ -1,0 +1,27 @@
+ISLAND
+An old television station on a rock in the sea. At the back towers a giant rusty cream satellite dish with rows of bolts, three steel arms and a red lamp at its tip, on a round stone foot with ivy. In front of it lies a deck of dark worn boards that run around the dish, with a thin brass rail and small round bulbs. On the left a cozy green room without a roof, with film reels on shelves, old televisions, a long desk full of buttons and a red rug. On the right a teal news desk with a brass microphone in front of a painted mountain, a film camera, a lamp and an old television. Below it a curved wall of dark stones with eight old televisions in brown wood, ferns and ivy. Nine wide plain steps with a red carpet go down to a calm second deck with a teal rock, roses, a notice board and red cinema seats, and to a wooden dock. On both sides stand cliffs with roots and dark firs.
+
+GAME
+The inside of a dark television control room, seen straight from the front, flat like a stage, in dim blue light.
+
+The back wall is smooth dark blue grey metal with a few thin cables. In the middle of its upper half hangs one very big screen, black and empty, in a thick frame of dark steel. On the left of it is a smaller screen in a thin frame, also black and empty, and on the right is a dark board with nine small empty square fields in three rows, just as big as the one on the left.
+
+Below them, across the whole wall from the left to the right, hang four small screens in one straight row, all black and empty, all the same size, with the same space between them.
+
+In front of the wall at the bottom stands one long control desk of dark metal from the left to the right, full of rows of small glowing buttons in teal, amber and red, with sliders and two little lamps.
+
+THINGS
+plate cart: a metal serving cart on two small wheels with a leaning stack of white plates on it, seen from the side
+news desk: a wide teal news desk on small black wheels with a glowing light blue line along its front
+
+MOVES
+thor, shout: puts both hands around his mouth, leans back and shouts as loud as he can, facing us
+
+HOST
+The host is painted already.
+
+COVER
+The round glass eye of a big camera from very close, with rings of smooth dark metal around it, teal and violet light bending in the deep glass, and one small red lamp glowing next to it.
+
+TROPHY
+a small golden microphone on a round stand

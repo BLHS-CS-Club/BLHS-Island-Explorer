@@ -1,0 +1,672 @@
+{
+  "id": "stadium-1",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 486,
+    "h": 487,
+    "ox": 17,
+    "oy": 5
+  },
+  "class": "island",
+  "title": "Track and Field",
+  "meta": {
+    "berth": [
+      481,
+      441
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/stadium-1/spec.json",
+      "builtAt": "2026-12-24T20:34:17.914Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    428,
+    414
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 281
+    },
+    {
+      "id": 2,
+      "baseline": 284
+    },
+    {
+      "id": 3,
+      "baseline": 287
+    },
+    {
+      "id": 4,
+      "baseline": 288
+    },
+    {
+      "id": 5,
+      "baseline": 285
+    },
+    {
+      "id": 6,
+      "baseline": 282
+    },
+    {
+      "id": 7,
+      "baseline": 280
+    },
+    {
+      "id": 8,
+      "baseline": 280
+    },
+    {
+      "id": 9,
+      "baseline": 289
+    },
+    {
+      "id": 10,
+      "baseline": 291
+    },
+    {
+      "id": 11,
+      "baseline": 289
+    },
+    {
+      "id": 12,
+      "baseline": 303
+    },
+    {
+      "id": 13,
+      "baseline": 306
+    },
+    {
+      "id": 14,
+      "baseline": 309
+    },
+    {
+      "id": 15,
+      "baseline": 311
+    },
+    {
+      "id": 16,
+      "baseline": 313
+    },
+    {
+      "id": 17,
+      "baseline": 315
+    },
+    {
+      "id": 18,
+      "baseline": 319
+    },
+    {
+      "id": 19,
+      "baseline": 315
+    },
+    {
+      "id": 20,
+      "baseline": 312
+    },
+    {
+      "id": 21,
+      "baseline": 308
+    },
+    {
+      "id": 22,
+      "baseline": 304
+    },
+    {
+      "id": 23,
+      "baseline": 302
+    },
+    {
+      "id": 24,
+      "baseline": 313
+    },
+    {
+      "id": 25,
+      "baseline": 316
+    },
+    {
+      "id": 26,
+      "baseline": 319
+    },
+    {
+      "id": 27,
+      "baseline": 321
+    },
+    {
+      "id": 28,
+      "baseline": 322
+    },
+    {
+      "id": 29,
+      "baseline": 319
+    },
+    {
+      "id": 30,
+      "baseline": 316
+    },
+    {
+      "id": 31,
+      "baseline": 313
+    },
+    {
+      "id": 32,
+      "baseline": 310
+    },
+    {
+      "id": 33,
+      "baseline": 320
+    },
+    {
+      "id": 34,
+      "baseline": 323
+    },
+    {
+      "id": 35,
+      "baseline": 326
+    },
+    {
+      "id": 36,
+      "baseline": 327
+    },
+    {
+      "id": 37,
+      "baseline": 329
+    },
+    {
+      "id": 38,
+      "baseline": 332
+    },
+    {
+      "id": 39,
+      "baseline": 329
+    },
+    {
+      "id": 40,
+      "baseline": 327
+    },
+    {
+      "id": 41,
+      "baseline": 324
+    },
+    {
+      "id": 42,
+      "baseline": 322
+    },
+    {
+      "id": 43,
+      "baseline": 320
+    },
+    {
+      "id": 44,
+      "baseline": 350
+    },
+    {
+      "id": 45,
+      "baseline": 351
+    },
+    {
+      "id": 46,
+      "baseline": 348
+    },
+    {
+      "id": 47,
+      "baseline": 351
+    },
+    {
+      "id": 48,
+      "baseline": 347
+    },
+    {
+      "id": 49,
+      "baseline": 349
+    },
+    {
+      "id": 50,
+      "baseline": 352
+    },
+    {
+      "id": 51,
+      "baseline": 353
+    },
+    {
+      "id": 52,
+      "baseline": 352
+    },
+    {
+      "id": 53,
+      "baseline": 355
+    },
+    {
+      "id": 54,
+      "baseline": 357
+    },
+    {
+      "id": 55,
+      "baseline": 358
+    },
+    {
+      "id": 56,
+      "baseline": 357
+    },
+    {
+      "id": 57,
+      "baseline": 357
+    },
+    {
+      "id": 58,
+      "baseline": 365
+    },
+    {
+      "id": 59,
+      "baseline": 370
+    },
+    {
+      "id": 60,
+      "baseline": 371
+    },
+    {
+      "id": 61,
+      "baseline": 381
+    },
+    {
+      "id": 62,
+      "baseline": 407
+    },
+    {
+      "id": 63,
+      "baseline": 409
+    },
+    {
+      "id": 64,
+      "baseline": 411
+    },
+    {
+      "id": 65,
+      "baseline": 428
+    },
+    {
+      "id": 66,
+      "baseline": 434
+    },
+    {
+      "id": 67,
+      "baseline": 226
+    },
+    {
+      "id": 68,
+      "baseline": 228
+    },
+    {
+      "id": 69,
+      "baseline": 250
+    },
+    {
+      "id": 70,
+      "baseline": 305
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 262,
+      "y": 323,
+      "r": 11,
+      "stand": [
+        281,
+        331
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Coach Wilson",
+      "meta": {
+        "ring": [
+          9,
+          6
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_line",
+      "kind": "post",
+      "x": 286,
+      "y": 283,
+      "r": 18,
+      "stand": [
+        286,
+        283
+      ],
+      "facing": "east",
+      "label": "the start line",
+      "meta": {
+        "docId": 2,
+        "framings": {
+          "race": {
+            "dx": -12,
+            "dy": -43,
+            "zoom": 1.6
+          }
+        }
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 316,
+      "y": 324,
+      "r": 18,
+      "stand": [
+        326,
+        331
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "lap_1",
+      "kind": "post",
+      "x": 328,
+      "y": 262,
+      "r": 14,
+      "stand": [
+        328,
+        262
+      ],
+      "label": "the near straight",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "lap_2",
+      "kind": "post",
+      "x": 380,
+      "y": 223,
+      "r": 14,
+      "stand": [
+        380,
+        223
+      ],
+      "label": "the far bend",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "lap_3",
+      "kind": "post",
+      "x": 265,
+      "y": 196,
+      "r": 14,
+      "stand": [
+        265,
+        196
+      ],
+      "label": "the back straight",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "lap_4",
+      "kind": "post",
+      "x": 169,
+      "y": 254,
+      "r": 14,
+      "stand": [
+        169,
+        254
+      ],
+      "label": "the near bend",
+      "meta": {
+        "docId": 7
+      }
+    }
+  ],
+  "paths": [
+    {
+      "name": "lap",
+      "kind": "walk",
+      "points": [
+        [
+          286,
+          283
+        ],
+        [
+          295,
+          279
+        ],
+        [
+          303,
+          275
+        ],
+        [
+          312,
+          270
+        ],
+        [
+          320,
+          266
+        ],
+        [
+          328,
+          262
+        ],
+        [
+          337,
+          257
+        ],
+        [
+          345,
+          253
+        ],
+        [
+          354,
+          249
+        ],
+        [
+          362,
+          244
+        ],
+        [
+          370,
+          239
+        ],
+        [
+          376,
+          232
+        ],
+        [
+          380,
+          223
+        ],
+        [
+          378,
+          214
+        ],
+        [
+          373,
+          206
+        ],
+        [
+          366,
+          200
+        ],
+        [
+          357,
+          195
+        ],
+        [
+          349,
+          192
+        ],
+        [
+          339,
+          189
+        ],
+        [
+          330,
+          187
+        ],
+        [
+          321,
+          186
+        ],
+        [
+          311,
+          186
+        ],
+        [
+          302,
+          186
+        ],
+        [
+          292,
+          188
+        ],
+        [
+          283,
+          189
+        ],
+        [
+          274,
+          192
+        ],
+        [
+          265,
+          196
+        ],
+        [
+          257,
+          200
+        ],
+        [
+          248,
+          204
+        ],
+        [
+          240,
+          209
+        ],
+        [
+          231,
+          213
+        ],
+        [
+          223,
+          217
+        ],
+        [
+          214,
+          222
+        ],
+        [
+          206,
+          226
+        ],
+        [
+          197,
+          230
+        ],
+        [
+          189,
+          235
+        ],
+        [
+          181,
+          240
+        ],
+        [
+          174,
+          246
+        ],
+        [
+          169,
+          254
+        ],
+        [
+          169,
+          264
+        ],
+        [
+          173,
+          272
+        ],
+        [
+          180,
+          279
+        ],
+        [
+          188,
+          284
+        ],
+        [
+          197,
+          288
+        ],
+        [
+          206,
+          291
+        ],
+        [
+          215,
+          293
+        ],
+        [
+          224,
+          294
+        ],
+        [
+          234,
+          294
+        ],
+        [
+          243,
+          294
+        ],
+        [
+          253,
+          293
+        ],
+        [
+          262,
+          292
+        ],
+        [
+          271,
+          289
+        ]
+      ],
+      "closed": true
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "stadium-1"
+}

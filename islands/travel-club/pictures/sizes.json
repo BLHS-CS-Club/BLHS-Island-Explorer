@@ -1,0 +1,5 @@
+{
+  "host": {"who": "host", "w": 42, "h": 68, "x": 19, "y": 6, "n": 25, "loop": [7, 19], "back": false},
+  "sea": {"w": 620, "h": 410, "x": -310, "y": -205, "person": 27, "people": "packer rider grandma"},
+  "trophy": [48, 55]
+}

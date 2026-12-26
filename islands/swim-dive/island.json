@@ -1,0 +1,63 @@
+{
+  "name": "Swim & Dive",
+  "about": "The first practice is packed. Swim past people until they all swim behind you in one big circle.",
+  "later_years": [
+    "Swim and dive is two sports on one team. You do eleven dives, and the last one is the highest.",
+    "You're at state, the biggest meet of the year, and you swim all four strokes of the medley relay.",
+    "On Senior Night all the seniors jump into the pool, and you try to get everybody in the stands wet."
+  ],
+  "spot": "swim-dive",
+  "run_by": "{who}",
+  "source": "WIAA season dates and swim and dive rules for 2026-27, and the school's sports page",
+  "badges": {
+    "swim-relay": "Whirlpool",
+    "swim-dives": "No Splash",
+    "swim-state": "Four Strokes",
+    "swim-senior": "Senior Splash"
+  },
+  "people_say": {
+    "great": ["You made a whirlpool at swim practice? I want to be in it next time.", "I saw you dive at the big meet, and I didn't even hear a splash.", "I was in the stands at state. I yelled so much, I lost my voice.", "I was in the very last row on Senior Night, and I still got wet."],
+    "good": ["I saw you at swim practice. Is the pool always that full?", "I watched the diving contest. How high is that top board?", "You swam the medley relay, right? I always forget which stroke comes first.", "Was that your splash on Senior Night? My dad's phone got wet."],
+    "rough": "I don't even go in the deep end, so I think you're pretty brave."
+  },
+  "facts": {
+    "what": {
+      "text": "Bonney Lake has a girls' team and a boys' team, each with a varsity and a JV. You can do four events at one meet at most, and relays count too. A diver does six dives at a normal meet and eleven at the big ones.",
+      "source": "The school's sports page, read in June 2026, and WIAA, https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/swim/26-27/26-27_BoysSwimDivePostseasonSOPs.pdf (November 2026)"
+    },
+    "when": [
+      {
+        "text": "Girls swim in the fall and start again on Monday, August 23, 2027. Boys swim in the winter and start again on Monday, November 15, 2027.",
+        "until": "2027-11-15",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 2026)"
+      },
+      {
+        "text": "Girls swim in the fall and boys swim in the winter.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 2026)"
+      }
+    ],
+    "how_to_join": {
+      "text": "There are no tryouts for girls and no cuts for boys. You need a physical exam before your first practice, and it counts for 24 months.",
+      "source": "The school's sports page, read in June 2026, and the WIAA handbook 2026-27, https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf"
+    }
+  },
+  "extras": {
+    "host_voice": [1, 1.1],
+    "photo": [0.33, 0.22],
+    "game_sounds": {"rip": ["tape", 0.9, 1.5], "stroke": ["splash", 0.4, 1.15]},
+    "yearbook": [
+      "The whole swim team and I turned the pool into a whirlpool.",
+      "I did eleven dives in one day for the swim and dive team.",
+      "I swam all four strokes in the medley relay at state.",
+      "I jumped in on Senior Night and got the whole crowd wet."
+    ],
+    "report": {
+      "by_year": [
+        "Girls swim in the fall and boys in the winter. There are no tryouts for girls and no cuts for boys.",
+        "A diver does six dives at a normal meet and eleven at the big ones.",
+        "State for swimming is at the King County Aquatic Center in Federal Way. The US Olympic divers had their tryouts there in 2000 and in 2012.",
+        "On Senior Night the family walks every senior to the diving board, and then the seniors jump in."
+      ]
+    }
+  }
+}

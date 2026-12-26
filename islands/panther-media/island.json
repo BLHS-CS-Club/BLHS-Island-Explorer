@@ -1,0 +1,93 @@
+{
+  "name": "Panther Media",
+  "about": "You film a chase in one single take, and you walk backwards the whole time.",
+  "later_years": [
+    "We ask people in the Commons a question, and you hold the microphone.",
+    "It's about the big windstorm, and you're the reporter. Hold on tight.",
+    "The last show is live, and you pick what everybody sees at home."
+  ],
+  "spot": "panther-media",
+  "run_by": "{who}",
+  "source": "blhs.sumnersd.org/activities/clubs-activities/blhs-clubs",
+  "badges": {
+    "media-live": "One Take",
+    "media-microphone": "Every Word",
+    "media-storm": "Live in the Storm",
+    "media-screens": "Thirty Screens"
+  },
+  "facts": {
+    "what": {
+      "text": "Panther Media is the media club. They film the news and interview people. In 2023-24 there was a show called Good Morning Bonney Lake!",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs and the show's own videos on YouTube"
+    },
+    "when": {
+      "text": "{when}, in {where}.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    },
+    "how_to_join": {
+      "text": "Go to a meeting in {where}. {who} runs the club.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "people_say": {
+    "great": [
+      "How did you film that backwards?",
+      "I could hear every single word.",
+      "You did the news while you were flying.",
+      "You never lost that dog, not once."
+    ],
+    "good": [
+      "Why was there a goose in your film?",
+      "What did they say after the flamingo?",
+      "The reporter flew away, and then he came back.",
+      "Where did the dog go?"
+    ],
+    "rough": "I only watched the first minute."
+  },
+  "extras": {
+    "host_voice": [4],
+    "photo": [0.51, 0.24],
+    "yearbook": [
+      "I filmed a whole chase walking backwards, in one take.",
+      "I held the microphone, and nobody at home ever saw it.",
+      "I did the news in a storm, and for a bit I was flying.",
+      "I followed a dog through thirty screens on live TV."
+    ],
+    "report": {
+      "by_year": [
+        "Panther Media meets {when}, in {where}.",
+        "The school's own show was called Good Morning Bonney Lake! in 2023-24, and one part of it was What Would You Do?",
+        "In November 2024 a big windstorm took the power from lots of homes in town, and the school's fall play opened that same week.",
+        "Somebody who learned to make a news show here made the morning news at FOX 13 in Seattle later, with 30 screens."
+      ]
+    },
+    "game_sounds": {
+      "paws": [
+        "step_wood",
+        0.6,
+        1.4
+      ],
+      "flip": [
+        "tap",
+        0.35
+      ],
+      "pick": [
+        "tap"
+      ],
+      "drop": [
+        "crate",
+        0.4
+      ],
+      "pop": [
+        "tap"
+      ],
+      "whoosh": [
+        "cloth"
+      ],
+      "page": [
+        "card"
+      ]
+    },
+    "game_ground": "hall"
+  }
+}

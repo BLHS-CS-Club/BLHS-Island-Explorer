@@ -1,0 +1,148 @@
+ISLAND
+One giant open baseball glove, lying palm up. At the back right stand its four thick round leather fingers, on the left its fat thumb: worn burnt orange brown leather with fine grain, cream stitches along every seam, deep dark folds between them and tan leather laces that tie them together. In the web sits one huge smooth white baseball with two rows of red stitches. The palm is one wide calm floor of smooth light tan leather. The sides of the island are dark brown leather with cream stitches, no rock. On the left a low black dugout with a flat teal roof, at the back an old teal scoreboard with empty cream cards, on the right a small snack stand with a teal and white striped roof. A white bucket of baseballs, a teal rock and a small black one. One wide plain straight flight of cream steps with flat rails goes down to a stone landing with an empty notice board and a dock. A red rowboat lies next to it.
+
+GAME
+A baseball field in the evening, seen from right behind home plate, looking out over the whole field. The sky goes from violet at the top to soft orange. Right in the middle stands Mount Rainier, one huge wide snowy mountain, over a long low blue line of hills. In front of the hills is a thin row of narrow firs that are nearly black, and three very thin light poles.
+
+Calm blue water with a little orange light on it goes from the left edge to the right edge. In front of it a long low black fence with a thin yellow top goes round the back of the field in one flat bow, with a tall thin yellow pole at each end.
+
+The field is mown grass in light and dark stripes, with a big flat ring of brown clay, three small white bases and a low round mound of clay in the middle. Two thin white chalk lines run from the bottom to the two yellow poles. At the bottom is a wide circle of brown clay with a white home plate in the middle, and left and right of it a box of white chalk. Nobody is there.
+
+THINGS
+final: a baseball stadium at night, the way a TV camera behind center field sees it, looking at home plate, a wide picture, 688x384. A dark blue sky, two tall light towers with four dark round lamps each at the top left and the top right, long empty rows of dark benches from the left edge to the right edge, and a dark teal wall in front of them. Dark green grass, a flat circle of brown clay with a white home plate and two boxes of white chalk right of the middle, and the edge of a low clay mound at the bottom left. Nobody is there
+try_gold: the baseball field from behind home plate when the sun is very low on the right, a wide picture, 688x384. Gold light in stripes over the grass, orange water and a pink snowy mountain
+try_dusk: the same field right after the sun is gone, 688x384, everything violet and plum
+try_dark: the same field at night, 688x384, dark blue with a moon on the left and stars
+try_lit: the same field at night with a big pool of warm lamp light on home plate and the mound, 688x384
+try_fence: only the long low black fence of that field with its thin yellow top, 688x26
+try_beam: the light of one lamp in the dark air, a soft warm beam from the lamp at the top left down to the right, with a round glow on the lamp
+try_box: four thin light corners, the box he can hit in
+try_glow: a round soft orange light that fades out
+try_board: an old teal scoreboard with a peach frame, small dark lamps and rusty spots, on two posts
+try_hook: the ropes and the hook of a big crane with a small brass lantern on it
+try_mist: a long low bank of clouds
+try_lake: a wide lake at night with firs, stars and one huge snowy mountain on the right, 688x384
+try_big_ball: a giant white baseball with red seams and small dents in the leather, 233x236
+try_summit: the snowy top of a very high mountain above the clouds when the sun comes up, 688x384
+try_goat: a white and brown mountain goat with big curved horns, seen from the side, looking left
+baseball: a white baseball with two red seams
+softball: a bright yellow softball with two red seams
+loose_bat: a light wooden baseball bat, lying flat, its thin handle on the right
+half_bat: the thick half of a broken light wooden baseball bat, lying flat, with splinters on the left
+kid_set: a thin fourteen year old boy on a baseball mound, seen from the front, with a teal baseball cap, a black shirt without sleeves over a white one, grey pants and a brown glove, holding a baseball in the glove in front of his chest
+kid_up: the same boy as kid_set, one knee up high and both hands over his head
+kid_over: the same boy as kid_set, throwing with his arm straight up over his shoulder
+kid_side: the same boy as kid_set, throwing with his arm stretched out to the side
+kid_under: the same boy as kid_set, throwing from below, his arm down next to his knee
+kid_done: the same boy as kid_set, bent forward after a throw, his arm hanging down across his body
+kid_sorry: the same boy as kid_set, both hands on his cap and his shoulders up, very sorry
+kid_look: the same boy as kid_set, turned round and looking up at the sky, seen from behind
+batter_ready: Thor, the black panther in the teal baseball shirt, seen from behind and a little from the left, standing at home plate with a wooden bat over his right shoulder
+batter_hit: the same panther as batter_ready, swinging, the bat flat in front of him
+batter_through: the same panther as batter_ready, swinging, the bat already far round to the left
+batter_done: the same panther as batter_ready after the swing, the bat behind his left shoulder
+batter_spin_1: the same panther as batter_ready, turned all the way round by his own swing, seen from the left
+batter_spin_2: the same panther as batter_ready, turned all the way round by his own swing, seen from the front, dizzy
+batter_spin_3: the same panther as batter_ready, turned all the way round by his own swing, seen from the right
+batter_sit: the same panther as batter_ready, sitting on the clay with his legs out and the bat next to him, dizzy
+batter_empty: the same panther as batter_ready with both arms out and no bat, looking after it
+jv_night: the baseball field from the catcher's place on a rainy evening, a wide picture, 688x384. Dark firs and a long black fence far away, two light poles with bright white lamps, four small teal paws on the fence, big puddles on the grass, and wet brown dirt with a muddy home plate in front
+jv_flash: the same picture as jv_night while lightning strikes, everything pale blue and a white bolt behind the firs
+jv_dark: the same picture as jv_night with the lamps on the right broken, so that side is nearly black
+jv_red: a teenage batter in a grey shirt and a dark red helmet, seen from behind and a little from the left, both hands on his wooden bat, with short red hair
+jv_braids: the same batter as jv_red with two long black braids and darker skin
+jv_braids_high: the same batter as jv_braids, his bat stretched out to the right, up high
+jv_braids_low: the same batter as jv_braids, his bat stretched out to the right, down low
+jv_short: the same batter as jv_red, but smaller, with dark red socks and short black hair
+jv_giant: a gigantic teenage batter in the same grey shirt and dark red helmet, twice as wide as anybody else, with messy black hair, seen from behind, his bat over his shoulder
+jv_giant_swing: the same batter as jv_giant, both thick arms and the bat stretched out to the right
+jv_slide: a runner in a grey shirt and a dark red helmet who slides to the right on his back, feet first, both arms up
+jv_arm: a very long arm straight up, dark blue fur at the top and a wet teal sleeve below it
+jv_runner: six pictures in a row, 216x54, of a runner in a grey shirt and a dark red helmet, seen from the side
+jv_near: the same six pictures as jv_runner, but bigger
+jv_bits: four small bits of flying brown mud in a row
+jv_mate_set: a strong sixteen year old boy with dark skin on a baseball mound at night, seen from the front, with a black baseball cap, a wet teal hooded sweater, dark pants and a brown glove
+jv_mate_up: the same boy as jv_mate_set, one knee up high and both hands over his head
+jv_mate_over: the same boy as jv_mate_set, throwing with his arm straight up over his shoulder
+jv_mate_side: the same boy as jv_mate_set, throwing with his arm stretched out to the side
+jv_mate_done: the same boy as jv_mate_set, bent forward after a throw, his arm hanging down across his body
+jv_mate_mud: the same boy as jv_mate_set, sitting on the ground in brown mud with mud on his face, very surprised
+jv_kid_set: a small boy far away on second base at night, with a teal baseball cap and a black shirt, seen from the front
+jv_kid_up: the same boy as jv_kid_set, both hands over his head
+jv_mitt: a big round brown catcher's mitt, open, seen from behind with a hand in it and a teal strap
+jv_mitt_ball: the same mitt as jv_mitt with a baseball in it
+jv_board: a wide dark teal scoreboard on two short wooden posts with one darker square on the right and nothing on it, seen from the front
+jv_ump_open: a round picture with a cream edge and the face of a baseball umpire in it, from the front, with a black cap, a grey mustache and both eyes wide open
+jv_ump_shut: the same umpire as jv_ump_open with both eyes shut
+jv_ump_peek: the same umpire as jv_ump_open with only one eye open
+jv_ump_squint: the same umpire as jv_ump_open, his eyes nearly shut, because he doesn't believe it
+jv_ump_call: the same umpire as jv_ump_open, shouting, his right fist up next to his face
+jv_ump_hit: the same umpire as jv_ump_open, his eyes squeezed shut and his mouth wide open, because a ball just hit him
+jv_ump_glasses_open: the same umpire as jv_ump_open with big round yellow glasses
+jv_ump_glasses_shut: the same umpire as jv_ump_shut with big round yellow glasses
+jv_ump_glasses_peek: the same umpire as jv_ump_peek with big round yellow glasses
+jv_ump_calm: only the head of the umpire with the big round yellow glasses, without the round picture
+jv_ump_head: the same head as jv_ump_calm, shouting, his fist next to it
+jv_rain: thin pale lines of falling rain, 352x352, that fit onto each other on every side
+jv_gust: the same rain as jv_rain, but the wind blows it nearly flat
+jv_beams: six pictures in a row of rain in the light of two lamps
+jv_beams_one: the same as jv_beams, but only with the lamp on the left
+jv_up: looking straight up into dark blue rain clouds at night, a wide picture, 688x384, with a round light blue hole in the middle and the tops of firs and two light poles around it
+jv_up_flash: the same picture as jv_up while lightning strikes, with a white bolt through the clouds
+jv_gold: the same picture as jv_up when the sun breaks through, the hole and the edges of the clouds are gold
+jv_rays: soft gold rays that go from the middle to every side
+jv_pal_1: a laughing teenage boy with a wet teal cap and hooded sweater, only his head and shoulders, mud on his cheeks, freckles and red hair
+jv_pal_2: the same as jv_pal_1 with dark skin, short black hair and a black cap
+jv_pal_3: the same as jv_pal_1 with light brown skin, straight black hair and round glasses
+jv_pal_4: the same as jv_pal_1 with pale skin and messy blond hair
+jv_pal_5: the same as jv_pal_1 with brown skin and thick dark eyebrows
+jv_pal_6: the same as jv_pal_1 with tan skin and messy brown hair
+jv_bulb: a small round lamp that's off
+jv_bulb_green: the same lamp as jv_bulb, green and on
+jv_bulb_amber: the same lamp as jv_bulb, amber and on
+jv_bulb_red: the same lamp as jv_bulb, red and on
+jv_arc: the long bright trail that a swinging bat leaves behind
+jv_ring: a thin cream circle with a dark edge
+jv_bars: the dark blue steel bars of a catcher's mask right in front of your eyes, a wide picture, 688x384
+glove_up: one arm of a black panther that comes straight up out of the water, with a brown glove and a baseball in it
+star_ready: Thor, the black panther in the teal baseball shirt, seen from the front and looking to the left, with a wooden bat up over his shoulder on the right
+star_high: the same panther as star_ready, swinging to the left, the bat flat and as high as his head
+star_low: the same panther as star_ready, swinging to the left, the bat flat and as low as his knees
+star_done: the same panther as star_ready after the swing, the bat far round on the right
+star_broken: the same panther as star_ready, looking at the short thin handle of a broken bat in his hands
+ace_set: a very tall baseball pitcher seen from behind, in a purple shirt and white pants with a yellow belt, with short black hair and no cap, a brown glove on his left hand, holding a baseball behind his back with his right hand
+ace_up: the same pitcher as ace_set, one knee up high and both hands over his head
+ace_throw: the same pitcher as ace_set, throwing to the right, his arm stretched out in front of him
+ace_done: the same pitcher as ace_set, bent forward to the right after a throw
+ace_cap: a purple baseball cap seen from behind
+rookie_set: a very small baseball pitcher seen from behind, in a purple shirt that is much too big and white pants, with a purple cap that is much too big and sits on his shoulders, a brown glove on his left hand, holding a baseball behind his back
+rookie_throw: the same small pitcher as rookie_set, throwing to the right as hard as he can, one leg in the air
+grip_fast: a round picture with a cream edge and a hand in it that holds a baseball with two straight fingers across the seams, dark blue behind it
+grip_slow: a round picture with a cream edge and a hand in it that holds a baseball with all four fingers, dark blue behind it
+grip_curve: a round picture with a cream edge and a hand in it that holds a baseball with one hooked finger, dark blue behind it
+grip_glove: a round picture with a cream edge and a closed brown baseball glove in it, dark blue behind it
+squat: a catcher in a purple helmet, a purple chest guard and a black mask, crouching low, seen from the front
+squat_up: the same catcher as squat, standing up and looking straight up with his glove open
+judge: a baseball umpire with a black cap, yellow glasses, a grey mustache and a black shirt, seen from the front, both hands on his knees
+judge_foul: the same umpire as judge, both arms straight up in the air
+judge_stop: the same umpire as judge, one hand straight out in front of him
+judge_dizzy: the same umpire as judge, his glasses crooked and his eyes in circles
+boat_1: an old man with a straw hat in a small red rowboat, seen from the front
+boat_1_up: the same boat as boat_1, the old man holds a white baseball up in the air
+boat_2: a girl with black hair and a yellow shirt in a small red rowboat, seen from the front
+boat_2_up: the same boat as boat_2, the girl holds a white baseball up in the air
+boat_3: a boy in a green hooded sweater in a small red rowboat, seen from the front
+boat_3_up: the same boat as boat_3, the boy holds a white baseball up in the air
+crack: a crack in a pane of glass, thin white lines that go out from one white spot, on nothing
+popcorn: two pieces of popcorn
+cap_on: a teal baseball cap seen from the front
+cap_in: a teal baseball cap turned inside out, so it is cream with a white tag on it
+
+HOST
+The host is painted already.
+
+COVER
+A white baseball with red stitches from very close, high up in a violet and orange evening sky, with a thin yellow line behind it that shows where it came from. Far below lies blue water with three tiny red rowboats, and right behind the ball stands the round white top of a huge snowy mountain.
+
+TROPHY
+a small golden baseball glove with a silver ball in it, on a round black stand

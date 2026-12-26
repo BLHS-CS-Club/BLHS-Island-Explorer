@@ -1,0 +1,46 @@
+ISLAND
+A giant old painter's palette lies flat in the sea on grey purple rocks. It is one thick board out of dark walnut boards with deep grain and cracks, and years of paint are smeared all over it: teal, orange, dark blue and cream trails that run from heap to heap. In its thumb hole on the left lies a round pool of thick teal paint, and a fat paint brush leans in it: teal hair, a copper ring, a black lacquered handle with a bright orange edge. Teal paint runs out of the pool and pink paint out of a heap in front, over the edge and down into the sea. Shiny swirls of white, yellow and orange paint lie at the back in front of dark firs with small lanterns on a string. In the middle stands a huge easel with one teal paw print that still runs down. Wet pictures hang on a line to a brick art room with big studio windows, ivy and a door full of paint, next to a red maple. Ferns and ivy grow on the rocks.
+
+GAME
+An art room at a school, seen straight from the front and a little from above, in even warm evening light.
+
+At the top is the ceiling, made of square white panels in a thin light grey metal grid. Students painted some of them: a teal one, an orange one with a yellow sun, a pink one, a yellow one with dark blue mountains, a dark blue one with small stars and two teal ones with a white paw print. A few panels are lamps.
+
+Below it is a smooth cream wall without any bricks, with a narrow brown board along the floor. A thin rope with empty wooden clips goes along the top of it, from the left edge to the middle. At the left edge is one window with a black frame, outside are dark firs in front of an orange sky. The wall next to it is plain and empty. In the middle stands a tall narrow wooden shelf with brushes in colored jars on top, bottles of paint below them and rolls of paper at the bottom.
+
+On the left on the floor, in front of the plain wall, stands one low wide box of light wood with a flat empty top. On the right stands a very big wooden easel with a wide empty board of plain light wood on it and a narrow ledge below the board.
+
+The lower part is the floor, square pale yellow tiles with a few drops of paint. The middle of it is empty.
+
+
+THINGS
+pencil: a short yellow pencil with a sharp black tip and a pink eraser, the tip points to the lower left
+brush: a wide paint brush with white hair and a white handle, the hair points to the lower left
+paint_pot: an open white tin can full of thick white paint
+cloth: a big white bed sheet that hangs over something tall and hides it, with deep folds down to the ground
+rack: a tall open metal rack on small black wheels with four empty shelves, seen from the front
+finger: a dark grey cat paw with one stretched out finger that points to the upper left
+note: a big music note cut out of thick black wood, standing upright
+duck: a big yellow rubber duck with an orange beak, seen from the side
+sneaker: a high white sneaker with a teal stripe and loose laces, seen from the side
+umbrella: an open dark red umbrella with a curved wooden handle, seen from the side
+cactus: a tall green cactus with two arms in a small clay pot
+hat: a pointed knit hat in teal and white with a round pompom on top and a wide brim
+mitten: a thick red winter mitten with a white cuff, the thumb points to the left
+crown: a golden crown with three tall points and a red stone in the middle, seen from the front
+wings: two big spread white bird wings next to each other, seen from the front
+rocket: a tall round rocket of white and red metal with three fins and a round window, seen from the front
+snowman: a snowman out of two big balls of snow with stick arms, a carrot nose and a black hat
+balloon: a round red balloon on a short string
+antlers: two brown reindeer antlers next to each other, seen from the front
+mustache: a wide black curled mustache, seen from the front
+ears: two tall white bunny ears with pink insides, seen from the front
+
+HOST
+The host is painted already.
+
+COVER
+A wooden painter's palette seen from very close, so it fills the whole picture: honey colored wood with fat glossy heaps of wet paint, a white one, a yellow one, an orange one, a pink one, a teal one and a dark blue one, and long smears where a brush pulled them into each other. One thick paint brush with a black handle and a gold ring lies across them, and its hair is full of teal paint.
+
+TROPHY
+a small wooden painter's palette with five blobs of paint, and a tall paint brush with a teal tip stands in its thumb hole

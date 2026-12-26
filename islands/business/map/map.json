@@ -1,0 +1,964 @@
+{
+  "id": "business",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 472,
+    "h": 476,
+    "ox": 19,
+    "oy": 26
+  },
+  "class": "island",
+  "title": "Business & Marketing",
+  "meta": {
+    "pier": [
+      451,
+      430
+    ],
+    "bearing": 315,
+    "berth": [
+      471,
+      440
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/business/spec.json",
+      "builtAt": "2026-12-25T09:50:17.219Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    401,
+    405
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        232,
+        297,
+        277,
+        389
+      ],
+      "px": 4232
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 232
+    },
+    {
+      "id": 2,
+      "baseline": 232
+    },
+    {
+      "id": 3,
+      "baseline": 232
+    },
+    {
+      "id": 4,
+      "baseline": 233
+    },
+    {
+      "id": 5,
+      "baseline": 233
+    },
+    {
+      "id": 6,
+      "baseline": 233
+    },
+    {
+      "id": 7,
+      "baseline": 234
+    },
+    {
+      "id": 8,
+      "baseline": 239
+    },
+    {
+      "id": 9,
+      "baseline": 239
+    },
+    {
+      "id": 10,
+      "baseline": 239
+    },
+    {
+      "id": 11,
+      "baseline": 240
+    },
+    {
+      "id": 12,
+      "baseline": 245
+    },
+    {
+      "id": 13,
+      "baseline": 250
+    },
+    {
+      "id": 14,
+      "baseline": 255
+    },
+    {
+      "id": 15,
+      "baseline": 258
+    },
+    {
+      "id": 16,
+      "baseline": 258
+    },
+    {
+      "id": 17,
+      "baseline": 253
+    },
+    {
+      "id": 18,
+      "baseline": 254
+    },
+    {
+      "id": 19,
+      "baseline": 250
+    },
+    {
+      "id": 20,
+      "baseline": 245
+    },
+    {
+      "id": 21,
+      "baseline": 241
+    },
+    {
+      "id": 22,
+      "baseline": 237
+    },
+    {
+      "id": 23,
+      "baseline": 236
+    },
+    {
+      "id": 24,
+      "baseline": 236
+    },
+    {
+      "id": 25,
+      "baseline": 281
+    },
+    {
+      "id": 26,
+      "baseline": 292
+    },
+    {
+      "id": 27,
+      "baseline": 298
+    },
+    {
+      "id": 28,
+      "baseline": 300
+    },
+    {
+      "id": 29,
+      "baseline": 300
+    },
+    {
+      "id": 30,
+      "baseline": 295
+    },
+    {
+      "id": 31,
+      "baseline": 291
+    },
+    {
+      "id": 32,
+      "baseline": 291
+    },
+    {
+      "id": 33,
+      "baseline": 291
+    },
+    {
+      "id": 34,
+      "baseline": 295
+    },
+    {
+      "id": 35,
+      "baseline": 295
+    },
+    {
+      "id": 36,
+      "baseline": 295
+    },
+    {
+      "id": 37,
+      "baseline": 296
+    },
+    {
+      "id": 38,
+      "baseline": 298
+    },
+    {
+      "id": 39,
+      "baseline": 299
+    },
+    {
+      "id": 40,
+      "baseline": 298
+    },
+    {
+      "id": 41,
+      "baseline": 295
+    },
+    {
+      "id": 42,
+      "baseline": 283
+    },
+    {
+      "id": 43,
+      "baseline": 282
+    },
+    {
+      "id": 44,
+      "baseline": 311
+    },
+    {
+      "id": 45,
+      "baseline": 317
+    },
+    {
+      "id": 46,
+      "baseline": 318
+    },
+    {
+      "id": 47,
+      "baseline": 313
+    },
+    {
+      "id": 48,
+      "baseline": 312
+    },
+    {
+      "id": 49,
+      "baseline": 313
+    },
+    {
+      "id": 50,
+      "baseline": 305
+    },
+    {
+      "id": 51,
+      "baseline": 305
+    },
+    {
+      "id": 52,
+      "baseline": 305
+    },
+    {
+      "id": 53,
+      "baseline": 308
+    },
+    {
+      "id": 54,
+      "baseline": 316
+    },
+    {
+      "id": 55,
+      "baseline": 322
+    },
+    {
+      "id": 56,
+      "baseline": 323
+    },
+    {
+      "id": 57,
+      "baseline": 323
+    },
+    {
+      "id": 58,
+      "baseline": 319
+    },
+    {
+      "id": 59,
+      "baseline": 318
+    },
+    {
+      "id": 60,
+      "baseline": 318
+    },
+    {
+      "id": 61,
+      "baseline": 318
+    },
+    {
+      "id": 62,
+      "baseline": 322
+    },
+    {
+      "id": 63,
+      "baseline": 323
+    },
+    {
+      "id": 64,
+      "baseline": 323
+    },
+    {
+      "id": 65,
+      "baseline": 323
+    },
+    {
+      "id": 66,
+      "baseline": 319
+    },
+    {
+      "id": 67,
+      "baseline": 310
+    },
+    {
+      "id": 68,
+      "baseline": 306
+    },
+    {
+      "id": 69,
+      "baseline": 306
+    },
+    {
+      "id": 70,
+      "baseline": 306
+    },
+    {
+      "id": 71,
+      "baseline": 321
+    },
+    {
+      "id": 72,
+      "baseline": 321
+    },
+    {
+      "id": 73,
+      "baseline": 331
+    },
+    {
+      "id": 74,
+      "baseline": 331
+    },
+    {
+      "id": 75,
+      "baseline": 338
+    },
+    {
+      "id": 76,
+      "baseline": 341
+    },
+    {
+      "id": 77,
+      "baseline": 343
+    },
+    {
+      "id": 78,
+      "baseline": 344
+    },
+    {
+      "id": 79,
+      "baseline": 344
+    },
+    {
+      "id": 80,
+      "baseline": 344
+    },
+    {
+      "id": 81,
+      "baseline": 343
+    },
+    {
+      "id": 82,
+      "baseline": 342
+    },
+    {
+      "id": 83,
+      "baseline": 339
+    },
+    {
+      "id": 84,
+      "baseline": 334
+    },
+    {
+      "id": 85,
+      "baseline": 323
+    },
+    {
+      "id": 86,
+      "baseline": 323
+    },
+    {
+      "id": 87,
+      "baseline": 327
+    },
+    {
+      "id": 88,
+      "baseline": 330
+    },
+    {
+      "id": 89,
+      "baseline": 333
+    },
+    {
+      "id": 90,
+      "baseline": 336
+    },
+    {
+      "id": 91,
+      "baseline": 340
+    },
+    {
+      "id": 92,
+      "baseline": 343
+    },
+    {
+      "id": 93,
+      "baseline": 344
+    },
+    {
+      "id": 94,
+      "baseline": 341
+    },
+    {
+      "id": 95,
+      "baseline": 337
+    },
+    {
+      "id": 96,
+      "baseline": 336
+    },
+    {
+      "id": 97,
+      "baseline": 339
+    },
+    {
+      "id": 98,
+      "baseline": 339
+    },
+    {
+      "id": 99,
+      "baseline": 336
+    },
+    {
+      "id": 100,
+      "baseline": 338
+    },
+    {
+      "id": 101,
+      "baseline": 339
+    },
+    {
+      "id": 102,
+      "baseline": 341
+    },
+    {
+      "id": 103,
+      "baseline": 342
+    },
+    {
+      "id": 104,
+      "baseline": 343
+    },
+    {
+      "id": 105,
+      "baseline": 341
+    },
+    {
+      "id": 106,
+      "baseline": 337
+    },
+    {
+      "id": 107,
+      "baseline": 335
+    },
+    {
+      "id": 108,
+      "baseline": 332
+    },
+    {
+      "id": 109,
+      "baseline": 329
+    },
+    {
+      "id": 110,
+      "baseline": 326
+    },
+    {
+      "id": 111,
+      "baseline": 326
+    },
+    {
+      "id": 112,
+      "baseline": 326
+    },
+    {
+      "id": 113,
+      "baseline": 340
+    },
+    {
+      "id": 114,
+      "baseline": 329
+    },
+    {
+      "id": 115,
+      "baseline": 332
+    },
+    {
+      "id": 116,
+      "baseline": 335
+    },
+    {
+      "id": 117,
+      "baseline": 338
+    },
+    {
+      "id": 118,
+      "baseline": 341
+    },
+    {
+      "id": 119,
+      "baseline": 342
+    },
+    {
+      "id": 120,
+      "baseline": 344
+    },
+    {
+      "id": 121,
+      "baseline": 347
+    },
+    {
+      "id": 122,
+      "baseline": 352
+    },
+    {
+      "id": 123,
+      "baseline": 354
+    },
+    {
+      "id": 124,
+      "baseline": 354
+    },
+    {
+      "id": 125,
+      "baseline": 353
+    },
+    {
+      "id": 126,
+      "baseline": 352
+    },
+    {
+      "id": 127,
+      "baseline": 351
+    },
+    {
+      "id": 128,
+      "baseline": 349
+    },
+    {
+      "id": 129,
+      "baseline": 347
+    },
+    {
+      "id": 130,
+      "baseline": 342
+    },
+    {
+      "id": 131,
+      "baseline": 347
+    },
+    {
+      "id": 132,
+      "baseline": 347
+    },
+    {
+      "id": 133,
+      "baseline": 348
+    },
+    {
+      "id": 134,
+      "baseline": 350
+    },
+    {
+      "id": 135,
+      "baseline": 351
+    },
+    {
+      "id": 136,
+      "baseline": 353
+    },
+    {
+      "id": 137,
+      "baseline": 354
+    },
+    {
+      "id": 138,
+      "baseline": 355
+    },
+    {
+      "id": 139,
+      "baseline": 356
+    },
+    {
+      "id": 140,
+      "baseline": 356
+    },
+    {
+      "id": 141,
+      "baseline": 352
+    },
+    {
+      "id": 142,
+      "baseline": 349
+    },
+    {
+      "id": 143,
+      "baseline": 386
+    },
+    {
+      "id": 144,
+      "baseline": 389
+    },
+    {
+      "id": 145,
+      "baseline": 390
+    },
+    {
+      "id": 146,
+      "baseline": 389
+    },
+    {
+      "id": 147,
+      "baseline": 385
+    },
+    {
+      "id": 148,
+      "baseline": 380
+    },
+    {
+      "id": 149,
+      "baseline": 384
+    },
+    {
+      "id": 150,
+      "baseline": 388
+    },
+    {
+      "id": 151,
+      "baseline": 390
+    },
+    {
+      "id": 152,
+      "baseline": 392
+    },
+    {
+      "id": 153,
+      "baseline": 393
+    },
+    {
+      "id": 154,
+      "baseline": 393
+    },
+    {
+      "id": 155,
+      "baseline": 387
+    },
+    {
+      "id": 156,
+      "baseline": 389
+    },
+    {
+      "id": 157,
+      "baseline": 391
+    },
+    {
+      "id": 158,
+      "baseline": 394
+    },
+    {
+      "id": 159,
+      "baseline": 397
+    },
+    {
+      "id": 160,
+      "baseline": 398
+    },
+    {
+      "id": 161,
+      "baseline": 396
+    },
+    {
+      "id": 162,
+      "baseline": 394
+    },
+    {
+      "id": 163,
+      "baseline": 395
+    },
+    {
+      "id": 164,
+      "baseline": 390
+    },
+    {
+      "id": 165,
+      "baseline": 386
+    },
+    {
+      "id": 166,
+      "baseline": 383
+    },
+    {
+      "id": 167,
+      "baseline": 381
+    },
+    {
+      "id": 168,
+      "baseline": 403
+    },
+    {
+      "id": 169,
+      "baseline": 414
+    },
+    {
+      "id": 170,
+      "baseline": 416
+    },
+    {
+      "id": 171,
+      "baseline": 417
+    },
+    {
+      "id": 172,
+      "baseline": 417
+    },
+    {
+      "id": 173,
+      "baseline": 418
+    },
+    {
+      "id": 174,
+      "baseline": 419
+    },
+    {
+      "id": 175,
+      "baseline": 419
+    },
+    {
+      "id": 176,
+      "baseline": 420
+    },
+    {
+      "id": 177,
+      "baseline": 421
+    },
+    {
+      "id": 178,
+      "baseline": 421
+    },
+    {
+      "id": 179,
+      "baseline": 421
+    },
+    {
+      "id": 180,
+      "baseline": 422
+    },
+    {
+      "id": 181,
+      "baseline": 416
+    },
+    {
+      "id": 182,
+      "baseline": 416
+    },
+    {
+      "id": 183,
+      "baseline": 417
+    },
+    {
+      "id": 184,
+      "baseline": 418
+    },
+    {
+      "id": 185,
+      "baseline": 418
+    },
+    {
+      "id": 186,
+      "baseline": 419
+    },
+    {
+      "id": 187,
+      "baseline": 420
+    },
+    {
+      "id": 188,
+      "baseline": 420
+    },
+    {
+      "id": 189,
+      "baseline": 421
+    },
+    {
+      "id": 190,
+      "baseline": 421
+    },
+    {
+      "id": 191,
+      "baseline": 422
+    },
+    {
+      "id": 192,
+      "baseline": 423
+    },
+    {
+      "id": 193,
+      "baseline": 421
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 255,
+      "y": 284,
+      "r": 11,
+      "stand": [
+        268,
+        289
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Mr. Wolff",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 393,
+      "y": 386,
+      "r": 19,
+      "stand": [
+        378,
+        394
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 223,
+      "y": 383,
+      "r": 14,
+      "stand": [
+        223,
+        383
+      ],
+      "facing": "north-west",
+      "label": "the student store",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "cold_kid",
+      "kind": "post",
+      "x": 155,
+      "y": 398,
+      "r": 14,
+      "stand": [
+        155,
+        398
+      ],
+      "facing": "north-west",
+      "label": "a cold kid",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "renter",
+      "kind": "post",
+      "x": 310,
+      "y": 367,
+      "r": 14,
+      "stand": [
+        310,
+        367
+      ],
+      "facing": "north",
+      "label": "the girl at the empty store",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "hat_man",
+      "kind": "post",
+      "x": 362,
+      "y": 345,
+      "r": 14,
+      "stand": [
+        362,
+        345
+      ],
+      "facing": "south",
+      "label": "the man from the hat store",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "piggy_bank",
+      "kind": "post",
+      "x": 409,
+      "y": 334,
+      "r": 14,
+      "stand": [
+        409,
+        334
+      ],
+      "facing": "north-east",
+      "label": "the piggy bank",
+      "meta": {
+        "docId": 7
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "business"
+}

@@ -1,0 +1,638 @@
+{
+  "id": "basketball",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 457,
+    "h": 420,
+    "ox": 31,
+    "oy": 49
+  },
+  "class": "island",
+  "title": "Basketball",
+  "meta": {
+    "pier": [
+      403,
+      414
+    ],
+    "bearing": 315,
+    "berth": [
+      421,
+      423
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/basketball/spec.json",
+      "builtAt": "2026-12-25T21:10:14.309Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    372,
+    399
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        349,
+        316,
+        393,
+        366
+      ],
+      "px": 1038
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        279,
+        290,
+        323,
+        340
+      ],
+      "px": 1040
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 182
+    },
+    {
+      "id": 2,
+      "baseline": 185
+    },
+    {
+      "id": 3,
+      "baseline": 187
+    },
+    {
+      "id": 4,
+      "baseline": 190
+    },
+    {
+      "id": 5,
+      "baseline": 192
+    },
+    {
+      "id": 6,
+      "baseline": 195
+    },
+    {
+      "id": 7,
+      "baseline": 197
+    },
+    {
+      "id": 8,
+      "baseline": 200
+    },
+    {
+      "id": 9,
+      "baseline": 202
+    },
+    {
+      "id": 10,
+      "baseline": 205
+    },
+    {
+      "id": 11,
+      "baseline": 207
+    },
+    {
+      "id": 12,
+      "baseline": 210
+    },
+    {
+      "id": 13,
+      "baseline": 213
+    },
+    {
+      "id": 14,
+      "baseline": 214
+    },
+    {
+      "id": 15,
+      "baseline": 212
+    },
+    {
+      "id": 16,
+      "baseline": 198
+    },
+    {
+      "id": 17,
+      "baseline": 198
+    },
+    {
+      "id": 18,
+      "baseline": 198
+    },
+    {
+      "id": 19,
+      "baseline": 198
+    },
+    {
+      "id": 20,
+      "baseline": 200
+    },
+    {
+      "id": 21,
+      "baseline": 203
+    },
+    {
+      "id": 22,
+      "baseline": 206
+    },
+    {
+      "id": 23,
+      "baseline": 205
+    },
+    {
+      "id": 24,
+      "baseline": 203
+    },
+    {
+      "id": 25,
+      "baseline": 200
+    },
+    {
+      "id": 26,
+      "baseline": 198
+    },
+    {
+      "id": 27,
+      "baseline": 197
+    },
+    {
+      "id": 28,
+      "baseline": 197
+    },
+    {
+      "id": 29,
+      "baseline": 197
+    },
+    {
+      "id": 30,
+      "baseline": 197
+    },
+    {
+      "id": 31,
+      "baseline": 197
+    },
+    {
+      "id": 32,
+      "baseline": 234
+    },
+    {
+      "id": 33,
+      "baseline": 232
+    },
+    {
+      "id": 34,
+      "baseline": 230
+    },
+    {
+      "id": 35,
+      "baseline": 227
+    },
+    {
+      "id": 36,
+      "baseline": 224
+    },
+    {
+      "id": 37,
+      "baseline": 221
+    },
+    {
+      "id": 38,
+      "baseline": 218
+    },
+    {
+      "id": 39,
+      "baseline": 215
+    },
+    {
+      "id": 40,
+      "baseline": 213
+    },
+    {
+      "id": 41,
+      "baseline": 213
+    },
+    {
+      "id": 42,
+      "baseline": 234
+    },
+    {
+      "id": 43,
+      "baseline": 238
+    },
+    {
+      "id": 44,
+      "baseline": 238
+    },
+    {
+      "id": 45,
+      "baseline": 241
+    },
+    {
+      "id": 46,
+      "baseline": 244
+    },
+    {
+      "id": 47,
+      "baseline": 247
+    },
+    {
+      "id": 48,
+      "baseline": 250
+    },
+    {
+      "id": 49,
+      "baseline": 253
+    },
+    {
+      "id": 50,
+      "baseline": 253
+    },
+    {
+      "id": 51,
+      "baseline": 251
+    },
+    {
+      "id": 52,
+      "baseline": 249
+    },
+    {
+      "id": 53,
+      "baseline": 245
+    },
+    {
+      "id": 54,
+      "baseline": 241
+    },
+    {
+      "id": 55,
+      "baseline": 238
+    },
+    {
+      "id": 56,
+      "baseline": 238
+    },
+    {
+      "id": 57,
+      "baseline": 235
+    },
+    {
+      "id": 58,
+      "baseline": 259
+    },
+    {
+      "id": 59,
+      "baseline": 261
+    },
+    {
+      "id": 60,
+      "baseline": 264
+    },
+    {
+      "id": 61,
+      "baseline": 266
+    },
+    {
+      "id": 62,
+      "baseline": 269
+    },
+    {
+      "id": 63,
+      "baseline": 272
+    },
+    {
+      "id": 64,
+      "baseline": 270
+    },
+    {
+      "id": 65,
+      "baseline": 268
+    },
+    {
+      "id": 66,
+      "baseline": 289
+    },
+    {
+      "id": 67,
+      "baseline": 292
+    },
+    {
+      "id": 68,
+      "baseline": 294
+    },
+    {
+      "id": 69,
+      "baseline": 297
+    },
+    {
+      "id": 70,
+      "baseline": 299
+    },
+    {
+      "id": 71,
+      "baseline": 300
+    },
+    {
+      "id": 72,
+      "baseline": 298
+    },
+    {
+      "id": 73,
+      "baseline": 313
+    },
+    {
+      "id": 74,
+      "baseline": 316
+    },
+    {
+      "id": 75,
+      "baseline": 315
+    },
+    {
+      "id": 76,
+      "baseline": 312
+    },
+    {
+      "id": 77,
+      "baseline": 313
+    },
+    {
+      "id": 78,
+      "baseline": 314
+    },
+    {
+      "id": 79,
+      "baseline": 344
+    },
+    {
+      "id": 80,
+      "baseline": 347
+    },
+    {
+      "id": 81,
+      "baseline": 349
+    },
+    {
+      "id": 82,
+      "baseline": 352
+    },
+    {
+      "id": 83,
+      "baseline": 355
+    },
+    {
+      "id": 84,
+      "baseline": 355
+    },
+    {
+      "id": 85,
+      "baseline": 354
+    },
+    {
+      "id": 86,
+      "baseline": 344
+    },
+    {
+      "id": 87,
+      "baseline": 347
+    },
+    {
+      "id": 88,
+      "baseline": 358
+    },
+    {
+      "id": 89,
+      "baseline": 360
+    },
+    {
+      "id": 90,
+      "baseline": 360
+    },
+    {
+      "id": 91,
+      "baseline": 357
+    },
+    {
+      "id": 92,
+      "baseline": 372
+    },
+    {
+      "id": 93,
+      "baseline": 374
+    },
+    {
+      "id": 94,
+      "baseline": 376
+    },
+    {
+      "id": 95,
+      "baseline": 378
+    },
+    {
+      "id": 96,
+      "baseline": 380
+    },
+    {
+      "id": 97,
+      "baseline": 382
+    },
+    {
+      "id": 98,
+      "baseline": 384
+    },
+    {
+      "id": 99,
+      "baseline": 386
+    },
+    {
+      "id": 100,
+      "baseline": 388
+    },
+    {
+      "id": 101,
+      "baseline": 390
+    },
+    {
+      "id": 102,
+      "baseline": 392
+    },
+    {
+      "id": 103,
+      "baseline": 395
+    },
+    {
+      "id": 104,
+      "baseline": 397
+    },
+    {
+      "id": 105,
+      "baseline": 397
+    },
+    {
+      "id": 106,
+      "baseline": 379
+    },
+    {
+      "id": 107,
+      "baseline": 383
+    },
+    {
+      "id": 108,
+      "baseline": 385
+    },
+    {
+      "id": 109,
+      "baseline": 384
+    },
+    {
+      "id": 110,
+      "baseline": 381
+    },
+    {
+      "id": 111,
+      "baseline": 395
+    },
+    {
+      "id": 112,
+      "baseline": 398
+    },
+    {
+      "id": 113,
+      "baseline": 398
+    },
+    {
+      "id": 114,
+      "baseline": 394
+    },
+    {
+      "id": 115,
+      "baseline": 403
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 217,
+      "y": 261,
+      "r": 11,
+      "stand": [
+        230,
+        266
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Coach Edens",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 422,
+      "y": 349,
+      "r": 18,
+      "stand": [
+        408,
+        356
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "superfan",
+      "kind": "post",
+      "x": 256,
+      "y": 199,
+      "r": 24,
+      "placement": "superfan",
+      "label": "the superfan",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "shooter",
+      "kind": "post",
+      "x": 198,
+      "y": 217,
+      "r": 22,
+      "placement": "shooter",
+      "label": "a girl from the team",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "painter",
+      "kind": "post",
+      "x": 380,
+      "y": 309,
+      "r": 24,
+      "placement": "painter",
+      "label": "the girl who paints the paws",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 223,
+      "y": 226,
+      "r": 14,
+      "stand": [
+        223,
+        226
+      ],
+      "facing": "north-west",
+      "label": "the court",
+      "meta": {
+        "docId": 6
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "basketball"
+}

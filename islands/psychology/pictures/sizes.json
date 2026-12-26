@@ -1,0 +1,4 @@
+{
+  "host": {"who": "host", "w": 41, "h": 70, "x": 18, "y": 5, "n": 25, "loop": [7, 18], "back": false},
+  "sea": {"w": 547, "h": 417, "x": -273.5, "y": -208.5, "person": 27, "people": "beds door marshmallow"}
+}

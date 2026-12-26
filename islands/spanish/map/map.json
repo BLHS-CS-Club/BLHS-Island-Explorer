@@ -1,0 +1,312 @@
+{
+  "id": "plaza-1",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 475,
+    "h": 476,
+    "ox": 23,
+    "oy": 19
+  },
+  "class": "island",
+  "title": "Spanish",
+  "meta": {
+    "berth": [
+      482,
+      446
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/plaza-1/spec.json",
+      "builtAt": "2026-12-24T20:16:48.174Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    424,
+    411
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 234
+    },
+    {
+      "id": 2,
+      "baseline": 237
+    },
+    {
+      "id": 3,
+      "baseline": 240
+    },
+    {
+      "id": 4,
+      "baseline": 242
+    },
+    {
+      "id": 5,
+      "baseline": 242
+    },
+    {
+      "id": 6,
+      "baseline": 239
+    },
+    {
+      "id": 7,
+      "baseline": 234
+    },
+    {
+      "id": 8,
+      "baseline": 230
+    },
+    {
+      "id": 9,
+      "baseline": 229
+    },
+    {
+      "id": 10,
+      "baseline": 227
+    },
+    {
+      "id": 11,
+      "baseline": 250
+    },
+    {
+      "id": 12,
+      "baseline": 257
+    },
+    {
+      "id": 13,
+      "baseline": 255
+    },
+    {
+      "id": 14,
+      "baseline": 252
+    },
+    {
+      "id": 15,
+      "baseline": 249
+    },
+    {
+      "id": 16,
+      "baseline": 246
+    },
+    {
+      "id": 17,
+      "baseline": 243
+    },
+    {
+      "id": 18,
+      "baseline": 243
+    },
+    {
+      "id": 19,
+      "baseline": 263
+    },
+    {
+      "id": 20,
+      "baseline": 266
+    },
+    {
+      "id": 21,
+      "baseline": 293
+    },
+    {
+      "id": 22,
+      "baseline": 320
+    },
+    {
+      "id": 23,
+      "baseline": 318
+    },
+    {
+      "id": 24,
+      "baseline": 314
+    },
+    {
+      "id": 25,
+      "baseline": 310
+    },
+    {
+      "id": 26,
+      "baseline": 307
+    },
+    {
+      "id": 27,
+      "baseline": 303
+    },
+    {
+      "id": 28,
+      "baseline": 299
+    },
+    {
+      "id": 29,
+      "baseline": 296
+    },
+    {
+      "id": 30,
+      "baseline": 368
+    },
+    {
+      "id": 31,
+      "baseline": 388
+    },
+    {
+      "id": 32,
+      "baseline": 412
+    },
+    {
+      "id": 33,
+      "baseline": 422
+    },
+    {
+      "id": 34,
+      "baseline": 432
+    },
+    {
+      "id": 35,
+      "baseline": 432
+    },
+    {
+      "id": 36,
+      "baseline": 472
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 228,
+      "y": 296,
+      "r": 11,
+      "stand": [
+        247,
+        300
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Mrs. Thompson",
+      "meta": {
+        "ring": [
+          10,
+          6
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_stall",
+      "kind": "post",
+      "x": 222,
+      "y": 246,
+      "r": 18,
+      "stand": [
+        228,
+        250
+      ],
+      "facing": "north-west",
+      "label": "the market stall",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 160,
+      "y": 252,
+      "r": 18,
+      "stand": [
+        163,
+        262
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "la_fuente",
+      "kind": "post",
+      "x": 254,
+      "y": 284,
+      "r": 12,
+      "stand": [
+        254,
+        284
+      ],
+      "label": "the fountain",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "el_arbol",
+      "kind": "post",
+      "x": 397,
+      "y": 254,
+      "r": 13,
+      "stand": [
+        397,
+        254
+      ],
+      "label": "the orange tree",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "la_puerta",
+      "kind": "post",
+      "x": 296,
+      "y": 236,
+      "r": 13,
+      "stand": [
+        296,
+        236
+      ],
+      "label": "the door",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "la_escalera",
+      "kind": "post",
+      "x": 339,
+      "y": 318,
+      "r": 13,
+      "stand": [
+        339,
+        318
+      ],
+      "label": "the stairs",
+      "meta": {
+        "docId": 7
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "plaza-1"
+}

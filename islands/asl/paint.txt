@@ -1,0 +1,123 @@
+ISLAND
+A giant open hand of smooth golden sandstone lies flat with its palm up, and that hand is the whole island: a wide palm, four long round fingers that point toward us, and a thumb on the right. A few thin curved lines cross the palm like in a real hand, and every finger has two bends. A turquoise band goes around one finger like a ring, and a small lamp stands on every fingertip. In the middle of the palm is a flat round stage floor of polished turquoise stone with a golden rim. Behind it wide plain steps of black steel go up to a round mossy hill with dark firs. There a second giant golden stone hand stands on its wrist, palm toward us: thumb, first finger and little finger stretched out, the two middle fingers folded down onto the palm, a turquoise band around the wrist. Two white banners with a black paw, two wooden benches, an empty notice board, a small wooden dock at the lower end.
+
+GAME
+The Commons of our own school, the big high hall, seen straight from the front on a dark rainy morning.
+
+At the left edge a flight of plain black steel stairs with a thin black handrail comes down from the upper left to the floor.
+
+Halfway up a long gallery with a light wooden handrail, grey green steel bars and small squares of light wood goes from the left to the middle. On the cream wall above it is the big grey green PANTHER PRIDE mark, with windows out of brown wood on both sides. Two thick square grey green posts carry one long white banner each, with a word from top to bottom and a small black panther head. Under the gallery are a dark display window and brown double doors.
+
+On the right is a high cream wall with the corner of the Panther Club, and at the right edge the old stage: a brown wooden frame that goes down in steps, a black curtain, and a big curved board of light wood above it.
+
+The floor is out of cream tiles with plus signs of brown red ones. The middle between the posts stays calm, because the big hands move there.
+
+THINGS
+hand_door: an upright hand carved out of smooth golden sandstone, the palm looks at us, the four fingers are close together and the thumb is folded across the palm, a turquoise band around the wrist
+hand_door_open: the same upright stone hand turned to the side, so only its narrow edge with the little finger in front can be seen
+hand_boat: a cupped hand carved out of smooth golden sandstone, seen from the side like a small boat, fingertips to the right and up, a turquoise band around the wrist
+hand_boat_far: the other half of the same boat, the inside of a cupped stone hand
+hand_school: a flat stone hand that lies in the air with its palm down, fingers to the right, seen from the side and a little from above
+hand_school_low: a flat stone hand that lies in the air with its palm up, fingers to the lower left
+hand_snow: an open stone hand seen from the back, the five spread fingers hang down
+hand_snow_2: the same hanging stone hand with its fingers bent a little differently
+hand_wing: an open stone hand seen from the back, it leans to the right like the wing of a butterfly
+hand_wing_2: the same leaning stone hand with its four fingers bent away from us at the big knuckles
+hand_book: a flat stone hand that lies with its palm up, the fingertips point down at us, the thumb lies along the first finger on the left
+hand_book_shut: the same flat stone hand turned on its side, the fingertips point down at us, so only its narrow edge with the thumb on top can be seen
+hand_palm: an upright open stone hand with five spread fingers, the palm looks at us, the thumb is on the right
+hand_back: an upright open stone hand with five spread fingers, seen from the back, the thumb is on the left
+table_boat: a school table with a cream top on two steel legs with wheels, a plate of pancakes with butter and a glass of milk on it, seen from the side
+front: the front of our school in the rain, red brown brick below and cream metal with upright ribs above it, light roof edges that lean to one side, a porch with two pillars and a wide dark open doorway between two windows with warm light, a lamp with our teal banner, red bushes and big stones behind a low wall, and wet grey concrete that mirrors the house
+school_bus: a yellow school bus seen from the side, facing right, with four windows, its door at the very front and a flat roof
+other_school: a long low school building of light stone and glass seen from the front, with an empty dark sign over its door
+fir_tree: a tall dark green fir tree seen from the side
+rain_cloud: a wide dark grey rain cloud out of many round puffs, with a flat bottom
+water: a long shallow strip of water on the floor of the Commons, teal, with the wall upside down in it and a thin line of white foam along its front edge
+ripples: a few short light lines for on top of the water
+ice: the same strip of water frozen, light blue and white
+wave: a big wave out of teal water and white foam that comes from the left, tall behind and round down to the ground in front
+contest: an empty stage in a school theater, a floor of warm brown boards with light and shadow on them, heavy dark red velvet curtains with gold fringe and tassels on the left, on the right and on top, a plain slate blue wall at the back
+valley_sky: a wide morning sky with long thin clouds, teal at the top and orange over the hills
+valley_rainier: Mount Rainier in the first light of the day, rose on its sunny side
+valley_land: a river valley with dark firs, an old red barn, a water tower and long rows of daffodils
+valley_road: a wet country road with puddles, and a low mossy stone wall with daffodils along it
+jam_1: a small red car with a yellow kayak on its roof, in a traffic jam, seen from the side, facing right
+jam_2: a dark blue pickup truck with hay bales, seen from the side, facing right
+jam_3: a small round teal old car, seen from the side, facing right
+jam_4: an orange family car with suitcases on its roof, seen from the side, facing right
+jam_5: a small dark red car, seen from the side, facing right
+donut_van: a cream camper van with a surfboard on its side, seen from the side, facing right
+donut: a giant pink donut with sprinkles, the kind that stands on the roof of a food truck
+donut_1: the same donut with one bite gone
+donut_2: the same donut with two bites gone
+donut_3: the same donut with three bites gone
+donut_4: what's left of the donut after four bites
+night_wall: the back of an old theater stage, a painted night sky with tin stars on strings, ropes and sandbags, and three rows of wooden waves
+night_boards: the old brown boards of the stage
+night_edge: the front edge of the stage with 26 small round lamps that are off
+night_lamps: the same small lamps when they're on, one with each letter from A to Z
+night_heads_1: four people in the audience seen from behind in the dark, only their heads
+night_heads_2: four more of them
+night_heads_3: four more of them
+night_heads_4: four more of them
+night_drape: one half of the shut curtain, dark red with gold fringe
+night_moon: a giant round moon out of painted boards, asleep, with a golden rim and two ropes
+night_moon_half: the same moon with one eye open
+night_moon_awake: the same moon wide awake and laughing
+night_glow: soft warm light that fades out to all sides
+night_house_a: a crooked red village house out of painted wood
+night_house_b: a crooked teal village house out of painted wood
+night_lighthouse: a lighthouse with red and cream stripes out of painted wood
+night_ship: a sailing ship with patched sails out of painted wood
+night_tree: a bare tree out of painted wood
+night_hill: four round bushes out of painted wood
+night_swell_300_a: a row of tall wooden waves, green in the back and blue in front, 300 wide
+night_swell_380_a: the same waves, 380 wide
+night_foam_300_a: a row of blue wooden waves with white foam, 300 wide
+night_foam_300_b: another piece of the same foam
+night_foam_380_a: the same foam, 380 wide
+night_foam_380_b: another piece of it
+night_swell_row: the tall green waves once more, as wide as the whole stage
+night_foam_row: the blue waves with foam once more, as wide as the whole stage
+night_castle: a small grey castle tower out of painted wood
+night_whale: a blue whale with a white belly out of painted wood, facing left
+night_wind: a silver blue whirlwind that rolls up like a snail
+night_cloud: a soft violet cloud
+night_globe: a round lamp out of yellow milk glass with a brass ring on top
+night_globe_string: the same lamp on a long string
+night_star: a golden tin star
+night_jet: a small fountain
+night_lantern: a small black lantern with a light in it
+night_bat_up: a bat with its wings up
+night_bat_down: the same bat with its wings down
+night_bat_hang: a bat that hangs upside down
+night_board: an empty wooden sign on two ropes
+fan_1: somebody in the audience seen from behind, with long blond hair and a teal hoodie
+fan_2: somebody in the audience seen from behind, with a brown bun and a yellow sweater
+fan_3: somebody in the audience seen from behind, with long brown hair and an orange hoodie
+fan_4: somebody in the audience seen from behind, with short blond hair and a blue sweater
+fan_5: somebody in the audience seen from behind, with dark hair in a low bun and a cream sweater
+fan_6: somebody in the audience seen from behind, with long dark green hair and a grey hoodie
+fan_7: somebody in the audience seen from behind, with long black hair and a purple hoodie
+fan_8: somebody in the audience seen from behind, with short red hair and a green sweater
+
+MOVES
+thor, sign: lifts both open hands up in front of his chest, holds them there for a moment and lowers them again
+fan_1, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_2, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_3, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_4, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_5, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_6, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_7, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+fan_8, clap: both arms go up, and the open hands with their five fingers turn at the wrists, first their backs and then their palms
+
+HOST
+The host is painted already.
+
+COVER
+A stone path seen from above, big flat slabs of golden sandstone with small turquoise and brown stones around them, and on it lie the things that the hands make: two wooden boats, two blue books and a big red one, two orange butterflies, a small yellow school bus, five white snowflakes and a little wooden door. Dark lines around everything, warm evening light from the upper right.
+
+TROPHY
+a small golden stone hand with its thumb, first finger and little finger stretched out and its two middle fingers folded down

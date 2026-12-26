@@ -1,0 +1,620 @@
+{
+  "id": "soccer",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 481,
+    "h": 439,
+    "ox": 19,
+    "oy": 2
+  },
+  "class": "island",
+  "title": "Soccer",
+  "meta": {
+    "pier": [
+      38,
+      402
+    ],
+    "bearing": 45,
+    "berth": [
+      19,
+      411
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/soccer/spec.json",
+      "builtAt": "2026-12-25T04:20:31.680Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    65,
+    388
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        98,
+        293,
+        175,
+        368
+      ],
+      "px": 2661
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 244
+    },
+    {
+      "id": 2,
+      "baseline": 246
+    },
+    {
+      "id": 3,
+      "baseline": 249
+    },
+    {
+      "id": 4,
+      "baseline": 248
+    },
+    {
+      "id": 5,
+      "baseline": 243
+    },
+    {
+      "id": 6,
+      "baseline": 239
+    },
+    {
+      "id": 7,
+      "baseline": 237
+    },
+    {
+      "id": 8,
+      "baseline": 235
+    },
+    {
+      "id": 9,
+      "baseline": 233
+    },
+    {
+      "id": 10,
+      "baseline": 230
+    },
+    {
+      "id": 11,
+      "baseline": 228
+    },
+    {
+      "id": 12,
+      "baseline": 225
+    },
+    {
+      "id": 13,
+      "baseline": 221
+    },
+    {
+      "id": 14,
+      "baseline": 221
+    },
+    {
+      "id": 15,
+      "baseline": 223
+    },
+    {
+      "id": 16,
+      "baseline": 223
+    },
+    {
+      "id": 17,
+      "baseline": 255
+    },
+    {
+      "id": 18,
+      "baseline": 258
+    },
+    {
+      "id": 19,
+      "baseline": 256
+    },
+    {
+      "id": 20,
+      "baseline": 252
+    },
+    {
+      "id": 21,
+      "baseline": 256
+    },
+    {
+      "id": 22,
+      "baseline": 258
+    },
+    {
+      "id": 23,
+      "baseline": 261
+    },
+    {
+      "id": 24,
+      "baseline": 262
+    },
+    {
+      "id": 25,
+      "baseline": 261
+    },
+    {
+      "id": 26,
+      "baseline": 258
+    },
+    {
+      "id": 27,
+      "baseline": 246
+    },
+    {
+      "id": 28,
+      "baseline": 244
+    },
+    {
+      "id": 29,
+      "baseline": 266
+    },
+    {
+      "id": 30,
+      "baseline": 267
+    },
+    {
+      "id": 31,
+      "baseline": 266
+    },
+    {
+      "id": 32,
+      "baseline": 265
+    },
+    {
+      "id": 33,
+      "baseline": 263
+    },
+    {
+      "id": 34,
+      "baseline": 271
+    },
+    {
+      "id": 35,
+      "baseline": 273
+    },
+    {
+      "id": 36,
+      "baseline": 276
+    },
+    {
+      "id": 37,
+      "baseline": 278
+    },
+    {
+      "id": 38,
+      "baseline": 281
+    },
+    {
+      "id": 39,
+      "baseline": 283
+    },
+    {
+      "id": 40,
+      "baseline": 281
+    },
+    {
+      "id": 41,
+      "baseline": 315
+    },
+    {
+      "id": 42,
+      "baseline": 317
+    },
+    {
+      "id": 43,
+      "baseline": 320
+    },
+    {
+      "id": 44,
+      "baseline": 323
+    },
+    {
+      "id": 45,
+      "baseline": 327
+    },
+    {
+      "id": 46,
+      "baseline": 329
+    },
+    {
+      "id": 47,
+      "baseline": 329
+    },
+    {
+      "id": 48,
+      "baseline": 327
+    },
+    {
+      "id": 49,
+      "baseline": 324
+    },
+    {
+      "id": 50,
+      "baseline": 320
+    },
+    {
+      "id": 51,
+      "baseline": 318
+    },
+    {
+      "id": 52,
+      "baseline": 315
+    },
+    {
+      "id": 53,
+      "baseline": 313
+    },
+    {
+      "id": 54,
+      "baseline": 310
+    },
+    {
+      "id": 55,
+      "baseline": 308
+    },
+    {
+      "id": 56,
+      "baseline": 307
+    },
+    {
+      "id": 57,
+      "baseline": 303
+    },
+    {
+      "id": 58,
+      "baseline": 300
+    },
+    {
+      "id": 59,
+      "baseline": 298
+    },
+    {
+      "id": 60,
+      "baseline": 295
+    },
+    {
+      "id": 61,
+      "baseline": 293
+    },
+    {
+      "id": 62,
+      "baseline": 290
+    },
+    {
+      "id": 63,
+      "baseline": 288
+    },
+    {
+      "id": 64,
+      "baseline": 285
+    },
+    {
+      "id": 65,
+      "baseline": 283
+    },
+    {
+      "id": 66,
+      "baseline": 280
+    },
+    {
+      "id": 67,
+      "baseline": 278
+    },
+    {
+      "id": 68,
+      "baseline": 275
+    },
+    {
+      "id": 69,
+      "baseline": 273
+    },
+    {
+      "id": 70,
+      "baseline": 270
+    },
+    {
+      "id": 71,
+      "baseline": 268
+    },
+    {
+      "id": 72,
+      "baseline": 265
+    },
+    {
+      "id": 73,
+      "baseline": 263
+    },
+    {
+      "id": 74,
+      "baseline": 260
+    },
+    {
+      "id": 75,
+      "baseline": 258
+    },
+    {
+      "id": 76,
+      "baseline": 255
+    },
+    {
+      "id": 77,
+      "baseline": 253
+    },
+    {
+      "id": 78,
+      "baseline": 252
+    },
+    {
+      "id": 79,
+      "baseline": 249
+    },
+    {
+      "id": 80,
+      "baseline": 245
+    },
+    {
+      "id": 81,
+      "baseline": 243
+    },
+    {
+      "id": 82,
+      "baseline": 240
+    },
+    {
+      "id": 83,
+      "baseline": 238
+    },
+    {
+      "id": 84,
+      "baseline": 235
+    },
+    {
+      "id": 85,
+      "baseline": 233
+    },
+    {
+      "id": 86,
+      "baseline": 230
+    },
+    {
+      "id": 87,
+      "baseline": 288
+    },
+    {
+      "id": 88,
+      "baseline": 290
+    },
+    {
+      "id": 89,
+      "baseline": 292
+    },
+    {
+      "id": 90,
+      "baseline": 292
+    },
+    {
+      "id": 91,
+      "baseline": 292
+    },
+    {
+      "id": 92,
+      "baseline": 289
+    },
+    {
+      "id": 93,
+      "baseline": 302
+    },
+    {
+      "id": 94,
+      "baseline": 303
+    },
+    {
+      "id": 95,
+      "baseline": 302
+    },
+    {
+      "id": 96,
+      "baseline": 299
+    },
+    {
+      "id": 97,
+      "baseline": 308
+    },
+    {
+      "id": 98,
+      "baseline": 312
+    },
+    {
+      "id": 99,
+      "baseline": 310
+    },
+    {
+      "id": 100,
+      "baseline": 308
+    },
+    {
+      "id": 101,
+      "baseline": 308
+    },
+    {
+      "id": 102,
+      "baseline": 285
+    },
+    {
+      "id": 103,
+      "baseline": 285
+    },
+    {
+      "id": 104,
+      "baseline": 288
+    },
+    {
+      "id": 105,
+      "baseline": 291
+    },
+    {
+      "id": 106,
+      "baseline": 294
+    },
+    {
+      "id": 107,
+      "baseline": 297
+    },
+    {
+      "id": 108,
+      "baseline": 300
+    },
+    {
+      "id": 109,
+      "baseline": 303
+    },
+    {
+      "id": 110,
+      "baseline": 307
+    },
+    {
+      "id": 111,
+      "baseline": 310
+    },
+    {
+      "id": 112,
+      "baseline": 313
+    },
+    {
+      "id": 113,
+      "baseline": 315
+    },
+    {
+      "id": 114,
+      "baseline": 314
+    },
+    {
+      "id": 115,
+      "baseline": 383
+    },
+    {
+      "id": 116,
+      "baseline": 385
+    },
+    {
+      "id": 117,
+      "baseline": 387
+    },
+    {
+      "id": 118,
+      "baseline": 389
+    },
+    {
+      "id": 119,
+      "baseline": 392
+    },
+    {
+      "id": 120,
+      "baseline": 390
+    },
+    {
+      "id": 121,
+      "baseline": 388
+    },
+    {
+      "id": 122,
+      "baseline": 385
+    },
+    {
+      "id": 123,
+      "baseline": 383
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 251,
+      "y": 260,
+      "r": 11,
+      "stand": [
+        264,
+        265
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Coach Miles",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 78,
+      "y": 355,
+      "r": 19,
+      "stand": [
+        93,
+        363
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 294,
+      "y": 244,
+      "r": 14,
+      "stand": [
+        294,
+        244
+      ],
+      "facing": "north",
+      "label": "the giant ball",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "soccer"
+}

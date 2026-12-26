@@ -1,0 +1,80 @@
+{
+  "name": "Band",
+  "about": "You play in the school band, and you can take it every year.",
+  "later_years": [
+    "You play the drums, and the whole band listens to you.",
+    "You're in the jazz band, and you play a solo on the trumpet.",
+    "You conduct the whole band at your last concert."
+  ],
+  "spot": "band",
+  "every_year": true,
+  "owner": "Ashwath Polali",
+  "source": "2024-2025 SBLSD Course Catalog, Fine, Visual and Performing Arts, pp.28-33",
+  "map": "bandstand-1",
+  "badges": {
+    "band-first-note": "First Concert",
+    "band-in-rhythm": "On the Drums",
+    "band-solo": "First Solo",
+    "band-conductor": "Conductor"
+  },
+  "people_say": {
+    "great": [
+      "I could hear your trombone from out here.",
+      "I've had that drum part stuck in my head all day.",
+      "Wait, that solo was you?",
+      "They let you conduct the whole band?"
+    ],
+    "good": [
+      "How heavy is a trombone?",
+      "Were you the one on the drums?",
+      "I didn't know you were in Jazz Band.",
+      "Is conducting as hard as it looks?"
+    ],
+    "rough": "I thought the concert was nice."
+  },
+  "facts": {
+    "what": {
+      "text": "Band at Bonney Lake High. Symphonic Band has no prerequisite and plays at concerts, competitions, parades and games. Percussion plays with the school's ensembles, marching band and jazz band. Jazz Band meets in zero period and takes an audition, and so does the Wind Ensemble. Each one is a fine arts credit.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Fine, Visual and Performing Arts (pp.32-33): https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "when": {
+      "text": "The classes are during the school day, and Jazz Band is in zero period, before school. Band Club meets {days}, {time}, in {where}.",
+      "source": "BLHS clubs page: https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    },
+    "how_to_join": {
+      "text": "Choose Symphonic Band when you pick your classes. Auditions for the Wind Ensemble are at the end of spring. Band Club meets {days} at {start time} in {where}, and its adviser is {who}.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Fine, Visual and Performing Arts (pp.32-33): https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf. Band Club: https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "extras": {
+    "air": "garden",
+    "now_and_then": [["blackbird", 12, 45]],
+    "ground": "grass",
+    "patches": [
+      ["wood", 382, 398, 402, 382, 466, 408, 444, 424],
+      ["wood", 96, 210, 206, 210, 236, 272, 206, 286, 96, 262],
+      ["stone", 154, 292, 176, 262, 240, 246, 302, 262, 324, 292, 302, 324, 240, 340, 176, 324],
+      ["stone", 284, 330, 330, 306, 372, 330, 402, 382, 382, 398, 352, 392, 340, 356]
+    ],
+    "stairs": [[188, 263, 214, 249, 227, 272, 201, 286], [352, 358, 378, 345, 396, 378, 366, 392]],
+    "dock": [451, 410],
+    "host_voice": [5],
+    "photo": [0.31, 0.24],
+    "songs": ["title", "evening", "sea-4"],
+    "yearbook": [
+      "I played the trombone in my first concert.",
+      "I played the drums in the concert this year.",
+      "I got to play a solo in Jazz Band.",
+      "{host} let me conduct my last concert."
+    ],
+    "report": {
+      "by_year": [
+        "Band Club meets on {days} from {time} in {where}.",
+        "You can take AP Music Theory starting in 10th grade.",
+        "AP Music Theory covers the same things as a first-year college class.",
+        "f-guaranteed"
+      ]
+    },
+    "game_link": "concert"
+  }
+}

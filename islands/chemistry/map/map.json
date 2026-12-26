@@ -1,0 +1,252 @@
+{
+  "id": "chemistry",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 475,
+    "h": 428,
+    "ox": 16,
+    "oy": 36
+  },
+  "class": "island",
+  "title": "Chemistry",
+  "meta": {
+    "pier": [
+      63,
+      419
+    ],
+    "bearing": 45,
+    "berth": [
+      44,
+      429
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/chemistry/spec.json",
+      "builtAt": "2026-12-25T21:18:57.669Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    90,
+    406
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        123,
+        303,
+        202,
+        383
+      ],
+      "px": 2955
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 278
+    },
+    {
+      "id": 2,
+      "baseline": 281
+    },
+    {
+      "id": 3,
+      "baseline": 283
+    },
+    {
+      "id": 4,
+      "baseline": 282
+    },
+    {
+      "id": 5,
+      "baseline": 279
+    },
+    {
+      "id": 6,
+      "baseline": 279
+    },
+    {
+      "id": 7,
+      "baseline": 279
+    },
+    {
+      "id": 8,
+      "baseline": 277
+    },
+    {
+      "id": 9,
+      "baseline": 274
+    },
+    {
+      "id": 10,
+      "baseline": 272
+    },
+    {
+      "id": 11,
+      "baseline": 269
+    },
+    {
+      "id": 12,
+      "baseline": 266
+    },
+    {
+      "id": 13,
+      "baseline": 290
+    },
+    {
+      "id": 14,
+      "baseline": 293
+    },
+    {
+      "id": 15,
+      "baseline": 297
+    },
+    {
+      "id": 16,
+      "baseline": 297
+    },
+    {
+      "id": 17,
+      "baseline": 296
+    },
+    {
+      "id": 18,
+      "baseline": 294
+    },
+    {
+      "id": 19,
+      "baseline": 292
+    },
+    {
+      "id": 20,
+      "baseline": 289
+    },
+    {
+      "id": 21,
+      "baseline": 286
+    },
+    {
+      "id": 22,
+      "baseline": 282
+    },
+    {
+      "id": 23,
+      "baseline": 281
+    },
+    {
+      "id": 24,
+      "baseline": 319
+    },
+    {
+      "id": 25,
+      "baseline": 332
+    },
+    {
+      "id": 26,
+      "baseline": 334
+    },
+    {
+      "id": 27,
+      "baseline": 414
+    },
+    {
+      "id": 28,
+      "baseline": 415
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 200,
+      "y": 286,
+      "r": 11,
+      "stand": [
+        213,
+        291
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Mrs. Berwick",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 236,
+      "y": 245,
+      "r": 18,
+      "stand": [
+        251,
+        252
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "lab_partner",
+      "kind": "post",
+      "x": 284,
+      "y": 314,
+      "r": 24,
+      "placement": "lab-partner",
+      "label": "your lab partner",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 263,
+      "y": 293,
+      "r": 14,
+      "stand": [
+        263,
+        293
+      ],
+      "facing": "west",
+      "label": "the lab table",
+      "meta": {
+        "docId": 4
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "chemistry"
+}

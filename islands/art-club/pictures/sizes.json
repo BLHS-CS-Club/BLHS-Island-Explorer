@@ -1,0 +1,4 @@
+{
+  "sea": {"w": 488, "h": 357, "x": -244, "y": -178.5, "person": 27, "people": "easel_girl mixer"},
+  "host": {"who": "host", "w": 79, "h": 68, "x": 13, "y": 6, "n": 25, "loop": [4, 15], "back": false}
+}

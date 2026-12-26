@@ -4,16 +4,34 @@
     {
       "label": "Play",
       "type": "shell",
-      "command": "python play.py",
+      "command": "python3 play.py",
+      "windows": { "command": ".\\play" },
       "isBackground": true,
       "problemMatcher": [],
-      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" },
       "group": { "kind": "build", "isDefault": true }
     },
     {
-      "label": "Run the checks",
+      "label": "Hand in",
       "type": "shell",
-      "command": "python tools/manifest.py && python -m unittest",
+      "command": "python3 play.py hand in",
+      "windows": { "command": ".\\play hand in" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" }
+    },
+    {
+      "label": "Get the newest",
+      "type": "shell",
+      "command": "python3 play.py get the newest",
+      "windows": { "command": ".\\play get the newest" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "focus": true, "panel": "dedicated" }
+    },
+    {
+      "label": "Run every test",
+      "type": "shell",
+      "command": "python3 -m unittest",
+      "windows": { "command": "python -m unittest" },
       "problemMatcher": [],
       "group": "test"
     }

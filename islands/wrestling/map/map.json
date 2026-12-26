@@ -1,0 +1,268 @@
+{
+  "id": "wrestling",
+  "w": 560,
+  "h": 464,
+  "base": {
+    "w": 512,
+    "h": 437,
+    "ox": 27,
+    "oy": 13
+  },
+  "class": "island",
+  "title": "Wrestling",
+  "meta": {
+    "pier": [
+      283,
+      424
+    ],
+    "bearing": 45,
+    "berth": [
+      283,
+      438
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/wrestling/spec.json",
+      "builtAt": "2026-12-25T13:34:00.436Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    283,
+    407
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        261,
+        298,
+        302,
+        370
+      ],
+      "px": 3066
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 232
+    },
+    {
+      "id": 2,
+      "baseline": 248
+    },
+    {
+      "id": 3,
+      "baseline": 253
+    },
+    {
+      "id": 4,
+      "baseline": 281
+    },
+    {
+      "id": 5,
+      "baseline": 282
+    },
+    {
+      "id": 6,
+      "baseline": 281
+    },
+    {
+      "id": 7,
+      "baseline": 278
+    },
+    {
+      "id": 8,
+      "baseline": 277
+    },
+    {
+      "id": 9,
+      "baseline": 273
+    },
+    {
+      "id": 10,
+      "baseline": 270
+    },
+    {
+      "id": 11,
+      "baseline": 271
+    },
+    {
+      "id": 12,
+      "baseline": 286
+    },
+    {
+      "id": 13,
+      "baseline": 290
+    },
+    {
+      "id": 14,
+      "baseline": 294
+    },
+    {
+      "id": 15,
+      "baseline": 299
+    },
+    {
+      "id": 16,
+      "baseline": 302
+    },
+    {
+      "id": 17,
+      "baseline": 303
+    },
+    {
+      "id": 18,
+      "baseline": 305
+    },
+    {
+      "id": 19,
+      "baseline": 305
+    },
+    {
+      "id": 20,
+      "baseline": 306
+    },
+    {
+      "id": 21,
+      "baseline": 306
+    },
+    {
+      "id": 22,
+      "baseline": 306
+    },
+    {
+      "id": 23,
+      "baseline": 306
+    },
+    {
+      "id": 24,
+      "baseline": 305
+    },
+    {
+      "id": 25,
+      "baseline": 304
+    },
+    {
+      "id": 26,
+      "baseline": 303
+    },
+    {
+      "id": 27,
+      "baseline": 301
+    },
+    {
+      "id": 28,
+      "baseline": 298
+    },
+    {
+      "id": 29,
+      "baseline": 297
+    },
+    {
+      "id": 30,
+      "baseline": 295
+    },
+    {
+      "id": 31,
+      "baseline": 290
+    },
+    {
+      "id": 32,
+      "baseline": 285
+    },
+    {
+      "id": 33,
+      "baseline": 301
+    },
+    {
+      "id": 34,
+      "baseline": 304
+    },
+    {
+      "id": 35,
+      "baseline": 347
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 283,
+      "y": 250,
+      "r": 11,
+      "stand": [
+        296,
+        255
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Coach Chandler",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 231,
+      "y": 276,
+      "r": 19,
+      "stand": [
+        246,
+        284
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 330,
+      "y": 227,
+      "r": 14,
+      "stand": [
+        330,
+        227
+      ],
+      "facing": "west",
+      "label": "the mat",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "wrestling"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "The Lighthouse",
+  "about": "You hold the light at night and bring the ships home.",
+  "later_years": ["Some of the ships are pirates."],
+  "owner": "CS Club",
+  "extras": {
+    "air": "summit",
+    "now_and_then": [["gull", 20, 60, 0.4]],
+    "ground": "stone",
+    "game_sounds": {"whoosh": ["sail"], "drop": ["stone"], "pick": ["rope"]}
+  }
+}

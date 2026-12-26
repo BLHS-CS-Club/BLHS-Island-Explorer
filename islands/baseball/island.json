@@ -1,0 +1,97 @@
+{
+  "name": "Baseball",
+  "about": "You try out for the baseball team, and people in boats behind the fence want your home runs.",
+  "later_years": [
+    "You're the catcher on JV, and it rains so hard that the umpire can barely see.",
+    "You take home runs back at the center field fence, and you try to win by ten runs.",
+    "You bat in the state final until their pitcher isn't allowed to throw any more."
+  ],
+  "spot": "baseball",
+  "run_by": "{host}",
+  "source": "https://blhs.sumnersd.org/athletics/our-sports/spring-sports",
+  "badges": {
+    "baseball-boat": "Into the Boat",
+    "baseball-plate": "Behind the Plate",
+    "baseball-fence": "Over the Fence and Back",
+    "baseball-105": "One Hundred and Five"
+  },
+  "people_say": {
+    "great": [
+      "One of those landed in my boat.",
+      "How did you catch anything in that rain?",
+      "You went through the fence, and you still had the ball.",
+      "You hit my popcorn, and I still clapped."
+    ],
+    "good": [
+      "How many balls did you guys lose?",
+      "Is all of that mud?",
+      "Were you really hanging on that fence?",
+      "How many lamps did you break?"
+    ],
+    "rough": "I close my eyes when a ball comes at me."
+  },
+  "facts": {
+    "what": {
+      "text": "Baseball is a spring sport for boys, with a varsity, a JV and a C team. {who} is the head coach, and he teaches math too. In 2026 they won 9 games, lost 14 and tied one. One of the wins was 12 to 2 after only five innings.",
+      "source": "Teams: https://blhs.sumnersd.org/athletics/our-sports/spring-sports. Coach: https://www.maxpreps.com/wa/bonney-lake/bonney-lake-panthers/baseball/staff/. 2026: https://www.maxpreps.com/wa/bonney-lake/bonney-lake-panthers/baseball/25-26/schedule/ and the school paper of April 4, 2026, https://www.thebonneylakeinsider.com"
+    },
+    "when": [
+      {
+        "text": "Practice starts on Monday, March 1, 2027.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf",
+        "until": "2027-03-01"
+      },
+      {
+        "text": "The season goes from March to May. After 7 days of practice you can play, and there are up to 20 games before the playoffs.",
+        "source": "Season dates: https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf. Games: https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf"
+      },
+      {
+        "text": "The last games of state are on May 28 and 29, 2027 at Everett Memorial Stadium.",
+        "source": "https://www.wiaa.com/2026-27-tournament-dates-welcome/",
+        "until": "2027-05-29"
+      }
+    ],
+    "how_to_join": {
+      "text": "You have to try out, and not everybody makes it. Before your first practice you need a physical exam, and it counts for 24 months.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf and https://blhs.sumnersd.org/athletics/our-sports/spring-sports"
+    }
+  },
+  "extras": {
+    "ground": "dirt",
+    "game_sounds": {
+      "crack": ["bat_crack", 1.3],
+      "crack_far": ["bat_crack", 0.5],
+      "tipped": ["bat_crack", 0.4, 1.2],
+      "glove": ["mitt", 1],
+      "glove_soft": ["mitt", 0.55],
+      "stands_clap": ["clap_once", 0.5],
+      "stands_stomp": ["stomp_once", 0.8],
+      "stands_stomp_soft": ["stomp_once", 0.45],
+      "infield": ["hey", 0.6],
+      "slides_home": ["slide_in", 1],
+      "giant_step": ["mat", 1.2, 0.6],
+      "storm": ["thunder", 0.8],
+      "his_phone": ["phone_buzz", 0.8],
+      "foul_pole": ["metal", 1.3, 0.7]
+    },
+    "photo": [
+      0.45,
+      0.4
+    ],
+    "yearbook": [
+      "I hit baseballs into boats, and one went up Mount Rainier.",
+      "I was the catcher, and I caught most of the rain too.",
+      "I played center field, and there's a hole in the fence now.",
+      "I batted in the state final. Sorry about the camera."
+    ],
+    "report": {
+      "by_year": [
+        {"text": "Practice starts on Monday, March 1, 2027, and you try out for varsity, JV or the C team.", "until": "2027-03-01"},
+        "On JV and the C team one extra person can bat.",
+        "A game is over early when one team is ten runs behind after five innings.",
+        "A pitcher can throw 105 pitches in one day, and after 76 he has to rest for three days.",
+        "Practice starts in March, and you try out for varsity, JV or the C team."
+      ]
+    }
+  }
+}

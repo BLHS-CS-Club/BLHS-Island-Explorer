@@ -1,0 +1,10 @@
+ISLAND
+Write here what your island looks like when you see it from the ship.
+
+GAME
+Write here what the place looks like where your game is.
+
+THINGS
+first_thing: write here what it looks like, and give it a better name
+second_thing: write here what it looks like, and give it a better name
+third_thing: write here what it looks like, and give it a better name

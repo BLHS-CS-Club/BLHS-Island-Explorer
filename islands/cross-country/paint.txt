@@ -1,0 +1,45 @@
+ISLAND
+A long island shaped like the sole of a shoe, with steep sides of dark violet brown earth. At its far end on the right stands a giant running shoe as big as a house on a dark wooden trophy base with a golden edge, and its toe points down the trail. The shoe is bright teal with a thick white sole with dried mud, white laces, a white tongue, a dark opening and two slanted golden stripes. One wide straight trail of pale sand goes from the wooden dock on the left through a teal finish arch with an empty board to the shoe. The trail is calm and empty. The ground next to it is golden straw with bars of dark earth. On its right side lie round orange pumpkins, a small round pond with a yellow duck and a scarecrow with a pumpkin as its head, a red shirt and a brown hat. On its left side stand an empty notice board, a yellow school bus, a red food truck and a white tent in one row, with tall dark firs behind them.
+
+GAME
+A steep green hill seen straight from the front on a fall evening, like a wall that leans back.
+
+One pale brown dirt trail goes up the hill and back and forth over the whole width. It comes in at the bottom on the left, goes to the right, turns, goes all the way to the left, turns, goes all the way to the right, turns, and leaves at the top on the left. Its four long straight parts lie one over the other with a strip of green grass between them, and the turns are round.
+
+From the middle of the second part a short trail leads down to the left into some green bushes and ends there.
+
+Over the hill stands a row of dark firs from the left edge to the right edge, and over them the sky is pink and orange.
+
+There are no people, no signs and no words, and nothing stands on the trail.
+
+THINGS
+pumpkin: a round orange pumpkin with a short green stem
+pumpkin_big: a big wide orange pumpkin with a short green stem
+pumpkin_bit: a broken piece of an orange pumpkin
+scarecrow: a scarecrow on a wooden pole with its arms straight out, a straw hat, a face of light cloth and a red shirt, seen from the front
+wagon: a low wooden farm wagon with black wheels, full of orange pumpkins, seen from the side
+pond: a long flat blue pond with green lily pads, seen from a little above, a wide picture, 1180x62
+wet: a long strip of dark wet mud with small puddles, seen from a little above, a wide picture, 1180x38
+arch: a tall teal finish arch with a black and white checkered stripe and black posts, seen straight from the front
+finish_line: a black and white checkered line on the ground
+shoe: a teal and white running shoe on a small wooden trophy base with a golden plate, seen from the side
+post: a thin white post with a small orange flag
+goose: a grey goose with a black neck and a white cheek, seen from the front, with its beak open
+golf_flag: a thin white pole with a red flag in a small dark hole in short bright green grass
+tree: a tall dark fir
+tree_small: a small dark fir
+
+MOVES
+thor, cheers: stands there facing us, throws both arms straight up over his head and laughs, and stays like that
+thor, sits: sits on the floor facing us with both legs out in front of him, and stays like that
+thor, slap: leans forward to the right and stretches one arm straight out for a high five
+thor, slide: dives to the right onto his belly with both arms stretched out in front of him and stays flat on his belly, long and low, with a big happy smile
+
+HOST
+The host is painted already.
+
+COVER
+One single old teal running shoe with a thick white sole, white laces and two short golden stripes on its side stands on one dark wooden trophy base with an empty golden plate, exactly in the middle of a wide pumpkin field, seen from close and from low down. The shoe is full of dried mud and takes the middle third of the picture. To the left and to the right of it there are only big round orange pumpkins, green leaves and vines. Behind it long rows of pumpkins go up to a line of dark firs, and far away right behind the shoe stands one wide snowy mountain, Mount Rainier, in a pink and golden evening sky. Nobody is there.
+
+TROPHY
+an old running shoe painted gold, with one lace hanging down, on a dark wooden trophy base

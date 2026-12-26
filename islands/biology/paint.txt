@@ -1,0 +1,35 @@
+ISLAND
+A round garden in the shape of a living cell, with a low trimmed hedge all the way round and calm green grass inside. At the back on the left lies a flat round hill with walls of light purple stone. Low purple heather covers it, and in front there's a smooth round floor of cream stone. Out of the heather grows one gigantic tree: two thick trunks, one dark brown and one light brown, twist around each other like a strand of DNA, with short red, green, blue and yellow rungs between them and flat round clouds of green leaves on top. In front on the left a big orange octopus climbs out of a round glass tank, next to two stacks of grey green chairs. In the grass lie curved beds of lavender, three beds shaped like beans full of orange flowers, three wooden beehives, a notice board and flat round white stones. One wide plain straight stair of cream stone goes down from the hill to a cream path and a wooden dock.
+
+GAME
+One big round rock on a lawn, seen straight from the front and from very close, by day. The rock fills almost the whole picture, from near the left edge to near the right edge. It's one smooth wide stone with a round top, and it's painted: shiny teal all over, with one big white paw print on the left and one on the right, and a row of wide black waves along its bottom. The paint is thick and even, without cracks.
+
+At the back behind the rock is a long wall of dark red brown bricks with a narrow light stone edge at its bottom. High up on the right side of the wall hangs one small black lamp.
+
+In front of the rock and on both sides of it is a strip of short green grass, calm and even, with nothing on it.
+
+THINGS
+chairs: a neat stack of seven black plastic school chairs inside each other with thin steel legs, seen from the side
+trash_can: a round grey trash can with a black bag over its rim
+tank: a wide low glass aquarium full of blue water with a green plant in it, its lid open
+kitchen_fish: a whole silver fish on a white plate
+big_fish: a very big whole silver fish on a white plate
+cracker: a small round orange cracker
+small_robot: a small low robot with four black wheels and one bright lamp in front
+flowers: a small round patch of bright orange and yellow flowers in the grass, seen from above
+bones: the clean white bones of a fish with its head and tail
+black_hair: one single thick curved black hair
+house_cat: a small orange house cat sitting, seen from the front
+lamp: a small round magnifying glass that shines warm yellow, with a golden rim
+
+MOVES
+octo, crawl: crawls on its eight arms, they reach out and pull one after the other while the big round head stays up, again and again
+
+HOST
+The host is painted already.
+
+COVER
+A big orange octopus from very close, squeezed between two black plastic school chairs in a tall stack in a dark school hall, its skin turning black where it touches them, one big golden eye wide open, and the round light of a flashlight right next to it.
+
+TROPHY
+a small golden octopus that sits on a tiny golden school chair

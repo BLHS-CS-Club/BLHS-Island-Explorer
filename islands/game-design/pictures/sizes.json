@@ -1,0 +1,4 @@
+{
+  "host": {"who": "host", "w": 40, "h": 67, "x": 19, "y": 6, "n": 25, "loop": [5, 19], "back": false},
+  "sea": {"w": 501, "h": 460, "x": -250.5, "y": -222, "person": 27, "people": "gamer feeder backpack"}
+}

@@ -1,0 +1,389 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 296,
+      "y": 284,
+      "scale": 0.3057,
+      "scaleX": 0.3057,
+      "scaleY": 0.3057,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        325,
+        106,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            101,
+            1,
+            80,
+            80
+          ],
+          [
+            182,
+            1,
+            80,
+            80
+          ],
+          [
+            263,
+            1,
+            80,
+            80
+          ],
+          [
+            344,
+            1,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            425,
+            1,
+            80,
+            80
+          ],
+          [
+            506,
+            1,
+            80,
+            80
+          ],
+          [
+            587,
+            1,
+            80,
+            80
+          ],
+          [
+            668,
+            1,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            749,
+            1,
+            80,
+            80
+          ],
+          [
+            830,
+            1,
+            80,
+            80
+          ],
+          [
+            911,
+            1,
+            80,
+            80
+          ],
+          [
+            992,
+            1,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1073,
+            1,
+            80,
+            80
+          ],
+          [
+            1154,
+            1,
+            80,
+            80
+          ],
+          [
+            1235,
+            1,
+            80,
+            80
+          ],
+          [
+            1316,
+            1,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1397,
+            1,
+            80,
+            80
+          ],
+          [
+            1478,
+            1,
+            80,
+            80
+          ],
+          [
+            1559,
+            1,
+            80,
+            80
+          ],
+          [
+            1640,
+            1,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            1721,
+            1,
+            80,
+            80
+          ],
+          [
+            1802,
+            1,
+            80,
+            80
+          ],
+          [
+            1883,
+            1,
+            80,
+            80
+          ],
+          [
+            1964,
+            1,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            1,
+            106,
+            80,
+            80
+          ],
+          [
+            82,
+            106,
+            80,
+            80
+          ],
+          [
+            163,
+            106,
+            80,
+            80
+          ],
+          [
+            244,
+            106,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            325,
+            106,
+            80,
+            80
+          ],
+          [
+            406,
+            106,
+            80,
+            80
+          ],
+          [
+            487,
+            106,
+            80,
+            80
+          ],
+          [
+            568,
+            106,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "cable",
+      "group": "effects",
+      "src": "assets/cable.png",
+      "x": 325,
+      "y": 85,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -120,
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        649,
+        106,
+        356,
+        23
+      ]
+    },
+    {
+      "id": "red-car-up",
+      "group": "effects",
+      "src": "assets/red-car-up.png",
+      "x": 500,
+      "y": 195,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -100,
+      "life": {
+        "kind": "cross",
+        "cycle": 60,
+        "travel": 27,
+        "fromX": 149,
+        "fromY": 167,
+        "toX": 505,
+        "toY": 163,
+        "swayAmp": 15.2,
+        "swayWaves": 0.5,
+        "fade": true,
+        "faceMotion": false,
+        "phase": 13
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        1,
+        1,
+        99,
+        104
+      ]
+    },
+    {
+      "id": "red-car-down",
+      "group": "effects",
+      "src": "assets/red-car-down.png",
+      "x": 500,
+      "y": 195,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -100,
+      "life": {
+        "kind": "cross",
+        "cycle": 60,
+        "travel": 27,
+        "fromX": 505,
+        "fromY": 163,
+        "toX": 149,
+        "toY": 167,
+        "swayAmp": 15.2,
+        "swayWaves": 0.5,
+        "fade": true,
+        "faceMotion": false,
+        "phase": 43
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        1,
+        1,
+        99,
+        104
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

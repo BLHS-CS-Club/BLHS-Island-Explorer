@@ -1,0 +1,962 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 222,
+      "y": 278,
+      "scale": 0.3057,
+      "scaleX": 0.3057,
+      "scaleY": 0.3057,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        649,
+        177,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            517,
+            94,
+            80,
+            80
+          ],
+          [
+            598,
+            94,
+            80,
+            80
+          ],
+          [
+            598,
+            94,
+            80,
+            80
+          ],
+          [
+            517,
+            94,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            679,
+            94,
+            80,
+            80
+          ],
+          [
+            760,
+            94,
+            80,
+            80
+          ],
+          [
+            841,
+            94,
+            80,
+            80
+          ],
+          [
+            922,
+            94,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            1003,
+            94,
+            80,
+            80
+          ],
+          [
+            1084,
+            94,
+            80,
+            80
+          ],
+          [
+            1165,
+            94,
+            80,
+            80
+          ],
+          [
+            1246,
+            94,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1327,
+            94,
+            80,
+            80
+          ],
+          [
+            1408,
+            94,
+            80,
+            80
+          ],
+          [
+            1489,
+            94,
+            80,
+            80
+          ],
+          [
+            1570,
+            94,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1651,
+            94,
+            80,
+            80
+          ],
+          [
+            1732,
+            94,
+            80,
+            80
+          ],
+          [
+            1813,
+            94,
+            80,
+            80
+          ],
+          [
+            1894,
+            94,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            1,
+            177,
+            80,
+            80
+          ],
+          [
+            82,
+            177,
+            80,
+            80
+          ],
+          [
+            163,
+            177,
+            80,
+            80
+          ],
+          [
+            244,
+            177,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            325,
+            177,
+            80,
+            80
+          ],
+          [
+            406,
+            177,
+            80,
+            80
+          ],
+          [
+            487,
+            177,
+            80,
+            80
+          ],
+          [
+            568,
+            177,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            649,
+            177,
+            80,
+            80
+          ],
+          [
+            730,
+            177,
+            80,
+            80
+          ],
+          [
+            811,
+            177,
+            80,
+            80
+          ],
+          [
+            892,
+            177,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "dragon",
+      "group": "people",
+      "dirs": {
+        "south": [
+          "assets/dragon/south-0.png",
+          "assets/dragon/south-1.png",
+          "assets/dragon/south-2.png",
+          "assets/dragon/south-3.png",
+          "assets/dragon/south-4.png",
+          "assets/dragon/south-5.png",
+          "assets/dragon/south-6.png",
+          "assets/dragon/south-7.png",
+          "assets/dragon/south-8.png",
+          "assets/dragon/south-9.png",
+          "assets/dragon/south-10.png",
+          "assets/dragon/south-11.png",
+          "assets/dragon/south-12.png",
+          "assets/dragon/south-13.png",
+          "assets/dragon/south-14.png",
+          "assets/dragon/south-15.png",
+          "assets/dragon/south-16.png",
+          "assets/dragon/south-17.png",
+          "assets/dragon/south-18.png",
+          "assets/dragon/south-19.png",
+          "assets/dragon/south-20.png",
+          "assets/dragon/south-21.png",
+          "assets/dragon/south-22.png",
+          "assets/dragon/south-23.png",
+          "assets/dragon/south-24.png",
+          "assets/dragon/south-25.png",
+          "assets/dragon/south-26.png",
+          "assets/dragon/south-27.png",
+          "assets/dragon/south-28.png",
+          "assets/dragon/south-29.png",
+          "assets/dragon/south-30.png",
+          "assets/dragon/south-31.png",
+          "assets/dragon/south-32.png",
+          "assets/dragon/south-33.png",
+          "assets/dragon/south-34.png",
+          "assets/dragon/south-35.png",
+          "assets/dragon/south-36.png",
+          "assets/dragon/south-37.png",
+          "assets/dragon/south-38.png",
+          "assets/dragon/south-39.png",
+          "assets/dragon/south-40.png",
+          "assets/dragon/south-41.png",
+          "assets/dragon/south-42.png",
+          "assets/dragon/south-43.png"
+        ]
+      },
+      "src": "assets/dragon/south-0.png",
+      "facing": "south",
+      "fps": 10,
+      "x": 236,
+      "y": 348,
+      "scale": 0.306,
+      "scaleX": 0.306,
+      "scaleY": 0.306,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        393,
+        1,
+        128,
+        82
+      ],
+      "dirsAt": {
+        "south": [
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            522,
+            1,
+            128,
+            82
+          ],
+          [
+            522,
+            1,
+            128,
+            82
+          ],
+          [
+            651,
+            1,
+            128,
+            82
+          ],
+          [
+            651,
+            1,
+            128,
+            82
+          ],
+          [
+            780,
+            1,
+            128,
+            82
+          ],
+          [
+            780,
+            1,
+            128,
+            82
+          ],
+          [
+            780,
+            1,
+            128,
+            82
+          ],
+          [
+            909,
+            1,
+            128,
+            82
+          ],
+          [
+            1038,
+            1,
+            128,
+            82
+          ],
+          [
+            1167,
+            1,
+            128,
+            82
+          ],
+          [
+            1296,
+            1,
+            128,
+            82
+          ],
+          [
+            1425,
+            1,
+            128,
+            82
+          ],
+          [
+            1554,
+            1,
+            128,
+            82
+          ],
+          [
+            1683,
+            1,
+            128,
+            82
+          ],
+          [
+            1812,
+            1,
+            128,
+            82
+          ],
+          [
+            1,
+            94,
+            128,
+            82
+          ],
+          [
+            130,
+            94,
+            128,
+            82
+          ],
+          [
+            259,
+            94,
+            128,
+            82
+          ],
+          [
+            1554,
+            1,
+            128,
+            82
+          ],
+          [
+            388,
+            94,
+            128,
+            82
+          ],
+          [
+            388,
+            94,
+            128,
+            82
+          ],
+          [
+            388,
+            94,
+            128,
+            82
+          ],
+          [
+            388,
+            94,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ],
+          [
+            393,
+            1,
+            128,
+            82
+          ]
+        ]
+      }
+    },
+    {
+      "id": "queen",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/queen/north-east-0.png"
+        ],
+        "north-west": [
+          "assets/queen/north-west-0.png"
+        ],
+        "south-east": [
+          "assets/queen/south-east-0.png"
+        ],
+        "south-west": [
+          "assets/queen/south-west-0.png"
+        ],
+        "east": [
+          "assets/queen/east-0.png"
+        ],
+        "west": [
+          "assets/queen/west-0.png"
+        ],
+        "north": [
+          "assets/queen/north-0.png"
+        ],
+        "south": [
+          "assets/queen/south-0.png"
+        ]
+      },
+      "src": "assets/queen/south-west-0.png",
+      "facing": "south-west",
+      "fps": 6,
+      "x": 253,
+      "y": 259,
+      "scale": 0.315,
+      "scaleX": 0.315,
+      "scaleY": 0.315,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        148,
+        1,
+        48,
+        92
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            1,
+            1,
+            48,
+            92
+          ]
+        ],
+        "north-west": [
+          [
+            50,
+            1,
+            48,
+            92
+          ]
+        ],
+        "south-east": [
+          [
+            99,
+            1,
+            48,
+            92
+          ]
+        ],
+        "south-west": [
+          [
+            148,
+            1,
+            48,
+            92
+          ]
+        ],
+        "east": [
+          [
+            197,
+            1,
+            48,
+            92
+          ]
+        ],
+        "west": [
+          [
+            246,
+            1,
+            48,
+            92
+          ]
+        ],
+        "north": [
+          [
+            295,
+            1,
+            48,
+            92
+          ]
+        ],
+        "south": [
+          [
+            344,
+            1,
+            48,
+            92
+          ]
+        ]
+      }
+    },
+    {
+      "id": "back-half",
+      "group": "people",
+      "dirs": {
+        "east": [
+          "assets/back-half/east-0.png",
+          "assets/back-half/east-1.png",
+          "assets/back-half/east-2.png",
+          "assets/back-half/east-3.png",
+          "assets/back-half/east-4.png",
+          "assets/back-half/east-5.png"
+        ],
+        "west": [
+          "assets/back-half/west-0.png",
+          "assets/back-half/west-1.png",
+          "assets/back-half/west-2.png",
+          "assets/back-half/west-3.png",
+          "assets/back-half/west-4.png",
+          "assets/back-half/west-5.png"
+        ]
+      },
+      "src": "assets/back-half/west-0.png",
+      "facing": "west",
+      "fps": 6,
+      "x": 186,
+      "y": 254,
+      "scale": 0.306,
+      "scaleX": 0.306,
+      "scaleY": 0.306,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "practice": {
+        "does": "stumbles",
+        "within": [
+          160,
+          238,
+          208,
+          264
+        ]
+      },
+      "srcAt": [
+        1549,
+        177,
+        78,
+        46
+      ],
+      "dirsAt": {
+        "east": [
+          [
+            1075,
+            177,
+            78,
+            46
+          ],
+          [
+            1154,
+            177,
+            78,
+            46
+          ],
+          [
+            1233,
+            177,
+            78,
+            46
+          ],
+          [
+            1312,
+            177,
+            78,
+            46
+          ],
+          [
+            1391,
+            177,
+            78,
+            46
+          ],
+          [
+            1470,
+            177,
+            78,
+            46
+          ]
+        ],
+        "west": [
+          [
+            1549,
+            177,
+            78,
+            46
+          ],
+          [
+            1628,
+            177,
+            78,
+            46
+          ],
+          [
+            1707,
+            177,
+            78,
+            46
+          ],
+          [
+            1786,
+            177,
+            78,
+            46
+          ],
+          [
+            1865,
+            177,
+            78,
+            46
+          ],
+          [
+            1944,
+            177,
+            78,
+            46
+          ]
+        ]
+      }
+    },
+    {
+      "id": "rock-panther",
+      "group": "effects",
+      "src": "assets/rock-panther.png",
+      "x": 327,
+      "y": 304,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 18,
+      "hidden": true,
+      "srcAt": [
+        1028,
+        177,
+        46,
+        48
+      ]
+    },
+    {
+      "id": "rock-paws",
+      "group": "effects",
+      "src": "assets/rock-paws.png",
+      "x": 341,
+      "y": 297,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 25,
+      "hidden": true,
+      "srcAt": [
+        60,
+        258,
+        32,
+        22
+      ]
+    },
+    {
+      "id": "rock-dragon",
+      "group": "effects",
+      "src": "assets/rock-dragon.png",
+      "x": 334,
+      "y": 305,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 17,
+      "hidden": true,
+      "srcAt": [
+        973,
+        177,
+        54,
+        54
+      ]
+    },
+    {
+      "id": "skiff",
+      "group": "props",
+      "src": "assets/skiff.png",
+      "x": 375,
+      "y": 487,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "life": {
+        "kind": "drift",
+        "rock": 3,
+        "seed": 604466386,
+        "phase": 4.63,
+        "bounds": {
+          "x": 369,
+          "y": 481,
+          "w": 12,
+          "h": 10
+        },
+        "driftX": 1.5,
+        "driftY": 1,
+        "period": 7,
+        "walkPct": 0.076,
+        "rockRate": 0.3,
+        "faceMotion": false
+      },
+      "srcAt": [
+        1,
+        258,
+        58,
+        39
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

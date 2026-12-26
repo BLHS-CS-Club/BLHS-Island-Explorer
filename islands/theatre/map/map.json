@@ -1,0 +1,387 @@
+{
+  "id": "theatre",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 475,
+    "h": 379,
+    "ox": 37,
+    "oy": 62
+  },
+  "class": "island",
+  "title": "Theatre",
+  "meta": {
+    "pier": [
+      46,
+      370
+    ],
+    "bearing": 45,
+    "berth": [
+      27,
+      379
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/theatre/spec.json",
+      "builtAt": "2026-12-25T22:02:50.671Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    70,
+    357
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        106,
+        263,
+        178,
+        337
+      ],
+      "px": 2258
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 232
+    },
+    {
+      "id": 2,
+      "baseline": 235
+    },
+    {
+      "id": 3,
+      "baseline": 237
+    },
+    {
+      "id": 4,
+      "baseline": 239
+    },
+    {
+      "id": 5,
+      "baseline": 242
+    },
+    {
+      "id": 6,
+      "baseline": 244
+    },
+    {
+      "id": 7,
+      "baseline": 247
+    },
+    {
+      "id": 8,
+      "baseline": 249
+    },
+    {
+      "id": 9,
+      "baseline": 251
+    },
+    {
+      "id": 10,
+      "baseline": 254
+    },
+    {
+      "id": 11,
+      "baseline": 256
+    },
+    {
+      "id": 12,
+      "baseline": 257
+    },
+    {
+      "id": 13,
+      "baseline": 270
+    },
+    {
+      "id": 14,
+      "baseline": 269
+    },
+    {
+      "id": 15,
+      "baseline": 267
+    },
+    {
+      "id": 16,
+      "baseline": 277
+    },
+    {
+      "id": 17,
+      "baseline": 276
+    },
+    {
+      "id": 18,
+      "baseline": 273
+    },
+    {
+      "id": 19,
+      "baseline": 279
+    },
+    {
+      "id": 20,
+      "baseline": 279
+    },
+    {
+      "id": 21,
+      "baseline": 279
+    },
+    {
+      "id": 22,
+      "baseline": 279
+    },
+    {
+      "id": 23,
+      "baseline": 279
+    },
+    {
+      "id": 24,
+      "baseline": 279
+    },
+    {
+      "id": 25,
+      "baseline": 279
+    },
+    {
+      "id": 26,
+      "baseline": 279
+    },
+    {
+      "id": 27,
+      "baseline": 279
+    },
+    {
+      "id": 28,
+      "baseline": 279
+    },
+    {
+      "id": 29,
+      "baseline": 279
+    },
+    {
+      "id": 30,
+      "baseline": 279
+    },
+    {
+      "id": 31,
+      "baseline": 279
+    },
+    {
+      "id": 32,
+      "baseline": 279
+    },
+    {
+      "id": 33,
+      "baseline": 279
+    },
+    {
+      "id": 34,
+      "baseline": 276
+    },
+    {
+      "id": 35,
+      "baseline": 274
+    },
+    {
+      "id": 36,
+      "baseline": 272
+    },
+    {
+      "id": 37,
+      "baseline": 269
+    },
+    {
+      "id": 38,
+      "baseline": 266
+    },
+    {
+      "id": 39,
+      "baseline": 264
+    },
+    {
+      "id": 40,
+      "baseline": 262
+    },
+    {
+      "id": 41,
+      "baseline": 259
+    },
+    {
+      "id": 42,
+      "baseline": 256
+    },
+    {
+      "id": 43,
+      "baseline": 254
+    },
+    {
+      "id": 44,
+      "baseline": 283
+    },
+    {
+      "id": 45,
+      "baseline": 282
+    },
+    {
+      "id": 46,
+      "baseline": 279
+    },
+    {
+      "id": 47,
+      "baseline": 294
+    },
+    {
+      "id": 48,
+      "baseline": 296
+    },
+    {
+      "id": 49,
+      "baseline": 298
+    },
+    {
+      "id": 50,
+      "baseline": 299
+    },
+    {
+      "id": 51,
+      "baseline": 297
+    },
+    {
+      "id": 52,
+      "baseline": 294
+    },
+    {
+      "id": 53,
+      "baseline": 291
+    },
+    {
+      "id": 54,
+      "baseline": 291
+    },
+    {
+      "id": 55,
+      "baseline": 289
+    },
+    {
+      "id": 56,
+      "baseline": 286
+    },
+    {
+      "id": 57,
+      "baseline": 299
+    },
+    {
+      "id": 58,
+      "baseline": 303
+    },
+    {
+      "id": 59,
+      "baseline": 304
+    },
+    {
+      "id": 60,
+      "baseline": 303
+    },
+    {
+      "id": 61,
+      "baseline": 302
+    },
+    {
+      "id": 62,
+      "baseline": 300
+    },
+    {
+      "id": 63,
+      "baseline": 299
+    },
+    {
+      "id": 64,
+      "baseline": 295
+    },
+    {
+      "id": 65,
+      "baseline": 293
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 237,
+      "y": 241,
+      "r": 11,
+      "stand": [
+        250,
+        246
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Dr. Morrison",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 73,
+      "y": 326,
+      "r": 19,
+      "stand": [
+        88,
+        334
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 264,
+      "y": 250,
+      "r": 14,
+      "stand": [
+        264,
+        250
+      ],
+      "label": "game",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "theatre"
+}

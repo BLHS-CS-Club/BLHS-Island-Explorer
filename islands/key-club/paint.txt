@@ -1,0 +1,48 @@
+ISLAND
+A huge old key out of dark blue iron lies on the sea, with a shining gold line along its edge. Its sides are old iron plates with rivets. Its handle is an oval plaza with a calm dark blue floor, its shaft is the way up from the dock, and two square teeth stick out on the right. In its middle lies a round pond with a low gold rim, and in it stands a carved pumpkin as big as a house. Its triangle eyes and its wide grin glow yellow, and its stem is a huge gold key with three rings, taller than the trees. Tin cans with plain colored labels lie in two heaps next to the grin, red apples float in the pond. On the left a small purple house and a red pickup truck full of black trash bags, on the right a small red brick house, a string of lamps and an empty notice board. Glowing pumpkins, round trees with yellow and red leaves. Wide pale steps go down in the middle. A wooden post has four empty green street signs.
+
+GAME
+A street in a small town on Halloween evening, seen straight from the front like a stage, with a dark blue sky and warm light from the windows.
+
+The left half is the front of one big old wooden house, painted dark blue, with plain boards, and it goes up past the top of the picture. High up on it are three square windows next to each other with white frames, wide open and glowing yellow. Under them is only plain wall.
+
+On the right half a low wall of round grey stones with a dark green hedge on top goes to the right edge, and behind it are the dark roofs of small houses with a few lit windows, and tall black fir trees.
+
+Along the whole bottom runs the street, one empty strip of smooth dark grey asphalt with a pale curb, and a few orange leaves lie at the curb.
+
+THINGS
+raccoon: a small fat gray raccoon with a black mask and a striped tail, standing on its four paws, seen from the side, facing right
+coat: a long tan coat with a brown hat on top standing upright, with three raccoon faces in it and striped tails hanging out at the bottom, 64x100
+pickup: an old red pickup truck from the side, facing right, with an empty bed, an open window, chrome bumpers and round headlights, 192x105
+wheel: a thick black tire of an old truck with a steel hub, seen from the side
+flashlight: a steel flashlight from the side, pointing right
+street_sign: an empty green street sign with a white edge on two short chains, 176x48
+lamp: an old black iron street lamp with a warm yellow glass, 26x120
+
+MOVES
+raccoon, run: runs to the right, again and again
+boy-knit-hat, trick: walks along dressed up as a ghost, again and again
+boy-knit-hat, wait: stands there dressed up as a ghost, seen from the front, again and again
+girl-goggles, trick: walks along dressed up as a robot, again and again
+girl-goggles, wait: stands there dressed up as a robot, seen from the front, again and again
+boy-green-hoodie, trick: walks along dressed up as a dinosaur, again and again
+boy-green-hoodie, wait: stands there dressed up as a dinosaur, seen from the front, again and again
+boy-teal-shirt, trick: walks along dressed up as a pumpkin, again and again
+boy-teal-shirt, wait: stands there dressed up as a pumpkin, seen from the front, again and again
+girl-curls, trick: walks along dressed up as a taco, again and again
+girl-curls, wait: stands there dressed up as a taco, seen from the front, again and again
+girl-braids, trick: walks along dressed up as a bunch of grapes, again and again
+girl-braids, wait: stands there dressed up as a bunch of grapes, seen from the front, again and again
+boy-red-hair, trick: walks along dressed up as a lobster, again and again
+boy-red-hair, wait: stands there dressed up as a lobster, seen from the front, again and again
+girl-rain-jacket, trick: walks along dressed up as a rubber duck, again and again
+girl-rain-jacket, wait: stands there dressed up as a rubber duck, seen from the front, again and again
+
+HOST
+The host is painted already.
+
+COVER
+The back of an old red pickup truck from very close, parked on a wet street at night under one street lamp. Its bed is full of black trash bags, tin cans with plain colored labels and a carved pumpkin that glows. Behind it is a row of small houses with lit windows, and orange leaves lie everywhere.
+
+TROPHY
+a small gold tin can with a big old gold key standing on top of it

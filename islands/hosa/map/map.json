@@ -1,0 +1,599 @@
+{
+  "id": "hosa",
+  "w": 560,
+  "h": 464,
+  "base": {
+    "w": 511,
+    "h": 425,
+    "ox": 28,
+    "oy": 19
+  },
+  "class": "island",
+  "title": "HOSA",
+  "meta": {
+    "pier": [
+      61,
+      378
+    ],
+    "bearing": 45,
+    "berth": [
+      43,
+      388
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/hosa/spec.json",
+      "builtAt": "2026-12-25T10:30:23.878Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    87,
+    365
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        126,
+        267,
+        196,
+        343
+      ],
+      "px": 2358
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 227
+    },
+    {
+      "id": 2,
+      "baseline": 227
+    },
+    {
+      "id": 3,
+      "baseline": 237
+    },
+    {
+      "id": 4,
+      "baseline": 244
+    },
+    {
+      "id": 5,
+      "baseline": 237
+    },
+    {
+      "id": 6,
+      "baseline": 235
+    },
+    {
+      "id": 7,
+      "baseline": 242
+    },
+    {
+      "id": 8,
+      "baseline": 237
+    },
+    {
+      "id": 9,
+      "baseline": 235
+    },
+    {
+      "id": 10,
+      "baseline": 222
+    },
+    {
+      "id": 11,
+      "baseline": 225
+    },
+    {
+      "id": 12,
+      "baseline": 227
+    },
+    {
+      "id": 13,
+      "baseline": 215
+    },
+    {
+      "id": 14,
+      "baseline": 209
+    },
+    {
+      "id": 15,
+      "baseline": 210
+    },
+    {
+      "id": 16,
+      "baseline": 208
+    },
+    {
+      "id": 17,
+      "baseline": 211
+    },
+    {
+      "id": 18,
+      "baseline": 210
+    },
+    {
+      "id": 19,
+      "baseline": 208
+    },
+    {
+      "id": 20,
+      "baseline": 227
+    },
+    {
+      "id": 21,
+      "baseline": 228
+    },
+    {
+      "id": 22,
+      "baseline": 226
+    },
+    {
+      "id": 23,
+      "baseline": 220
+    },
+    {
+      "id": 24,
+      "baseline": 214
+    },
+    {
+      "id": 25,
+      "baseline": 210
+    },
+    {
+      "id": 26,
+      "baseline": 205
+    },
+    {
+      "id": 27,
+      "baseline": 202
+    },
+    {
+      "id": 28,
+      "baseline": 205
+    },
+    {
+      "id": 29,
+      "baseline": 208
+    },
+    {
+      "id": 30,
+      "baseline": 208
+    },
+    {
+      "id": 31,
+      "baseline": 208
+    },
+    {
+      "id": 32,
+      "baseline": 212
+    },
+    {
+      "id": 33,
+      "baseline": 234
+    },
+    {
+      "id": 34,
+      "baseline": 235
+    },
+    {
+      "id": 35,
+      "baseline": 233
+    },
+    {
+      "id": 36,
+      "baseline": 230
+    },
+    {
+      "id": 37,
+      "baseline": 226
+    },
+    {
+      "id": 38,
+      "baseline": 221
+    },
+    {
+      "id": 39,
+      "baseline": 220
+    },
+    {
+      "id": 40,
+      "baseline": 220
+    },
+    {
+      "id": 41,
+      "baseline": 217
+    },
+    {
+      "id": 42,
+      "baseline": 216
+    },
+    {
+      "id": 43,
+      "baseline": 247
+    },
+    {
+      "id": 44,
+      "baseline": 249
+    },
+    {
+      "id": 45,
+      "baseline": 253
+    },
+    {
+      "id": 46,
+      "baseline": 256
+    },
+    {
+      "id": 47,
+      "baseline": 260
+    },
+    {
+      "id": 48,
+      "baseline": 263
+    },
+    {
+      "id": 49,
+      "baseline": 262
+    },
+    {
+      "id": 50,
+      "baseline": 259
+    },
+    {
+      "id": 51,
+      "baseline": 254
+    },
+    {
+      "id": 52,
+      "baseline": 250
+    },
+    {
+      "id": 53,
+      "baseline": 250
+    },
+    {
+      "id": 54,
+      "baseline": 249
+    },
+    {
+      "id": 55,
+      "baseline": 247
+    },
+    {
+      "id": 56,
+      "baseline": 243
+    },
+    {
+      "id": 57,
+      "baseline": 298
+    },
+    {
+      "id": 58,
+      "baseline": 299
+    },
+    {
+      "id": 59,
+      "baseline": 298
+    },
+    {
+      "id": 60,
+      "baseline": 300
+    },
+    {
+      "id": 61,
+      "baseline": 296
+    },
+    {
+      "id": 62,
+      "baseline": 294
+    },
+    {
+      "id": 63,
+      "baseline": 291
+    },
+    {
+      "id": 64,
+      "baseline": 289
+    },
+    {
+      "id": 65,
+      "baseline": 288
+    },
+    {
+      "id": 66,
+      "baseline": 308
+    },
+    {
+      "id": 67,
+      "baseline": 306
+    },
+    {
+      "id": 68,
+      "baseline": 304
+    },
+    {
+      "id": 69,
+      "baseline": 302
+    },
+    {
+      "id": 70,
+      "baseline": 297
+    },
+    {
+      "id": 71,
+      "baseline": 295
+    },
+    {
+      "id": 72,
+      "baseline": 293
+    },
+    {
+      "id": 73,
+      "baseline": 291
+    },
+    {
+      "id": 74,
+      "baseline": 288
+    },
+    {
+      "id": 75,
+      "baseline": 283
+    },
+    {
+      "id": 76,
+      "baseline": 280
+    },
+    {
+      "id": 77,
+      "baseline": 279
+    },
+    {
+      "id": 78,
+      "baseline": 278
+    },
+    {
+      "id": 79,
+      "baseline": 276
+    },
+    {
+      "id": 80,
+      "baseline": 273
+    },
+    {
+      "id": 81,
+      "baseline": 270
+    },
+    {
+      "id": 82,
+      "baseline": 268
+    },
+    {
+      "id": 83,
+      "baseline": 265
+    },
+    {
+      "id": 84,
+      "baseline": 263
+    },
+    {
+      "id": 85,
+      "baseline": 263
+    },
+    {
+      "id": 86,
+      "baseline": 262
+    },
+    {
+      "id": 87,
+      "baseline": 260
+    },
+    {
+      "id": 88,
+      "baseline": 257
+    },
+    {
+      "id": 89,
+      "baseline": 251
+    },
+    {
+      "id": 90,
+      "baseline": 246
+    },
+    {
+      "id": 91,
+      "baseline": 238
+    },
+    {
+      "id": 92,
+      "baseline": 241
+    },
+    {
+      "id": 93,
+      "baseline": 243
+    },
+    {
+      "id": 94,
+      "baseline": 246
+    },
+    {
+      "id": 95,
+      "baseline": 248
+    },
+    {
+      "id": 96,
+      "baseline": 251
+    },
+    {
+      "id": 97,
+      "baseline": 253
+    },
+    {
+      "id": 98,
+      "baseline": 256
+    },
+    {
+      "id": 99,
+      "baseline": 257
+    },
+    {
+      "id": 100,
+      "baseline": 256
+    },
+    {
+      "id": 101,
+      "baseline": 290
+    },
+    {
+      "id": 102,
+      "baseline": 294
+    },
+    {
+      "id": 103,
+      "baseline": 297
+    },
+    {
+      "id": 104,
+      "baseline": 299
+    },
+    {
+      "id": 105,
+      "baseline": 302
+    },
+    {
+      "id": 106,
+      "baseline": 304
+    },
+    {
+      "id": 107,
+      "baseline": 307
+    },
+    {
+      "id": 108,
+      "baseline": 309
+    },
+    {
+      "id": 109,
+      "baseline": 312
+    },
+    {
+      "id": 110,
+      "baseline": 312
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 276,
+      "y": 184,
+      "r": 11,
+      "stand": [
+        289,
+        189
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Ms. Martinez",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 91,
+      "y": 322,
+      "r": 19,
+      "stand": [
+        106,
+        331
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 276,
+      "y": 182,
+      "r": 14,
+      "stand": [
+        276,
+        182
+      ],
+      "label": "game",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "kid",
+      "kind": "post",
+      "x": 187,
+      "y": 237,
+      "r": 14,
+      "stand": [
+        187,
+        237
+      ],
+      "facing": "south-west",
+      "label": "the line",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "speller",
+      "kind": "post",
+      "x": 241,
+      "y": 270,
+      "r": 14,
+      "stand": [
+        241,
+        270
+      ],
+      "facing": "south-east",
+      "label": "the letters",
+      "meta": {
+        "docId": 5
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "hosa"
+}

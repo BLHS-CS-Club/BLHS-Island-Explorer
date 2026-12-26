@@ -1,0 +1,94 @@
+{
+  "name": "French",
+  "about": "You outrun a giant cheese, and a friend shouts what to do in French.",
+  "later_years": [
+    "People shout in French where the raccoon went and where he's going.",
+    "You drive a wedding cake up a mountain, and the map is in French.",
+    "You're Puss in Boots, and you win an ogre's castle with French words."
+  ],
+  "spot": "french",
+  "classes": [
+    "french-1",
+    "french-2",
+    "french-3",
+    "french-4"
+  ],
+  "source": "2024-2025 SBLSD Course Catalog, French I to IV, and the state's page about the Seal of Biliteracy",
+  "badges": {
+    "french-cheese": "À table !",
+    "french-raccoon": "On l'a !",
+    "french-cake": "Vive les mariés",
+    "french-boots": "Fin"
+  },
+  "people_say": {
+    "great": [
+      "Were you on top of that cheese?",
+      "You caught the raccoon?",
+      "Who drove that truck?",
+      "How did you get rid of the ogre?"
+    ],
+    "good": [
+      "What does baisse-toi mean?",
+      "Did the lights go on?",
+      "Is there any cake left?",
+      "Is Puss in Boots French?"
+    ],
+    "rough": "I only know bonjour and croissant."
+  },
+  "facts": {
+    "what": {
+      "text": "French goes from French I to French IV, one for each year (2024-25 catalog). In French I you talk with your hands too, so everybody gets what you mean. Four credits of French or a test get you Washington's Seal of Biliteracy.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf and https://ospi.k12.wa.us/student-success/resources-subject-area/world-languages/washington-state-seal-biliteracy (December 2026)"
+    },
+    "when": {
+      "text": "It's a class during the school day, and it lasts all year.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "how_to_join": {
+      "text": "Anybody from 9th to 12th grade can start with French I, and you don't need anything before it. Sign up in the spring with the rest of next year's classes. Your counselor can help.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    }
+  },
+  "extras": {
+    "photo": [
+      0.62,
+      0.42
+    ],
+    "yearbook": [
+      "I outran a cheese in French.",
+      "I got the key back from a raccoon.",
+      "I drove a wedding cake up a mountain.",
+      "I won an ogre's castle with French words."
+    ],
+    "report": {
+      "by_year": [
+        "You can start French in 9th, 10th, 11th or 12th grade.",
+        "There's French I, II, III and IV, and each one lasts a whole year (2024-25 catalog).",
+        "You sign up in the spring with the rest of next year's classes.",
+        "Four credits of French or a test get you Washington's Seal of Biliteracy, and BLHS gives you a medal for it."
+      ]
+    },
+    "game_sounds": {
+      "ogre_step": [
+        "crate",
+        0.8,
+        0.5
+      ],
+      "ogre_walk": [
+        "crate",
+        0.3,
+        0.5
+      ],
+      "puff": [
+        "fruit",
+        0.4,
+        1.5
+      ],
+      "piece": [
+        "board",
+        0.35,
+        1.4
+      ]
+    }
+  }
+}

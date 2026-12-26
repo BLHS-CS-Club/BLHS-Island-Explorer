@@ -8,8 +8,8 @@ the `from vine import` line at the top of your island, like
 
 A word only does something when it has `yield` in front of it:
 
-    yield say("Welcome to the club.")     # the line shows up
-    say("Welcome to the club.")           # nothing happens
+    yield say("Can you hold this?")     # the line shows up
+    say("Can you hold this?")           # nothing happens
 
 You never call your own functions that have a line like `@on_talk("host")`
 above them. The game calls them for you when the player does the matching
@@ -23,9 +23,21 @@ so. A spot name the map does not have stops your island with an error that
 points at your line. The one exception is `who` in `say`, where a name the map
 does not have is shown just as you typed it.
 
+Names, times and rooms are different every school year, so they're all in one
+file, this-year.json. Write them as a word in { } anywhere you write a text, like
+"Talk to {host}." or "We meet {days} in {where}.", and the right one shows up.
+
 The game runs its own copy of this file, which is the same as this one, so
 changing yours changes nothing in the game. Leave this one as it is.
 """
+
+
+import json
+import re
+import time
+
+# the day it is for the player, like "2026-12-24". The game writes it in here when your island starts
+_day = None
 
 
 # ---- talking ---------------------------------------------------------------
@@ -46,24 +58,53 @@ def say(text, who=None, portrait=None):
     To show a number, turn it into text first, like
     `yield say("You got " + str(score))`.
     """
+    if text == "":
+        # it's over, see until()
+        return wait(0)
     intent = {"kind": "say", "text": text}
-    # the key is left out entirely rather than sent as None, because the engine's `who` is optional and an explicit null is a different thing from an absent name
     if who is not None:
         intent["who"] = who
-    # `portrait` rides the same field the cutscene registry already reads, so the one drawn face is reachable from an island and not only from TypeScript
     if portrait is not None:
         intent["portrait"] = portrait
     return intent
 
 
-def choose(options, prompt=None):
+def until(day, line, after=""):
+    """Gives back a line up to a day and another one after it, so nobody says something that's over.
+
+    `day` is the last day the line is true, with the year first.
+    `line` is what they say up to that day.
+    `after` is what they say from the day after that.
+
+        yield say(until("2027-04-18", "The play is this Friday.", "Ask me about the next play."), who="host")
+
+    It goes in the brackets of another word, like `say`, and doesn't need a
+    `yield` of its own. In a list you can leave out `after`, and then the line
+    is just gone:
+
+        board=["We meet on Tuesdays.", until("2027-04-18", "Come see the play from April 16 to 18, 2027.")]
+
+    One line in every list has to be true all the time, so nobody is left with
+    nothing to say. play.py shows you which of your lines need this.
+    """
+    if not (isinstance(day, str) and len(day) == 10 and day[4] == day[7] == "-" and (day[:4] + day[5:7] + day[8:]).isdigit()):
+        raise ValueError('until() needs the last day with the year first, like "2027-04-18".')
+    return line if _today() <= day else after
+
+
+def _today():
+    return _day or "%d-%02d-%02d" % tuple(time.localtime()[:3])
+
+
+def choose(options, prompt=None, who=None):
     """Shows buttons for the player to pick from, and gives back which one they picked.
 
     `options` is a list of the button words, in square brackets.
     `prompt` is an optional question shown in the talk box, with the buttons
     stacked above the box.
+    `who` is the spot asking it, the same as in `say`.
 
-        pick = yield choose(["Pizza", "Tacos"], prompt="Best lunch?")
+        pick = yield choose(["Pizza", "Tacos"], prompt="Best lunch?", who="host")
 
     `pick` is 0 for the first button, 1 for the second, and so on. Put the list
     first and the question second, or the game stops with an error.
@@ -71,6 +112,33 @@ def choose(options, prompt=None):
     intent = {"kind": "choose", "options": options}
     if prompt is not None:
         intent["prompt"] = prompt
+    if who is not None:
+        intent["who"] = who
+    return intent
+
+
+def greet(who, text, flag=None):
+    """Has somebody say one short sentence in a bubble over their head when the player walks past, without stopping them.
+
+    `who` is the spot that has the person on it, like "host". It can be a list of
+    them too, and then whoever the player passes first says it.
+    `text` is one sentence that can be read while walking, up to 100 letters.
+    `flag` is an optional note that gets written down once the player has had
+    time to read it, so your island can leave it out next time.
+
+        yield greet("host", "Did you find anybody you know yet?", flag="heard-it")
+
+    Your next line runs straight away. Write one for everybody who has
+    something to say, the most important one first, and each of them says it
+    when the player comes by. The bubble goes away by itself. Inside of an
+    `@on_talk` for the same person it shows up right away, so they can answer
+    without the talk box.
+    """
+    if text == "":
+        return wait(0)
+    intent = {"kind": "greet", "who": who, "text": text}
+    if flag is not None:
+        intent["flag"] = flag
     return intent
 
 
@@ -139,7 +207,6 @@ def look_at(anchor, ms=None):
 
         yield look_at("trophies", ms=1500)
     """
-    # None is the message here, so unlike every other optional it is sent rather than left out: an absent anchor would read as no argument, and letting the camera go is a thing an island asks for on purpose
     intent = {"kind": "look_at", "anchor": anchor}
     if ms is not None:
         intent["ms"] = ms
@@ -167,9 +234,6 @@ def pose(name=None, facing=None):
     if facing is not None:
         intent["facing"] = facing
     return intent
-
-
-# these words drive a placement by its anchor: taking one over stops its own life, releasing it resumes from where the clock has got to, and `off` steps aside from the station's one authored mark in painting pixels, snapped onto legal floor and refused over ninety-six
 
 
 def actor_move(actor, to, off=None, facing=None, pace=None):
@@ -200,7 +264,7 @@ def actor_move(actor, to, off=None, facing=None, pace=None):
 
 
 def lead_to(actor, to, off=None, pace=None):
-    """Has a character walk ahead to a spot while the player follows behind, like a guided tour.
+    """Has a character walk ahead to a spot while the player follows them, like a guided tour.
 
     `actor` is the spot that has the character on it, like "host".
     `to` is the spot to lead the player to, like "the_desk".
@@ -211,9 +275,10 @@ def lead_to(actor, to, off=None, pace=None):
 
         yield lead_to("host", "the_desk")
 
-    Your next line runs once both of them have stopped and turned to face each
-    other, so that is the place for the character to speak. The character
-    walks around anything in the way.
+    The player walks there on their own, and the character waits for them when
+    they fall behind. While the black bars from `movie` are up, the player is
+    walked along too. Your next line runs once both of them have stopped and
+    turned to face each other, so that is the place for the character to speak.
     """
     intent = {"kind": "lead_to", "actor": actor, "to": to}
     if off is not None:
@@ -300,18 +365,18 @@ def actor_release(actor=None):
 # ---- following a line somebody drew --------------------------------------------
 
 def route(path, who=None, backwards=False):
-    """Sends the player, a character or the ship along a path drawn in MAPVIS, and your next line runs at the end.
+    """Walks the player or a character along a path drawn in MAPVIS, and your next line runs at the end.
 
     `path` is the name of the path, like "the_long_way".
-    `who` is who travels along it. Leave it out for the player, give the spot
-    that has a character on it, or write "ship" for the boat.
+    `who` is who walks it. Leave it out for the player, or give the spot that
+    has a character on it.
     `backwards=True` goes from the end of the path to its start, which only
     works on a path drawn as two-way.
 
         yield route("the_long_way")
 
-    A sailing path only works with `who="ship"`. A walking path that crosses
-    ground nobody can stand on stops with an error saying where.
+    A path that crosses ground nobody can stand on stops with an error saying
+    where.
     """
     intent = {"kind": "route", "path": path}
     if who is not None:
@@ -322,20 +387,17 @@ def route(path, who=None, backwards=False):
 
 
 def view(shot, ms=None):
-    """Moves the camera to one of five ready-made shots, and your next line runs once it gets there.
+    """Moves the camera to one of three ready-made shots, and your next line runs once it gets there.
 
     `shot` is one of these:
 
         "island"   the whole island, held still
         "walk"     the normal camera that follows the player
-        "close"    twice as close, still following the player
-        "ship"     the normal distance, for watching the boat
-        "sail"     as wide as the camera goes, for open water
+        "close"    closer in, still following the player
 
-    `ms` is optional: how long your next line waits once the camera gets there,
-    in milliseconds. "island" then goes back to the normal camera. Every other
-    shot stays until you pick another one, like `yield view("walk")`, and so
-    does "island" when you leave `ms` out.
+    `ms` is optional: how long to hold the shot once the camera gets there, in
+    milliseconds, before it goes back to the normal camera and your next line
+    runs. Leave it out and the shot stays until you write `yield view("walk")`.
 
         yield view("island", ms=3000)
     """
@@ -380,7 +442,9 @@ def wait(ms):
 def wait_for(anchor, ms=None):
     """Waits until the player walks into a spot, and gives back True if they did.
 
-    `anchor` is the spot to wait for, like "trophies".
+    `anchor` is the spot to wait for, like "trophies". Give a list of spots
+    instead, like ["trophies", "the_desk"], to wait for whichever one the player
+    walks into first.
     `ms` is the longest to wait, in milliseconds. Leave it out to wait up to two
     minutes.
 
@@ -389,6 +453,11 @@ def wait_for(anchor, ms=None):
     `got_there` is True if the player reached the spot and False if the time
     ran out. If they are already standing there, it is True straight away. The
     player can walk around while this waits.
+
+        where = yield wait_for(["trophies", "the_desk"], ms=10000)
+
+    With a list, `where` is the name of the spot they reached, like "the_desk",
+    or False if the time ran out.
     """
     intent = {"kind": "wait_for", "anchor": anchor}
     if ms is not None:
@@ -401,14 +470,22 @@ def wait_for(anchor, ms=None):
 def sound(name, gain=None):
     """Plays one sound effect once, and your next line runs straight away.
 
-    `name` is the sound: "click", "open", "close", "deny", "page", "mark",
-    "chime", "surf_in", "cork_pop", "sail_snap", "bottle" or "board".
+    `name` is the sound. For an answer: "check" or "deny". For paper:
+    "page", "paper", "pencil", "stamp" or "card". For things: "crate", "fruit",
+    "board", "chest", "trophy", "metal", "motor", "key", "mouse", "hurdle",
+    "bottle", "cork_pop", "plop", "cloth" or "firework". For places: "surf_in",
+    "sail_snap", "rope", "gull" or "stone". For a game: "whistle",
+    "whistle_long", "kick", "spike", "racket", "pins", "golf", "dive" or
+    "glass". For a stage: "laugh", "choir", "tape", "sewing" or "bark".
+    "click", "open" and "close" are there too, and tools/words.json has the
+    whole list behind "sound".
     `gain` is optional: how loud, where 1 is normal and 0.5 is half as loud.
 
-        yield sound("chime")
+        yield sound("check")
 
-    Sound starts switched off in the game's settings, so a player only hears it
-    after turning sound on. There is no music yet.
+    All of them are recordings of the real thing. When nothing fits, record it
+    with your phone, and the README says how it gets into the game. A new
+    player hears them quietly, and Settings turns them up or off.
     """
     intent = {"kind": "sound", "name": name}
     if gain is not None:
@@ -416,22 +493,69 @@ def sound(name, gain=None):
     return intent
 
 
+# ---- a game on the island ------------------------------------------------------
+
+def game(op, **args):
+    """Runs one piece of an island game: the bars, the title, a countdown, the clock, the score.
+
+    An island game is played by walking, and these are the pieces that make it
+    look and feel like a game. `op` is the piece and the rest are its settings.
+
+        yield game("stage", title="ONE LAP", how="Stay on the red track.")
+        yield game("countdown", words=["On your marks", "Get set", "GO!"])
+        yield game("call", text="Where is la fuente?", seconds=10)
+        seconds = yield game("time")
+        yield game("finish", title="9.4 seconds", lines=["Gold."], medal="gold")
+
+    The pieces:
+
+    stage      the black bars come in and a title card shows. `title` is the
+               name of the game and `how` is one line on how to play. Your next
+               line runs when it is gone.
+    countdown  big words in the middle of the screen, one a beat. `words` is the
+               list. The player stands still until the last one, and the clock
+               starts on it.
+    call       the big line that says what to do right now. `text` is the line
+               and `sub` is a smaller one under it. `seconds` draws a bar that
+               drains in that time. `tone` is "plain", "right" or "wrong".
+               Leave `text` out to take it down.
+    clock      `show=True` puts a running stopwatch on the screen, `show=False`
+               takes it off, and `stop=True` freezes it.
+    time       gives back the seconds since the countdown ended, as a number.
+    score      the counters. `points`, `add` (a number that pops up as it is
+               added), `streak`, `done` and `of` (three of six), `lives`.
+    flash      a quick answer to what the player just did. `kind` is "right",
+               "wrong", "great" or "miss", and `text` is a word or two to show.
+    tag        a small sign floating over a spot. `anchor` is the spot, `text`
+               is what it says, `style` is "name", "ask", "lit" or "dim".
+    untag      takes a sign down. Give `anchor`, or nothing to take them all.
+    beacon     a pulsing light on a spot, for "this one now". `anchor` is the
+               spot, or None to put it out.
+    confine    keeps the player on a path drawn on the map. `path` is its name
+               and `half` is how far either side he may step, in pixels.
+               `path=None` lets him go.
+    ghost      a see-through runner on a path, to race. `path`, `seconds` for
+               the whole run, `laps`, and a `label` over its head. It starts
+               when the countdown ends. `path=None` removes it.
+    carry      something rides over the player's head. `rect` is [x, y, w, h],
+               a piece of the map's own picture. `rect=None` puts it down.
+    finish     the card at the end. `title`, `lines` (a list), `medal` ("gold",
+               "silver" or "bronze"), `stars`, `button`. Your next line runs
+               when the player closes it, and everything above is cleared.
+    end        clears everything without a card. It is always safe to say.
+
+    A map or a game that cannot do a piece stops your line with an error, so
+    say each one inside the same `try` you use for sounds and camera moves.
+    """
+    intent = {"kind": "game", "op": op}
+    if args:
+        intent["args"] = args
+    return intent
+
 # ---- the world ---------------------------------------------------------------
 
-def ashore():
-    """Moves the player off a boat tied up at the dock and onto the dock.
-
-    A sea trip you wrote with `route` and `who="ship"` ends with the player
-    still on the boat, so you can move the camera or say a line first. This is
-    the line that lets them off. It does nothing if they are already on land.
-
-        yield ashore()
-    """
-    return {"kind": "ashore"}
-
-
 def objective(text=None):
-    """Sets the one line at the top of the screen that tells the player what to do next.
+    """Sets the one line at the bottom of the screen that tells the player what to do next.
 
     `text` is a short instruction, about six words, like "Follow the president".
     Pass None to give the line back to the game, which then shows its own next
@@ -448,7 +572,7 @@ def objective(text=None):
 
 
 def island_tasks(tasks):
-    """Sets your island's to-do list, which the player opens by clicking the line at the top of the screen.
+    """Sets your island's to-do list, which the player opens by clicking the line at the bottom of the screen.
 
     `tasks` is a list of rows in square brackets. Each row is a dict, which is a
     pair of curly brackets holding named values, like
@@ -527,46 +651,39 @@ def as_a_cutscene(scene):
 
 
 def show(anchor, visible=True):
-    """Makes the thing at a spot appear or disappear.
+    """Makes a thing or a person on your island appear or disappear.
 
-    `anchor` is the spot, like "trophies". It needs an object attached to it in
-    MAPVIS, or the game stops with an error.
+    `anchor` is the name it has in your `thing` or `person`, or a spot that has
+    something of its own on your map.
     `visible` is True to show it and False to hide it.
 
+        yield show("rock")
         yield show("trophies", False)
     """
     return {"kind": "show", "anchor": anchor, "visible": visible}
 
 
-def fx(name, anchor=None, data=None):
-    """Plays a short visual effect, like a spark, and your next line runs when it has finished.
+def fx(name, anchor=None):
+    """Plays a short visual effect, and your next line runs when it has finished.
 
-    `name` is the effect: "spark", "chart_marked" or "island_rising".
+    `name` is the effect. The only one so far is "spark".
     `anchor` is optional: the spot to play it at. Leave it out to play it on
     the player.
-    `data` is optional: a dict like {"x": 120, "y": 80} that plays the effect
-    at that point on the map, in pixels, when you give no spot.
 
         yield fx("spark", anchor="trophies")
     """
     intent = {"kind": "fx", "name": name}
     if anchor is not None:
         intent["anchor"] = anchor
-    if data is not None:
-        intent["data"] = data
     return intent
 
 
-def enter(map, at=None, cover=None):
+def enter(map, at=None):
     """Takes the player to another map, the same way walking through a door does.
 
     `map` is the name of the map to go to, like "hub".
     `at` is the spot on that map where the player arrives. Leave it out and
     they arrive at that map's starting point, which can be far from any door.
-    `cover` is optional: the picture shown while the map changes. Use
-    "ceremony" for the end of a year, "passing" for a map the player only
-    passes through, or the name of a cover the new map has. Leave it out and
-    the new map picks its own.
 
         yield enter("hub", at="panthers_maw")
 
@@ -576,8 +693,6 @@ def enter(map, at=None, cover=None):
     intent = {"kind": "enter", "map": map}
     if at is not None:
         intent["at"] = at
-    if cover is not None:
-        intent["cover"] = cover
     return intent
 
 
@@ -588,11 +703,10 @@ def sail_to(map):
 
         yield sail_to("hub")
 
-    The player walks out to the dock, gets on the boat and sails across with the
-    black bars up. They step off on the other side, and that island's own
-    `@on_start` runs. Nothing after this line runs, so say everything first. If
-    the player is already on that island, or it has no dock, the game stops
-    with an error.
+    The player gets on the ship, it sails across, and they step off on the other
+    side, where that island's own `@on_start` runs. Nothing after this line
+    runs, so say everything first. If the player is already on that island, or
+    it has no dock, the game stops with an error.
     """
     return {"kind": "sail_to", "map": map}
 
@@ -608,30 +722,18 @@ def end_run():
     return {"kind": "end_run"}
 
 
-def cutscene(script):
-    """Always stops with an error, because the game has no stored cutscenes left to play.
-
-    `script` is the cutscene's name.
-    To make a scene, write a function of your own out of the other words and
-    run it with `as_a_cutscene`.
-    """
-    return {"kind": "cutscene", "script": script}
-
-
 # ---- the panels a player sits down with -------------------------------------
 
 def open(ui, wait=False):
     """Opens one of the game's panels, like the planner, on top of the map.
 
     `ui` is the panel: "planner", "handbook", "cords", "chart", "wardrobe",
-    "settings", "wall", "yearbook" or "tour". "cords" opens the Guide at its
-    cords page, and "tour" is a short guided tour of the corner buttons.
+    "settings", "wall" or "yearbook". "cords" opens the Guide at its cords page.
     `wait=True` makes your next line wait until the player closes the panel.
     Without it, your next line runs straight away with the panel still open.
 
         yield open("planner", wait=True)
     """
-    # this shadows the builtin `open` and costs nothing, because there is no filesystem inside the worker to open a file on, and matching the engine's word is worth more
     intent = {"kind": "open", "ui": ui}
     if wait:
         intent["wait"] = True
@@ -640,7 +742,7 @@ def open(ui, wait=False):
 
 # ---- doing something that gets a score --------------------------------------
 
-def play(beat, as_plain=None, title=None, place=None, items=None):
+def play(beat, title=None, items=None):
     """Runs a scored activity, like a quiz question, and gives back the player's score.
 
     `beat` is a short name you pick for the activity, like "club_day". Always
@@ -653,10 +755,6 @@ def play(beat, as_plain=None, title=None, place=None, items=None):
     has "correct" set to True. Copy the `QUESTION` in
     examples/06-question/island.py and change the words.
     `title` is optional: the name shown on the activity and its result card.
-    `place` is optional: the place name shown on the activity. Leave it out and
-    it shows your island's place once your island is listed in the game, and
-    nothing before that.
-    `as_plain` no longer does anything, so leave it out.
 
         score = yield play("club_day", title="One question", items=[QUESTION])
 
@@ -664,14 +762,9 @@ def play(beat, as_plain=None, title=None, place=None, items=None):
     the player closed the activity without finishing. The items can only hold
     text, numbers, True, False, None, lists and dicts.
     """
-    # left out, `as_plain` renders the arm this player was assigned at join; True forces the plain rendering for everybody, and the game rendering cannot be forced because that would opt the control arm out of being a control
     intent = {"kind": "play", "beat": beat}
-    if as_plain is not None:
-        intent["as_plain"] = as_plain
     if title is not None:
         intent["title"] = title
-    if place is not None:
-        intent["place"] = place
     if items is not None:
         intent["items"] = items
     return intent
@@ -687,37 +780,47 @@ def get(path):
 
     year          the school year they are in, 1 to 4
     gpa           their GPA as a number, or None before anything is graded
-    tokens        how many seasons they still have free this year
     cords         a list of the ids of the honor cords they have earned
     cord_board    every cord as a dict, with how close they are to it
     trophies      {"stickers": [...], "badges": [...]}, what is on their wall
     flags         the list of flags your island has set with set_flag
-    planned       True once they have stamped this year's plan
+    planned       True once they have set this year's schedule
     advisory      the id of the Advisory they still owe this year, or None
     islands       the islands they have finished, as a dict like
                   {"atc": "completed"}
     handle        the name the player picked, or None
-    mode          always "game"
     graduated     True once they have graduated
     phase         the step of the year they are on: "founding", "vignette",
                   "plan", "core", "class", "yearbook", "done", or None
     picks         what they picked this year, as a dict with "classes",
-                  "seasons", "graded" and "gpa"
+                  "activities", "graded" and "gpa"
     rank          a dict about your own island, explained below
+    records       a dict of the player's bests in your island's game, by the
+                  names you gave best(), like {"100 meters": 12.41}
+    news          the islands they finished this year and last year, as a list
+                  of dicts with "island", "name", "year", "stars" and "says",
+                  which is what people say about it out of its island.json
 
     Catch the answer with `yield` in front, like this:
 
         year = yield get("year")
 
     "phase" is "yearbook" once everything this year is done. "rank" is a dict
-    like {"taken": 1, "years": [1], "best": 3.5, "rung": 0}. "taken" is how
-    many years the player has finished your island, so it is 0 until they
-    finish it the first time. On an island that is not listed in the game yet,
-    like a practice island, it is always 0.
+    like {"taken": 1, "years": [1], "best": 3.5, "stars": 0, "rung": 0, "picked": True}.
+    "picked" is True when your island is on this year's schedule. "stars" is how
+    many stars they finished it with this year, or 0. "taken" is how
+    many earlier school years the player finished your island, so it is 0 the
+    first time and stays 0 for the rest of that year, even after they finish.
+    "years" and "best" are about those earlier years too. On an island that is
+    not listed in the game yet, like a practice island, it is always 0.
+
+    One more than "taken" is which year of your club or sport this is for the
+    player, so a second year can be a different visit from the first:
 
         been = yield get("rank")
-        if been["taken"]:
-            yield say("Welcome back.", who="host")
+        level = been["taken"] + 1
+        if level == 2:
+            yield say("You know where everything is, right?", who="host")
 
     "gpa" can be None, so check for that before you do math with it.
     """
@@ -736,14 +839,15 @@ def set_flag(flag):
 
         flags = yield get("flags")
         if "met" in flags:
-            yield say("Good to see you again.", who="host")
+            yield say("Did you find the gym?", who="host")
 
     Each island has its own flags, so yours never mix with another island's.
     """
     return {"kind": "set_flag", "flag": flag}
 
 
-def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=None):
+def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=None, stars=None,
+          percent=None, missed=None):
     """Puts your island's grade on the player's transcript, and shows a card telling them.
 
     `programme` is your island's id. Read it with `manifest()["programme"]` so
@@ -752,7 +856,19 @@ def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=
     `from grape import manifest, on_talk`.
     `grade` is a number from 0 to 4, like the score `play` gave you. Leave it
     out to mark your island finished with no grade.
+    `stars` is how many stars your minigame ended with, 1 to 3. On a class
+    island the engine turns them into the grade: 3 is an A, 2 is a B and 1 is a
+    C. A club or a team has no grades, so only the stars are kept.
+    `percent` is a class's score out of 100, for a grade finer than the stars.
+    The school's scale turns it into the letter, and under 60 is an F.
+    `missed` is one sentence about what they didn't get, for the report card.
+    When they got under 79 the card lets them try again, like the school does,
+    and then award answers "again" so your island can start the game over.
     `sticker` and `badge` are optional: the id of a sticker or badge to give.
+    A sticker goes on the trophy wall in the year it was given, under the name
+    your island.json gives it in "badges", like
+    "badges": {"first-program": "First program"}. Give each year its own
+    sticker id, because the same id is only ever given once.
     `fact` is optional: the id of a fact to add to the player's Handbook.
     `tags` is optional: a list of extra tags, like ["cte"], that count this
     grade toward the honor cords a player can wear at graduation.
@@ -770,7 +886,8 @@ def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=
     """
     intent = {"kind": "award"}
     for key, value in (("programme", programme), ("grade", grade), ("tags", tags),
-                       ("fact", fact), ("sticker", sticker), ("badge", badge)):
+                       ("fact", fact), ("sticker", sticker), ("badge", badge), ("stars", stars),
+                       ("percent", percent), ("missed", missed)):
         if value is not None:
             intent[key] = value
     return intent
@@ -791,3 +908,160 @@ def log(event, data=None):
     if data is not None:
         intent["data"] = data
     return intent
+
+
+# ---- this school year ------------------------------------------------------
+
+# what's in this-year.json, and which line in there is about this island. The game writes both in here when your island starts
+_year = None
+_own = None
+
+_RANKS = ("Dr.", "Major", "Sergeant", "Captain", "Colonel")
+_TITLES = _RANKS + ("Mr.", "Mrs.", "Ms.", "Mx.", "Principal", "Coach", "Chef")
+_WEEK = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")
+# these are over when the school year is, because the club can be in another room by then
+_TIMES = ("days", "time", "start time", "a day", "when", "where")
+_ASK = "Ask at the office when it meets."
+
+
+def _row(of):
+    row = _year["clubs"].get(of)
+    return _year["teams"].get(of) if row is None else row
+
+
+def _names(name):
+    """"Coach Ashton Bruce" is Coach Bruce when somebody talks and Ashton Bruce on a page. A rank stays there."""
+    words = name.split(" for ")[0].split(" ")
+    if len(words) < 3 or words[0] not in _TITLES:
+        return " ".join(words), " ".join(words)
+    return " ".join(words[:1] + words[2:]), " ".join(words if words[0] in _RANKS else words[1:])
+
+
+def _people(row):
+    return row.get("who") or ([row["coach"]] if "coach" in row else [])
+
+
+def _hosts(of):
+    """Who stands on an island, which is whoever runs that club or that team. The ones with a title come first."""
+    said = _year["hosts"].get(of, of)
+    row = _row(said)
+    if row is None:
+        return [] if said == of else [said]
+    titled = [name for name in _people(row) if _names(name)[0] != name]
+    return titled + [name for name in _people(row) if name not in titled]
+
+
+def _listed(words, last=" and "):
+    return ", ".join(words[:-1]) + (last if len(words) > 1 else "") + (words[-1] if words else "")
+
+
+def _word(word, last=" and "):
+    """What a word in { } stands for, like "host" or "days of band". None when it isn't one of them."""
+    if word == "office":
+        return _year["school"]["office"]
+    if word == "asb price":
+        return "$%d" % _year["school"]["asb card"]
+    if word in ("principal", "athletic director"):
+        return _names(_year["staff"][word])[0]
+    what, _, of = word.partition(" of ")
+    of = of or _own
+    if not of:
+        return None
+    row = _row(of)
+    if what == "host":
+        return _names(_hosts(of)[0])[0] if _hosts(of) else None
+    if what == "who":
+        return _listed([_names(name)[1] for name in (_hosts(of) if row is None else _people(row))], last) or None
+    if row is None:
+        return None
+    if what in ("days", "time", "where"):
+        return row.get(what)
+    if what == "when":
+        days = row.get("days") or ""
+        if days.split(" ")[0] in ("first", "second", "third", "fourth", "last"):
+            days = "the " + days
+        when = row.get("when") or ", ".join([part for part in (days, row.get("time"), row.get("more")) if part])
+        # "the third Tuesday" and "starts in March", but Mondays always has a big letter
+        return when if any([when.startswith(day) for day in _WEEK]) else when[:1].lower() + when[1:] or None
+    if what == "start time":
+        return next((part.strip(",") for part in (row.get("time") or "").split(" ") if ":" in part), None)
+    if what == "a day":
+        days = [day for day in _WEEK if day in (row.get("days") or "")]
+        return "a " + _listed(days, " or ") if days else None
+    return None
+
+
+def _sentences(text):
+    """A text cut where the next sentence starts. "Ask Mr. Cain" is one sentence."""
+    out, start = [], 0
+    for at in range(len(text)):
+        if text[at] == " ":
+            before, after = text[start:at].rstrip("\"')"), text[at + 1:].lstrip("\"'(")[:1]
+            if before[-1:] in (".", "?", "!") and ("A" <= after <= "Z" or "0" <= after <= "9" or after == "{") \
+                    and before.split(" ")[-1].lstrip("\"'(") not in ("Mr.", "Mrs.", "Ms.", "Mx.", "Dr.", "St."):
+                out.append(text[start:at])
+                start = at + 1
+    return out + [text[start:]]
+
+
+def _braces(text):
+    """Where the words in { } are in a text, as (where, the word)."""
+    out, at = [], text.find("{")
+    while at >= 0:
+        end = text.find("}", at)
+        if end < 0:
+            break
+        out.append((at, text[at + 1:end]))
+        at = text.find("{", at + 1)
+    return out
+
+
+def _late():
+    """If the school year in this-year.json is over."""
+    global _year
+    if isinstance(_year, str):
+        _year = json.loads(_year)
+    return bool(_year) and _today() > _year["until"]
+
+
+def _gone(sentence):
+    """If a sentence sends somebody to a room or says when to be there, because that's only right for one school year."""
+    for at, word in _braces(sentence):
+        what, _, of = word.partition(" of ")
+        if what in _TIMES and not (what == "when" and (of or _own) in _year["teams"]):
+            return True
+    low = " " + sentence.lower()
+    return bool(re.search("[ (\"']rooms? [0-9]", low) or re.search("[0-9]:[0-9][0-9]", low) and any([day.lower() in low for day in _WEEK]))
+
+
+def _filled(text):
+    """A text with the words in { } filled in. When the school year is over, the sentences with a time or a room in them
+    are gone, and that can be the whole text."""
+    if not _year or not isinstance(text, str):
+        return text
+    if _late():
+        text = " ".join([s for s in _sentences(text) if not _gone(s)])
+    if "{" not in text:
+        return text
+    out, last = "", 0
+    for at, word in _braces(text):
+        # you ask one of them, and all of them run it
+        said = _word(word, " or " if (" " + text[:at]).lower().endswith(" ask ") else " and ") if at >= last else None
+        if said:
+            before = text[:at].rstrip("\"'(")
+            if not before or before[-1] == " " and before[-2:-1] in (".", "?", "!"):
+                said = said[0].upper() + said[1:]
+            out += text[last:at] + said
+            last = at + len(word) + 2
+    return out + text[last:]
+
+
+def _fill_in(value):
+    """The same for everything in something that goes to the game."""
+    if isinstance(value, str):
+        return _filled(value) or (_ASK if value[-1:] in (".", "?", "!") else "")
+    if isinstance(value, (list, tuple)):
+        return [_fill_in(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _fill_in(v) for k, v in value.items()}
+    return value

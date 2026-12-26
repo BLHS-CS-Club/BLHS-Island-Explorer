@@ -1,0 +1,69 @@
+{
+  "name": "Drama Club",
+  "about": "You run the lights and the thunder for the school plays. You don't have to act.",
+  "later_years": [
+    "There's a new play about a dragon at homecoming, and you do the thunder and lightning.",
+    "You take the play to the state festival in Seattle, and you get the spotlight too.",
+    "It's the last show and the cards are gone, so you have to watch the actors."
+  ],
+  "spot": "drama-club",
+  "run_by": "{who}",
+  "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs and https://thechambercollective.com/grand-opening-of-the-blhs-pac/",
+  "badges": {
+    "drama-first-show": "First Show",
+    "drama-lightning": "Thunder and Lightning",
+    "drama-seattle": "State Festival",
+    "drama-last-night": "Last Night"
+  },
+  "people_say": {
+    "great": [
+      "I saw your play. I liked when everything went dark.",
+      "I jumped when the lightning came in that dragon play.",
+      "Your play got a Superior at the state festival? Is that the best one?",
+      "I was at your last show. They made you come up on the stage."
+    ],
+    "good": [
+      "Were you the one who did the lights for the play?",
+      "How do you guys make the thunder in the play?",
+      "How did you get that whole dragon to Seattle?",
+      "I went to your last show. I had to sit in the very back."
+    ],
+    "rough": "I saw your play. My favorite was the dragon."
+  },
+  "facts": {
+    "what": {
+      "text": "Drama Club at Bonney Lake High works on theater skills, puts on plays and goes to the state Thespian Festival. Its Thespian troupe is number 6955. The last big shows were Puffs, The Wizard of Oz and Mamma Mia!, which had a live orchestra and a freshman in one of the leads. Students run the sound, the lights and the spotlight. The theater is called the PAC, and it has 552 seats, dressing rooms and a wood shop. A whole set can fly straight up out of sight over the stage, and catwalks go from there to the control room.",
+      "source": "Club list: https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs. Troupe: the troupe list of the Washington Thespians, December 7, 2026, https://www.wathespians.org/. Shows and the students at the lights: Bonney Lake Insider, November 29, 2024 and April 17, 2026, thebonneylakeinsider.com. Theater: https://thechambercollective.com/grand-opening-of-the-blhs-pac/ and https://www.ericksonmcgovern.com/pac-bonney-lake. The rock: photos from 2019, and sblef.org for 2024. Annie over in Sumner: Courier-Herald, February 16, 2012. The new part of the school, until 2028: bcradesign.com"
+    },
+    "when": [
+      {
+        "text": "The state Thespian Festival is on April 1 and 2, 2027 in Seattle.",
+        "source": "https://www.wathespians.org/ (December 23, 2026)",
+        "until": "2027-04-02"
+      },
+      {
+        "text": "Legally Blonde is from April 16 to 18, 2027.",
+        "source": "https://www.broadwayworld.com/studentcalendarhighschool.php?state=WA and https://app.smore.com/n/6engj-sblsd-news (December 23, 2026)",
+        "until": "2027-04-18"
+      },
+      {
+        "text": "Shows start at 7 in the evening, or at 2 on the weekend. The club list doesn't say when the club meets.",
+        "source": "https://www.broadwayworld.com/studentcalendarhighschool.php?state=WA and https://app.smore.com/n/6engj-sblsd-news (December 23, 2026)"
+      }
+    ],
+    "how_to_join": {
+      "text": "{who} runs Drama Club, so ask him when it meets and how to join. You don't have to act to go to the festival, because it has contests for stage tech, for writing a play and for short films.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs, the troupe list of the Washington Thespians from December 7, 2026, and https://www.wathespians.org/thespys"
+    }
+  },
+  "extras": {
+    "host_voice": [2],
+    "photo": [0.48, 0.3],
+    "yearbook": [
+      "I ran the lights and the thunder for a whole play.",
+      "I did the lightning when the dragon went to homecoming.",
+      "I ran the spotlight at the state festival in Seattle.",
+      "They made me come up on the stage on the last night."
+    ]
+  }
+}

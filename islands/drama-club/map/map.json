@@ -1,0 +1,790 @@
+{
+  "id": "drama-club",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 480,
+    "h": 431,
+    "ox": 11,
+    "oy": 37
+  },
+  "class": "island",
+  "title": "Drama Club",
+  "meta": {
+    "pier": [
+      431,
+      433
+    ],
+    "bearing": 315,
+    "berth": [
+      449,
+      443
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/drama-club/spec.json",
+      "builtAt": "2026-12-25T22:02:51.008Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    398,
+    416
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        338,
+        365,
+        366,
+        395
+      ],
+      "px": 533
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        294,
+        342,
+        337,
+        369
+      ],
+      "px": 654
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 234
+    },
+    {
+      "id": 2,
+      "baseline": 261
+    },
+    {
+      "id": 3,
+      "baseline": 264
+    },
+    {
+      "id": 4,
+      "baseline": 264
+    },
+    {
+      "id": 5,
+      "baseline": 261
+    },
+    {
+      "id": 6,
+      "baseline": 259
+    },
+    {
+      "id": 7,
+      "baseline": 256
+    },
+    {
+      "id": 8,
+      "baseline": 260
+    },
+    {
+      "id": 9,
+      "baseline": 261
+    },
+    {
+      "id": 10,
+      "baseline": 259
+    },
+    {
+      "id": 11,
+      "baseline": 282
+    },
+    {
+      "id": 12,
+      "baseline": 282
+    },
+    {
+      "id": 13,
+      "baseline": 282
+    },
+    {
+      "id": 14,
+      "baseline": 282
+    },
+    {
+      "id": 15,
+      "baseline": 282
+    },
+    {
+      "id": 16,
+      "baseline": 282
+    },
+    {
+      "id": 17,
+      "baseline": 284
+    },
+    {
+      "id": 18,
+      "baseline": 282
+    },
+    {
+      "id": 19,
+      "baseline": 280
+    },
+    {
+      "id": 20,
+      "baseline": 280
+    },
+    {
+      "id": 21,
+      "baseline": 280
+    },
+    {
+      "id": 22,
+      "baseline": 280
+    },
+    {
+      "id": 23,
+      "baseline": 280
+    },
+    {
+      "id": 24,
+      "baseline": 283
+    },
+    {
+      "id": 25,
+      "baseline": 283
+    },
+    {
+      "id": 26,
+      "baseline": 283
+    },
+    {
+      "id": 27,
+      "baseline": 283
+    },
+    {
+      "id": 28,
+      "baseline": 285
+    },
+    {
+      "id": 29,
+      "baseline": 283
+    },
+    {
+      "id": 30,
+      "baseline": 281
+    },
+    {
+      "id": 31,
+      "baseline": 281
+    },
+    {
+      "id": 32,
+      "baseline": 281
+    },
+    {
+      "id": 33,
+      "baseline": 281
+    },
+    {
+      "id": 34,
+      "baseline": 300
+    },
+    {
+      "id": 35,
+      "baseline": 299
+    },
+    {
+      "id": 36,
+      "baseline": 296
+    },
+    {
+      "id": 37,
+      "baseline": 293
+    },
+    {
+      "id": 38,
+      "baseline": 309
+    },
+    {
+      "id": 39,
+      "baseline": 307
+    },
+    {
+      "id": 40,
+      "baseline": 303
+    },
+    {
+      "id": 41,
+      "baseline": 300
+    },
+    {
+      "id": 42,
+      "baseline": 311
+    },
+    {
+      "id": 43,
+      "baseline": 319
+    },
+    {
+      "id": 44,
+      "baseline": 321
+    },
+    {
+      "id": 45,
+      "baseline": 324
+    },
+    {
+      "id": 46,
+      "baseline": 327
+    },
+    {
+      "id": 47,
+      "baseline": 329
+    },
+    {
+      "id": 48,
+      "baseline": 330
+    },
+    {
+      "id": 49,
+      "baseline": 331
+    },
+    {
+      "id": 50,
+      "baseline": 331
+    },
+    {
+      "id": 51,
+      "baseline": 329
+    },
+    {
+      "id": 52,
+      "baseline": 328
+    },
+    {
+      "id": 53,
+      "baseline": 327
+    },
+    {
+      "id": 54,
+      "baseline": 326
+    },
+    {
+      "id": 55,
+      "baseline": 323
+    },
+    {
+      "id": 56,
+      "baseline": 322
+    },
+    {
+      "id": 57,
+      "baseline": 319
+    },
+    {
+      "id": 58,
+      "baseline": 316
+    },
+    {
+      "id": 59,
+      "baseline": 315
+    },
+    {
+      "id": 60,
+      "baseline": 312
+    },
+    {
+      "id": 61,
+      "baseline": 309
+    },
+    {
+      "id": 62,
+      "baseline": 309
+    },
+    {
+      "id": 63,
+      "baseline": 309
+    },
+    {
+      "id": 64,
+      "baseline": 306
+    },
+    {
+      "id": 65,
+      "baseline": 301
+    },
+    {
+      "id": 66,
+      "baseline": 301
+    },
+    {
+      "id": 67,
+      "baseline": 301
+    },
+    {
+      "id": 68,
+      "baseline": 318
+    },
+    {
+      "id": 69,
+      "baseline": 316
+    },
+    {
+      "id": 70,
+      "baseline": 314
+    },
+    {
+      "id": 71,
+      "baseline": 311
+    },
+    {
+      "id": 72,
+      "baseline": 328
+    },
+    {
+      "id": 73,
+      "baseline": 333
+    },
+    {
+      "id": 74,
+      "baseline": 331
+    },
+    {
+      "id": 75,
+      "baseline": 329
+    },
+    {
+      "id": 76,
+      "baseline": 323
+    },
+    {
+      "id": 77,
+      "baseline": 320
+    },
+    {
+      "id": 78,
+      "baseline": 318
+    },
+    {
+      "id": 79,
+      "baseline": 327
+    },
+    {
+      "id": 80,
+      "baseline": 326
+    },
+    {
+      "id": 81,
+      "baseline": 327
+    },
+    {
+      "id": 82,
+      "baseline": 327
+    },
+    {
+      "id": 83,
+      "baseline": 328
+    },
+    {
+      "id": 84,
+      "baseline": 328
+    },
+    {
+      "id": 85,
+      "baseline": 328
+    },
+    {
+      "id": 86,
+      "baseline": 329
+    },
+    {
+      "id": 87,
+      "baseline": 329
+    },
+    {
+      "id": 88,
+      "baseline": 330
+    },
+    {
+      "id": 89,
+      "baseline": 330
+    },
+    {
+      "id": 90,
+      "baseline": 330
+    },
+    {
+      "id": 91,
+      "baseline": 331
+    },
+    {
+      "id": 92,
+      "baseline": 331
+    },
+    {
+      "id": 93,
+      "baseline": 332
+    },
+    {
+      "id": 94,
+      "baseline": 332
+    },
+    {
+      "id": 95,
+      "baseline": 332
+    },
+    {
+      "id": 96,
+      "baseline": 333
+    },
+    {
+      "id": 97,
+      "baseline": 333
+    },
+    {
+      "id": 98,
+      "baseline": 334
+    },
+    {
+      "id": 99,
+      "baseline": 334
+    },
+    {
+      "id": 100,
+      "baseline": 334
+    },
+    {
+      "id": 101,
+      "baseline": 335
+    },
+    {
+      "id": 102,
+      "baseline": 335
+    },
+    {
+      "id": 103,
+      "baseline": 336
+    },
+    {
+      "id": 104,
+      "baseline": 336
+    },
+    {
+      "id": 105,
+      "baseline": 336
+    },
+    {
+      "id": 106,
+      "baseline": 337
+    },
+    {
+      "id": 107,
+      "baseline": 337
+    },
+    {
+      "id": 108,
+      "baseline": 338
+    },
+    {
+      "id": 109,
+      "baseline": 338
+    },
+    {
+      "id": 110,
+      "baseline": 339
+    },
+    {
+      "id": 111,
+      "baseline": 339
+    },
+    {
+      "id": 112,
+      "baseline": 341
+    },
+    {
+      "id": 113,
+      "baseline": 339
+    },
+    {
+      "id": 114,
+      "baseline": 338
+    },
+    {
+      "id": 115,
+      "baseline": 332
+    },
+    {
+      "id": 116,
+      "baseline": 334
+    },
+    {
+      "id": 117,
+      "baseline": 337
+    },
+    {
+      "id": 118,
+      "baseline": 339
+    },
+    {
+      "id": 119,
+      "baseline": 341
+    },
+    {
+      "id": 120,
+      "baseline": 340
+    },
+    {
+      "id": 121,
+      "baseline": 380
+    },
+    {
+      "id": 122,
+      "baseline": 383
+    },
+    {
+      "id": 123,
+      "baseline": 385
+    },
+    {
+      "id": 124,
+      "baseline": 388
+    },
+    {
+      "id": 125,
+      "baseline": 390
+    },
+    {
+      "id": 126,
+      "baseline": 386
+    },
+    {
+      "id": 127,
+      "baseline": 384
+    },
+    {
+      "id": 128,
+      "baseline": 420
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 222,
+      "y": 278,
+      "r": 11,
+      "stand": [
+        236,
+        283
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Dr. Morrison",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 390,
+      "y": 382,
+      "r": 18,
+      "stand": [
+        375,
+        389
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "dragon",
+      "kind": "post",
+      "x": 236,
+      "y": 348,
+      "r": 26,
+      "placement": "dragon",
+      "label": "the front of the dragon",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "queen",
+      "kind": "post",
+      "x": 253,
+      "y": 259,
+      "r": 26,
+      "placement": "queen",
+      "label": "the queen",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "back_half",
+      "kind": "post",
+      "x": 186,
+      "y": 254,
+      "r": 26,
+      "placement": "back-half",
+      "label": "the back of the dragon",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "rock_panther",
+      "kind": "region",
+      "x": 327,
+      "y": 304,
+      "r": 1,
+      "placement": "rock-panther",
+      "label": "",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "rock_paws",
+      "kind": "region",
+      "x": 341,
+      "y": 297,
+      "r": 1,
+      "placement": "rock-paws",
+      "label": "",
+      "meta": {
+        "docId": 7
+      }
+    },
+    {
+      "name": "rock_dragon",
+      "kind": "region",
+      "x": 334,
+      "y": 305,
+      "r": 1,
+      "placement": "rock-dragon",
+      "label": "",
+      "meta": {
+        "docId": 8
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 286,
+      "y": 279,
+      "r": 14,
+      "stand": [
+        286,
+        279
+      ],
+      "facing": "north",
+      "label": "the theater",
+      "meta": {
+        "docId": 9
+      }
+    },
+    {
+      "name": "the_rock",
+      "kind": "post",
+      "x": 276,
+      "y": 308,
+      "r": 14,
+      "stand": [
+        276,
+        308
+      ],
+      "facing": "north-east",
+      "label": "the painted rock",
+      "meta": {
+        "docId": 10
+      }
+    },
+    {
+      "name": "poster_1",
+      "kind": "post",
+      "x": 149,
+      "y": 318,
+      "r": 14,
+      "stand": [
+        149,
+        318
+      ],
+      "facing": "west",
+      "label": "Puffs",
+      "meta": {
+        "docId": 11
+      }
+    },
+    {
+      "name": "poster_2",
+      "kind": "post",
+      "x": 166,
+      "y": 310,
+      "r": 14,
+      "stand": [
+        166,
+        310
+      ],
+      "facing": "west",
+      "label": "The Wizard of Oz",
+      "meta": {
+        "docId": 12
+      }
+    },
+    {
+      "name": "poster_3",
+      "kind": "post",
+      "x": 183,
+      "y": 301,
+      "r": 14,
+      "stand": [
+        183,
+        301
+      ],
+      "facing": "west",
+      "label": "Legally Blonde",
+      "meta": {
+        "docId": 13
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "drama-club"
+}

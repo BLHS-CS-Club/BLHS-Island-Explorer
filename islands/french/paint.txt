@@ -1,0 +1,54 @@
+ISLAND
+A giant old aqueduct of rough brown and honey colored stones with moss and ivy crosses the island from the back to the left shore. It has three tall round arches, a row of small ones above them, and a channel of water on top that falls off its broken left end. Under it lies an open square of old cobblestones with a ring of big worn stones around a mosaic, a golden sun in blue tiles. At the back stand two small cafe tables, one under a cream and teal parasol, and a black street lamp that's on. On the right a red brick wall, and in front of it a huge round boulder painted teal with the black face of a roaring panther, a small black rock and three open cans of paint. Lavender grows in front of the square, dark firs in the back. An old red pickup truck is parked there, and a tall lamp has a teal banner with a white mountain. One wide straight flight of old stone steps leads down to a notice board and a dock
+
+GAME
+A steep old street in a small French town on a rainy night, seen straight from the side.
+
+Crooked old houses with dark wooden beams stand in a row on the slope. Warm light glows in their small windows, and tall black street lamps stand between them.
+
+Behind their roofs are a church tower, a castle far away and dark teal clouds with one bright hole in them where the moon comes through.
+
+The street is wet dark stone that shines orange under every lamp. It's calm and empty, because he runs there.
+
+THINGS
+cheese: a whole round wheel of mountain cheese as big as a car, with red wax around it and the print of a big cat paw in the middle, seen from the side
+wine_barrel: an old wooden wine barrel with iron rings
+crates: a long row of wooden market crates full of fruit and vegetables
+cabbage: a round green cabbage
+goose_walk: a grey and white goose that walks to the right, seen from the side
+goose_wide: the same goose with its wings wide open and its beak open, because it honks
+lamp_post: an old black street lamp with a warm yellow light and a bracket for a sign
+cellar: a round stone door down to a cellar, with its two wooden wings open
+ice_key: a big old key out of clear ice
+ice_panther: a sitting panther out of clear ice on a round block of ice
+raccoon: a raccoon with a dark mask and a striped tail, seen from the side
+cake_truck: an old dark red truck with an open bed, seen from the side, driving to the right
+cream_puff: a round golden cream puff with caramel
+bakery: a tiny crooked mountain bakery with snow on its roof and warm light in its window
+stone_hut: a small stone hut with grass on its roof and a wooden door
+ogre: a huge ogre with a red beard and a small golden crown, in a long dark red coat with golden buttons
+candles: a tall black candle stand with burning candles
+
+MOVES
+ice_panther, roar: it lifts its head, opens its mouth wide and roars one time, and warm golden light glows up inside the ice
+thor, duck: throws himself flat onto his stomach to the right with both arms stretched out in front of his head, and stays there, long and flat on the ground
+puss, run: runs to the right in red boots and a hat with a feather, out of Thor's own pictures
+puss, throw: pulls one arm far back behind his head and throws far to the right, out of Thor's own pictures
+puss, duck: throws himself flat onto his stomach to the right, out of Thor's own pictures
+puss, jump: both legs far apart in the air, out of his run
+big_mouse, run: runs to the right, its legs one way and then the other
+bare, run: the same without his hat
+bare, throw: the same without his hat
+bare, jump: the same without his hat
+bare, duck: the same without his hat
+ogre, walk: walks to the left with slow heavy steps
+ogre, stamp: pulls one knee up high and stamps his big bare foot on the floor
+
+HOST
+The host is painted already.
+
+COVER
+A giant round wheel of yellow cheese with red wax around it and the print of a cat paw rolls through an old French town at night. Cabbages and bread baskets fly up around it, warm light comes out of a small cafe on the left, and the moon stands over an old stone bridge.
+
+TROPHY
+a whole round wheel of golden yellow cheese with a red wax rim and the dark teal print of a cat paw, standing upright like a coin on a small golden stand with a round dark wooden foot

@@ -1,0 +1,512 @@
+{
+  "id": "choir",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 471,
+    "h": 484,
+    "ox": 25,
+    "oy": 11
+  },
+  "class": "island",
+  "title": "Concert Choir",
+  "meta": {
+    "pier": [
+      255,
+      477
+    ],
+    "bearing": 45,
+    "berth": [
+      255,
+      491
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/choir/spec.json",
+      "builtAt": "2026-12-25T13:15:07.606Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    255,
+    455
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        235,
+        241,
+        274,
+        292
+      ],
+      "px": 2060
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 267
+    },
+    {
+      "id": 2,
+      "baseline": 266
+    },
+    {
+      "id": 3,
+      "baseline": 265
+    },
+    {
+      "id": 4,
+      "baseline": 263
+    },
+    {
+      "id": 5,
+      "baseline": 259
+    },
+    {
+      "id": 6,
+      "baseline": 257
+    },
+    {
+      "id": 7,
+      "baseline": 255
+    },
+    {
+      "id": 8,
+      "baseline": 251
+    },
+    {
+      "id": 9,
+      "baseline": 249
+    },
+    {
+      "id": 10,
+      "baseline": 246
+    },
+    {
+      "id": 11,
+      "baseline": 241
+    },
+    {
+      "id": 12,
+      "baseline": 238
+    },
+    {
+      "id": 13,
+      "baseline": 235
+    },
+    {
+      "id": 14,
+      "baseline": 230
+    },
+    {
+      "id": 15,
+      "baseline": 228
+    },
+    {
+      "id": 16,
+      "baseline": 242
+    },
+    {
+      "id": 17,
+      "baseline": 244
+    },
+    {
+      "id": 18,
+      "baseline": 247
+    },
+    {
+      "id": 19,
+      "baseline": 248
+    },
+    {
+      "id": 20,
+      "baseline": 247
+    },
+    {
+      "id": 21,
+      "baseline": 247
+    },
+    {
+      "id": 22,
+      "baseline": 246
+    },
+    {
+      "id": 23,
+      "baseline": 246
+    },
+    {
+      "id": 24,
+      "baseline": 245
+    },
+    {
+      "id": 25,
+      "baseline": 240
+    },
+    {
+      "id": 26,
+      "baseline": 236
+    },
+    {
+      "id": 27,
+      "baseline": 231
+    },
+    {
+      "id": 28,
+      "baseline": 227
+    },
+    {
+      "id": 29,
+      "baseline": 223
+    },
+    {
+      "id": 30,
+      "baseline": 249
+    },
+    {
+      "id": 31,
+      "baseline": 252
+    },
+    {
+      "id": 32,
+      "baseline": 255
+    },
+    {
+      "id": 33,
+      "baseline": 257
+    },
+    {
+      "id": 34,
+      "baseline": 256
+    },
+    {
+      "id": 35,
+      "baseline": 253
+    },
+    {
+      "id": 36,
+      "baseline": 251
+    },
+    {
+      "id": 37,
+      "baseline": 249
+    },
+    {
+      "id": 38,
+      "baseline": 267
+    },
+    {
+      "id": 39,
+      "baseline": 267
+    },
+    {
+      "id": 40,
+      "baseline": 290
+    },
+    {
+      "id": 41,
+      "baseline": 291
+    },
+    {
+      "id": 42,
+      "baseline": 296
+    },
+    {
+      "id": 43,
+      "baseline": 299
+    },
+    {
+      "id": 46,
+      "baseline": 314
+    },
+    {
+      "id": 47,
+      "baseline": 314
+    },
+    {
+      "id": 48,
+      "baseline": 315
+    },
+    {
+      "id": 49,
+      "baseline": 318
+    },
+    {
+      "id": 50,
+      "baseline": 321
+    },
+    {
+      "id": 51,
+      "baseline": 324
+    },
+    {
+      "id": 52,
+      "baseline": 328
+    },
+    {
+      "id": 53,
+      "baseline": 323
+    },
+    {
+      "id": 54,
+      "baseline": 321
+    },
+    {
+      "id": 55,
+      "baseline": 320
+    },
+    {
+      "id": 56,
+      "baseline": 318
+    },
+    {
+      "id": 57,
+      "baseline": 327
+    },
+    {
+      "id": 58,
+      "baseline": 329
+    },
+    {
+      "id": 59,
+      "baseline": 331
+    },
+    {
+      "id": 60,
+      "baseline": 334
+    },
+    {
+      "id": 61,
+      "baseline": 337
+    },
+    {
+      "id": 62,
+      "baseline": 338
+    },
+    {
+      "id": 63,
+      "baseline": 336
+    },
+    {
+      "id": 64,
+      "baseline": 333
+    },
+    {
+      "id": 65,
+      "baseline": 331
+    },
+    {
+      "id": 66,
+      "baseline": 328
+    },
+    {
+      "id": 67,
+      "baseline": 326
+    },
+    {
+      "id": 68,
+      "baseline": 323
+    },
+    {
+      "id": 69,
+      "baseline": 322
+    },
+    {
+      "id": 70,
+      "baseline": 353
+    },
+    {
+      "id": 71,
+      "baseline": 370
+    },
+    {
+      "id": 72,
+      "baseline": 370
+    },
+    {
+      "id": 73,
+      "baseline": 370
+    },
+    {
+      "id": 74,
+      "baseline": 370
+    },
+    {
+      "id": 75,
+      "baseline": 372
+    },
+    {
+      "id": 76,
+      "baseline": 374
+    },
+    {
+      "id": 77,
+      "baseline": 374
+    },
+    {
+      "id": 78,
+      "baseline": 373
+    },
+    {
+      "id": 79,
+      "baseline": 370
+    },
+    {
+      "id": 80,
+      "baseline": 398
+    },
+    {
+      "id": 81,
+      "baseline": 401
+    },
+    {
+      "id": 82,
+      "baseline": 402
+    },
+    {
+      "id": 83,
+      "baseline": 400
+    },
+    {
+      "id": 84,
+      "baseline": 395
+    },
+    {
+      "id": 85,
+      "baseline": 390
+    },
+    {
+      "id": 86,
+      "baseline": 400
+    },
+    {
+      "id": 87,
+      "baseline": 401
+    },
+    {
+      "id": 88,
+      "baseline": 402
+    },
+    {
+      "id": 89,
+      "baseline": 402
+    },
+    {
+      "id": 90,
+      "baseline": 400
+    },
+    {
+      "id": 91,
+      "baseline": 397
+    },
+    {
+      "id": 92,
+      "baseline": 414
+    },
+    {
+      "id": 93,
+      "baseline": 416
+    },
+    {
+      "id": 94,
+      "baseline": 414
+    },
+    {
+      "id": 95,
+      "baseline": 411
+    },
+    {
+      "id": 96,
+      "baseline": 410
+    },
+    {
+      "id": 97,
+      "baseline": 405
+    },
+    {
+      "id": 98,
+      "baseline": 403
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 256,
+      "y": 225,
+      "r": 11,
+      "stand": [
+        269,
+        230
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Ms. Fuller",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 219,
+      "y": 408,
+      "r": 18,
+      "stand": [
+        233,
+        416
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 200,
+      "y": 230,
+      "r": 14,
+      "stand": [
+        200,
+        230
+      ],
+      "facing": "north",
+      "label": "the risers",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "choir"
+}

@@ -5,20 +5,25 @@
   "title": "The Panther's Maw",
   "owner": "the vine",
   "entry": "island.py",
-  "modules": ["island.py", "lines.py", "founding.py", "board.py"],
+  "modules": [
+    "island.py",
+    "clarke.py",
+    "counselor.py",
+    "lines.py"
+  ],
   "content": {
     "what": {
-      "text": "The room inside the mountain that the game returns to: the year sheet, the advisory fire, the cord board, the wardrobe and the trophy wall. It is a place in an island game and it is not a room at Bonney Lake High School.",
-      "source": "docs/THE-MAW.md, and docs/walkthrough/05-first-plan.md through 08-leaving-the-maw.md"
+      "text": "The big room inside the mountain that the game keeps coming back to. Your schedule, Advisory, your clothes, your trophy wall and the graduation cords are all in here. It is a place in the game and not a room at Bonney Lake High School.",
+      "source": "docs/THE-MAW.md"
     },
     "when": {
-      "text": "Whenever a student walks through the tunnel on the hub island, which is most of a session.",
-      "source": "docs/THE-WALKTHROUGH.md Part I"
+      "text": "Any time you walk through the tunnel on the island in the middle.",
+      "source": "docs/ops/BRIEF-YEAR-ONE.md"
     },
     "how_to_join": {
-      "text": "You do not join it. Everybody who plays is already inside it within the first few minutes.",
+      "text": "You don't join it. Everybody comes here first.",
       "source": "unknown"
     },
-    "blurb": "the room the game returns to"
+    "blurb": "where the principal is"
   }
 }

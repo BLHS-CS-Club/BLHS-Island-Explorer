@@ -1,0 +1,57 @@
+{
+  "name": "International Club",
+  "about": "You turn a heavy table full of food until everybody has what they want.",
+  "later_years": [
+    "You sail over a giant bowl of soup and feed people with chopsticks longer than you.",
+    "You walk home in two streets at the same time, yours and your friend's.",
+    "You carry the whole potluck on one paper plate, and it gets as tall as the tower."
+  ],
+  "spot": "international-club",
+  "source": "Bonney Lake High School's page about its clubs, and the Sumner-Bonney Lake School District's newsletters from December 5, 2024 and April 2, 2026",
+  "badges": {
+    "international-table": "Table Turner",
+    "international-pot": "Open Wide",
+    "international-dance": "Both Ways",
+    "international-plate": "Take One More"
+  },
+  "people_say": {
+    "great": ["Everybody got cake but me.", "You threw an egg right into my mouth.", "I saw you in two streets at once.", "How did all of that fit on one plate?"],
+    "good": ["You've got a noodle behind your ear.", "I only got one noodle, but it was a long one.", "You were in our street, and then you weren't.", "There's a dumpling floating in the harbor."],
+    "rough": "Now I'm really hungry."
+  },
+  "facts": {
+    "what": {
+      "text": "International Club at Bonney Lake High is where you meet the exchange students. Everybody shares food and talks about what life is like where they're from. {host} runs it.",
+      "source": "Bonney Lake High School's page about its clubs, read in June 2026"
+    },
+    "when": {
+      "text": "{days} from {time} in {where}.",
+      "source": "Bonney Lake High School's page about its clubs, read in June 2026"
+    },
+    "how_to_join": {
+      "text": "Go to a meeting. The school doesn't list a grade or a tryout for it.",
+      "source": "Bonney Lake High School's page about its clubs, read in June 2026"
+    }
+  },
+  "extras": {
+    "game_sounds": {"tick": ["tap", 0.35, 1.25], "clack": ["board", 0.5, 1.1], "plate": ["crate", 0.45, 1.2], "think": ["plop", 0.35, 1.7], "huh": ["knock", 0.5, 0.9],
+      "pour": ["plop", 0.5, 0.8], "snip": ["stick", 0.4, 1.4], "tile": ["tap", 0.7, 1.1], "shake": ["sand", 0.4, 1.6], "puff": ["sand", 0.8, 0.8],
+      "door": ["door_open", 0.8, 1], "shove": ["hurdle", 0.22, 0.8], "thunder": ["thunder", 1], "creak": ["hull", 0.35, 1.2], "match": ["pencil", 0.5, 1.4], "squeak": ["cork_pop", 0.3, 1.5], "bump": ["hull", 0.5, 1.3], "gulp": ["plop", 0.8, 0.6], "slurp": ["paper", 0.6, 1.3], "bubbles": ["bubbles", 0.9], "splat": ["fruit", 0.6, 0.8],
+      "stomp": ["board", 0.8, 0.8], "stamp_in": ["card", 0.5, 1.3]},
+    "photo": [0.5, 0.4],
+    "yearbook": [
+      "I fed a whole table and spun a gull into the harbor.",
+      "I fed six people with chopsticks longer than me.",
+      "I walked home in two places at the same time.",
+      "I carried the whole potluck on one paper plate."
+    ],
+    "report": {
+      "by_year": [
+        "International Club meets {days} from {time} in {where}.",
+        "Every spring the district has a Community Cultural Celebration with food like gimbap, pho and Turkish Delight.",
+        "If you already speak another language, you can take a test and earn Washington's Seal of Biliteracy.",
+        "At the celebration in March 2026, students from BLHS did a Mongolian dance."
+      ]
+    }
+  }
+}

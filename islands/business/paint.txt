@@ -1,0 +1,74 @@
+ISLAND
+A round hill of little stores with calm streets of big smooth peach slabs. It stands on four giant gold coins with a thick rim and a paw print in each. On the very top stands a gigantic old brass cash register with round white, black and red keys, a white clock face, a crank with a dark red ball and an open drawer full of gold coins. Below it two rings of small stores stand on each other like a cake, with striped awnings, glowing windows and strings of small light bulbs along the roofs. On them lie a giant straw hat, a pretzel, a boot and a yellow rubber duck. One wide plain staircase of pale stone goes straight up. Left of it is a dark blue store with a black paw print on its cream sign and a red neon ring in its window, right of it an empty grey store with boards over its window. On the street are a teal cocoa cart, a stool with chips, a huge pink piggy bank, banners, lamps and a wooden dock.
+
+GAME
+A shopping street on a hill in golden evening light, seen straight from the front.
+
+The upper part, a bit less than half, is a row of four small stores with flat roofs, all the same height. From left to right: an empty grey store with wooden boards nailed across its dark window, a dark blue store with a teal and cream awning and small yellow bags in its glowing window, a peach bakery with a wine red and cream awning and round loaves of bread, and a cream hat store with an orange and cream awning and straw hats. Over each window is one long empty wooden sign board. The dark blue store has a big black paw print on the glass of its door, and in its window hangs an oval ring of glowing red neon with nothing in it. Between the second and the third store stands an old brass cash register, taller than the stores, with round cream and red buttons and a dark empty display. Under it a plain teal banner hangs over the edge of the sidewalk. From its top, strings of small warm light bulbs hang to the left and to the right over all the roofs.
+
+Behind the stores are dark green fir trees, and behind the right side stands one huge mountain covered in snow, pink in the evening light, under a violet and orange sky.
+
+In front of the stores one low step of pale stone goes straight across. Everything below that, more than half of the picture, is the street, one empty flat floor of very big smooth peach stone slabs with thin joints. Nothing stands on it and nothing lies on it.
+
+THINGS
+coin: a big shiny gold coin
+bill: a crisp green dollar bill, folded a little in the middle
+poster: a wooden sign board on two legs with a painted yellow bag of chips on it
+table: a short wooden table, the way somebody carries it
+cocoa_machine: a shiny copper cocoa machine with a glass tank full of brown cocoa and a small tap
+cocoa: a red paper cup of hot cocoa with whipped cream on top
+black_shirt: a black T-shirt on a wooden hanger
+phone: a black phone with a bright blue screen
+certificate: a framed certificate with a gold seal and a blue ribbon
+cloth: a pile of teal cloth under the needle of an old black sewing machine
+hoodie: a thick teal hooded sweater with a big front pocket
+pier_day: the ferry pier later in the day, when the whole deck is orange from the sun
+near_dawn: the old store, the fence and the post in the first light
+near_day: the same store, fence and post later in the day
+fog_0: a cloud of fog on the water with sun on its left side
+fog_1: a long cloud of fog with two high spots
+fog_2: a long flat cloud of fog
+ferry: an old wooden ferry with warm windows, seen from the side
+ferry_side: the side of the ferry below the rail
+counter: a very long old wooden counter
+chips_wish: a small yellow bag of chips
+cocoa_wish: a small red paper cup of cocoa
+lantern: an old iron lantern with a ring on top and a warm light behind its glass
+crate_chips: a wooden crate with a paw on it, full of bags of chips
+gull_fat: a gull that ate three bags of chips
+gull_fatter: a gull that ate six bags of chips
+gull_huge: a gull that's so fat it can't fly anymore
+ladder: a tall wooden ladder with brass wheels
+till: an old brass cash register
+toy_panther: a small gray stuffed panther
+folded: a stack of folded shirts
+beanie: a teal knit hat with a white pompom
+hoodie_row: three teal hoodies on the shelf
+chips_row: four bags of chips on the shelf
+shirt_row: three teal shirts on hangers
+black_shirt_row: three black shirts on hangers
+beanie_row: three knit hats on the shelf
+crate_hoodie: a wooden crate full of hoodies
+crate_beanie: a wooden crate full of knit hats
+crate_black_shirt: a wooden crate full of black shirts
+glow: a soft warm spot of light
+neon_off: the round neon light on the wall when it's off
+bulbs_off: the bulbs on the string when they're off
+cat_eyes: two green eyes in the dark
+
+MOVES
+thor, slide: leans forward and pushes something away to the right with both hands
+thor, sew: bends over a little and pushes cloth to the right with both hands, again and again
+thor, whistle: looks up at the sky with both hands behind his back and whistles, again and again
+boy-red-hair, sell: reaches out to the right with one hand and gives something to somebody
+girl-curls, sell: reaches out to the right with one hand and gives something to somebody
+judge-woman, write: holds a wooden clipboard and writes on it with a pen, again and again
+
+HOST
+The host is painted already.
+
+COVER
+A gigantic open cash register drawer seen from very close and a little from above, overflowing with gold coins and crumpled green bills, with one single bag of potato chips standing in the middle of it, in warm golden light and deep wine red shadows.
+
+TROPHY
+a small old brass cash register with its drawer open and gold coins in it

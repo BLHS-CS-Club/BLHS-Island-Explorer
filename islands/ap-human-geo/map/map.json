@@ -1,0 +1,414 @@
+{
+  "id": "atlas-1",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 489,
+    "h": 474,
+    "ox": 9,
+    "oy": 12
+  },
+  "class": "island",
+  "title": "AP Human Geography",
+  "meta": {
+    "berth": [
+      482,
+      444
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/atlas-1/spec.json",
+      "builtAt": "2026-12-24T21:32:01.971Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    430,
+    419
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        341,
+        358,
+        384,
+        396
+      ],
+      "px": 871
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        285,
+        304,
+        332,
+        353
+      ],
+      "px": 1260
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 252
+    },
+    {
+      "id": 2,
+      "baseline": 262
+    },
+    {
+      "id": 3,
+      "baseline": 271
+    },
+    {
+      "id": 4,
+      "baseline": 276
+    },
+    {
+      "id": 5,
+      "baseline": 275
+    },
+    {
+      "id": 6,
+      "baseline": 272
+    },
+    {
+      "id": 7,
+      "baseline": 286
+    },
+    {
+      "id": 8,
+      "baseline": 286
+    },
+    {
+      "id": 9,
+      "baseline": 275
+    },
+    {
+      "id": 10,
+      "baseline": 281
+    },
+    {
+      "id": 11,
+      "baseline": 287
+    },
+    {
+      "id": 12,
+      "baseline": 293
+    },
+    {
+      "id": 13,
+      "baseline": 292
+    },
+    {
+      "id": 14,
+      "baseline": 289
+    },
+    {
+      "id": 15,
+      "baseline": 286
+    },
+    {
+      "id": 16,
+      "baseline": 283
+    },
+    {
+      "id": 17,
+      "baseline": 285
+    },
+    {
+      "id": 18,
+      "baseline": 287
+    },
+    {
+      "id": 19,
+      "baseline": 291
+    },
+    {
+      "id": 20,
+      "baseline": 293
+    },
+    {
+      "id": 21,
+      "baseline": 295
+    },
+    {
+      "id": 22,
+      "baseline": 293
+    },
+    {
+      "id": 23,
+      "baseline": 289
+    },
+    {
+      "id": 24,
+      "baseline": 287
+    },
+    {
+      "id": 25,
+      "baseline": 283
+    },
+    {
+      "id": 26,
+      "baseline": 281
+    },
+    {
+      "id": 27,
+      "baseline": 277
+    },
+    {
+      "id": 28,
+      "baseline": 276
+    },
+    {
+      "id": 29,
+      "baseline": 297
+    },
+    {
+      "id": 30,
+      "baseline": 342
+    },
+    {
+      "id": 31,
+      "baseline": 342
+    },
+    {
+      "id": 32,
+      "baseline": 351
+    },
+    {
+      "id": 33,
+      "baseline": 351
+    },
+    {
+      "id": 34,
+      "baseline": 355
+    },
+    {
+      "id": 35,
+      "baseline": 358
+    },
+    {
+      "id": 36,
+      "baseline": 363
+    },
+    {
+      "id": 37,
+      "baseline": 364
+    },
+    {
+      "id": 38,
+      "baseline": 365
+    },
+    {
+      "id": 39,
+      "baseline": 383
+    },
+    {
+      "id": 40,
+      "baseline": 387
+    },
+    {
+      "id": 41,
+      "baseline": 391
+    },
+    {
+      "id": 42,
+      "baseline": 395
+    },
+    {
+      "id": 43,
+      "baseline": 396
+    },
+    {
+      "id": 44,
+      "baseline": 398
+    },
+    {
+      "id": 45,
+      "baseline": 438
+    },
+    {
+      "id": 46,
+      "baseline": 323
+    },
+    {
+      "id": 47,
+      "baseline": 326
+    },
+    {
+      "id": 48,
+      "baseline": 329
+    },
+    {
+      "id": 49,
+      "baseline": 332
+    },
+    {
+      "id": 50,
+      "baseline": 335
+    },
+    {
+      "id": 51,
+      "baseline": 338
+    },
+    {
+      "id": 52,
+      "baseline": 341
+    },
+    {
+      "id": 53,
+      "baseline": 344
+    },
+    {
+      "id": 54,
+      "baseline": 347
+    },
+    {
+      "id": 55,
+      "baseline": 350
+    },
+    {
+      "id": 56,
+      "baseline": 353
+    },
+    {
+      "id": 57,
+      "baseline": 356
+    },
+    {
+      "id": 58,
+      "baseline": 359
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 204,
+      "y": 279,
+      "r": 11,
+      "stand": [
+        223,
+        284
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Mr. Frederick",
+      "meta": {
+        "ring": [
+          9,
+          6
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_globe",
+      "kind": "post",
+      "x": 184,
+      "y": 258,
+      "r": 18,
+      "stand": [
+        175,
+        267
+      ],
+      "facing": "north-east",
+      "label": "the globe",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 428,
+      "y": 272,
+      "r": 20,
+      "stand": [
+        420,
+        283
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "push_side",
+      "kind": "post",
+      "x": 156,
+      "y": 291,
+      "r": 13,
+      "stand": [
+        156,
+        291
+      ],
+      "label": "the west point of the compass",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "pull_side",
+      "kind": "post",
+      "x": 240,
+      "y": 292,
+      "r": 13,
+      "stand": [
+        240,
+        292
+      ],
+      "label": "the east point of the compass",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "rose_centre",
+      "kind": "post",
+      "x": 199,
+      "y": 291,
+      "r": 12,
+      "stand": [
+        199,
+        291
+      ],
+      "label": "the middle of the compass",
+      "meta": {
+        "docId": 6
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "atlas-1"
+}

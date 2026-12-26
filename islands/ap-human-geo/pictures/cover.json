@@ -1,0 +1,13 @@
+{
+  "shut": 460,
+  "open": 460,
+  "sounds": ["map_open", "map_close"],
+  "pieces": [
+    {"src": "cover-0", "at": [0, 0], "from": [360, 0], "folds": true, "idle": [-10, 0, 1800]},
+    {"src": "cover-1", "at": [120, 0], "from": [240, 0], "folds": true, "idle": [-10, 0, 1800]},
+    {"src": "cover-2", "at": [240, 0], "from": [120, 0], "folds": true, "idle": [-10, 0, 1800]},
+    {"src": "cover-3", "at": [360, 0], "from": [0, 0], "folds": true, "idle": [-10, 0, 1800]},
+    {"src": "cover-4", "at": [480, 0], "from": [-120, 0], "folds": true, "idle": [-10, 0, 1800]},
+    {"src": "cover-5", "at": [600, 0], "from": [-240, 0], "folds": true, "idle": [-10, 0, 1800]}
+  ]
+}

@@ -1,0 +1,756 @@
+{
+  "id": "asl",
+  "w": 464,
+  "h": 560,
+  "base": {
+    "w": 448,
+    "h": 547,
+    "ox": 16,
+    "oy": 8
+  },
+  "class": "island",
+  "title": "Sign Language",
+  "meta": {
+    "pier": [
+      224,
+      527
+    ],
+    "bearing": 315,
+    "berth": [
+      224,
+      541
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/asl/spec.json",
+      "builtAt": "2026-12-25T16:24:03.892Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    224,
+    498
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        174,
+        216,
+        236,
+        280
+      ],
+      "px": 3906
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 191
+    },
+    {
+      "id": 2,
+      "baseline": 192
+    },
+    {
+      "id": 3,
+      "baseline": 191
+    },
+    {
+      "id": 4,
+      "baseline": 189
+    },
+    {
+      "id": 5,
+      "baseline": 188
+    },
+    {
+      "id": 6,
+      "baseline": 261
+    },
+    {
+      "id": 7,
+      "baseline": 263
+    },
+    {
+      "id": 8,
+      "baseline": 263
+    },
+    {
+      "id": 9,
+      "baseline": 281
+    },
+    {
+      "id": 10,
+      "baseline": 281
+    },
+    {
+      "id": 11,
+      "baseline": 287
+    },
+    {
+      "id": 12,
+      "baseline": 293
+    },
+    {
+      "id": 13,
+      "baseline": 308
+    },
+    {
+      "id": 14,
+      "baseline": 306
+    },
+    {
+      "id": 15,
+      "baseline": 304
+    },
+    {
+      "id": 16,
+      "baseline": 302
+    },
+    {
+      "id": 17,
+      "baseline": 300
+    },
+    {
+      "id": 18,
+      "baseline": 298
+    },
+    {
+      "id": 19,
+      "baseline": 296
+    },
+    {
+      "id": 20,
+      "baseline": 294
+    },
+    {
+      "id": 21,
+      "baseline": 294
+    },
+    {
+      "id": 22,
+      "baseline": 295
+    },
+    {
+      "id": 23,
+      "baseline": 301
+    },
+    {
+      "id": 24,
+      "baseline": 315
+    },
+    {
+      "id": 25,
+      "baseline": 320
+    },
+    {
+      "id": 26,
+      "baseline": 324
+    },
+    {
+      "id": 27,
+      "baseline": 326
+    },
+    {
+      "id": 28,
+      "baseline": 327
+    },
+    {
+      "id": 29,
+      "baseline": 329
+    },
+    {
+      "id": 30,
+      "baseline": 330
+    },
+    {
+      "id": 31,
+      "baseline": 331
+    },
+    {
+      "id": 32,
+      "baseline": 333
+    },
+    {
+      "id": 33,
+      "baseline": 334
+    },
+    {
+      "id": 34,
+      "baseline": 336
+    },
+    {
+      "id": 35,
+      "baseline": 325
+    },
+    {
+      "id": 36,
+      "baseline": 331
+    },
+    {
+      "id": 37,
+      "baseline": 349
+    },
+    {
+      "id": 38,
+      "baseline": 348
+    },
+    {
+      "id": 39,
+      "baseline": 347
+    },
+    {
+      "id": 40,
+      "baseline": 345
+    },
+    {
+      "id": 41,
+      "baseline": 344
+    },
+    {
+      "id": 42,
+      "baseline": 342
+    },
+    {
+      "id": 43,
+      "baseline": 341
+    },
+    {
+      "id": 44,
+      "baseline": 339
+    },
+    {
+      "id": 45,
+      "baseline": 338
+    },
+    {
+      "id": 46,
+      "baseline": 336
+    },
+    {
+      "id": 47,
+      "baseline": 337
+    },
+    {
+      "id": 48,
+      "baseline": 339
+    },
+    {
+      "id": 49,
+      "baseline": 341
+    },
+    {
+      "id": 50,
+      "baseline": 342
+    },
+    {
+      "id": 51,
+      "baseline": 344
+    },
+    {
+      "id": 52,
+      "baseline": 346
+    },
+    {
+      "id": 53,
+      "baseline": 347
+    },
+    {
+      "id": 54,
+      "baseline": 341
+    },
+    {
+      "id": 55,
+      "baseline": 347
+    },
+    {
+      "id": 56,
+      "baseline": 349
+    },
+    {
+      "id": 57,
+      "baseline": 350
+    },
+    {
+      "id": 58,
+      "baseline": 352
+    },
+    {
+      "id": 59,
+      "baseline": 353
+    },
+    {
+      "id": 60,
+      "baseline": 355
+    },
+    {
+      "id": 61,
+      "baseline": 357
+    },
+    {
+      "id": 62,
+      "baseline": 352
+    },
+    {
+      "id": 63,
+      "baseline": 357
+    },
+    {
+      "id": 64,
+      "baseline": 359
+    },
+    {
+      "id": 65,
+      "baseline": 362
+    },
+    {
+      "id": 66,
+      "baseline": 363
+    },
+    {
+      "id": 67,
+      "baseline": 363
+    },
+    {
+      "id": 68,
+      "baseline": 361
+    },
+    {
+      "id": 69,
+      "baseline": 361
+    },
+    {
+      "id": 70,
+      "baseline": 344
+    },
+    {
+      "id": 71,
+      "baseline": 350
+    },
+    {
+      "id": 72,
+      "baseline": 358
+    },
+    {
+      "id": 73,
+      "baseline": 358
+    },
+    {
+      "id": 74,
+      "baseline": 359
+    },
+    {
+      "id": 75,
+      "baseline": 363
+    },
+    {
+      "id": 76,
+      "baseline": 361
+    },
+    {
+      "id": 77,
+      "baseline": 361
+    },
+    {
+      "id": 78,
+      "baseline": 358
+    },
+    {
+      "id": 79,
+      "baseline": 356
+    },
+    {
+      "id": 80,
+      "baseline": 373
+    },
+    {
+      "id": 81,
+      "baseline": 402
+    },
+    {
+      "id": 82,
+      "baseline": 397
+    },
+    {
+      "id": 83,
+      "baseline": 381
+    },
+    {
+      "id": 84,
+      "baseline": 376
+    },
+    {
+      "id": 85,
+      "baseline": 389
+    },
+    {
+      "id": 86,
+      "baseline": 406
+    },
+    {
+      "id": 87,
+      "baseline": 407
+    },
+    {
+      "id": 88,
+      "baseline": 401
+    },
+    {
+      "id": 89,
+      "baseline": 386
+    },
+    {
+      "id": 90,
+      "baseline": 379
+    },
+    {
+      "id": 91,
+      "baseline": 379
+    },
+    {
+      "id": 92,
+      "baseline": 381
+    },
+    {
+      "id": 93,
+      "baseline": 382
+    },
+    {
+      "id": 94,
+      "baseline": 405
+    },
+    {
+      "id": 95,
+      "baseline": 393
+    },
+    {
+      "id": 96,
+      "baseline": 381
+    },
+    {
+      "id": 97,
+      "baseline": 379
+    },
+    {
+      "id": 98,
+      "baseline": 397
+    },
+    {
+      "id": 99,
+      "baseline": 422
+    },
+    {
+      "id": 100,
+      "baseline": 428
+    },
+    {
+      "id": 101,
+      "baseline": 385
+    },
+    {
+      "id": 102,
+      "baseline": 385
+    },
+    {
+      "id": 103,
+      "baseline": 440
+    },
+    {
+      "id": 104,
+      "baseline": 429
+    },
+    {
+      "id": 105,
+      "baseline": 415
+    },
+    {
+      "id": 106,
+      "baseline": 399
+    },
+    {
+      "id": 107,
+      "baseline": 449
+    },
+    {
+      "id": 108,
+      "baseline": 449
+    },
+    {
+      "id": 109,
+      "baseline": 448
+    },
+    {
+      "id": 110,
+      "baseline": 446
+    },
+    {
+      "id": 111,
+      "baseline": 445
+    },
+    {
+      "id": 112,
+      "baseline": 445
+    },
+    {
+      "id": 113,
+      "baseline": 422
+    },
+    {
+      "id": 114,
+      "baseline": 429
+    },
+    {
+      "id": 115,
+      "baseline": 432
+    },
+    {
+      "id": 116,
+      "baseline": 441
+    },
+    {
+      "id": 117,
+      "baseline": 480
+    },
+    {
+      "id": 118,
+      "baseline": 455
+    },
+    {
+      "id": 119,
+      "baseline": 443
+    },
+    {
+      "id": 120,
+      "baseline": 445
+    },
+    {
+      "id": 121,
+      "baseline": 447
+    },
+    {
+      "id": 122,
+      "baseline": 449
+    },
+    {
+      "id": 123,
+      "baseline": 449
+    },
+    {
+      "id": 124,
+      "baseline": 453
+    },
+    {
+      "id": 125,
+      "baseline": 457
+    },
+    {
+      "id": 126,
+      "baseline": 472
+    },
+    {
+      "id": 127,
+      "baseline": 477
+    },
+    {
+      "id": 128,
+      "baseline": 478
+    },
+    {
+      "id": 129,
+      "baseline": 480
+    },
+    {
+      "id": 130,
+      "baseline": 480
+    },
+    {
+      "id": 131,
+      "baseline": 479
+    },
+    {
+      "id": 132,
+      "baseline": 467
+    },
+    {
+      "id": 133,
+      "baseline": 469
+    },
+    {
+      "id": 134,
+      "baseline": 491
+    },
+    {
+      "id": 135,
+      "baseline": 492
+    },
+    {
+      "id": 136,
+      "baseline": 492
+    },
+    {
+      "id": 137,
+      "baseline": 491
+    },
+    {
+      "id": 138,
+      "baseline": 489
+    },
+    {
+      "id": 139,
+      "baseline": 487
+    },
+    {
+      "id": 140,
+      "baseline": 483
+    },
+    {
+      "id": 141,
+      "baseline": 480
+    },
+    {
+      "id": 142,
+      "baseline": 479
+    },
+    {
+      "id": 143,
+      "baseline": 477
+    },
+    {
+      "id": 144,
+      "baseline": 475
+    },
+    {
+      "id": 145,
+      "baseline": 473
+    },
+    {
+      "id": 146,
+      "baseline": 481
+    },
+    {
+      "id": 147,
+      "baseline": 483
+    },
+    {
+      "id": 148,
+      "baseline": 487
+    },
+    {
+      "id": 149,
+      "baseline": 490
+    },
+    {
+      "id": 150,
+      "baseline": 491
+    },
+    {
+      "id": 151,
+      "baseline": 492
+    },
+    {
+      "id": 152,
+      "baseline": 499
+    },
+    {
+      "id": 153,
+      "baseline": 503
+    },
+    {
+      "id": 154,
+      "baseline": 499
+    },
+    {
+      "id": 155,
+      "baseline": 502
+    },
+    {
+      "id": 156,
+      "baseline": 503
+    },
+    {
+      "id": 157,
+      "baseline": 498
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 203,
+      "y": 322,
+      "r": 11,
+      "stand": [
+        216,
+        327
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the storyteller",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 104,
+      "y": 299,
+      "r": 18,
+      "stand": [
+        118,
+        307
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 205,
+      "y": 210,
+      "r": 14,
+      "stand": [
+        205,
+        210
+      ],
+      "facing": "north",
+      "label": "the big hand",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "asl"
+}

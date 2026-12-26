@@ -1,0 +1,460 @@
+{
+  "id": "math-club",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 482,
+    "h": 472,
+    "ox": 21,
+    "oy": 14
+  },
+  "class": "island",
+  "title": "Math Club",
+  "meta": {
+    "pier": [
+      495,
+      473
+    ],
+    "bearing": 315,
+    "berth": [
+      517,
+      488
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/math-club/spec.json",
+      "builtAt": "2026-12-25T10:22:33.886Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    476,
+    449
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        347,
+        337,
+        420,
+        419
+      ],
+      "px": 2849
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 268
+    },
+    {
+      "id": 2,
+      "baseline": 275
+    },
+    {
+      "id": 3,
+      "baseline": 298
+    },
+    {
+      "id": 4,
+      "baseline": 297
+    },
+    {
+      "id": 5,
+      "baseline": 296
+    },
+    {
+      "id": 6,
+      "baseline": 295
+    },
+    {
+      "id": 7,
+      "baseline": 297
+    },
+    {
+      "id": 8,
+      "baseline": 298
+    },
+    {
+      "id": 9,
+      "baseline": 299
+    },
+    {
+      "id": 10,
+      "baseline": 302
+    },
+    {
+      "id": 11,
+      "baseline": 304
+    },
+    {
+      "id": 12,
+      "baseline": 307
+    },
+    {
+      "id": 13,
+      "baseline": 309
+    },
+    {
+      "id": 14,
+      "baseline": 310
+    },
+    {
+      "id": 15,
+      "baseline": 307
+    },
+    {
+      "id": 16,
+      "baseline": 305
+    },
+    {
+      "id": 17,
+      "baseline": 303
+    },
+    {
+      "id": 18,
+      "baseline": 321
+    },
+    {
+      "id": 19,
+      "baseline": 323
+    },
+    {
+      "id": 20,
+      "baseline": 325
+    },
+    {
+      "id": 21,
+      "baseline": 326
+    },
+    {
+      "id": 22,
+      "baseline": 329
+    },
+    {
+      "id": 23,
+      "baseline": 331
+    },
+    {
+      "id": 24,
+      "baseline": 334
+    },
+    {
+      "id": 25,
+      "baseline": 337
+    },
+    {
+      "id": 26,
+      "baseline": 339
+    },
+    {
+      "id": 27,
+      "baseline": 337
+    },
+    {
+      "id": 28,
+      "baseline": 334
+    },
+    {
+      "id": 29,
+      "baseline": 340
+    },
+    {
+      "id": 30,
+      "baseline": 342
+    },
+    {
+      "id": 31,
+      "baseline": 342
+    },
+    {
+      "id": 32,
+      "baseline": 340
+    },
+    {
+      "id": 33,
+      "baseline": 256
+    },
+    {
+      "id": 34,
+      "baseline": 261
+    },
+    {
+      "id": 35,
+      "baseline": 268
+    },
+    {
+      "id": 36,
+      "baseline": 275
+    },
+    {
+      "id": 37,
+      "baseline": 281
+    },
+    {
+      "id": 38,
+      "baseline": 288
+    },
+    {
+      "id": 39,
+      "baseline": 295
+    },
+    {
+      "id": 40,
+      "baseline": 301
+    },
+    {
+      "id": 41,
+      "baseline": 308
+    },
+    {
+      "id": 42,
+      "baseline": 315
+    },
+    {
+      "id": 43,
+      "baseline": 321
+    },
+    {
+      "id": 44,
+      "baseline": 327
+    },
+    {
+      "id": 45,
+      "baseline": 329
+    },
+    {
+      "id": 46,
+      "baseline": 331
+    },
+    {
+      "id": 47,
+      "baseline": 332
+    },
+    {
+      "id": 48,
+      "baseline": 333
+    },
+    {
+      "id": 49,
+      "baseline": 335
+    },
+    {
+      "id": 50,
+      "baseline": 336
+    },
+    {
+      "id": 51,
+      "baseline": 337
+    },
+    {
+      "id": 52,
+      "baseline": 339
+    },
+    {
+      "id": 53,
+      "baseline": 340
+    },
+    {
+      "id": 54,
+      "baseline": 341
+    },
+    {
+      "id": 55,
+      "baseline": 343
+    },
+    {
+      "id": 56,
+      "baseline": 344
+    },
+    {
+      "id": 57,
+      "baseline": 346
+    },
+    {
+      "id": 58,
+      "baseline": 347
+    },
+    {
+      "id": 59,
+      "baseline": 348
+    },
+    {
+      "id": 60,
+      "baseline": 350
+    },
+    {
+      "id": 61,
+      "baseline": 351
+    },
+    {
+      "id": 62,
+      "baseline": 352
+    },
+    {
+      "id": 63,
+      "baseline": 352
+    },
+    {
+      "id": 64,
+      "baseline": 404
+    },
+    {
+      "id": 65,
+      "baseline": 407
+    },
+    {
+      "id": 66,
+      "baseline": 412
+    },
+    {
+      "id": 67,
+      "baseline": 416
+    },
+    {
+      "id": 68,
+      "baseline": 419
+    },
+    {
+      "id": 69,
+      "baseline": 421
+    },
+    {
+      "id": 70,
+      "baseline": 419
+    },
+    {
+      "id": 71,
+      "baseline": 429
+    },
+    {
+      "id": 72,
+      "baseline": 442
+    },
+    {
+      "id": 73,
+      "baseline": 448
+    },
+    {
+      "id": 74,
+      "baseline": 453
+    },
+    {
+      "id": 75,
+      "baseline": 465
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 294,
+      "y": 314,
+      "r": 11,
+      "stand": [
+        307,
+        320
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "The girl with the chalk",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 427,
+      "y": 404,
+      "r": 20,
+      "stand": [
+        410,
+        412
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 159,
+      "y": 242,
+      "r": 14,
+      "stand": [
+        159,
+        242
+      ],
+      "facing": "north-west",
+      "label": "the blackboard",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "rain",
+      "kind": "post",
+      "x": 216,
+      "y": 219,
+      "r": 14,
+      "stand": [
+        216,
+        219
+      ],
+      "facing": "north-west",
+      "label": "a girl in the rain",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "counter",
+      "kind": "post",
+      "x": 295,
+      "y": 246,
+      "r": 14,
+      "stand": [
+        295,
+        246
+      ],
+      "facing": "south",
+      "label": "a kid who counts",
+      "meta": {
+        "docId": 5
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "math-club"
+}

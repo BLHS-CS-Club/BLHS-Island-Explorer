@@ -1,0 +1,84 @@
+{
+  "name": "Biology",
+  "about": "Biology is about living things. You're a cell in a drop of lake water. Eat, split and grow!",
+  "later_years": [
+    "You're an octopus who sneaks out of the school at night and swims home to the ocean.",
+    "Somebody ate the fish in the kitchen. You copy the DNA from one hair and find out who it was.",
+    "You're a bat in a dark forest, and the moths you miss have babies."
+  ],
+  "spot": "biology",
+  "classes": [
+    "biology",
+    "ap-biology",
+    "marine-biology"
+  ],
+  "every_year": true,
+  "source": "2024-2025 SBLSD Course Catalog, Science, and the College Board's page about the AP Biology exam",
+  "badges": {
+    "biology-one-drop": "One Drop of Water",
+    "biology-great-escape": "The Great Escape",
+    "biology-who-ate-the-fish": "Who Ate the Fish",
+    "biology-ears-in-the-dark": "Ears in the Dark"
+  },
+  "people_say": {
+    "great": [
+      "You turned one cell into a whole drop full?",
+      "Somebody left a wet trail from the tank to the drain, and nobody saw anything.",
+      "You ate the fish? And you really have spots?",
+      "Was that you, the bat at the football game?"
+    ],
+    "good": [
+      "Is there really that much stuff in Lake Tapps?",
+      "I heard the octopus got out of his tank last night.",
+      "I heard you found out who ate the fish in the kitchen.",
+      "Did you hear the bats behind the stadium?"
+    ],
+    "rough": "Biology is hard in the beginning. You can always do it again."
+  },
+  "facts": {
+    "what": {
+      "text": "Biology is a whole year about cells, DNA, how living things change over time and how they live together. After it you can take Marine Biology, Biotechnology or AP Biology.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, Science, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "when": [
+      {
+        "text": "It's a class during the school day. The AP Biology exam is on Monday, May 3, 2027, in the afternoon. It has 60 questions and 6 written answers and takes three hours.",
+        "until": "2027-05-03",
+        "source": "https://apstudents.collegeboard.org/courses/ap-biology/assessment (December 2026)"
+      },
+      {
+        "text": "It's a class during the school day. The AP Biology exam is in May. It has 60 questions and 6 written answers and takes three hours.",
+        "source": "https://apstudents.collegeboard.org/courses/ap-biology/assessment (December 2026)"
+      }
+    ],
+    "how_to_join": {
+      "text": "Choose Biology in 9th, 10th or 11th grade. You don't need another class first. For Marine Biology and Biotechnology you need Biology, and for AP Biology you need Biology and Chemistry.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, Science, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "bite": ["drop", 0.4, 1.4],
+      "gulp": ["plop", 0.6, 0.7],
+      "block": ["tap", 1, 1.4],
+      "echo": ["bat", 0.3],
+      "near_crowd": ["cheer_stadium", 0.35],
+      "far_crowd": ["cheer_stadium", 0.15]
+    },
+    "photo": [0.44, 0.18],
+    "yearbook": [
+      "I was one cell and turned into a whole swarm.",
+      "I was an octopus and rode home on a whale.",
+      "I copied the DNA of the fish thief, and it was me.",
+      "I was a bat and flew through the goal post."
+    ],
+    "report": {
+      "by_year": [
+        "After Biology you can take Marine Biology from 10th grade on, or Biotechnology.",
+        "In Biotechnology you look at DNA yourself, the way labs do it.",
+        "You need Biology and Chemistry before AP Biology, and it doesn't run every year.",
+        {"text": "The AP Biology exam is on Monday, May 3, 2027, in the afternoon.", "until": "2027-05-03"}
+      ]
+    }
+  }
+}

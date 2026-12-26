@@ -1,0 +1,22 @@
+ISLAND
+A giant white scallop shell, big as a house, stands open on a sand beach. Its lower half is the ground: a round, calm, empty floor of smooth pearl white with a wavy edge. Its upper half stands upright at the back like an open fan: eleven wide glossy ribs in cream and soft rose, a dark rose rim and a thin line of glowing bright blue light between the ribs. In front are three low curved white steps, a black grand piano with an open lid and on each side a tall dark blue green velvet curtain tied in the middle. On the left hang four long coats, violet, teal, yellow and red, next to a teal coffee stand with a giant white cup on its striped awning. On the right are a giant nutcracker in a red jacket, a gold hotel cart full of suitcases and a gold microphone on a white podium. A white path and wide plain steps cross a round turquoise tide pool with paper lanterns. Two big pearls, coral, a notice board, a dock.
+
+GAME
+Our theater from the front in the evening, and nobody is there. A black ceiling with a row of spotlights, a cream wall with a lamp and a gap of bright blue light on each side, a dark blue green curtain on both sides, and an empty floor of brown boards. Everything behind the curtains is open, because a long picture goes by there.
+
+THINGS
+mouse_king: the Mouse King from The Nutcracker, a grey mouse with a golden crown and a long red cape
+soldier: a wooden nutcracker as tall as a door in a red jacket with gold buttons and a tall black hat, with empty hands
+pearl: a round pearl of warm white light with a soft golden glow around it
+cafe: the front of a small coffee shop at night, dark wood with a grey roof, six tall dark windows and an empty dark sign above them
+tree: a tall thick fir tree without any lights in a wooden tub
+flying_stage: a piece of an old theater stage that flies, with worn warm boards, golden poles and broken beams and bricks hanging under it
+
+HOST
+The host is painted already.
+
+COVER
+A quiet street at night seen from the rooftops. One long ribbon of golden light winds through the cold air from house to house, and every window it has touched glows warm. The windows further down the street are still dark. Snow falls slowly, and far behind the roofs a big white mountain stands in the moonlight.
+
+TROPHY
+a small golden seashell that stands open like a fan, with one white pearl in front of it

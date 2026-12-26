@@ -1,0 +1,449 @@
+{
+  "id": "game-design",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 501,
+    "h": 444,
+    "ox": 0,
+    "oy": 47
+  },
+  "class": "island",
+  "title": "Game Design",
+  "meta": {
+    "pier": [
+      464,
+      453
+    ],
+    "bearing": 315,
+    "berth": [
+      483,
+      462
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/game-design/spec.json",
+      "builtAt": "2026-12-25T11:13:28.723Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    433,
+    437
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        347,
+        382,
+        401,
+        421
+      ],
+      "px": 1135
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        214,
+        287,
+        273,
+        327
+      ],
+      "px": 1206
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 289
+    },
+    {
+      "id": 2,
+      "baseline": 297
+    },
+    {
+      "id": 3,
+      "baseline": 299
+    },
+    {
+      "id": 4,
+      "baseline": 302
+    },
+    {
+      "id": 5,
+      "baseline": 300
+    },
+    {
+      "id": 6,
+      "baseline": 298
+    },
+    {
+      "id": 7,
+      "baseline": 296
+    },
+    {
+      "id": 8,
+      "baseline": 315
+    },
+    {
+      "id": 9,
+      "baseline": 357
+    },
+    {
+      "id": 10,
+      "baseline": 357
+    },
+    {
+      "id": 11,
+      "baseline": 373
+    },
+    {
+      "id": 12,
+      "baseline": 353
+    },
+    {
+      "id": 13,
+      "baseline": 352
+    },
+    {
+      "id": 14,
+      "baseline": 355
+    },
+    {
+      "id": 15,
+      "baseline": 357
+    },
+    {
+      "id": 16,
+      "baseline": 360
+    },
+    {
+      "id": 17,
+      "baseline": 363
+    },
+    {
+      "id": 18,
+      "baseline": 366
+    },
+    {
+      "id": 19,
+      "baseline": 369
+    },
+    {
+      "id": 20,
+      "baseline": 371
+    },
+    {
+      "id": 21,
+      "baseline": 374
+    },
+    {
+      "id": 22,
+      "baseline": 377
+    },
+    {
+      "id": 23,
+      "baseline": 380
+    },
+    {
+      "id": 24,
+      "baseline": 383
+    },
+    {
+      "id": 25,
+      "baseline": 385
+    },
+    {
+      "id": 26,
+      "baseline": 388
+    },
+    {
+      "id": 27,
+      "baseline": 391
+    },
+    {
+      "id": 28,
+      "baseline": 394
+    },
+    {
+      "id": 29,
+      "baseline": 398
+    },
+    {
+      "id": 30,
+      "baseline": 404
+    },
+    {
+      "id": 31,
+      "baseline": 405
+    },
+    {
+      "id": 32,
+      "baseline": 403
+    },
+    {
+      "id": 33,
+      "baseline": 401
+    },
+    {
+      "id": 34,
+      "baseline": 398
+    },
+    {
+      "id": 35,
+      "baseline": 395
+    },
+    {
+      "id": 36,
+      "baseline": 393
+    },
+    {
+      "id": 37,
+      "baseline": 412
+    },
+    {
+      "id": 38,
+      "baseline": 420
+    },
+    {
+      "id": 39,
+      "baseline": 417
+    },
+    {
+      "id": 40,
+      "baseline": 440
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 266,
+      "y": 346,
+      "r": 11,
+      "stand": [
+        279,
+        351
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Mr. Bradley",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 282,
+      "y": 399,
+      "r": 18,
+      "stand": [
+        297,
+        406
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 225,
+      "y": 294,
+      "r": 14,
+      "stand": [
+        225,
+        294
+      ],
+      "facing": "west",
+      "label": "the giant machine",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "kraken",
+      "kind": "post",
+      "x": 318,
+      "y": 327,
+      "r": 14,
+      "stand": [
+        318,
+        327
+      ],
+      "facing": "north-west",
+      "label": "the kraken",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "block_2",
+      "kind": "region",
+      "x": 344,
+      "y": 511,
+      "r": 1,
+      "placement": "block-2",
+      "label": "",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "light_2",
+      "kind": "region",
+      "x": 344,
+      "y": 511,
+      "r": 1,
+      "placement": "light-2",
+      "label": "",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "block_3",
+      "kind": "region",
+      "x": 250,
+      "y": 510,
+      "r": 1,
+      "placement": "block-3",
+      "label": "",
+      "meta": {
+        "docId": 7
+      }
+    },
+    {
+      "name": "light_3",
+      "kind": "region",
+      "x": 250,
+      "y": 510,
+      "r": 1,
+      "placement": "light-3",
+      "label": "",
+      "meta": {
+        "docId": 8
+      }
+    },
+    {
+      "name": "block_4",
+      "kind": "region",
+      "x": 133,
+      "y": 450,
+      "r": 1,
+      "placement": "block-4",
+      "label": "",
+      "meta": {
+        "docId": 9
+      }
+    },
+    {
+      "name": "light_4",
+      "kind": "region",
+      "x": 133,
+      "y": 450,
+      "r": 1,
+      "placement": "light-4",
+      "label": "",
+      "meta": {
+        "docId": 10
+      }
+    },
+    {
+      "name": "block_5",
+      "kind": "region",
+      "x": 99,
+      "y": 427,
+      "r": 1,
+      "placement": "block-5",
+      "label": "",
+      "meta": {
+        "docId": 11
+      }
+    },
+    {
+      "name": "light_5",
+      "kind": "region",
+      "x": 99,
+      "y": 427,
+      "r": 1,
+      "placement": "light-5",
+      "label": "",
+      "meta": {
+        "docId": 12
+      }
+    },
+    {
+      "name": "block_6",
+      "kind": "region",
+      "x": 75,
+      "y": 393,
+      "r": 1,
+      "placement": "block-6",
+      "label": "",
+      "meta": {
+        "docId": 13
+      }
+    },
+    {
+      "name": "light_6",
+      "kind": "region",
+      "x": 75,
+      "y": 393,
+      "r": 1,
+      "placement": "light-6",
+      "label": "",
+      "meta": {
+        "docId": 14
+      }
+    },
+    {
+      "name": "all_of_him",
+      "kind": "region",
+      "x": 300,
+      "y": 196,
+      "r": 1,
+      "label": "",
+      "meta": {
+        "docId": 15
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "game-design"
+}

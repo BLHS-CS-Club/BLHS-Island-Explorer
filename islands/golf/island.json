@@ -1,0 +1,85 @@
+{
+  "name": "Golf",
+  "about": "You play nine little holes over cliffs and water, and a sheep is asleep on one of them.",
+  "later_years": [
+    "You practice on the range, and everybody wants to hit the cart that picks up the balls.",
+    "You play Sumner from a rowboat at night. Rock it, and hit the ball onto the green.",
+    "It's the second day of state in Spokane. You're the golf ball, and there are three holes left."
+  ],
+  "spot": "golf",
+  "source": "https://assets-rst7.rschooltoday.com/rst7files/uploads/sites/712/2025/09/04032640/SPSL-4A-Handbook-2025-26.pdf",
+  "badges": {
+    "golf-nine": "Nine Little Holes",
+    "golf-cart": "Sorry, Cart",
+    "golf-green": "Hole 2 From a Boat",
+    "golf-spokane": "The Second Day"
+  },
+  "people_say": {
+    "great": [
+      "Did your ball really fall down the whole tree?",
+      "Is it true the cart rolled into the lake?",
+      "How many of your balls are still in the ocean?",
+      "How long did that last putt take?"
+    ],
+    "good": [
+      "Is that sheep still on the hole?",
+      "Who's picking all of those up?",
+      "You hit golf balls from a boat?",
+      "Was it already dark in Spokane?"
+    ],
+    "rough": "The fish have most of my golf balls too."
+  },
+  "facts": {
+    "what": {"text": "Golf has a girls team in the fall and a boys team in the spring. In a league match you play nine holes, and the best five of six scores count.", "source": "Nine holes and six people: the SPSL 4A handbook of 2025-26, https://assets-rst7.rschooltoday.com/rst7files/uploads/sites/712/2025/09/04032640/SPSL-4A-Handbook-2025-26.pdf"},
+    "when": [
+      {"text": "The girls play in the fall, and the boys play in the spring.", "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf"},
+      {"text": "The boys start on Monday, March 1, 2027.", "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf", "until": "2027-03-01"},
+      {"text": "State is on May 18 and 19, 2027 in Spokane, for the girls and the boys.", "source": "https://www.wiaa.com/2026-27-tournament-dates-welcome/", "until": "2027-05-19"},
+      {"text": "The girls start on Monday, August 23, 2027.", "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf", "until": "2027-08-23"}
+    ],
+    "how_to_join": {"text": "Get a physical exam before your first practice, and it counts for 24 months. They only cut people if too many show up. You can play your first match without any practice days, and only golf and bowling are like that.", "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026)"}
+  },
+  "extras": {
+    "photo": [0.6, 0.4],
+    "game_ground": "grass",
+    "game_sounds": {
+      "wedge": ["golf", 0.55, 1.3],
+      "iron": ["golf", 0.8, 1.05],
+      "driver": ["golf", 1, 0.78],
+      "dong": ["bell", 0.7, 0.8],
+      "clang": ["metal", 0.9, 0.9],
+      "plank": ["board", 0.5, 1.3],
+      "thud": ["ball", 0.35, 0.8],
+      "pock": ["tap", 0.7, 1.1],
+      "boing": ["rope", 0.9, 1.5],
+      "falls": ["parts", 0.7, 1.1],
+      "squeak": ["slide", 0.6, 1.5],
+      "engine": ["motor", 0.5, 0.8],
+      "tee": ["golf", 1, 1],
+      "putt": ["golf", 0.45, 1.15],
+      "sink": ["golf", 0.9, 0.55],
+      "lands": ["sand", 0.35, 1.3],
+      "tock": ["stick", 0.9, 0.7],
+      "rustle": ["leaves", 0.5, 1.3],
+      "wool": ["cloth", 0.8, 0.8],
+      "pole": ["metal", 0.7, 1.4],
+      "splashes": ["splash", 0.7, 1.2],
+      "drops": ["drop", 0.7, 1.2],
+      "horn_far": ["car_horn", 0.5, 1]
+    },
+    "yearbook": [
+      "Nine holes, one sheep, and the last went down a whole tree.",
+      "I hit the cart so often that it ended up in the lake.",
+      "We played Sumner from a rowboat, and the green was a turtle.",
+      "The last putt took so long that somebody's phone rang."
+    ],
+    "report": {
+      "by_year": [
+        "The girls play golf in the fall, and the boys play in the spring.",
+        "You need a physical before the first practice, and it's good for 24 months.",
+        "In 2025 a par was 3 points in a girls match, and a birdie was 4.",
+        "A Bonney Lake boy and a Bonney Lake girl both played on the second day of state in May 2026."
+      ]
+    }
+  }
+}

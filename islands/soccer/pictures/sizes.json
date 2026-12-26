@@ -1,0 +1,4 @@
+{
+  "host": {"who": "host", "w": 51, "h": 69, "x": 13, "y": 5, "n": 25, "loop": [3, 10], "back": false},
+  "sea": {"w": 481, "h": 467, "x": -240.5, "y": -219.5, "person": 27, "people": "keeper dinosaur"}
+}

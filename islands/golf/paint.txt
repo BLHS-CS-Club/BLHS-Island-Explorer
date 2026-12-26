@@ -1,0 +1,38 @@
+ISLAND
+Three flat round islands with smooth cream stone edges, tied together with two rope bridges. They are covered in short calm lime green grass, mowed in wide soft stripes. Three very tall thin white poles with big coral red flags stand on them. On the right island rises a small copy of Mount Rainier, as high as a tower: wide, with three soft round tops side by side, white glaciers that run down between ridges of violet grey rock, much more snow than rock, and a round dark cave at its foot. On the left island a fat woolly white sheep sleeps on a round lighter green next to two dark cedars. The front island is empty in the middle. On its right stand six golf bags in teal, navy, coral and cream with silver clubs, and a small yellow cart with a round wire cage and two big lamps. On its left are an empty notice board and a golf bunker of pale raked sand. A wide plain wooden dock starts right at the grass.
+
+GAME
+The range, seen straight from the side like a stage, on a warm evening. On the left a high cliff of violet grey stone with a flat strip of short lime green grass on top and three tall dark cedars at its back edge. The rest is calm dark teal sea up to a straight horizon. Far behind it stands Mount Rainier, very wide and white with snow, pink where the sun hits it and violet in the shade, over a low row of dark firs. The sky goes from violet at the top to orange and pale yellow at the horizon.
+
+The sea in front is empty and calm, and the top of the cliff is empty too.
+
+THINGS
+sea: calm teal sea from straight above in warm evening light, a few soft thin lines of light on it and nothing else
+lawn: a round flat island from above at an angle, short lime green grass mowed in wide diagonal stripes, a smooth cream stone rim and a low cliff in front
+islet: a small round flat island from above at an angle, short lime green grass mowed in wide diagonal stripes, a smooth cream stone rim and a low cliff in front
+green: a very wide round flat island from above at an angle, short lime green grass mowed in wide diagonal stripes, a smooth cream stone rim and a cliff in front
+bridge: a straight rope bridge of warm brown planks from above, with a pale rope along both long sides
+tee: a flat dark green mat of short grass with two small white balls on it as markers
+cup: a small round dark golf hole in the grass with a thin white edge, seen from above at an angle
+pin: a thin tall white pole with a coral red flag that points to the right
+golfball: a small shiny white golf ball with dimples
+goldball: a small shiny golden golf ball with dimples
+club: a golf club that hangs straight down, a dark grip at the top, a silver shaft and an iron head at the bottom that points to the left
+sheep: a fat white sheep asleep on the grass, seen from the side, its dark head on the right with one closed eye
+sheep_up: the same fat white sheep standing on four thin dark legs, seen from the side, looking to the right a bit surprised
+boulder: a low round grey rock with a lighter top
+hill: a hill of grey rock with lime green grass on top and a big round dark cave mouth low on its left
+cave: a low round cave mouth of grey rock, dark inside, seen from the front
+sand: a flat oval of smooth pale sand with a slightly darker edge
+bucket: a teal metal bucket full of white golf balls
+bush: a low wide round dark green bush from the side
+pond: a flat oval pond with a stone edge
+
+HOST
+The host is painted already.
+
+COVER
+The front edge of an old golf green high on a sea cliff in the last evening sun, seen straight from the front. In the middle of the short mowed grass a fat woolly white sheep with a black face sleeps right on the hole, and a tall white pole with a coral red flag stands up behind it. Lupins, golden grass and two small old lanterns grow and glow along the back edge, two giant old red cedars stand on the right, and far away over the sea stands Mount Rainier, wide and white, pink in the evening light. In the wall of big stones under the grass a small black mole looks out of a round cave with a lantern. Golf balls hang in the roots, and two blue eggs lie in a nest.
+
+TROPHY
+a shiny golden golf ball with many small dimples, and a fat little white sheep with a black face sleeps on top of it

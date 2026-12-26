@@ -1,0 +1,10 @@
+{
+  "shut": 420,
+  "open": 480,
+  "sounds": ["door_close", "door_open"],
+  "bump": 2,
+  "pieces": [
+    {"src": "cover-left", "at": [0, 0], "from": [-376, 0], "idle": [0, 8, 1500]},
+    {"src": "cover-right", "at": [360, 0], "from": [376, 0], "idle": [0, 8, 1500]}
+  ]
+}

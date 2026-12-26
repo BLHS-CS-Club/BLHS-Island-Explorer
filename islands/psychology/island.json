@@ -1,0 +1,51 @@
+{
+  "name": "Psychology",
+  "about": "You catch what people throw at you, and your eyes do strange things.",
+  "later_years": [
+    "It's a practice exam, and you race through your own head to click before your pencil lands."
+  ],
+  "spot": "psychology",
+  "classes": ["intro-psychology", "ap-psychology"],
+  "source": "2024-2025 SBLSD Course Catalog, Social Studies, and the College Board's pages about the AP Psychology exam",
+  "badges": {
+    "psychology-tests": "Build the the Hill",
+    "psychology-bear": "A Quarter of a Second"
+  },
+  "people_say": {
+    "great": ["I did the psychology test too. I caught nearly everything and never saw the bear.", "I clicked the last answer before my pencil was on the floor."],
+    "good": ["I did the psychology test too. The wheel stopped, and for me it kept turning.", "My pencil was nearly on the floor when I clicked."],
+    "rough": "I did the psychology test too. I missed nearly everything, and it was still fun."
+  },
+  "facts": {
+    "what": {
+      "text": "Intro to Psychology is a class for half a year about why people think and act the way they do, with a research project of your own. AP Psychology is a whole year, and Bonney Lake is the only school in the district that has it.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "when": [{
+      "text": "It's a class during the school day. The AP Psychology exam is on Friday, May 14, 2027, in the afternoon, the last day of all AP exams. It takes two hours and forty minutes.", "until": "2027-05-14",
+      "source": "https://apstudents.collegeboard.org/exam-dates and https://apstudents.collegeboard.org/courses/ap-psychology/assessment (December 2026)"
+    },
+             {"text": "It's a class during the school day. The AP Psychology exam is in May, and it takes two hours and forty minutes.", "source": "https://apstudents.collegeboard.org/exam-dates and https://apstudents.collegeboard.org/courses/ap-psychology/assessment (December 2026)"}],
+    "how_to_join": {
+      "text": "Both classes are for 10th to 12th grade, and there's nothing you have to take first. Sign up in the spring with the rest of next year's classes.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog"
+    }
+  },
+  "extras": {
+    "photo": [0.5, 0.18],
+    "game_sounds": {"pick": ["tap"], "drop": ["tap"], "whoosh": ["cloth"], "page": ["page"],
+      "swish": ["cloth", 0.25, 1.5], "tock": ["tap", 1, 0.8], "tape": ["tape"], "wheel_starts": ["wheel", 0.7], "lamp_on": ["switch"],
+      "caught": ["net", 0.5, 1], "blooms": ["leaves", 0.5, 1.3], "pushes": ["hull", 0.4, 1.3], "bead": ["tap", 0.5, 1.2], "lantern": ["paper", 0.4, 1]},
+    "game_ground": "hall",
+    "yearbook": [
+      "I missed a bear that was there and saw one that wasn't.",
+      "I clicked the last answer before my pencil landed."
+    ],
+    "report": {
+      "by_year": [
+        "In Intro to Psychology you do a research project of your own (2024-25 catalog).",
+        {"text": "The AP exam is on Friday, May 14, 2027. 74 out of 100 people get a 3 or better.", "until": "2027-05-14"}
+      ]
+    }
+  }
+}

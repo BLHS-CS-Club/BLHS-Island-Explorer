@@ -1,0 +1,11 @@
+{
+  "host": {"who": "host", "w": 62, "h": 74, "x": 12, "y": 4, "n": 25, "loop": [2, 17], "back": false},
+  "sea": {
+    "w": 502,
+    "h": 493,
+    "x": -251,
+    "y": -246.5,
+    "person": 27,
+    "people": "sophomore painter freshman"
+  }
+}

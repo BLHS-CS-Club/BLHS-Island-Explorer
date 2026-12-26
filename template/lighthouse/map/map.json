@@ -1,0 +1,611 @@
+{
+  "id": "lighthouse",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 477,
+    "h": 481,
+    "ox": 18,
+    "oy": 9
+  },
+  "class": "island",
+  "title": "The Lighthouse",
+  "meta": {
+    "pier": [
+      439,
+      443
+    ],
+    "bearing": 315,
+    "berth": [
+      458,
+      453
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/lighthouse/spec.json",
+      "builtAt": "2026-12-24T19:50:11.209Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    403,
+    425
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        291,
+        255,
+        357,
+        448
+      ],
+      "px": 3396
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 250
+    },
+    {
+      "id": 2,
+      "baseline": 250
+    },
+    {
+      "id": 3,
+      "baseline": 251
+    },
+    {
+      "id": 4,
+      "baseline": 251
+    },
+    {
+      "id": 5,
+      "baseline": 252
+    },
+    {
+      "id": 6,
+      "baseline": 252
+    },
+    {
+      "id": 7,
+      "baseline": 253
+    },
+    {
+      "id": 8,
+      "baseline": 253
+    },
+    {
+      "id": 9,
+      "baseline": 253
+    },
+    {
+      "id": 10,
+      "baseline": 254
+    },
+    {
+      "id": 11,
+      "baseline": 254
+    },
+    {
+      "id": 12,
+      "baseline": 255
+    },
+    {
+      "id": 13,
+      "baseline": 255
+    },
+    {
+      "id": 14,
+      "baseline": 256
+    },
+    {
+      "id": 15,
+      "baseline": 256
+    },
+    {
+      "id": 16,
+      "baseline": 256
+    },
+    {
+      "id": 17,
+      "baseline": 257
+    },
+    {
+      "id": 18,
+      "baseline": 258
+    },
+    {
+      "id": 19,
+      "baseline": 259
+    },
+    {
+      "id": 20,
+      "baseline": 259
+    },
+    {
+      "id": 21,
+      "baseline": 259
+    },
+    {
+      "id": 22,
+      "baseline": 255
+    },
+    {
+      "id": 23,
+      "baseline": 259
+    },
+    {
+      "id": 24,
+      "baseline": 262
+    },
+    {
+      "id": 25,
+      "baseline": 267
+    },
+    {
+      "id": 26,
+      "baseline": 270
+    },
+    {
+      "id": 27,
+      "baseline": 273
+    },
+    {
+      "id": 28,
+      "baseline": 276
+    },
+    {
+      "id": 29,
+      "baseline": 276
+    },
+    {
+      "id": 30,
+      "baseline": 276
+    },
+    {
+      "id": 31,
+      "baseline": 276
+    },
+    {
+      "id": 32,
+      "baseline": 277
+    },
+    {
+      "id": 33,
+      "baseline": 278
+    },
+    {
+      "id": 34,
+      "baseline": 278
+    },
+    {
+      "id": 35,
+      "baseline": 278
+    },
+    {
+      "id": 36,
+      "baseline": 279
+    },
+    {
+      "id": 37,
+      "baseline": 279
+    },
+    {
+      "id": 38,
+      "baseline": 279
+    },
+    {
+      "id": 39,
+      "baseline": 280
+    },
+    {
+      "id": 40,
+      "baseline": 281
+    },
+    {
+      "id": 41,
+      "baseline": 281
+    },
+    {
+      "id": 42,
+      "baseline": 280
+    },
+    {
+      "id": 43,
+      "baseline": 280
+    },
+    {
+      "id": 44,
+      "baseline": 279
+    },
+    {
+      "id": 45,
+      "baseline": 278
+    },
+    {
+      "id": 46,
+      "baseline": 277
+    },
+    {
+      "id": 47,
+      "baseline": 275
+    },
+    {
+      "id": 48,
+      "baseline": 274
+    },
+    {
+      "id": 49,
+      "baseline": 275
+    },
+    {
+      "id": 50,
+      "baseline": 274
+    },
+    {
+      "id": 51,
+      "baseline": 271
+    },
+    {
+      "id": 52,
+      "baseline": 270
+    },
+    {
+      "id": 53,
+      "baseline": 269
+    },
+    {
+      "id": 54,
+      "baseline": 270
+    },
+    {
+      "id": 55,
+      "baseline": 270
+    },
+    {
+      "id": 56,
+      "baseline": 290
+    },
+    {
+      "id": 57,
+      "baseline": 293
+    },
+    {
+      "id": 58,
+      "baseline": 287
+    },
+    {
+      "id": 59,
+      "baseline": 288
+    },
+    {
+      "id": 60,
+      "baseline": 287
+    },
+    {
+      "id": 61,
+      "baseline": 285
+    },
+    {
+      "id": 62,
+      "baseline": 283
+    },
+    {
+      "id": 63,
+      "baseline": 287
+    },
+    {
+      "id": 64,
+      "baseline": 287
+    },
+    {
+      "id": 65,
+      "baseline": 287
+    },
+    {
+      "id": 66,
+      "baseline": 287
+    },
+    {
+      "id": 67,
+      "baseline": 283
+    },
+    {
+      "id": 68,
+      "baseline": 281
+    },
+    {
+      "id": 69,
+      "baseline": 320
+    },
+    {
+      "id": 70,
+      "baseline": 321
+    },
+    {
+      "id": 71,
+      "baseline": 320
+    },
+    {
+      "id": 72,
+      "baseline": 318
+    },
+    {
+      "id": 73,
+      "baseline": 354
+    },
+    {
+      "id": 74,
+      "baseline": 356
+    },
+    {
+      "id": 75,
+      "baseline": 356
+    },
+    {
+      "id": 76,
+      "baseline": 357
+    },
+    {
+      "id": 77,
+      "baseline": 356
+    },
+    {
+      "id": 78,
+      "baseline": 354
+    },
+    {
+      "id": 79,
+      "baseline": 359
+    },
+    {
+      "id": 80,
+      "baseline": 357
+    },
+    {
+      "id": 81,
+      "baseline": 357
+    },
+    {
+      "id": 82,
+      "baseline": 359
+    },
+    {
+      "id": 83,
+      "baseline": 362
+    },
+    {
+      "id": 84,
+      "baseline": 364
+    },
+    {
+      "id": 85,
+      "baseline": 367
+    },
+    {
+      "id": 86,
+      "baseline": 369
+    },
+    {
+      "id": 87,
+      "baseline": 369
+    },
+    {
+      "id": 88,
+      "baseline": 370
+    },
+    {
+      "id": 89,
+      "baseline": 366
+    },
+    {
+      "id": 90,
+      "baseline": 365
+    },
+    {
+      "id": 91,
+      "baseline": 368
+    },
+    {
+      "id": 92,
+      "baseline": 372
+    },
+    {
+      "id": 93,
+      "baseline": 375
+    },
+    {
+      "id": 94,
+      "baseline": 377
+    },
+    {
+      "id": 95,
+      "baseline": 380
+    },
+    {
+      "id": 96,
+      "baseline": 378
+    },
+    {
+      "id": 97,
+      "baseline": 397
+    },
+    {
+      "id": 98,
+      "baseline": 413
+    },
+    {
+      "id": 99,
+      "baseline": 415
+    },
+    {
+      "id": 100,
+      "baseline": 416
+    },
+    {
+      "id": 101,
+      "baseline": 413
+    },
+    {
+      "id": 102,
+      "baseline": 412
+    },
+    {
+      "id": 103,
+      "baseline": 412
+    },
+    {
+      "id": 104,
+      "baseline": 437
+    },
+    {
+      "id": 105,
+      "baseline": 442
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 292,
+      "y": 255,
+      "r": 11,
+      "stand": [
+        305,
+        262
+      ],
+      "facing": "north-west",
+      "label": "the keeper",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 380,
+      "y": 374,
+      "r": 20,
+      "stand": [
+        365,
+        384
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 271,
+      "y": 260,
+      "r": 14,
+      "stand": [
+        271,
+        260
+      ],
+      "facing": "north",
+      "label": "the lighthouse",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "bell",
+      "kind": "post",
+      "x": 443,
+      "y": 296,
+      "r": 14,
+      "stand": [
+        443,
+        296
+      ],
+      "facing": "north-east",
+      "label": "the bell",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "shed",
+      "kind": "post",
+      "x": 190,
+      "y": 332,
+      "r": 14,
+      "stand": [
+        190,
+        332
+      ],
+      "facing": "north-west",
+      "label": "the shed",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "wreck",
+      "kind": "post",
+      "x": 238,
+      "y": 441,
+      "r": 14,
+      "stand": [
+        238,
+        441
+      ],
+      "facing": "west",
+      "label": "the wreck",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "dock",
+      "kind": "post",
+      "x": 398,
+      "y": 423,
+      "r": 14,
+      "stand": [
+        398,
+        423
+      ],
+      "facing": "east",
+      "label": "the dock",
+      "meta": {
+        "docId": 7
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "lighthouse"
+}

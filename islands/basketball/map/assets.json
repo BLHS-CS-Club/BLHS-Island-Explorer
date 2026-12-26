@@ -1,0 +1,1742 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 217,
+      "y": 261,
+      "scale": 0.3057,
+      "scaleX": 0.3057,
+      "scaleY": 0.3057,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        1135,
+        1079,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            914,
+            998,
+            80,
+            80
+          ],
+          [
+            995,
+            998,
+            80,
+            80
+          ],
+          [
+            1076,
+            998,
+            80,
+            80
+          ],
+          [
+            1157,
+            998,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            1238,
+            998,
+            80,
+            80
+          ],
+          [
+            1319,
+            998,
+            80,
+            80
+          ],
+          [
+            1400,
+            998,
+            80,
+            80
+          ],
+          [
+            1481,
+            998,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            1562,
+            998,
+            80,
+            80
+          ],
+          [
+            1643,
+            998,
+            80,
+            80
+          ],
+          [
+            1724,
+            998,
+            80,
+            80
+          ],
+          [
+            1805,
+            998,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1886,
+            998,
+            80,
+            80
+          ],
+          [
+            1967,
+            998,
+            80,
+            80
+          ],
+          [
+            1,
+            1079,
+            80,
+            80
+          ],
+          [
+            82,
+            1079,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            163,
+            1079,
+            80,
+            80
+          ],
+          [
+            244,
+            1079,
+            80,
+            80
+          ],
+          [
+            325,
+            1079,
+            80,
+            80
+          ],
+          [
+            406,
+            1079,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            487,
+            1079,
+            80,
+            80
+          ],
+          [
+            568,
+            1079,
+            80,
+            80
+          ],
+          [
+            649,
+            1079,
+            80,
+            80
+          ],
+          [
+            730,
+            1079,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            811,
+            1079,
+            80,
+            80
+          ],
+          [
+            892,
+            1079,
+            80,
+            80
+          ],
+          [
+            973,
+            1079,
+            80,
+            80
+          ],
+          [
+            1054,
+            1079,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            1135,
+            1079,
+            80,
+            80
+          ],
+          [
+            1216,
+            1079,
+            80,
+            80
+          ],
+          [
+            1297,
+            1079,
+            80,
+            80
+          ],
+          [
+            1378,
+            1079,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "superfan",
+      "group": "people",
+      "dirs": {
+        "south": [
+          "assets/superfan/south-0.png",
+          "assets/superfan/south-1.png",
+          "assets/superfan/south-2.png",
+          "assets/superfan/south-3.png",
+          "assets/superfan/south-4.png",
+          "assets/superfan/south-5.png",
+          "assets/superfan/south-6.png",
+          "assets/superfan/south-7.png",
+          "assets/superfan/south-8.png",
+          "assets/superfan/south-9.png",
+          "assets/superfan/south-10.png",
+          "assets/superfan/south-11.png",
+          "assets/superfan/south-12.png",
+          "assets/superfan/south-13.png",
+          "assets/superfan/south-14.png",
+          "assets/superfan/south-15.png",
+          "assets/superfan/south-16.png",
+          "assets/superfan/south-17.png",
+          "assets/superfan/south-18.png",
+          "assets/superfan/south-19.png",
+          "assets/superfan/south-20.png",
+          "assets/superfan/south-21.png",
+          "assets/superfan/south-22.png",
+          "assets/superfan/south-23.png",
+          "assets/superfan/south-24.png",
+          "assets/superfan/south-25.png",
+          "assets/superfan/south-26.png",
+          "assets/superfan/south-27.png",
+          "assets/superfan/south-28.png",
+          "assets/superfan/south-29.png",
+          "assets/superfan/south-30.png",
+          "assets/superfan/south-31.png",
+          "assets/superfan/south-32.png",
+          "assets/superfan/south-33.png",
+          "assets/superfan/south-34.png",
+          "assets/superfan/south-35.png",
+          "assets/superfan/south-36.png",
+          "assets/superfan/south-37.png",
+          "assets/superfan/south-38.png",
+          "assets/superfan/south-39.png",
+          "assets/superfan/south-40.png",
+          "assets/superfan/south-41.png",
+          "assets/superfan/south-42.png",
+          "assets/superfan/south-43.png",
+          "assets/superfan/south-44.png",
+          "assets/superfan/south-45.png",
+          "assets/superfan/south-46.png",
+          "assets/superfan/south-47.png",
+          "assets/superfan/south-48.png",
+          "assets/superfan/south-49.png",
+          "assets/superfan/south-50.png",
+          "assets/superfan/south-51.png",
+          "assets/superfan/south-52.png",
+          "assets/superfan/south-53.png",
+          "assets/superfan/south-54.png",
+          "assets/superfan/south-55.png",
+          "assets/superfan/south-56.png",
+          "assets/superfan/south-57.png",
+          "assets/superfan/south-58.png",
+          "assets/superfan/south-59.png"
+        ]
+      },
+      "src": "assets/superfan/south-0.png",
+      "facing": "south",
+      "fps": 11,
+      "x": 256,
+      "y": 199,
+      "scale": 0.36,
+      "scaleX": 0.36,
+      "scaleY": 0.36,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        1236,
+        760,
+        112,
+        112
+      ],
+      "dirsAt": {
+        "south": [
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1349,
+            760,
+            112,
+            112
+          ],
+          [
+            1462,
+            760,
+            112,
+            112
+          ],
+          [
+            1575,
+            760,
+            112,
+            112
+          ],
+          [
+            1688,
+            760,
+            112,
+            112
+          ],
+          [
+            1801,
+            760,
+            112,
+            112
+          ],
+          [
+            1914,
+            760,
+            112,
+            112
+          ],
+          [
+            1,
+            885,
+            112,
+            112
+          ],
+          [
+            114,
+            885,
+            112,
+            112
+          ],
+          [
+            227,
+            885,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1349,
+            760,
+            112,
+            112
+          ],
+          [
+            1462,
+            760,
+            112,
+            112
+          ],
+          [
+            1575,
+            760,
+            112,
+            112
+          ],
+          [
+            1688,
+            760,
+            112,
+            112
+          ],
+          [
+            1801,
+            760,
+            112,
+            112
+          ],
+          [
+            1914,
+            760,
+            112,
+            112
+          ],
+          [
+            1,
+            885,
+            112,
+            112
+          ],
+          [
+            114,
+            885,
+            112,
+            112
+          ],
+          [
+            227,
+            885,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1349,
+            760,
+            112,
+            112
+          ],
+          [
+            1462,
+            760,
+            112,
+            112
+          ],
+          [
+            1575,
+            760,
+            112,
+            112
+          ],
+          [
+            1688,
+            760,
+            112,
+            112
+          ],
+          [
+            1801,
+            760,
+            112,
+            112
+          ],
+          [
+            1914,
+            760,
+            112,
+            112
+          ],
+          [
+            1,
+            885,
+            112,
+            112
+          ],
+          [
+            114,
+            885,
+            112,
+            112
+          ],
+          [
+            227,
+            885,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            1236,
+            760,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ],
+          [
+            340,
+            885,
+            112,
+            112
+          ]
+        ]
+      }
+    },
+    {
+      "id": "shooter",
+      "group": "people",
+      "dirs": {
+        "west": [
+          "assets/shooter/west-0.png",
+          "assets/shooter/west-1.png",
+          "assets/shooter/west-2.png",
+          "assets/shooter/west-3.png",
+          "assets/shooter/west-4.png",
+          "assets/shooter/west-5.png",
+          "assets/shooter/west-6.png",
+          "assets/shooter/west-7.png",
+          "assets/shooter/west-8.png",
+          "assets/shooter/west-9.png",
+          "assets/shooter/west-10.png",
+          "assets/shooter/west-11.png",
+          "assets/shooter/west-12.png",
+          "assets/shooter/west-13.png",
+          "assets/shooter/west-14.png",
+          "assets/shooter/west-15.png",
+          "assets/shooter/west-16.png",
+          "assets/shooter/west-17.png",
+          "assets/shooter/west-18.png",
+          "assets/shooter/west-19.png",
+          "assets/shooter/west-20.png",
+          "assets/shooter/west-21.png",
+          "assets/shooter/west-22.png",
+          "assets/shooter/west-23.png",
+          "assets/shooter/west-24.png",
+          "assets/shooter/west-25.png",
+          "assets/shooter/west-26.png",
+          "assets/shooter/west-27.png",
+          "assets/shooter/west-28.png",
+          "assets/shooter/west-29.png",
+          "assets/shooter/west-30.png",
+          "assets/shooter/west-31.png",
+          "assets/shooter/west-32.png",
+          "assets/shooter/west-33.png",
+          "assets/shooter/west-34.png",
+          "assets/shooter/west-35.png",
+          "assets/shooter/west-36.png",
+          "assets/shooter/west-37.png",
+          "assets/shooter/west-38.png",
+          "assets/shooter/west-39.png"
+        ]
+      },
+      "src": "assets/shooter/west-0.png",
+      "facing": "west",
+      "fps": 12,
+      "x": 198,
+      "y": 217,
+      "scale": 0.31,
+      "scaleX": 0.31,
+      "scaleY": 0.31,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        1,
+        1,
+        136,
+        252
+      ],
+      "dirsAt": {
+        "west": [
+          [
+            1,
+            1,
+            136,
+            252
+          ],
+          [
+            1,
+            1,
+            136,
+            252
+          ],
+          [
+            1,
+            1,
+            136,
+            252
+          ],
+          [
+            138,
+            1,
+            136,
+            252
+          ],
+          [
+            138,
+            1,
+            136,
+            252
+          ],
+          [
+            138,
+            1,
+            136,
+            252
+          ],
+          [
+            275,
+            1,
+            136,
+            252
+          ],
+          [
+            412,
+            1,
+            136,
+            252
+          ],
+          [
+            549,
+            1,
+            136,
+            252
+          ],
+          [
+            686,
+            1,
+            136,
+            252
+          ],
+          [
+            823,
+            1,
+            136,
+            252
+          ],
+          [
+            960,
+            1,
+            136,
+            252
+          ],
+          [
+            1097,
+            1,
+            136,
+            252
+          ],
+          [
+            1234,
+            1,
+            136,
+            252
+          ],
+          [
+            1371,
+            1,
+            136,
+            252
+          ],
+          [
+            1508,
+            1,
+            136,
+            252
+          ],
+          [
+            1645,
+            1,
+            136,
+            252
+          ],
+          [
+            1782,
+            1,
+            136,
+            252
+          ],
+          [
+            1,
+            254,
+            136,
+            252
+          ],
+          [
+            138,
+            254,
+            136,
+            252
+          ],
+          [
+            275,
+            254,
+            136,
+            252
+          ],
+          [
+            412,
+            254,
+            136,
+            252
+          ],
+          [
+            549,
+            254,
+            136,
+            252
+          ],
+          [
+            686,
+            254,
+            136,
+            252
+          ],
+          [
+            823,
+            254,
+            136,
+            252
+          ],
+          [
+            960,
+            254,
+            136,
+            252
+          ],
+          [
+            1097,
+            254,
+            136,
+            252
+          ],
+          [
+            1234,
+            254,
+            136,
+            252
+          ],
+          [
+            1371,
+            254,
+            136,
+            252
+          ],
+          [
+            1508,
+            254,
+            136,
+            252
+          ],
+          [
+            1645,
+            254,
+            136,
+            252
+          ],
+          [
+            1782,
+            254,
+            136,
+            252
+          ],
+          [
+            1,
+            507,
+            136,
+            252
+          ],
+          [
+            138,
+            507,
+            136,
+            252
+          ],
+          [
+            275,
+            507,
+            136,
+            252
+          ],
+          [
+            412,
+            507,
+            136,
+            252
+          ],
+          [
+            549,
+            507,
+            136,
+            252
+          ],
+          [
+            686,
+            507,
+            136,
+            252
+          ],
+          [
+            823,
+            507,
+            136,
+            252
+          ],
+          [
+            960,
+            507,
+            136,
+            252
+          ]
+        ]
+      }
+    },
+    {
+      "id": "painter",
+      "group": "people",
+      "dirs": {
+        "south": [
+          "assets/painter/south-0.png",
+          "assets/painter/south-1.png",
+          "assets/painter/south-2.png",
+          "assets/painter/south-3.png",
+          "assets/painter/south-4.png",
+          "assets/painter/south-5.png",
+          "assets/painter/south-6.png",
+          "assets/painter/south-7.png",
+          "assets/painter/south-8.png",
+          "assets/painter/south-9.png",
+          "assets/painter/south-10.png",
+          "assets/painter/south-11.png",
+          "assets/painter/south-12.png",
+          "assets/painter/south-13.png",
+          "assets/painter/south-14.png",
+          "assets/painter/south-15.png",
+          "assets/painter/south-16.png",
+          "assets/painter/south-17.png",
+          "assets/painter/south-18.png",
+          "assets/painter/south-19.png",
+          "assets/painter/south-20.png",
+          "assets/painter/south-21.png",
+          "assets/painter/south-22.png",
+          "assets/painter/south-23.png",
+          "assets/painter/south-24.png",
+          "assets/painter/south-25.png",
+          "assets/painter/south-26.png",
+          "assets/painter/south-27.png",
+          "assets/painter/south-28.png",
+          "assets/painter/south-29.png"
+        ]
+      },
+      "src": "assets/painter/south-0.png",
+      "facing": "south",
+      "fps": 8,
+      "x": 380,
+      "y": 309,
+      "scale": 0.38,
+      "scaleX": 0.38,
+      "scaleY": 0.38,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        453,
+        885,
+        112,
+        112
+      ],
+      "dirsAt": {
+        "south": [
+          [
+            453,
+            885,
+            112,
+            112
+          ],
+          [
+            566,
+            885,
+            112,
+            112
+          ],
+          [
+            679,
+            885,
+            112,
+            112
+          ],
+          [
+            792,
+            885,
+            112,
+            112
+          ],
+          [
+            905,
+            885,
+            112,
+            112
+          ],
+          [
+            1018,
+            885,
+            112,
+            112
+          ],
+          [
+            1131,
+            885,
+            112,
+            112
+          ],
+          [
+            1244,
+            885,
+            112,
+            112
+          ],
+          [
+            1131,
+            885,
+            112,
+            112
+          ],
+          [
+            1018,
+            885,
+            112,
+            112
+          ],
+          [
+            905,
+            885,
+            112,
+            112
+          ],
+          [
+            792,
+            885,
+            112,
+            112
+          ],
+          [
+            679,
+            885,
+            112,
+            112
+          ],
+          [
+            566,
+            885,
+            112,
+            112
+          ],
+          [
+            453,
+            885,
+            112,
+            112
+          ],
+          [
+            566,
+            885,
+            112,
+            112
+          ],
+          [
+            679,
+            885,
+            112,
+            112
+          ],
+          [
+            792,
+            885,
+            112,
+            112
+          ],
+          [
+            905,
+            885,
+            112,
+            112
+          ],
+          [
+            1018,
+            885,
+            112,
+            112
+          ],
+          [
+            1131,
+            885,
+            112,
+            112
+          ],
+          [
+            1244,
+            885,
+            112,
+            112
+          ],
+          [
+            1357,
+            885,
+            112,
+            112
+          ],
+          [
+            1470,
+            885,
+            112,
+            112
+          ],
+          [
+            1583,
+            885,
+            112,
+            112
+          ],
+          [
+            1696,
+            885,
+            112,
+            112
+          ],
+          [
+            1583,
+            885,
+            112,
+            112
+          ],
+          [
+            1696,
+            885,
+            112,
+            112
+          ],
+          [
+            1809,
+            885,
+            112,
+            112
+          ],
+          [
+            1470,
+            885,
+            112,
+            112
+          ]
+        ]
+      }
+    },
+    {
+      "id": "the big ball turns",
+      "group": "effects",
+      "frames": [
+        "assets/the big ball turns/0.png",
+        "assets/the big ball turns/1.png",
+        "assets/the big ball turns/2.png",
+        "assets/the big ball turns/3.png",
+        "assets/the big ball turns/4.png",
+        "assets/the big ball turns/5.png",
+        "assets/the big ball turns/6.png",
+        "assets/the big ball turns/7.png",
+        "assets/the big ball turns/8.png",
+        "assets/the big ball turns/9.png",
+        "assets/the big ball turns/10.png",
+        "assets/the big ball turns/11.png"
+      ],
+      "fps": 8,
+      "x": 341,
+      "y": 202,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 56,
+      "framesAt": [
+        [
+          1922,
+          885,
+          82,
+          80
+        ],
+        [
+          1,
+          998,
+          82,
+          80
+        ],
+        [
+          84,
+          998,
+          82,
+          80
+        ],
+        [
+          167,
+          998,
+          82,
+          80
+        ],
+        [
+          250,
+          998,
+          82,
+          80
+        ],
+        [
+          333,
+          998,
+          82,
+          80
+        ],
+        [
+          416,
+          998,
+          82,
+          80
+        ],
+        [
+          499,
+          998,
+          82,
+          80
+        ],
+        [
+          582,
+          998,
+          82,
+          80
+        ],
+        [
+          665,
+          998,
+          82,
+          80
+        ],
+        [
+          748,
+          998,
+          82,
+          80
+        ],
+        [
+          831,
+          998,
+          82,
+          80
+        ]
+      ]
+    },
+    {
+      "id": "the score",
+      "group": "effects",
+      "frames": [
+        "assets/the score/0.png",
+        "assets/the score/1.png",
+        "assets/the score/2.png",
+        "assets/the score/3.png",
+        "assets/the score/4.png",
+        "assets/the score/5.png",
+        "assets/the score/6.png",
+        "assets/the score/7.png",
+        "assets/the score/8.png",
+        "assets/the score/9.png",
+        "assets/the score/10.png",
+        "assets/the score/11.png",
+        "assets/the score/12.png",
+        "assets/the score/13.png",
+        "assets/the score/14.png",
+        "assets/the score/15.png",
+        "assets/the score/16.png",
+        "assets/the score/17.png",
+        "assets/the score/18.png",
+        "assets/the score/19.png",
+        "assets/the score/20.png",
+        "assets/the score/21.png",
+        "assets/the score/22.png",
+        "assets/the score/23.png"
+      ],
+      "fps": 4,
+      "x": 277,
+      "y": 156,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1459,
+          1079,
+          54,
+          56
+        ],
+        [
+          1459,
+          1079,
+          54,
+          56
+        ],
+        [
+          1514,
+          1079,
+          54,
+          56
+        ],
+        [
+          1514,
+          1079,
+          54,
+          56
+        ],
+        [
+          1569,
+          1079,
+          54,
+          56
+        ],
+        [
+          1569,
+          1079,
+          54,
+          56
+        ],
+        [
+          1624,
+          1079,
+          54,
+          56
+        ],
+        [
+          1624,
+          1079,
+          54,
+          56
+        ],
+        [
+          1679,
+          1079,
+          54,
+          56
+        ],
+        [
+          1679,
+          1079,
+          54,
+          56
+        ],
+        [
+          1459,
+          1079,
+          54,
+          56
+        ],
+        [
+          1459,
+          1079,
+          54,
+          56
+        ],
+        [
+          1514,
+          1079,
+          54,
+          56
+        ],
+        [
+          1514,
+          1079,
+          54,
+          56
+        ],
+        [
+          1569,
+          1079,
+          54,
+          56
+        ],
+        [
+          1569,
+          1079,
+          54,
+          56
+        ],
+        [
+          1624,
+          1079,
+          54,
+          56
+        ],
+        [
+          1734,
+          1079,
+          54,
+          56
+        ],
+        [
+          1789,
+          1079,
+          54,
+          56
+        ],
+        [
+          1844,
+          1079,
+          54,
+          56
+        ],
+        [
+          1789,
+          1079,
+          54,
+          56
+        ],
+        [
+          1899,
+          1079,
+          54,
+          56
+        ],
+        [
+          1789,
+          1079,
+          54,
+          56
+        ],
+        [
+          1789,
+          1079,
+          54,
+          56
+        ]
+      ]
+    },
+    {
+      "id": "the chalk sun",
+      "group": "effects",
+      "frames": [
+        "assets/the chalk sun/0.png",
+        "assets/the chalk sun/1.png",
+        "assets/the chalk sun/2.png",
+        "assets/the chalk sun/3.png",
+        "assets/the chalk sun/4.png",
+        "assets/the chalk sun/5.png"
+      ],
+      "fps": 5,
+      "x": 250,
+      "y": 234,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -400,
+      "framesAt": [
+        [
+          1,
+          1160,
+          48,
+          34
+        ],
+        [
+          50,
+          1160,
+          48,
+          34
+        ],
+        [
+          99,
+          1160,
+          48,
+          34
+        ],
+        [
+          148,
+          1160,
+          48,
+          34
+        ],
+        [
+          197,
+          1160,
+          48,
+          34
+        ],
+        [
+          246,
+          1160,
+          48,
+          34
+        ]
+      ]
+    },
+    {
+      "id": "the puddles",
+      "group": "effects",
+      "frames": [
+        "assets/the puddles/0.png",
+        "assets/the puddles/1.png",
+        "assets/the puddles/2.png",
+        "assets/the puddles/3.png",
+        "assets/the puddles/4.png",
+        "assets/the puddles/5.png",
+        "assets/the puddles/6.png",
+        "assets/the puddles/7.png"
+      ],
+      "fps": 6,
+      "x": 235,
+      "y": 302,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -401,
+      "framesAt": [
+        [
+          1097,
+          507,
+          246,
+          124
+        ],
+        [
+          1344,
+          507,
+          246,
+          124
+        ],
+        [
+          1591,
+          507,
+          246,
+          124
+        ],
+        [
+          1,
+          760,
+          246,
+          124
+        ],
+        [
+          248,
+          760,
+          246,
+          124
+        ],
+        [
+          495,
+          760,
+          246,
+          124
+        ],
+        [
+          742,
+          760,
+          246,
+          124
+        ],
+        [
+          989,
+          760,
+          246,
+          124
+        ]
+      ]
+    },
+    {
+      "id": "skiff",
+      "group": "props",
+      "src": "assets/skiff.png",
+      "x": 346,
+      "y": 478,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "life": {
+        "kind": "drift",
+        "rock": 3,
+        "seed": 604466357,
+        "phase": 3.63,
+        "bounds": {
+          "x": 340,
+          "y": 472,
+          "w": 12,
+          "h": 10
+        },
+        "driftX": 1.5,
+        "driftY": 1,
+        "period": 7,
+        "walkPct": 0.076,
+        "rockRate": 0.3,
+        "faceMotion": false
+      },
+      "srcAt": [
+        1954,
+        1079,
+        58,
+        39
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

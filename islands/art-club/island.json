@@ -1,0 +1,75 @@
+{
+  "name": "Art Club",
+  "about": "You draw, paint and make things after school. You don't have to be good at it.",
+  "later_years": [
+    "You steer an ant around whatever's on the table. You don't get to see your paper.",
+    "It's winter night, and what you draw on the foggy window turns real on the little kids.",
+    "You paint four tiles for the school ceiling, one stroke for every ring that closes."
+  ],
+  "spot": "art-club",
+  "run_by": "{host}",
+  "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs",
+  "badges": {
+    "art-club-the-brush": "The Brush",
+    "art-club-no-peeking": "No Peeking",
+    "art-club-winter-night": "Made a King",
+    "art-club-ceiling": "Look Up"
+  },
+  "facts": {
+    "what": {
+      "text": "Art Club at Bonney Lake High makes art after school, alone or as a group. In December 2025 it helped at a winter night for elementary school kids at the high school. At the regional art show in 2026 three students from our school won awards, and two of them were Best in Show, one for mixed media and one for a pencil drawing. Two of them also got scholarship awards from Central Washington University.",
+      "source": "Club: https://blhs.sumnersd.org/activities/clubs-activities/student-interest-clubs. Winter night: https://app.smore.com/n/x4e6u-sblsd-news (January 8, 2026). Art show: https://app.smore.com/n/zp0teu (April 16, 2026). The painted ceiling tiles and the big painting with the paw: a photo in the Bonney Lake Insider, November 19, 2024"
+    },
+    "when": {
+      "text": "{days} from {time} in {where}.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    },
+    "how_to_join": {
+      "text": "Come to a meeting in {where}. {host} runs the club.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    }
+  },
+  "people_say": {
+    "great": [
+      "You really jumped into the paint?",
+      "You didn't look at the paper even once?",
+      "Some kid ran past me yelling that he's a king.",
+      "Those four tiles on the ceiling are yours?"
+    ],
+    "good": [
+      "I could see that sail from the parking lot.",
+      "Was that drawing supposed to be me?",
+      "Weren't your fingers freezing on that glass?",
+      "There's still paint in your hair."
+    ],
+    "rough": "I can't even draw a stick figure."
+  },
+  "extras": {
+    "host_voice": [4],
+    "game_sounds": {
+      "breath": ["wave", 0.4, 1.7],
+      "squeak": ["chalk", 0.25, 1.7],
+      "quack": ["gull", 0.5, 0.7],
+      "snowball": ["plop", 0.9, 0.8],
+      "bulb": ["switch", 0.5, 1.3],
+      "one_two": ["board", 0.9],
+      "three": ["board", 1.5, 0.8],
+      "bus_horn": ["car_horn", 1, 0.75]
+    },
+    "photo": [0.34, 0.3],
+    "yearbook": [
+      "I was the brush.",
+      "I drew a dragon in the dark. Then it woke up.",
+      "A very small girl drew me a crown.",
+      "My four tiles are on the ceiling. Look up."
+    ],
+    "report": {
+      "by_year": [
+        "Art Club meets on {days} from {time} in {where}.",
+        "Choir Club sings at the same time, in {where of choir-club}.",
+        "In December 2025 Art Club helped at a winter night for elementary school kids.",
+        "At the regional art show in 2026 two of our students were Best in Show."
+      ]
+    }
+  }
+}

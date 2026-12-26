@@ -1,0 +1,5 @@
+{
+  "host": {"who": "host", "w": 48, "h": 73, "x": 19, "y": 3, "n": 25, "loop": [4, 18], "back": false},
+  "sea": {"w": 473, "h": 490, "x": -236.5, "y": -239, "person": 27, "people": "animator cook freshman"},
+  "trophy": [45, 55]
+}

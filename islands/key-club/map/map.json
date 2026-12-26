@@ -1,0 +1,732 @@
+{
+  "id": "key-club",
+  "w": 664,
+  "h": 540,
+  "base": {
+    "w": 658,
+    "h": 506,
+    "ox": 4,
+    "oy": 15
+  },
+  "class": "island",
+  "title": "Key Club",
+  "meta": {
+    "pier": [
+      287,
+      486
+    ],
+    "bearing": 45,
+    "berth": [
+      287,
+      499
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/key-club/spec.json",
+      "builtAt": "2026-12-25T16:30:17.255Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    287,
+    457
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        254,
+        278,
+        318,
+        331
+      ],
+      "px": 3445
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 207
+    },
+    {
+      "id": 2,
+      "baseline": 201
+    },
+    {
+      "id": 3,
+      "baseline": 190
+    },
+    {
+      "id": 4,
+      "baseline": 184
+    },
+    {
+      "id": 5,
+      "baseline": 180
+    },
+    {
+      "id": 6,
+      "baseline": 183
+    },
+    {
+      "id": 7,
+      "baseline": 188
+    },
+    {
+      "id": 8,
+      "baseline": 198
+    },
+    {
+      "id": 9,
+      "baseline": 209
+    },
+    {
+      "id": 10,
+      "baseline": 209
+    },
+    {
+      "id": 11,
+      "baseline": 211
+    },
+    {
+      "id": 12,
+      "baseline": 211
+    },
+    {
+      "id": 13,
+      "baseline": 207
+    },
+    {
+      "id": 14,
+      "baseline": 204
+    },
+    {
+      "id": 15,
+      "baseline": 203
+    },
+    {
+      "id": 16,
+      "baseline": 218
+    },
+    {
+      "id": 17,
+      "baseline": 220
+    },
+    {
+      "id": 18,
+      "baseline": 221
+    },
+    {
+      "id": 19,
+      "baseline": 219
+    },
+    {
+      "id": 20,
+      "baseline": 217
+    },
+    {
+      "id": 21,
+      "baseline": 230
+    },
+    {
+      "id": 22,
+      "baseline": 228
+    },
+    {
+      "id": 23,
+      "baseline": 233
+    },
+    {
+      "id": 24,
+      "baseline": 232
+    },
+    {
+      "id": 25,
+      "baseline": 229
+    },
+    {
+      "id": 26,
+      "baseline": 235
+    },
+    {
+      "id": 27,
+      "baseline": 239
+    },
+    {
+      "id": 28,
+      "baseline": 241
+    },
+    {
+      "id": 29,
+      "baseline": 244
+    },
+    {
+      "id": 30,
+      "baseline": 247
+    },
+    {
+      "id": 31,
+      "baseline": 249
+    },
+    {
+      "id": 32,
+      "baseline": 253
+    },
+    {
+      "id": 33,
+      "baseline": 256
+    },
+    {
+      "id": 34,
+      "baseline": 253
+    },
+    {
+      "id": 35,
+      "baseline": 260
+    },
+    {
+      "id": 36,
+      "baseline": 261
+    },
+    {
+      "id": 37,
+      "baseline": 257
+    },
+    {
+      "id": 38,
+      "baseline": 253
+    },
+    {
+      "id": 39,
+      "baseline": 250
+    },
+    {
+      "id": 40,
+      "baseline": 250
+    },
+    {
+      "id": 41,
+      "baseline": 248
+    },
+    {
+      "id": 42,
+      "baseline": 253
+    },
+    {
+      "id": 43,
+      "baseline": 253
+    },
+    {
+      "id": 44,
+      "baseline": 244
+    },
+    {
+      "id": 45,
+      "baseline": 243
+    },
+    {
+      "id": 46,
+      "baseline": 240
+    },
+    {
+      "id": 47,
+      "baseline": 235
+    },
+    {
+      "id": 48,
+      "baseline": 232
+    },
+    {
+      "id": 49,
+      "baseline": 230
+    },
+    {
+      "id": 50,
+      "baseline": 224
+    },
+    {
+      "id": 51,
+      "baseline": 214
+    },
+    {
+      "id": 52,
+      "baseline": 216
+    },
+    {
+      "id": 53,
+      "baseline": 225
+    },
+    {
+      "id": 54,
+      "baseline": 230
+    },
+    {
+      "id": 55,
+      "baseline": 235
+    },
+    {
+      "id": 56,
+      "baseline": 238
+    },
+    {
+      "id": 57,
+      "baseline": 240
+    },
+    {
+      "id": 58,
+      "baseline": 243
+    },
+    {
+      "id": 59,
+      "baseline": 245
+    },
+    {
+      "id": 60,
+      "baseline": 251
+    },
+    {
+      "id": 61,
+      "baseline": 253
+    },
+    {
+      "id": 62,
+      "baseline": 256
+    },
+    {
+      "id": 63,
+      "baseline": 258
+    },
+    {
+      "id": 64,
+      "baseline": 260
+    },
+    {
+      "id": 65,
+      "baseline": 262
+    },
+    {
+      "id": 66,
+      "baseline": 261
+    },
+    {
+      "id": 67,
+      "baseline": 264
+    },
+    {
+      "id": 68,
+      "baseline": 265
+    },
+    {
+      "id": 69,
+      "baseline": 263
+    },
+    {
+      "id": 70,
+      "baseline": 264
+    },
+    {
+      "id": 71,
+      "baseline": 263
+    },
+    {
+      "id": 72,
+      "baseline": 262
+    },
+    {
+      "id": 73,
+      "baseline": 261
+    },
+    {
+      "id": 74,
+      "baseline": 258
+    },
+    {
+      "id": 75,
+      "baseline": 259
+    },
+    {
+      "id": 76,
+      "baseline": 257
+    },
+    {
+      "id": 77,
+      "baseline": 270
+    },
+    {
+      "id": 78,
+      "baseline": 265
+    },
+    {
+      "id": 79,
+      "baseline": 262
+    },
+    {
+      "id": 80,
+      "baseline": 259
+    },
+    {
+      "id": 81,
+      "baseline": 256
+    },
+    {
+      "id": 82,
+      "baseline": 252
+    },
+    {
+      "id": 83,
+      "baseline": 249
+    },
+    {
+      "id": 84,
+      "baseline": 246
+    },
+    {
+      "id": 85,
+      "baseline": 242
+    },
+    {
+      "id": 86,
+      "baseline": 239
+    },
+    {
+      "id": 87,
+      "baseline": 236
+    },
+    {
+      "id": 88,
+      "baseline": 233
+    },
+    {
+      "id": 89,
+      "baseline": 233
+    },
+    {
+      "id": 90,
+      "baseline": 279
+    },
+    {
+      "id": 91,
+      "baseline": 279
+    },
+    {
+      "id": 92,
+      "baseline": 276
+    },
+    {
+      "id": 93,
+      "baseline": 274
+    },
+    {
+      "id": 94,
+      "baseline": 271
+    },
+    {
+      "id": 95,
+      "baseline": 269
+    },
+    {
+      "id": 96,
+      "baseline": 266
+    },
+    {
+      "id": 97,
+      "baseline": 264
+    },
+    {
+      "id": 98,
+      "baseline": 360
+    },
+    {
+      "id": 99,
+      "baseline": 363
+    },
+    {
+      "id": 100,
+      "baseline": 363
+    },
+    {
+      "id": 101,
+      "baseline": 362
+    },
+    {
+      "id": 102,
+      "baseline": 358
+    },
+    {
+      "id": 103,
+      "baseline": 362
+    },
+    {
+      "id": 104,
+      "baseline": 363
+    },
+    {
+      "id": 105,
+      "baseline": 362
+    },
+    {
+      "id": 106,
+      "baseline": 360
+    },
+    {
+      "id": 107,
+      "baseline": 389
+    },
+    {
+      "id": 108,
+      "baseline": 392
+    },
+    {
+      "id": 109,
+      "baseline": 392
+    },
+    {
+      "id": 110,
+      "baseline": 390
+    },
+    {
+      "id": 111,
+      "baseline": 386
+    },
+    {
+      "id": 112,
+      "baseline": 411
+    },
+    {
+      "id": 113,
+      "baseline": 410
+    },
+    {
+      "id": 114,
+      "baseline": 407
+    },
+    {
+      "id": 115,
+      "baseline": 405
+    },
+    {
+      "id": 116,
+      "baseline": 402
+    },
+    {
+      "id": 117,
+      "baseline": 401
+    },
+    {
+      "id": 118,
+      "baseline": 401
+    },
+    {
+      "id": 119,
+      "baseline": 401
+    },
+    {
+      "id": 120,
+      "baseline": 401
+    },
+    {
+      "id": 121,
+      "baseline": 402
+    },
+    {
+      "id": 122,
+      "baseline": 422
+    },
+    {
+      "id": 123,
+      "baseline": 425
+    },
+    {
+      "id": 124,
+      "baseline": 424
+    },
+    {
+      "id": 125,
+      "baseline": 421
+    },
+    {
+      "id": 126,
+      "baseline": 432
+    },
+    {
+      "id": 127,
+      "baseline": 435
+    },
+    {
+      "id": 128,
+      "baseline": 436
+    },
+    {
+      "id": 129,
+      "baseline": 434
+    },
+    {
+      "id": 130,
+      "baseline": 431
+    },
+    {
+      "id": 131,
+      "baseline": 441
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 287,
+      "y": 272,
+      "r": 11,
+      "stand": [
+        300,
+        277
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the can of corn",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 369,
+      "y": 274,
+      "r": 18,
+      "stand": [
+        383,
+        282
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 224,
+      "y": 265,
+      "r": 14,
+      "stand": [
+        224,
+        265
+      ],
+      "facing": "west",
+      "label": "the truck",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "driver",
+      "kind": "post",
+      "x": 183,
+      "y": 270,
+      "r": 14,
+      "stand": [
+        183,
+        270
+      ],
+      "facing": "north-west",
+      "label": "the pickup",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "candy",
+      "kind": "post",
+      "x": 447,
+      "y": 233,
+      "r": 14,
+      "stand": [
+        447,
+        233
+      ],
+      "facing": "north-west",
+      "label": "the red house",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "door",
+      "kind": "post",
+      "x": 176,
+      "y": 204,
+      "r": 14,
+      "stand": [
+        176,
+        204
+      ],
+      "facing": "north-west",
+      "label": "the purple house",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "signs",
+      "kind": "post",
+      "x": 266,
+      "y": 406,
+      "r": 14,
+      "stand": [
+        266,
+        406
+      ],
+      "facing": "west",
+      "label": "the street signs",
+      "meta": {
+        "docId": 7
+      }
+    },
+    {
+      "name": "apples",
+      "kind": "post",
+      "x": 388,
+      "y": 238,
+      "r": 14,
+      "stand": [
+        388,
+        238
+      ],
+      "facing": "west",
+      "label": "the apples",
+      "meta": {
+        "docId": 8
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "key-club"
+}

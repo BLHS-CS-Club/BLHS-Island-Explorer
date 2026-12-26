@@ -1,157 +1,138 @@
-"""The skeleton island does what it says.
+"""The skeleton is a whole island, and this plays it in all four school years.
 
-This is also the example of how to test your own island, so it is written to be
-copied. Everything here runs in plain Python with no game and no browser: an
-island is a set of generators that yield dicts, and a test answers those dicts.
-
-It proves your logic and nothing else. Nothing in here performs anything, so a
-green test and a broken island are perfectly compatible. The game is the only
-place your island really runs.
+You can copy it to test an island of your own. It runs without the game and without
+a browser, so play your island in the game as well.
 """
+import os
 import unittest
 
 from tests import pump
+from tools import manifest
 
 ISLAND = "skeleton"
-
-# the words the template may use. A word aimed at a name the map does not carry
-# is refused on the line that asked for it, so the island somebody copies first
-# should not contain one. Widen this when your map really has the anchors.
-PROVEN = {"say", "choose", "get", "set_flag", "award", "log", "guide_to",
-          "objective", "island_tasks", "task_done", "play"}
-
-# every road through the island, each with the buttons a player presses and what
-# the activity comes back as. Add a row when you add a branch.
-ROADS = [
-    ("all the way through", {"choices": [0]}),
-    ("says not right now", {"choices": [1]}),
-    ("closes the activity", {"choices": [0], "score": None}),
-    ("comes back to a finished island", {"flags": ["finished:y1"]}),
-]
+YEARS = (1, 2, 3, 4)
 
 
-class TheIslandLoads(unittest.TestCase):
+def visit(year, taken=None, **state):
+    """Everything that happens when somebody talks to the cook in that school year."""
+    rank = dict(pump.FRESH_RUN["rank"], taken=year - 1 if taken is None else taken, picked=state.pop("picked", True))
+    return pump.run("talk:cook", pump.answering(year=year, rank=rank, **state))
+
+
+def kitchen(level):
+    """The game the way it starts in that year."""
+    return pump.begin(type(pump.only(visit(level), "minigame")[0]["game"])(level))
+
+
+def wait(game, seconds):
+    for _ in range(int(seconds * 60)):
+        pump.minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1})
+
+
+def food(game, name):
+    return next(f for f in game.counter if f.picture == name)
+
+
+def cooks(game):
+    """Somebody who knows every recipe and clicks about once a second."""
+    if int(game.time * 60) % 60 == 30:
+        return [pump.tap(food(game, game.recipe[0].picture))]
+
+
+class TheIsland(unittest.TestCase):
     def setUp(self):
         self.manifest = pump.load(ISLAND)
 
-    def test_it_registers_what_the_game_will_call(self):
-        self.assertEqual(pump.handlers(), ["start", "talk:greeter"])
+    def test_it_has_every_part_an_island_can_have_and_nothing_wrong_with_it(self):
+        isle = manifest.read(os.path.join(pump.EXAMPLES, ISLAND))
+        self.assertEqual(isle.faults, [])
+        self.assertEqual(sorted(isle.modules), ["island.py", "kitchen.py"])
+        self.assertEqual(len(isle.said["later_years"]), 3)
+        self.assertEqual(sorted(isle.said["facts"]), ["how_to_join", "what", "when"])
 
-    def test_it_reads_its_own_manifest(self):
-        import grape
-        self.assertEqual(grape.manifest()["programme"], self.manifest["programme"])
-        # a copy, so editing what you got back cannot change what the game thinks
-        grape.manifest()["programme"] = "not-yours"
-        self.assertEqual(grape.manifest()["programme"], self.manifest["programme"])
+    def test_the_arrow_leads_to_the_cook_until_the_year_is_done(self):
+        seen = pump.run("start", pump.answering())
+        self.assertEqual([(i["kind"], i.get("text") or i.get("anchor")) for i in seen if i["kind"] in ("objective", "guide_to")],
+                         [("objective", "Talk to the cook."), ("guide_to", "cook")])
+        self.assertEqual(pump.only(pump.run("start", pump.answering(flags=["stars:y1:2"])), "objective"), [])
 
-    def test_every_road_uses_only_words_that_have_been_watched_working(self):
-        said = set(pump.kinds(pump.run("start", pump.answering())))
-        for name, state in ROADS:
-            with self.subTest(road=name):
-                said |= set(pump.kinds(pump.run("talk:greeter", pump.answering(**state))))
-        self.assertEqual(said - PROVEN, set())
+    def test_the_cook_says_something_else_every_year(self):
+        before, after = [], []
+        for year in YEARS:
+            seen = visit(year)
+            game = pump.kinds(seen).index("minigame")
+            before.append(pump.only(seen[:game], "say")[0]["text"])
+            after.append(pump.only(seen[game:], "say")[0]["text"])
+        self.assertEqual((len(set(before)), len(set(after))), (4, 4))
+
+    def test_every_year_has_its_own_badge(self):
+        given = [pump.only(visit(year), "award")[0]["sticker"] for year in YEARS]
+        self.assertEqual(sorted(given), sorted(self.manifest["content"]["stickers"]))
+
+    def test_no_star_means_no_badge_and_a_tip_the_next_time(self):
+        seen = visit(1, stars=0)
+        self.assertEqual(pump.only(seen, "award"), [])
+        self.assertIn("tried:y1", [i["flag"] for i in pump.only(seen, "set_flag")])
+        self.assertIn("burger", pump.only(visit(1, flags=["tried:y1"]), "say")[0]["text"])
+
+    def test_somebody_who_did_not_pick_it_does_not_get_to_cook(self):
+        self.assertEqual(pump.kinds(visit(1, picked=False))[-1], "say")
+        self.assertEqual(pump.only(visit(1, picked=False), "minigame"), [])
 
 
-class TheTaskList(unittest.TestCase):
-    """What the island is asking for, and whether the rows can be ticked."""
-
+class TheGame(unittest.TestCase):
     def setUp(self):
         pump.load(ISLAND)
 
-    def test_the_list_goes_up_on_every_load(self):
-        for state in ({}, {"flags": ["finished:y1"]}):
-            with self.subTest(**state):
-                seen = pump.run("start", pump.answering(**state))
-                rows = pump.only(seen, "island_tasks")
-                self.assertEqual(len(rows), 1)
-                self.assertEqual([t["id"] for t in rows[0]["tasks"]], ["meet", "answer"])
+    def test_somebody_who_knows_the_recipes_gets_three_stars_every_year(self):
+        for level in YEARS:
+            with self.subTest(year=level):
+                game = pump.play(type(kitchen(level))(level), cooks)
+                self.assertEqual(game.stars, 3, game.score)
 
-    def test_every_row_it_declares_can_actually_be_ticked(self):
-        # a row nobody can tick is an island nobody can finish, and the way back
-        # to the dock never appears
-        declared = {t["id"] for t in
-                    pump.only(pump.run("start", pump.answering()), "island_tasks")[0]["tasks"]}
-        ticked = set()
-        for name, state in ROADS:
-            for i in pump.only(pump.run("talk:greeter", pump.answering(**state)), "task_done"):
-                ticked.add(i["id"])
-        self.assertEqual(declared, ticked)
+    def test_somebody_who_does_nothing_gets_none(self):
+        self.assertEqual(pump.play(type(kitchen(1))(1), lambda game: None).stars, 0)
 
-    def test_a_row_ticks_when_it_is_true_and_not_on_the_way_in(self):
-        kinds = pump.kinds(pump.run("talk:greeter", pump.answering(choices=[0])))
-        self.assertLess(kinds.index("say"), kinds.index("task_done"))
+    def test_something_that_is_not_in_the_dish_is_no_point(self):
+        game = kitchen(1)
+        wrong = next(f for f in game.counter if f.picture not in [r.picture for r in game.recipe])
+        game.click(wrong.x, wrong.y, wrong)
+        self.assertEqual((game.score, len(game.recipe)), (0, 3))
 
+    def test_the_recipe_goes_away_from_the_second_year_on(self):
+        for level in YEARS:
+            with self.subTest(year=level):
+                game = kitchen(level)
+                wait(game, 1)
+                self.assertEqual([f.alpha for f in game.recipe], [1, 1, 1])
+                wait(game, 1.5)
+                self.assertEqual([f.alpha for f in game.recipe], [1, 1, 1] if level == 1 else [0, 0, 0])
 
-class TheActivity(unittest.TestCase):
-    def setUp(self):
-        self.manifest = pump.load(ISLAND)
+    def test_the_food_moves_after_a_dish_from_the_third_year_on(self):
+        for level in YEARS:
+            with self.subTest(year=level):
+                game = kitchen(level)
+                was = [f.x for f in game.counter]
+                for _ in range(3):
+                    f = food(game, game.recipe[0].picture)
+                    game.click(f.x, f.y, f)
+                self.assertEqual(sorted(f.x for f in game.counter), sorted(was))
+                self.assertEqual([f.x for f in game.counter] != was, level >= 3)
 
-    def road(self, **state):
-        return pump.run("talk:greeter", pump.answering(**state))
-
-    def test_finishing_writes_one_row_with_the_grade_that_was_earned(self):
-        rows = pump.only(self.road(choices=[0], score=2.5), "award")
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["programme"], self.manifest["programme"])
-        self.assertEqual(rows[0]["grade"], 2.5)
-
-    def test_a_grade_of_zero_is_still_a_row(self):
-        # a student who got everything wrong has to have a row, or the transcript
-        # loses exactly the people it most needs to show
-        row = pump.only(self.road(choices=[0], score=0), "award")[0]
-        self.assertIn("grade", row)
-        self.assertEqual(row["grade"], 0)
-
-    def test_saying_not_right_now_never_reaches_the_activity(self):
-        seen = self.road(choices=[1])
-        self.assertEqual(pump.only(seen, "play"), [])
-        self.assertEqual(pump.only(seen, "award"), [])
-        # and the line at the top is handed back rather than left on the glass
-        self.assertIn(None, [i.get("text") for i in pump.only(seen, "objective")])
-
-    def test_closing_the_activity_is_not_a_zero(self):
-        seen = self.road(choices=[0], score=None)
-        self.assertEqual(pump.only(seen, "award"), [])
-        self.assertIn(None, [i.get("text") for i in pump.only(seen, "objective")])
-
-    def test_the_line_at_the_top_comes_back_even_when_the_activity_refuses(self):
-        # `play` refuses rather than returning when a question will not validate,
-        # which is the mistake a member is most likely to make in lines.py
-        trail = []
-        engine = pump.answering(choices=[0])
-
-        def answer(intent):
-            trail.append(intent)
-            if intent["kind"] == "play":
-                raise pump.Refused("that question has two options with the same id")
-            return engine(intent)
-
-        with self.assertRaises(Exception):
-            pump.run("talk:greeter", answer)
-        self.assertIn(None, [i.get("text") for i in trail if i["kind"] == "objective"])
-
-
-class TheYear(unittest.TestCase):
-    """An island can be taken again in a later year, so it has to close twice."""
-
-    def setUp(self):
-        pump.load(ISLAND)
-
-    def test_the_done_flag_carries_the_year(self):
-        seen = pump.run("talk:greeter", pump.answering(year=2, choices=[0]))
-        self.assertEqual([i["flag"] for i in pump.only(seen, "set_flag")], ["finished:y2"])
-
-    def test_a_finished_year_asks_for_nothing(self):
-        seen = pump.run("start", pump.answering(flags=["finished:y1"]))
-        self.assertEqual(pump.only(seen, "guide_to"), [])
-        self.assertEqual(pump.only(seen, "objective"), [])
+    def test_the_order_counts_in_the_fourth_year(self):
+        for level in YEARS:
+            with self.subTest(year=level):
+                game = kitchen(level)
+                last = food(game, game.recipe[2].picture)
+                game.click(last.x, last.y, last)
+                self.assertEqual(len(game.recipe), 3 if level == 4 else 2)
 
 
 class TheShapeOfAnIsland(unittest.TestCase):
-    """The rules grape.py holds you to, checked where a member can read them."""
+    """What grape.py says no to."""
 
     def tearDown(self):
-        # these fill the registry with fakes; leave it as the next file expects
+        # these put made up handlers in, so the next file gets a clean one
         pump.load(ISLAND)
 
     def test_two_handlers_on_one_anchor_is_refused_at_import(self):
@@ -189,8 +170,7 @@ class TheShapeOfAnIsland(unittest.TestCase):
         self.assertIn("forgot", str(caught.exception))
 
     def test_a_handler_behind_your_own_decorator_is_not_accused(self):
-        # a wrapper returns a generator without being one, so the check has to be
-        # on what the call gives back rather than on the function
+        # a wrapper gives back a generator without being one itself
         import grape
         grape._forget()
 

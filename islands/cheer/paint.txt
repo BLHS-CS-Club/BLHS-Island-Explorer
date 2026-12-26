@@ -1,0 +1,28 @@
+ISLAND
+A round hill with steep grassy sides and a flat top of calm grass in light and dark stripes, with a white line around its edge. On it lies a white megaphone as long as a ship, on two wooden frames: a gold mouthpiece at its small end at the back on the left, a wide bell with a gold rim high up on the right, and a broad teal band with one white panther paw and a thin black stripe on both sides. On the left are a piece of brown red track, five black wooden boxes with a teal paw and a pom-pom on top, a silver fence with empty white signs on a bright blue band, a red brick wall and a big teal rock with a black panther head. On the right are a blue mat and a tall yellow crane that holds a square block of earth with grass and a small fir over the hole in the hill that it came out of. Wide plain pale stone steps go down to a stone landing with an empty notice board, a lamp with a teal banner and a wooden dock.
+
+GAME
+The home stand of a high school stadium at night, seen straight from the front from the field, under bright white light.
+
+Along the top edge runs the dark underside of a metal roof with three long lamps. Below it three long straight rows of empty silver benches go across the whole picture from the left edge to the right edge, one above the other, each with a bright blue front. They are calm and even, without any stairs, rails or gaps in them, and the wall behind them is nearly black.
+
+Below the last row a silver wire fence runs across the whole picture, then a bright blue band and a low wall of brown blocks.
+
+The lower half is an empty brown red running track with thin white lines from the left edge to the right edge, flat and completely empty.
+
+THINGS
+paw_box: a low wide black wooden box with one big teal panther paw painted on its front, seen straight from the front
+pom: a full round pom-pom of shiny black and teal strips
+turtle_balloon: a giant shiny parade balloon of a green sea turtle that floats low, seen from the side, on thin white ropes, twice as wide as high
+duck_balloon: a giant shiny parade balloon of a yellow rubber duck that floats low, seen from the side, on thin white ropes, twice as wide as high
+fish_balloon: a giant shiny parade balloon of a round blue fish that floats low, seen from the side, on thin white ropes, twice as wide as high
+starfish_balloon: a giant shiny parade balloon of an orange starfish that floats low, on thin white ropes, twice as wide as high
+
+HOST
+The host is painted already.
+
+COVER
+A big white megaphone with a gold mouthpiece and a teal band lies on a black wooden box, and next to it lie two big round pom-poms, a shiny black one and a shiny teal one. Behind them, far away and a little dark, goes the bright blue front of an empty stadium stand at night, with long rows of silver benches and very bright white light from above.
+
+TROPHY
+a small white megaphone with a teal paw on it, on a black wooden stand

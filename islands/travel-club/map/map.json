@@ -1,0 +1,302 @@
+{
+  "id": "travel-club",
+  "w": 640,
+  "h": 440,
+  "base": {
+    "w": 620,
+    "h": 410,
+    "ox": 12,
+    "oy": 14
+  },
+  "class": "island",
+  "title": "Travel Club",
+  "meta": {
+    "pier": [
+      89,
+      402
+    ],
+    "bearing": 45,
+    "berth": [
+      70,
+      413
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/travel-club/spec.json",
+      "builtAt": "2026-12-25T16:40:18.933Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    110,
+    390
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        135,
+        340,
+        189,
+        376
+      ],
+      "px": 1095
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        174,
+        185,
+        245,
+        273
+      ],
+      "px": 2690
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 275
+    },
+    {
+      "id": 2,
+      "baseline": 275
+    },
+    {
+      "id": 3,
+      "baseline": 278
+    },
+    {
+      "id": 4,
+      "baseline": 281
+    },
+    {
+      "id": 5,
+      "baseline": 282
+    },
+    {
+      "id": 6,
+      "baseline": 296
+    },
+    {
+      "id": 7,
+      "baseline": 298
+    },
+    {
+      "id": 8,
+      "baseline": 301
+    },
+    {
+      "id": 9,
+      "baseline": 304
+    },
+    {
+      "id": 10,
+      "baseline": 307
+    },
+    {
+      "id": 11,
+      "baseline": 310
+    },
+    {
+      "id": 12,
+      "baseline": 313
+    },
+    {
+      "id": 13,
+      "baseline": 315
+    },
+    {
+      "id": 14,
+      "baseline": 316
+    },
+    {
+      "id": 15,
+      "baseline": 316
+    },
+    {
+      "id": 16,
+      "baseline": 313
+    },
+    {
+      "id": 17,
+      "baseline": 310
+    },
+    {
+      "id": 18,
+      "baseline": 307
+    },
+    {
+      "id": 19,
+      "baseline": 305
+    },
+    {
+      "id": 20,
+      "baseline": 340
+    },
+    {
+      "id": 21,
+      "baseline": 343
+    },
+    {
+      "id": 22,
+      "baseline": 346
+    },
+    {
+      "id": 23,
+      "baseline": 348
+    },
+    {
+      "id": 24,
+      "baseline": 350
+    },
+    {
+      "id": 25,
+      "baseline": 350
+    },
+    {
+      "id": 26,
+      "baseline": 347
+    },
+    {
+      "id": 27,
+      "baseline": 344
+    },
+    {
+      "id": 28,
+      "baseline": 342
+    },
+    {
+      "id": 29,
+      "baseline": 339
+    },
+    {
+      "id": 30,
+      "baseline": 362
+    },
+    {
+      "id": 31,
+      "baseline": 100
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 296,
+      "y": 284,
+      "r": 11,
+      "stand": [
+        309,
+        289
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Ms. Martinez",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 283,
+      "y": 240,
+      "r": 19,
+      "stand": [
+        267,
+        248
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "cable",
+      "kind": "region",
+      "x": 325,
+      "y": 85,
+      "r": 1,
+      "placement": "cable",
+      "label": "",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "red_car_up",
+      "kind": "region",
+      "x": 500,
+      "y": 195,
+      "r": 1,
+      "placement": "red-car-up",
+      "label": "",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "red_car_down",
+      "kind": "region",
+      "x": 500,
+      "y": 195,
+      "r": 1,
+      "placement": "red-car-down",
+      "label": "",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 265,
+      "y": 330,
+      "r": 14,
+      "stand": [
+        265,
+        330
+      ],
+      "facing": "east",
+      "label": "the suitcase",
+      "meta": {
+        "docId": 6
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "travel-club"
+}

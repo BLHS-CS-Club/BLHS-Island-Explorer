@@ -1,0 +1,601 @@
+{
+  "id": "golf",
+  "w": 560,
+  "h": 464,
+  "base": {
+    "w": 554,
+    "h": 438,
+    "ox": 2,
+    "oy": 0
+  },
+  "class": "island",
+  "title": "Golf",
+  "meta": {
+    "pier": [
+      46,
+      385
+    ],
+    "bearing": 45,
+    "berth": [
+      26,
+      395
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/golf/spec.json",
+      "builtAt": "2026-12-25T16:50:11.523Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    115,
+    342
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 163
+    },
+    {
+      "id": 2,
+      "baseline": 163
+    },
+    {
+      "id": 3,
+      "baseline": 164
+    },
+    {
+      "id": 4,
+      "baseline": 160
+    },
+    {
+      "id": 5,
+      "baseline": 158
+    },
+    {
+      "id": 6,
+      "baseline": 157
+    },
+    {
+      "id": 7,
+      "baseline": 157
+    },
+    {
+      "id": 8,
+      "baseline": 159
+    },
+    {
+      "id": 9,
+      "baseline": 175
+    },
+    {
+      "id": 10,
+      "baseline": 178
+    },
+    {
+      "id": 11,
+      "baseline": 180
+    },
+    {
+      "id": 12,
+      "baseline": 183
+    },
+    {
+      "id": 13,
+      "baseline": 182
+    },
+    {
+      "id": 14,
+      "baseline": 179
+    },
+    {
+      "id": 15,
+      "baseline": 176
+    },
+    {
+      "id": 16,
+      "baseline": 175
+    },
+    {
+      "id": 17,
+      "baseline": 179
+    },
+    {
+      "id": 18,
+      "baseline": 183
+    },
+    {
+      "id": 19,
+      "baseline": 187
+    },
+    {
+      "id": 20,
+      "baseline": 190
+    },
+    {
+      "id": 21,
+      "baseline": 192
+    },
+    {
+      "id": 22,
+      "baseline": 193
+    },
+    {
+      "id": 23,
+      "baseline": 193
+    },
+    {
+      "id": 24,
+      "baseline": 190
+    },
+    {
+      "id": 25,
+      "baseline": 192
+    },
+    {
+      "id": 26,
+      "baseline": 192
+    },
+    {
+      "id": 27,
+      "baseline": 199
+    },
+    {
+      "id": 28,
+      "baseline": 199
+    },
+    {
+      "id": 29,
+      "baseline": 205
+    },
+    {
+      "id": 30,
+      "baseline": 212
+    },
+    {
+      "id": 31,
+      "baseline": 214
+    },
+    {
+      "id": 32,
+      "baseline": 221
+    },
+    {
+      "id": 33,
+      "baseline": 222
+    },
+    {
+      "id": 34,
+      "baseline": 229
+    },
+    {
+      "id": 35,
+      "baseline": 231
+    },
+    {
+      "id": 36,
+      "baseline": 251
+    },
+    {
+      "id": 37,
+      "baseline": 257
+    },
+    {
+      "id": 38,
+      "baseline": 261
+    },
+    {
+      "id": 39,
+      "baseline": 263
+    },
+    {
+      "id": 40,
+      "baseline": 263
+    },
+    {
+      "id": 41,
+      "baseline": 263
+    },
+    {
+      "id": 42,
+      "baseline": 265
+    },
+    {
+      "id": 43,
+      "baseline": 266
+    },
+    {
+      "id": 44,
+      "baseline": 264
+    },
+    {
+      "id": 45,
+      "baseline": 264
+    },
+    {
+      "id": 46,
+      "baseline": 276
+    },
+    {
+      "id": 47,
+      "baseline": 279
+    },
+    {
+      "id": 48,
+      "baseline": 277
+    },
+    {
+      "id": 49,
+      "baseline": 274
+    },
+    {
+      "id": 50,
+      "baseline": 272
+    },
+    {
+      "id": 51,
+      "baseline": 268
+    },
+    {
+      "id": 52,
+      "baseline": 265
+    },
+    {
+      "id": 53,
+      "baseline": 260
+    },
+    {
+      "id": 54,
+      "baseline": 259
+    },
+    {
+      "id": 55,
+      "baseline": 272
+    },
+    {
+      "id": 56,
+      "baseline": 277
+    },
+    {
+      "id": 57,
+      "baseline": 276
+    },
+    {
+      "id": 58,
+      "baseline": 274
+    },
+    {
+      "id": 59,
+      "baseline": 273
+    },
+    {
+      "id": 60,
+      "baseline": 271
+    },
+    {
+      "id": 61,
+      "baseline": 270
+    },
+    {
+      "id": 62,
+      "baseline": 268
+    },
+    {
+      "id": 63,
+      "baseline": 267
+    },
+    {
+      "id": 64,
+      "baseline": 265
+    },
+    {
+      "id": 65,
+      "baseline": 264
+    },
+    {
+      "id": 66,
+      "baseline": 262
+    },
+    {
+      "id": 67,
+      "baseline": 261
+    },
+    {
+      "id": 68,
+      "baseline": 260
+    },
+    {
+      "id": 69,
+      "baseline": 279
+    },
+    {
+      "id": 70,
+      "baseline": 283
+    },
+    {
+      "id": 71,
+      "baseline": 284
+    },
+    {
+      "id": 72,
+      "baseline": 299
+    },
+    {
+      "id": 73,
+      "baseline": 305
+    },
+    {
+      "id": 74,
+      "baseline": 308
+    },
+    {
+      "id": 75,
+      "baseline": 316
+    },
+    {
+      "id": 76,
+      "baseline": 316
+    },
+    {
+      "id": 77,
+      "baseline": 318
+    },
+    {
+      "id": 78,
+      "baseline": 327
+    },
+    {
+      "id": 79,
+      "baseline": 329
+    },
+    {
+      "id": 80,
+      "baseline": 339
+    },
+    {
+      "id": 81,
+      "baseline": 339
+    },
+    {
+      "id": 82,
+      "baseline": 336
+    },
+    {
+      "id": 83,
+      "baseline": 334
+    },
+    {
+      "id": 84,
+      "baseline": 330
+    },
+    {
+      "id": 85,
+      "baseline": 327
+    },
+    {
+      "id": 86,
+      "baseline": 326
+    },
+    {
+      "id": 87,
+      "baseline": 323
+    },
+    {
+      "id": 88,
+      "baseline": 320
+    },
+    {
+      "id": 89,
+      "baseline": 318
+    },
+    {
+      "id": 90,
+      "baseline": 315
+    },
+    {
+      "id": 91,
+      "baseline": 341
+    },
+    {
+      "id": 92,
+      "baseline": 339
+    },
+    {
+      "id": 93,
+      "baseline": 336
+    },
+    {
+      "id": 94,
+      "baseline": 334
+    },
+    {
+      "id": 95,
+      "baseline": 331
+    },
+    {
+      "id": 96,
+      "baseline": 328
+    },
+    {
+      "id": 97,
+      "baseline": 326
+    },
+    {
+      "id": 98,
+      "baseline": 323
+    },
+    {
+      "id": 99,
+      "baseline": 321
+    },
+    {
+      "id": 100,
+      "baseline": 318
+    },
+    {
+      "id": 101,
+      "baseline": 316
+    },
+    {
+      "id": 102,
+      "baseline": 336
+    },
+    {
+      "id": 103,
+      "baseline": 338
+    },
+    {
+      "id": 104,
+      "baseline": 344
+    },
+    {
+      "id": 105,
+      "baseline": 349
+    },
+    {
+      "id": 106,
+      "baseline": 353
+    },
+    {
+      "id": 107,
+      "baseline": 354
+    },
+    {
+      "id": 108,
+      "baseline": 354
+    },
+    {
+      "id": 109,
+      "baseline": 351
+    },
+    {
+      "id": 110,
+      "baseline": 347
+    },
+    {
+      "id": 111,
+      "baseline": 345
+    },
+    {
+      "id": 112,
+      "baseline": 340
+    },
+    {
+      "id": 113,
+      "baseline": 345
+    },
+    {
+      "id": 114,
+      "baseline": 343
+    },
+    {
+      "id": 115,
+      "baseline": 344
+    },
+    {
+      "id": 116,
+      "baseline": 351
+    },
+    {
+      "id": 117,
+      "baseline": 352
+    },
+    {
+      "id": 118,
+      "baseline": 353
+    },
+    {
+      "id": 119,
+      "baseline": 356
+    },
+    {
+      "id": 120,
+      "baseline": 357
+    },
+    {
+      "id": 121,
+      "baseline": 358
+    },
+    {
+      "id": 122,
+      "baseline": 361
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 252,
+      "y": 275,
+      "r": 11,
+      "stand": [
+        265,
+        280
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "a girl from the golf team",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 118,
+      "y": 269,
+      "r": 20,
+      "stand": [
+        134,
+        278
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 207,
+      "y": 297,
+      "r": 14,
+      "stand": [
+        207,
+        297
+      ],
+      "facing": "west",
+      "label": "the first tee",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "golf"
+}

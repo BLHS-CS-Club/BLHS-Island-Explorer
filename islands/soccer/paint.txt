@@ -1,0 +1,39 @@
+ISLAND
+A giant old foosball table stands in a hollow between two mossy cliffs of big sandstone boulders, cream and peach in the sun and plum in the shade, with roots, ferns and pink flowers in the cracks and tall dark firs on top. The table is a long box of dark lacquered boards with brass corners, its carved teal rim has moss on it, and a small iron lantern glows on every corner post. Its floor is thick mown grass with chalk lines and worn mud. Carved wooden players hang on three shiny steel rods with black handles and teal knobs. On the back rod hangs the biggest figure, a polished black panther in a teal jersey, and in front of him lies a leather ball bigger than a person. A bench with worn balls on its roof, a green dinosaur costume, pink umbrellas, two black speakers with teal cones. A goal with a rope net and wide stone steps down to a stone landing with a notice board and a wooden dock.
+
+GAME
+A soccer goal seen straight from the front, on a school field in early spring, in soft evening light. The white goal is big, with a square net, and it stands on a white line in the middle of the picture. The grass is cut in light and dark stripes and lies empty in front of the goal, down to the bottom of the picture, with the white lines of the penalty box.
+
+Behind the goal a low chain link fence runs from the left edge to the right edge. On the left behind the fence stands a school trailer with cream walls, a blue door, two windows with warm light in them and a flat gray roof that is completely empty. On the right behind the fence is a building site with a half finished red brick wall and one yellow crane. Behind all of it stand tall dark firs under a pale orange and blue sky.
+
+THINGS
+soccer_ball: a white soccer ball with black patches
+dino: a big green dinosaur costume from the side, walking to the right, with a round belly, a long tail with orange spikes and a wide open mouth with white felt teeth, and the face of the black panther with teal eyes looks out of the mouth
+dino_2: the same dinosaur with its other foot in front
+chicken: a big fluffy white chicken costume from the side, walking to the right, with a red comb, an orange beak, thin orange legs, and eyes that are far too small to see through
+speaker: a tall black loudspeaker box from the front with one big teal cone and one small gray one
+girls: four girls in black jerseys and pink socks and four in white jerseys and red socks from the side, all with a ponytail, each one standing and in the eight steps of a run, 64x70
+rival_keeper: a goalkeeper from the front in a bright orange jersey, dark shorts and big white gloves, knees bent, both arms out
+back: four boys from behind in black jerseys and black shorts, 42x63
+fence: the low fence of our stadium with paper signs on it
+window_kid: the window of the portable, and somebody with glasses looks out of it
+reds: two boys in red jerseys running toward us, in four sizes from far away to close, each one standing and in eight steps
+players: their goalkeeper and ours from the girls' teams, from the side, standing and in the eight steps of running, with white gloves on
+keepers: the three goalkeepers of the tryouts from the front, a violet, a lime green and a teal shirt, black shorts and big white gloves, ready to jump and in every step of a dive to the right
+heads: the backs of the heads of six kids who sit right behind our goal
+pond: a long puddle on the grass, with pink light in it
+
+MOVES
+thor, kick: seen from behind, he takes one quick step away from us and kicks a ball hard, his leg swings up in front of him, his arms fly out to the sides, and he stands still again
+thor, duck: throws himself flat onto his stomach to the right with both arms stretched out in front of his head, and stays there, long and flat on the ground
+thor, up: he throws both fists straight up into the air as high as he can, holds them there for a moment and takes them down again, both feet stay on the ground the whole time
+thor, shout: he puts both paws around his wide open mouth and shouts up into the sky as loud as he can
+
+HOST
+The host is painted already.
+
+COVER
+The top right corner of a white soccer goal from very close, at night in the rain. The white post stands on the right side, and the white bar goes along the top of the picture. One single big white and black soccer ball flies into this corner and pushes the white net far out, so the squares of the net bend around it and rain drops jump off the strings. Behind the net there is only a dark wet field, a row of black firs and two bright floodlights with the rain in their light.
+
+TROPHY
+a small golden foosball player on a short steel rod with a white and black soccer ball at his foot

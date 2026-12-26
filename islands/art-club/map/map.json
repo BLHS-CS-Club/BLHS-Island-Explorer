@@ -1,0 +1,772 @@
+{
+  "id": "art-club",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 488,
+    "h": 357,
+    "ox": 14,
+    "oy": 79
+  },
+  "class": "island",
+  "title": "Art Club",
+  "meta": {
+    "pier": [
+      496,
+      382
+    ],
+    "bearing": 315,
+    "berth": [
+      515,
+      392
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/art-club/spec.json",
+      "builtAt": "2026-12-25T22:02:50.661Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    462,
+    365
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        373,
+        296,
+        430,
+        347
+      ],
+      "px": 1424
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 206
+    },
+    {
+      "id": 2,
+      "baseline": 209
+    },
+    {
+      "id": 3,
+      "baseline": 211
+    },
+    {
+      "id": 4,
+      "baseline": 214
+    },
+    {
+      "id": 5,
+      "baseline": 216
+    },
+    {
+      "id": 6,
+      "baseline": 219
+    },
+    {
+      "id": 7,
+      "baseline": 221
+    },
+    {
+      "id": 8,
+      "baseline": 224
+    },
+    {
+      "id": 9,
+      "baseline": 225
+    },
+    {
+      "id": 10,
+      "baseline": 212
+    },
+    {
+      "id": 11,
+      "baseline": 212
+    },
+    {
+      "id": 12,
+      "baseline": 226
+    },
+    {
+      "id": 13,
+      "baseline": 236
+    },
+    {
+      "id": 14,
+      "baseline": 233
+    },
+    {
+      "id": 15,
+      "baseline": 230
+    },
+    {
+      "id": 16,
+      "baseline": 227
+    },
+    {
+      "id": 17,
+      "baseline": 224
+    },
+    {
+      "id": 18,
+      "baseline": 221
+    },
+    {
+      "id": 19,
+      "baseline": 218
+    },
+    {
+      "id": 20,
+      "baseline": 217
+    },
+    {
+      "id": 21,
+      "baseline": 216
+    },
+    {
+      "id": 22,
+      "baseline": 214
+    },
+    {
+      "id": 23,
+      "baseline": 214
+    },
+    {
+      "id": 24,
+      "baseline": 214
+    },
+    {
+      "id": 25,
+      "baseline": 223
+    },
+    {
+      "id": 26,
+      "baseline": 227
+    },
+    {
+      "id": 27,
+      "baseline": 231
+    },
+    {
+      "id": 28,
+      "baseline": 234
+    },
+    {
+      "id": 29,
+      "baseline": 236
+    },
+    {
+      "id": 30,
+      "baseline": 235
+    },
+    {
+      "id": 31,
+      "baseline": 237
+    },
+    {
+      "id": 32,
+      "baseline": 239
+    },
+    {
+      "id": 33,
+      "baseline": 240
+    },
+    {
+      "id": 34,
+      "baseline": 243
+    },
+    {
+      "id": 35,
+      "baseline": 246
+    },
+    {
+      "id": 36,
+      "baseline": 251
+    },
+    {
+      "id": 37,
+      "baseline": 251
+    },
+    {
+      "id": 38,
+      "baseline": 248
+    },
+    {
+      "id": 39,
+      "baseline": 246
+    },
+    {
+      "id": 40,
+      "baseline": 244
+    },
+    {
+      "id": 41,
+      "baseline": 238
+    },
+    {
+      "id": 42,
+      "baseline": 232
+    },
+    {
+      "id": 43,
+      "baseline": 228
+    },
+    {
+      "id": 44,
+      "baseline": 230
+    },
+    {
+      "id": 45,
+      "baseline": 229
+    },
+    {
+      "id": 46,
+      "baseline": 226
+    },
+    {
+      "id": 47,
+      "baseline": 223
+    },
+    {
+      "id": 48,
+      "baseline": 221
+    },
+    {
+      "id": 49,
+      "baseline": 217
+    },
+    {
+      "id": 50,
+      "baseline": 213
+    },
+    {
+      "id": 51,
+      "baseline": 210
+    },
+    {
+      "id": 52,
+      "baseline": 203
+    },
+    {
+      "id": 53,
+      "baseline": 229
+    },
+    {
+      "id": 54,
+      "baseline": 235
+    },
+    {
+      "id": 55,
+      "baseline": 239
+    },
+    {
+      "id": 56,
+      "baseline": 242
+    },
+    {
+      "id": 57,
+      "baseline": 245
+    },
+    {
+      "id": 58,
+      "baseline": 247
+    },
+    {
+      "id": 59,
+      "baseline": 248
+    },
+    {
+      "id": 60,
+      "baseline": 248
+    },
+    {
+      "id": 61,
+      "baseline": 249
+    },
+    {
+      "id": 62,
+      "baseline": 247
+    },
+    {
+      "id": 63,
+      "baseline": 246
+    },
+    {
+      "id": 64,
+      "baseline": 241
+    },
+    {
+      "id": 65,
+      "baseline": 236
+    },
+    {
+      "id": 66,
+      "baseline": 234
+    },
+    {
+      "id": 67,
+      "baseline": 234
+    },
+    {
+      "id": 68,
+      "baseline": 259
+    },
+    {
+      "id": 69,
+      "baseline": 259
+    },
+    {
+      "id": 70,
+      "baseline": 259
+    },
+    {
+      "id": 71,
+      "baseline": 260
+    },
+    {
+      "id": 72,
+      "baseline": 263
+    },
+    {
+      "id": 73,
+      "baseline": 286
+    },
+    {
+      "id": 74,
+      "baseline": 287
+    },
+    {
+      "id": 75,
+      "baseline": 283
+    },
+    {
+      "id": 76,
+      "baseline": 281
+    },
+    {
+      "id": 77,
+      "baseline": 277
+    },
+    {
+      "id": 78,
+      "baseline": 278
+    },
+    {
+      "id": 79,
+      "baseline": 278
+    },
+    {
+      "id": 80,
+      "baseline": 278
+    },
+    {
+      "id": 81,
+      "baseline": 278
+    },
+    {
+      "id": 82,
+      "baseline": 277
+    },
+    {
+      "id": 83,
+      "baseline": 274
+    },
+    {
+      "id": 84,
+      "baseline": 271
+    },
+    {
+      "id": 85,
+      "baseline": 268
+    },
+    {
+      "id": 86,
+      "baseline": 265
+    },
+    {
+      "id": 87,
+      "baseline": 262
+    },
+    {
+      "id": 88,
+      "baseline": 259
+    },
+    {
+      "id": 89,
+      "baseline": 256
+    },
+    {
+      "id": 90,
+      "baseline": 254
+    },
+    {
+      "id": 91,
+      "baseline": 286
+    },
+    {
+      "id": 92,
+      "baseline": 287
+    },
+    {
+      "id": 93,
+      "baseline": 287
+    },
+    {
+      "id": 94,
+      "baseline": 287
+    },
+    {
+      "id": 95,
+      "baseline": 287
+    },
+    {
+      "id": 96,
+      "baseline": 285
+    },
+    {
+      "id": 97,
+      "baseline": 283
+    },
+    {
+      "id": 98,
+      "baseline": 282
+    },
+    {
+      "id": 99,
+      "baseline": 282
+    },
+    {
+      "id": 100,
+      "baseline": 282
+    },
+    {
+      "id": 101,
+      "baseline": 282
+    },
+    {
+      "id": 102,
+      "baseline": 282
+    },
+    {
+      "id": 103,
+      "baseline": 282
+    },
+    {
+      "id": 104,
+      "baseline": 282
+    },
+    {
+      "id": 105,
+      "baseline": 282
+    },
+    {
+      "id": 106,
+      "baseline": 282
+    },
+    {
+      "id": 107,
+      "baseline": 304
+    },
+    {
+      "id": 108,
+      "baseline": 316
+    },
+    {
+      "id": 109,
+      "baseline": 318
+    },
+    {
+      "id": 110,
+      "baseline": 316
+    },
+    {
+      "id": 111,
+      "baseline": 319
+    },
+    {
+      "id": 112,
+      "baseline": 319
+    },
+    {
+      "id": 113,
+      "baseline": 324
+    },
+    {
+      "id": 114,
+      "baseline": 324
+    },
+    {
+      "id": 115,
+      "baseline": 329
+    },
+    {
+      "id": 116,
+      "baseline": 332
+    },
+    {
+      "id": 117,
+      "baseline": 331
+    },
+    {
+      "id": 118,
+      "baseline": 329
+    },
+    {
+      "id": 119,
+      "baseline": 328
+    },
+    {
+      "id": 120,
+      "baseline": 334
+    },
+    {
+      "id": 121,
+      "baseline": 340
+    },
+    {
+      "id": 122,
+      "baseline": 345
+    },
+    {
+      "id": 123,
+      "baseline": 317
+    },
+    {
+      "id": 124,
+      "baseline": 319
+    },
+    {
+      "id": 125,
+      "baseline": 322
+    },
+    {
+      "id": 126,
+      "baseline": 325
+    },
+    {
+      "id": 127,
+      "baseline": 327
+    },
+    {
+      "id": 128,
+      "baseline": 330
+    },
+    {
+      "id": 129,
+      "baseline": 333
+    },
+    {
+      "id": 130,
+      "baseline": 334
+    },
+    {
+      "id": 131,
+      "baseline": 332
+    },
+    {
+      "id": 132,
+      "baseline": 329
+    },
+    {
+      "id": 133,
+      "baseline": 327
+    },
+    {
+      "id": 134,
+      "baseline": 330
+    },
+    {
+      "id": 135,
+      "baseline": 335
+    },
+    {
+      "id": 136,
+      "baseline": 336
+    },
+    {
+      "id": 137,
+      "baseline": 335
+    },
+    {
+      "id": 138,
+      "baseline": 334
+    },
+    {
+      "id": 139,
+      "baseline": 335
+    },
+    {
+      "id": 140,
+      "baseline": 335
+    },
+    {
+      "id": 141,
+      "baseline": 335
+    },
+    {
+      "id": 142,
+      "baseline": 334
+    },
+    {
+      "id": 143,
+      "baseline": 329
+    },
+    {
+      "id": 144,
+      "baseline": 326
+    },
+    {
+      "id": 145,
+      "baseline": 333
+    },
+    {
+      "id": 146,
+      "baseline": 335
+    },
+    {
+      "id": 147,
+      "baseline": 338
+    },
+    {
+      "id": 148,
+      "baseline": 376
+    },
+    {
+      "id": 149,
+      "baseline": 373
+    },
+    {
+      "id": 150,
+      "baseline": 373
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 295,
+      "y": 258,
+      "r": 11,
+      "stand": [
+        308,
+        263
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Ms. Deckman",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 460,
+      "y": 331,
+      "r": 19,
+      "stand": [
+        445,
+        339
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "artist",
+      "kind": "post",
+      "x": 226,
+      "y": 337,
+      "r": 24,
+      "placement": "artist",
+      "label": "The artist",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "easel_girl",
+      "kind": "post",
+      "x": 217,
+      "y": 291,
+      "r": 14,
+      "stand": [
+        217,
+        291
+      ],
+      "facing": "north-west",
+      "label": "the easel girl",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "mixer",
+      "kind": "post",
+      "x": 296,
+      "y": 337,
+      "r": 14,
+      "stand": [
+        296,
+        337
+      ],
+      "facing": "west",
+      "label": "the paint table",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 259,
+      "y": 237,
+      "r": 14,
+      "stand": [
+        259,
+        237
+      ],
+      "facing": "west",
+      "label": "the big painting",
+      "meta": {
+        "docId": 6
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "art-club"
+}

@@ -1,0 +1,4 @@
+{
+  "sea": {"w": 489, "h": 503, "x": -244.5, "y": -247, "person": 27, "people": "freshman former brother"},
+  "host": {"who": "host", "w": 77, "h": 72, "x": 10, "y": 4, "n": 25, "loop": [3, 20], "back": true}
+}

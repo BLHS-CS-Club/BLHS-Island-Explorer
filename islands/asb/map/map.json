@@ -1,0 +1,470 @@
+{
+  "id": "asb",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 470,
+    "h": 484,
+    "ox": 21,
+    "oy": 9
+  },
+  "class": "island",
+  "title": "ASB",
+  "meta": {
+    "pier": [
+      255,
+      473
+    ],
+    "bearing": 45,
+    "berth": [
+      255,
+      486
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/asb/spec.json",
+      "builtAt": "2026-12-25T22:02:50.945Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    255,
+    455
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        236,
+        396,
+        274,
+        428
+      ],
+      "px": 1287
+    },
+    {
+      "value": 70,
+      "connects": [
+        60,
+        80
+      ],
+      "rect": [
+        236,
+        289,
+        274,
+        365
+      ],
+      "px": 3003
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 209
+    },
+    {
+      "id": 2,
+      "baseline": 209
+    },
+    {
+      "id": 3,
+      "baseline": 211
+    },
+    {
+      "id": 4,
+      "baseline": 215
+    },
+    {
+      "id": 5,
+      "baseline": 218
+    },
+    {
+      "id": 6,
+      "baseline": 221
+    },
+    {
+      "id": 7,
+      "baseline": 225
+    },
+    {
+      "id": 8,
+      "baseline": 227
+    },
+    {
+      "id": 9,
+      "baseline": 227
+    },
+    {
+      "id": 10,
+      "baseline": 231
+    },
+    {
+      "id": 11,
+      "baseline": 235
+    },
+    {
+      "id": 12,
+      "baseline": 239
+    },
+    {
+      "id": 13,
+      "baseline": 243
+    },
+    {
+      "id": 14,
+      "baseline": 247
+    },
+    {
+      "id": 15,
+      "baseline": 247
+    },
+    {
+      "id": 16,
+      "baseline": 244
+    },
+    {
+      "id": 17,
+      "baseline": 214
+    },
+    {
+      "id": 18,
+      "baseline": 214
+    },
+    {
+      "id": 19,
+      "baseline": 214
+    },
+    {
+      "id": 20,
+      "baseline": 214
+    },
+    {
+      "id": 21,
+      "baseline": 214
+    },
+    {
+      "id": 22,
+      "baseline": 214
+    },
+    {
+      "id": 23,
+      "baseline": 214
+    },
+    {
+      "id": 24,
+      "baseline": 214
+    },
+    {
+      "id": 25,
+      "baseline": 214
+    },
+    {
+      "id": 26,
+      "baseline": 214
+    },
+    {
+      "id": 27,
+      "baseline": 214
+    },
+    {
+      "id": 28,
+      "baseline": 214
+    },
+    {
+      "id": 29,
+      "baseline": 215
+    },
+    {
+      "id": 30,
+      "baseline": 218
+    },
+    {
+      "id": 31,
+      "baseline": 219
+    },
+    {
+      "id": 32,
+      "baseline": 219
+    },
+    {
+      "id": 33,
+      "baseline": 218
+    },
+    {
+      "id": 34,
+      "baseline": 216
+    },
+    {
+      "id": 35,
+      "baseline": 211
+    },
+    {
+      "id": 36,
+      "baseline": 211
+    },
+    {
+      "id": 37,
+      "baseline": 211
+    },
+    {
+      "id": 38,
+      "baseline": 211
+    },
+    {
+      "id": 39,
+      "baseline": 211
+    },
+    {
+      "id": 40,
+      "baseline": 211
+    },
+    {
+      "id": 41,
+      "baseline": 211
+    },
+    {
+      "id": 42,
+      "baseline": 211
+    },
+    {
+      "id": 43,
+      "baseline": 211
+    },
+    {
+      "id": 44,
+      "baseline": 211
+    },
+    {
+      "id": 45,
+      "baseline": 211
+    },
+    {
+      "id": 46,
+      "baseline": 211
+    },
+    {
+      "id": 47,
+      "baseline": 211
+    },
+    {
+      "id": 48,
+      "baseline": 227
+    },
+    {
+      "id": 49,
+      "baseline": 230
+    },
+    {
+      "id": 50,
+      "baseline": 233
+    },
+    {
+      "id": 51,
+      "baseline": 235
+    },
+    {
+      "id": 52,
+      "baseline": 237
+    },
+    {
+      "id": 53,
+      "baseline": 240
+    },
+    {
+      "id": 54,
+      "baseline": 242
+    },
+    {
+      "id": 55,
+      "baseline": 245
+    },
+    {
+      "id": 56,
+      "baseline": 245
+    },
+    {
+      "id": 57,
+      "baseline": 242
+    },
+    {
+      "id": 58,
+      "baseline": 240
+    },
+    {
+      "id": 59,
+      "baseline": 237
+    },
+    {
+      "id": 60,
+      "baseline": 235
+    },
+    {
+      "id": 61,
+      "baseline": 232
+    },
+    {
+      "id": 62,
+      "baseline": 229
+    },
+    {
+      "id": 63,
+      "baseline": 227
+    },
+    {
+      "id": 64,
+      "baseline": 224
+    },
+    {
+      "id": 65,
+      "baseline": 221
+    },
+    {
+      "id": 66,
+      "baseline": 219
+    },
+    {
+      "id": 67,
+      "baseline": 216
+    },
+    {
+      "id": 68,
+      "baseline": 214
+    },
+    {
+      "id": 69,
+      "baseline": 214
+    },
+    {
+      "id": 70,
+      "baseline": 254
+    },
+    {
+      "id": 71,
+      "baseline": 254
+    },
+    {
+      "id": 72,
+      "baseline": 253
+    },
+    {
+      "id": 73,
+      "baseline": 255
+    },
+    {
+      "id": 74,
+      "baseline": 253
+    },
+    {
+      "id": 75,
+      "baseline": 395
+    },
+    {
+      "id": 76,
+      "baseline": 394
+    },
+    {
+      "id": 77,
+      "baseline": 395
+    },
+    {
+      "id": 78,
+      "baseline": 394
+    },
+    {
+      "id": 79,
+      "baseline": 433
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 256,
+      "y": 259,
+      "r": 11,
+      "stand": [
+        269,
+        264
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Ms. Kellington",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 298,
+      "y": 433,
+      "r": 18,
+      "stand": [
+        283,
+        440
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "mr_bradley",
+      "kind": "post",
+      "x": 181,
+      "y": 258,
+      "r": 24,
+      "placement": "mr-bradley",
+      "label": "Mr. Bradley",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 206,
+      "y": 233,
+      "r": 14,
+      "stand": [
+        206,
+        233
+      ],
+      "facing": "north-west",
+      "label": "the gym",
+      "meta": {
+        "docId": 4
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "asb"
+}

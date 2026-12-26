@@ -1,0 +1,92 @@
+ISLAND
+A giant hospital bed stands in a calm green meadow with a rim of brown rocks. In it sits a friendly honey brown teddy bear as tall as a house and looks at us with two big round white eyes. It has a cream snout, belly and paws, a white bandage round its head, a thermometer in its mouth and a stethoscope. Behind it are a carved dark teal headboard with an arch, posts with gold balls and two white pillows. The bed is an old quilt with big stitches, oatmeal, rust with flowers, teal stripes and violet checks, and its ends hang down in folds. On a wooden night table stands a heart monitor, a dark screen with one green line. On the quilt stand a toy ambulance, three wooden blocks and a plush rabbit, elephant and octopus. In the grass lie two slippers like black panthers, a round teal rock with a bandage, orange cones, bushes with roses and a white cottage with a shingle roof. Wide plain steps lead down to a landing with a notice board and a dock.
+
+GAME
+A high school classroom seen straight from the front like a stage, with an open door to the hall on the left. Everything stays exactly where it is in stage.png.
+
+The walls are calm blue violet. On the left you see a piece of the hall: a light oak door, a teal stripe along the wall, a small poster with a white star, and cream floor tiles with one dark green diamond.
+
+In the room hang a whiteboard with a silver frame, a small red clock and a dark plate next to the door. On the right is a window with a wooden frame and a building crane behind it, and under it a black TV on a black stand with wheels.
+
+The floor is an empty strip of brown grey carpet from the left edge to the right edge.
+
+THINGS
+teddy: a big sitting teddy bear, honey brown plush with seams and a cream belly, its left shoulder open, both eyes plain white and empty
+teddy_arm: one arm of the same teddy bear with a cream paw
+rabbit: a big sitting plush rabbit, white and rose, with only one ear, both eyes plain white and empty
+rabbit_ear: one long plush ear, white with a pink inside
+giraffe: a big sitting plush giraffe, sunny yellow with brown spots and a long neck, both eyes plain white and empty
+elephant: a big sitting plush elephant, light blue with big pink ears and a trunk that curls to the right, both eyes plain white and empty
+octopus: only the round head of a plush octopus, violet with light dots, two very big plain white eyes and a small smile
+octopus_arm: one straight arm of the same octopus with a row of light dots
+whale: a big plush whale that looks to the left, blue with a cream striped belly and a raised tail, one plain white eye
+panther: a big sitting plush panther, dark grey blue with a pink nose and a teal shirt, both eyes plain white and empty
+panther_top: the upper half of the same panther, torn off at the belly
+panther_legs: the lower half of the same panther, torn open at the top
+small: the same eight animals very small, a row of whole ones and under it a row where something came off
+lying: the teddy bear lies on its back and sleeps, seen from the side
+lying_push: the same, and its belly is pressed down a little
+lamp: a wide round operating lamp that hangs from the ceiling
+table: a long table with a white cloth and a teal heart on it
+bench: the same table on two dark metal legs
+lost: an open cardboard box
+aed: an open white and red case, and in it a grey machine with a small screen and one orange button
+judges: a long table with a dark blue velvet cloth, a small lamp, papers and a bell on it
+letter: a square cream tile with a dark edge and nothing on it
+letter_e: one big grey letter E that ends in a panther
+disc: the silver ring of a stethoscope with clear glass in it
+needle: a long silver needle with a big eye, the point down
+mouse: a small grey mouse that runs to the left
+medal: a gold medal on a teal ribbon
+ink: a big splash of dark violet ink
+hall: the big hall in Spokane at night with all the lights off, people on both sides and a ring of light in the middle
+hall_lit: the same hall with the lamps on
+heart_lamp: a huge dark glass heart that hangs over the ring
+heart_lit: the same heart, bright red
+glow: a soft round light, made by code
+cone: a soft beam of light, made by code
+pad: a white sticky pad for the chest with a small blue tab
+rail_left: the left end of a wooden rail
+rail_right: the right end of a wooden rail
+under_wall: the patchwork blanket that hangs down round the bed, seen from under it, with moonlight in the gaps
+under_floor: dusty floorboards with moonlight on them
+pile_1: two huge old books on top of each other with thick dust on the lid
+pile_2: the same in other colors
+pile_3: the same in other colors
+book_1: one huge book that stands
+book_2: the same in another color
+prints: prints in the dust, a cat, a dog, a duck, wheels and a ball
+hole: a rip in the bear's chest with stuffing in it
+tuft: a little tuft of cat hair
+photo: an instant photo with a cat's print on it
+sign_one: a small yellow number 1 for evidence
+bed: the bed from close up at night
+bed_day: the bed from close up in the morning
+vacuum: a robot vacuum with a red light in front
+kitten: a small black kitten that sits
+kitten_runs: the same kitten, running
+kitten_asleep: the same kitten, curled up
+cat_open: a huge black cat round a red heart, eyes open
+cat_half: the same cat with half shut eyes
+cat_shut: the same cat, asleep
+cat_runs: the same cat, running
+red_heart: a red plush heart
+dust_ball: a grey ball of dust with two eyes
+toy_shoe: a yellow running shoe
+toy_duck: a rubber duck
+toy_bus: a small yellow school bus
+toy_king: a white chess king
+toy_pencil: a yellow pencil
+flashlight: a small flashlight
+
+MOVES
+thor, throw: pulls one arm far back behind his head and throws far to the right, with an empty hand and nothing else in the picture
+
+HOST
+The host is painted already.
+
+COVER
+One single giant old teddy bear lies in bed with a fever and looks at us, close and in the middle of the picture. Honey brown plush, a seam with stitches over its forehead, a cream bandage round its head, two big round white eyes, three dark stripes on each cheek and a glass thermometer in its mouth. A patchwork quilt is pulled up to its chest. On the right an oil lamp burns on a dark red night table with a medicine bottle and a stethoscope, on the left a kitten sits next to a red plush heart in the moonlight of an open window. Behind it a dark teal carved headboard.
+
+TROPHY
+a small golden teddy bear with a teal bandage around its head, sitting on a round white stone base

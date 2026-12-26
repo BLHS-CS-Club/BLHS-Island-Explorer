@@ -1,0 +1,82 @@
+{
+  "name": "Travel Club",
+  "about": "Everybody's passport is somewhere in the big suitcase, and somebody has to go in there.",
+  "later_years": [
+    "A sloth takes the group picture, so everybody has to stay in the air until it's done.",
+    "You drive six sled dogs through the night, and your friends are sitting in the snow.",
+    "The train doesn't wait, and your friends are all still out there with a snack."
+  ],
+  "spot": "travel-club",
+  "source": "The school's list of clubs (June 2026)",
+  "badges": {
+    "travel-passports": "Nine Passports",
+    "travel-picture": "One More",
+    "travel-huskies": "Never Let Go",
+    "travel-train": "Ten Heads"
+  },
+  "people_say": {
+    "great": [
+      "You got all of those passports out of there?",
+      "Were you all in the air at the same time?",
+      "Did you really not let go of that sled?",
+      "Who had the other end of the line?"
+    ],
+    "good": [
+      "There's still a sock on your head.",
+      "One of you has their eyes shut in the picture.",
+      "Is that snow in your ears?",
+      "Did you eat the pretzel or did they?"
+    ],
+    "rough": "You forgot your bag here."
+  },
+  "facts": {
+    "what": {
+      "text": "It's the club for student trips. {host of hosa} runs it, and she runs HOSA too.",
+      "source": "The school's list of clubs (June 2026)"
+    },
+    "when": {
+      "text": "{days} in {where}, {time}.",
+      "source": "The school's list of clubs (June 2026)"
+    },
+    "how_to_join": {
+      "text": "Go to a meeting. There's no tryout, and you need this year's ASB card like for every club.",
+      "source": "The school's list of clubs (June 2026)"
+    }
+  },
+  "extras": {
+    "photo": [
+      0.5,
+      0.35
+    ],
+    "yearbook": [
+      "Nine passports, and nobody ever asked about the ninth one.",
+      "It's one picture, and it took us all year.",
+      "I only let go of the sled because somebody asked me to.",
+      "I counted everybody except me."
+    ],
+    "report": {
+      "by_year": [
+        "The Travel Club meets {days} in {where}, {time}.",
+        "Under 16, both of your parents have to say yes before you get a passport.",
+        "Every club at school needs this year's ASB card.",
+        "No train goes up the hill to Bonney Lake. The closest station is in Sumner."
+      ]
+    },
+    "game_sounds": {
+      "pick": [
+        "cloth",
+        0.6,
+        1.2
+      ],
+      "whoosh": [
+        "sail",
+        0.5,
+        1.6
+      ],
+      "whump": ["mat", 1, 0.7],
+      "alarm": ["school_bell", 0.4, 1.5],
+      "passport": ["page", 0.5, 1.2]
+    },
+    "game_ground": "hall"
+  }
+}

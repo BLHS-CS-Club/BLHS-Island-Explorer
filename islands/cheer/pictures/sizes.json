@@ -1,0 +1,4 @@
+{
+  "host": {"who": "host", "w": 89, "h": 71, "x": -5, "y": 4, "n": 25, "loop": [5, 13], "back": false},
+  "sea": {"w": 544, "h": 422, "x": -272, "y": -202, "person": 27, "people": "mini sophomore"}
+}

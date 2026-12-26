@@ -1,0 +1,77 @@
+{
+  "name": "Track and Field",
+  "about": "You run and jump at a track meet, and nobody gets cut from the team.",
+  "later_years": [
+    "You're on the relay, so you have to hand over the baton.",
+    "You do the high jump, and you go over the bar backwards.",
+    "You're in four events at your last meet, and Sumner is really fast."
+  ],
+  "spot": "track-field",
+  "run_by": "{who}",
+  "owner": "Ashwath Polali",
+  "source": "blhs.sumnersd.org/athletics/our-sports/spring-sports, 2025-26",
+  "map": "stadium-1",
+  "saved_as": "stadium",
+  "badges": {
+    "track-rookie": "Track Rookie",
+    "track-relay-leg": "Relay Leg",
+    "track-captain": "Track Captain",
+    "track-senior-captain": "Senior Captain"
+  },
+  "people_say": {
+    "great": [
+      "You guys won your first meet?",
+      "I was yelling the whole relay.",
+      "You just started high jump this year?",
+      "Somebody finally beat Sumner?"
+    ],
+    "good": [
+      "Does it hurt when you hit a hurdle?",
+      "Do you always run last in the relay?",
+      "How do you jump over that thing backwards?",
+      "You did four events in one day?"
+    ],
+    "rough": "It's hard to run in that wind."
+  },
+  "facts": {
+    "what": {
+      "text": "Track and Field at Bonney Lake High School. A co-ed spring sport with varsity and JV levels, so boys and girls are on one team. The head coach is {who}. The Panthers compete in the 4A South Puget Sound League, which BLHS moved up to in fall 2024. A Bonney Lake graduate, Jordin Andrade, has run the hurdles at two Olympics for Cape Verde.",
+      "source": "https://blhs.sumnersd.org/athletics/our-sports/spring-sports and https://blhs.sumnersd.org/athletics/our-sports/league-classification and https://en.wikipedia.org/wiki/Bonney_Lake_High_School"
+    },
+    "when": {
+      "text": "The spring sports season.",
+      "source": "https://blhs.sumnersd.org/athletics/our-sports/spring-sports"
+    },
+    "how_to_join": {
+      "text": "Turn out in spring. Track is a no-cut sport, so everybody who turns out is on the team.",
+      "source": "https://blhs.sumnersd.org/athletics/our-sports/spring-sports"
+    }
+  },
+  "extras": {
+    "air": "field",
+    "now_and_then": [["gull", 35, 110, 0.5]],
+    "ground": "grass",
+    "ground_by_color": {"stone": "track", "wood": "track"},
+    "patches": [
+      ["wood", 386, 402, 404, 390, 474, 424, 456, 440],
+      ["stone", 310, 330, 344, 316, 450, 372, 404, 400, 380, 412, 316, 396],
+      ["sand", 352, 262, 384, 246, 412, 256, 380, 276]
+    ],
+    "stairs": [[315, 330, 344, 317, 382, 377, 352, 394]],
+    "dock": [464, 434],
+    "host_voice": [2],
+    "host_sound": ["step_track", 0.7, [3, 6, 8, 11, 13, 16, 19]],
+    "photo": [0.42, 0.2],
+    "songs": ["stadium", "sea-2", "race", "evening", "beach"],
+    "game_sounds": {"drop": ["hurdle"]},
+    "game_ground": "track",
+    "yearbook": [
+      "I ran the hurdles and did the long jump.",
+      "I was on the 4 by 100 relay team.",
+      "I learned to do the high jump backwards.",
+      "I was in four events at my last meet."
+    ],
+    "report": {"by_year": ["f-league", "f-olympics", "f-state-titles", "f-asb"]},
+    "game_link": "meet"
+  }
+}

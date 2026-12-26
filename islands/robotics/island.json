@@ -1,0 +1,75 @@
+{
+  "name": "Panther Robotics",
+  "about": "You drive the team's robot in a match against another school.",
+  "later_years": [
+    "You program the robot too, and then you drive it.",
+    "There's a new game, and a net only counts while it's lit up.",
+    "You're the captain, so you pick which robots are on your side."
+  ],
+  "spot": "robotics",
+  "run_by": "{who}",
+  "owner": "Ashwath Polali",
+  "source": "blhs.sumnersd.org/activities/clubs-activities/blhs-clubs, 2025-26",
+  "map": "workshop-1",
+  "badges": {
+    "frc-rookie-auto": "Rookie Driver",
+    "frc-second-leg": "Self-Driving Robot",
+    "frc-sub-team-lead": "Sub-Team Lead",
+    "frc-fourth-season": "Fourth Season"
+  },
+  "people_say": {
+    "great": [
+      "You guys won with that robot?",
+      "Nobody was driving it and it still scored?",
+      "Your robot scored more than everybody else's.",
+      "How'd you know which robots to pick?"
+    ],
+    "good": [
+      "What's it like to drive that robot?",
+      "How does the robot know where to go?",
+      "I still don't get the rules of that robot game.",
+      "So you're the robotics captain now?"
+    ],
+    "rough": "The other team's robot was just really fast."
+  },
+  "facts": {
+    "what": {
+      "text": "Panther Robotics is FRC Team 3218, Bonney Lake High's competitive FIRST Robotics team and the student organization for its pre-engineering program. Its rookie year was 2010 and it competes in the Pacific Northwest district. In 2023 it went 41-23 and ranked 9th in the district, and in 2026 it went 24-20 and was captain of Alliance 4. The Manufacturing and Engineering classes, including Intro to Engineering Design and Robotics I, feed the team.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs (what the team is); https://www.thebluealliance.com/team/3218 (rookie year, district and records); 2024-2025 SBLSD High School Course Catalog, Manufacturing and Engineering, pp.40-41 (the classes that feed it)"
+    },
+    "when": {
+      "text": "{days} in {where}. During build season, meetings run until about 9 p.m.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
+    },
+    "how_to_join": {
+      "text": "Find the team in {where} on {a day}, or ask the advisor, {who}. The team's own site is https://www.frc3218.org/.",
+      "source": "https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs (days, rooms and advisor); https://www.frc3218.org/ (the team's site)"
+    }
+  },
+  "extras": {
+    "air": "workshop",
+    "now_and_then": [["metal", 18, 70, 0.3], ["motor", 24, 80, 0.6], ["gull", 45, 140, 0.4]],
+    "ground": "dirt",
+    "patches": [
+      ["metal", 100, 412, 166, 376, 190, 392, 124, 424],
+      ["wood", 208, 300, 262, 320, 226, 392, 174, 376],
+      ["stone", 200, 278, 304, 228, 416, 282, 304, 334],
+      ["sand", 150, 386, 330, 386, 330, 440, 100, 440]
+    ],
+    "stairs": [[208, 304, 255, 322, 221, 388, 179, 370]],
+    "dock": [116, 415],
+    "host_voice": [2, 1.15],
+    "host_sound": ["metal", 0.35, [11]],
+    "photo": [0.39, 0.33],
+    "songs": ["sea-2", "race", "school", "sea-4", "evening"],
+    "game_sounds": {"pick": ["metal", 0.4, 1.2], "drop": ["metal"], "whoosh": ["motor"], "page": ["motor", 0.8, 0.9]},
+    "yearbook": [
+      "Our driver was sick, so I drove the robot.",
+      "I programmed the robot and drove it too.",
+      "The nets took turns and I had to watch the lights.",
+      "I was the captain and picked our two partners."
+    ],
+    "report": {"by_year": ["f-robotics", "f-cte-cord", "f-college-here", "f-guaranteed"]},
+    "game_link": "arena"
+  }
+}

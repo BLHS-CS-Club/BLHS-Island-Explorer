@@ -1,8 +1,10 @@
 # Runs on every pull request, from main's copy of this file and never the pull
 # request's own, so a pull request can't change what it checks. It never checks
 # out or runs the pull request's code: it reads the list of changed files from
-# GitHub, says whether they all sit in one practice folder, and leaves one
-# comment with a link that plays the island in the real game.
+# GitHub, says whether they all sit in one folder in first or in practice, looks
+# if somebody who makes an island for the game has handed in a first one, says it
+# when somebody else builds the same place already, and leaves one comment with a
+# link that plays the island in the real game.
 name: pr guard
 
 on:
@@ -22,7 +24,7 @@ jobs:
   scope:
     runs-on: ubuntu-24.04
     steps:
-      - name: the pull request only changes one practice folder
+      - name: the pull request only changes one folder of somebody's own
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -40,11 +42,77 @@ jobs:
 
           env = os.environ
           SLUG = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
-          NAME = re.compile(r"island\.json|[a-z_][a-z0-9_]*\.py")
+          NAME = re.compile(r"island\.json|paint\.txt|[a-z_][a-z0-9_]*\.py|art/[a-z0-9_-]+\.png|(map(/[a-z0-9_-]+)*|pictures)/[a-z0-9_-]+\.(png|webp|json)")
 
           def shown(p):
               # a file name is the pull request's own text, so nothing in it gets to render as markdown
               return "`%s`" % re.sub(r"[^A-Za-z0-9._/-]", "?", p)
+
+          def gh(*words):
+              got = subprocess.run(["gh", "api", *words], capture_output=True, text=True)
+              return got.stdout if got.returncode == 0 else ""
+
+          def with_a_first_island(login, folder):
+              # one nickname or account on each line of first/open.txt is enough, and that's read from main and not from the pull request
+              names = gh("-H", "Accept: application/vnd.github.raw", "repos/%s/contents/first/open.txt?ref=main" % env["REPO"]).lower().split("\n")
+              if login.lower() in [n.strip() for n in names] or folder in [n.strip() for n in names]:
+                  return True
+              # an island that's on main already doesn't have to wait for anything
+              if gh("repos/%s/contents/practice/%s?ref=main" % (env["REPO"], folder)):
+                  return True
+              theirs = gh("--paginate", "repos/%s/pulls?state=all&per_page=100" % env["REPO"],
+                          "--jq", '.[] | select(.user.login == "%s") | select(.merged_at != null or .state == "open") | .number' % login).split()
+              return any(re.search(r"^first/[a-z0-9-]+/island\.py$", gh("--paginate", "repos/%s/pulls/%s/files" % (env["REPO"], n), "--jq", ".[].filename"), re.M)
+                         for n in theirs)
+
+          def json_of(text):
+              # an island.json is only read here, and nothing in it ever runs
+              try:
+                  said = json.loads(text)
+              except ValueError:
+                  return {}
+              return said if isinstance(said, dict) else {}
+
+          def file_of(repo, path, ref):
+              return gh("-H", "Accept: application/vnd.github.raw", "repos/%s/contents/%s?ref=%s" % (repo, path, ref))
+
+          def same_place(folder, said, login):
+              # what to say when somebody else builds the same place, on main or in an older pull request. places.json has the places
+              places = json_of(file_of(env["REPO"], "places.json", "main")).get("places") or []
+              ids = {p["id"]: p for p in places}
+
+              def place_of(name, said):
+                  # the way the game finds it: the spot in island.json, then the name of the folder, then the name of the island
+                  return ids.get(str(said["spot"])) if said.get("spot") else ids.get(name) or next((p for p in places if p["name"] == said.get("name")), None)
+
+              def has_it(name, repo, ref):
+                  # new gives a folder the name of its place, so most of them don't have to be read
+                  return name not in (folder, "starter") and SLUG.fullmatch(name) and (
+                      place_of(name, {} if name in ids else json_of(file_of(repo, "practice/%s/island.json" % name, ref))) == place)
+
+              place = place_of(folder, said)
+              if not place:
+                  return None
+              if place["who"] == "done":
+                  return "%s is finished and in the game already, so ask Ash before you build a second one." % place["name"]
+              for name in gh("repos/%s/contents/practice?ref=main" % env["REPO"], "--jq", ".[].name").split():
+                  if has_it(name, env["REPO"], "main"):
+                      return ("There's an island for %s in `practice/%s` already, and the ocean has only one place for it, so ask Ash if you two can build it together."
+                              % (place["name"], name))
+              pulls = gh("--paginate", "repos/%s/pulls?state=open&per_page=100" % env["REPO"],
+                         "--jq", '.[] | [.number, .user.login, (.head.repo.full_name // ""), .head.sha] | @tsv')
+              for number, who, repo, ref in sorted((line.split("\t") for line in pulls.split("\n") if line.count("\t") == 3), key=lambda p: int(p[0])):
+                  # whoever was there first doesn't have to do anything
+                  if int(number) >= int(env["PR"]):
+                      break
+                  if who.lower() == login.lower() or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+                      continue
+                  files = gh("--paginate", "repos/%s/pulls/%s/files" % (env["REPO"], number), "--jq", ".[].filename")
+                  for name in sorted(set(re.findall(r"^practice/([^/]+)/", files, re.M))):
+                      if name == folder and place_of(name, {}) == place or has_it(name, repo, ref):
+                          return ("%s is building %s too in #%s, and the ocean has only one place for it, so talk to each other about who builds it."
+                                  % (re.sub(r"[^A-Za-z0-9-]", "", who), place["name"], number))
+              return None
 
           folders, outside, other, starter = set(), [], [], False
           with open("files.tsv", encoding="utf-8") as f:
@@ -55,9 +123,9 @@ jobs:
                       parts = path.split("/")
                       if parts[:2] == ["practice", "starter"]:
                           starter = True
-                      elif len(parts) == 3 and parts[0] == "practice" and SLUG.fullmatch(parts[1]):
-                          folders.add(parts[1])
-                          if not NAME.fullmatch(parts[2]):
+                      elif len(parts) >= 3 and parts[0] in ("first", "practice") and SLUG.fullmatch(parts[1]):
+                          folders.add("/".join(parts[:2]))
+                          if not NAME.fullmatch("/".join(parts[2:])):
                               other.append(path)
                       else:
                           outside.append(path)
@@ -67,64 +135,69 @@ jobs:
               problems.append("It changes `practice/starter`, which is the one everybody copies. "
                               "Run `python play.py --new` to get a folder of your own and put your lines there.")
           if outside:
-              problems.append("It changes files outside your practice folder: "
+              problems.append("It changes files outside your own folder: "
                               + ", ".join(shown(p) for p in outside[:20]))
           if other:
-              problems.append("An island is only `island.json` and `.py` files, and this adds something else: "
+              problems.append("An island is `island.json`, `paint.txt`, `.py` files and the folders `art`, `map` and `pictures`, and this adds something else: "
                               + ", ".join(shown(p) for p in other[:20]))
           if len(folders) > 1:
-              problems.append("It changes more than one practice folder: "
-                              + ", ".join(shown("practice/" + n) for n in sorted(folders)))
+              problems.append("It changes more than one island: " + ", ".join(shown(n) for n in sorted(folders)))
           if not folders and not outside and not starter:
               problems.append("It doesn't change any files.")
 
-          folder = next(iter(folders)) if len(folders) == 1 else None
+          at = next(iter(folders)) if len(folders) == 1 else None
+          first_one, folder = (at.startswith("first/"), at.split("/")[1]) if at else (False, None)
+          author = re.sub(r"[^A-Za-z0-9-]", "", env["AUTHOR"])
+          waits = bool(at) and not first_one and not problems and not with_a_first_island(author, folder)
           repo, sha = env.get("HEAD_REPO", ""), env.get("HEAD_SHA", "")
           lines = ["<!-- play-link -->"]
           if problems:
               lines.append("This one can't go in yet, because a pull request here only changes "
-                           "the files in your own folder under `practice/`.")
+                           "the files in your own folder under `first/` or `practice/`.")
               lines += [""] + ["- " + p for p in problems]
               lines += ["", "If you didn't mean to change those, ask Ash and he'll sort it out with you."]
           elif re.fullmatch(r"[\w.-]+/[\w.-]+", repo) and re.fullmatch(r"[0-9a-f]{40}", sha):
               def text_of(name):
-                  # the island's files are read as text to find its map, and never run
+                  # the island's file is read as text to find its map, and nothing in the folder runs
                   got = subprocess.run(
                       ["gh", "api", "-H", "Accept: application/vnd.github.raw",
-                       "repos/%s/contents/practice/%s/%s?ref=%s" % (repo, folder, name, sha)],
+                       "repos/%s/contents/%s/%s?ref=%s" % (repo, at, name, sha)],
                       capture_output=True, text=True)
                   return got.stdout if got.returncode == 0 else ""
-              try:
-                  island_map = json.loads(text_of("island.json")).get("map")
-              except (ValueError, AttributeError):
-                  island_map = None
+              said = json_of(text_of("island.json"))
+              island_map = said.get("map")
               if not isinstance(island_map, str) or not SLUG.fullmatch(island_map):
-                  island_map = "atc-1"
-              if island_map == "atc-1":
-                  # the CS Club room, where the president is the one to walk up to
-                  where = "&map=atc-1&deep=1&at=host"
+                  island_map = None
+              in_folder = bool(text_of("map/map.json"))
+              # in the CS Club room the game puts the player next to the first one to talk to by itself
+              if not in_folder and (first_one or island_map in (None, "atc-1")):
+                  where = "&map=atc-1&deep=1"
               else:
-                  # a member's own map comes straight from MAPVIS, and the player starts by the first one to talk to
-                  first = re.search(r"""^\s*@on_talk\(\s*["']([a-z0-9_-]+)["']""", text_of("island.py"), re.M)
-                  spot = first.group(1) if first and first.group(1) != "door" else ""
-                  where = "&map=%s&deep=1%s&src=platform" % (island_map, "&at=" + spot if spot else "")
+                  # a member's own map comes out of the folder or straight from MAPVIS
+                  where = "&map=%s&deep=1&src=%s" % (island_map or folder + "-map", "island" if in_folder else "platform")
               def link(owner_repo, ref):
-                  base = "https://raw.githubusercontent.com/%s/%s/practice/%s/" % (owner_repo, ref, folder)
+                  base = "https://raw.githubusercontent.com/%s/%s/%s/" % (owner_repo, ref, at)
                   return "%s/?scene=pmap%s&grape=%s" % (env["GAME"], where, quote(base, safe=""))
-              lines.append("[Play practice/%s](%s) in the real game, the way it is in this pull request (`%s`)."
-                           % (folder, link(repo, sha), sha[:7]))
+              if waits:
+                  problems.append("This is an island for the game, and there's no lighthouse from %s yet." % author)
+                  lines += ["Everybody builds the lighthouse before they make an island for the game, and there isn't one from you yet. Type `first` in the terminal to start it. "
+                            "This one stays right here until then.", ""]
+              lines.append("[Play %s](%s) in the real game, the way it is in this pull request (`%s`)."
+                           % (at, link(repo, sha), sha[:7]))
               lines += ["", "Once it's merged, [this link](%s) plays it for anybody you send it to."
                         % link(env["REPO"], "main")]
+              also = None if first_one else same_place(folder, said, author)
+              if also:
+                  lines += ["", "Heads up: " + also]
               # who put the folder on main first, so a change to somebody else's island gets noticed
               first = subprocess.run(
                   ["gh", "api", "--paginate",
-                   "repos/%s/commits?sha=main&path=practice/%s&per_page=100" % (env["REPO"], folder),
+                   "repos/%s/commits?sha=main&path=%s&per_page=100" % (env["REPO"], at),
                    "--jq", '.[] | (.author.login // "")'],
                   capture_output=True, text=True).stdout.split("\n")
               first = [a for a in first if a]
               if first and first[-1].lower() != env["AUTHOR"].lower():
-                  lines += ["", "Heads up: `practice/%s` was started by %s, and this change is from %s."
-                            % (folder, first[-1], re.sub(r"[^A-Za-z0-9-]", "", env["AUTHOR"]))]
+                  lines += ["", "Heads up: `%s` was started by %s, and this change is from %s." % (at, first[-1], author)]
           else:
               problems.append("The branch this came from is gone, so there's nothing to play.")
               lines.append(problems[-1])

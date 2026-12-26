@@ -1,0 +1,323 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 228,
+      "y": 296,
+      "scale": 0.3408,
+      "scaleX": 0.3408,
+      "scaleY": 0.3408,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        406,
+        130,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            131,
+            1,
+            80,
+            80
+          ],
+          [
+            212,
+            1,
+            80,
+            80
+          ],
+          [
+            293,
+            1,
+            80,
+            80
+          ],
+          [
+            374,
+            1,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            455,
+            1,
+            80,
+            80
+          ],
+          [
+            536,
+            1,
+            80,
+            80
+          ],
+          [
+            617,
+            1,
+            80,
+            80
+          ],
+          [
+            698,
+            1,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            779,
+            1,
+            80,
+            80
+          ],
+          [
+            860,
+            1,
+            80,
+            80
+          ],
+          [
+            941,
+            1,
+            80,
+            80
+          ],
+          [
+            1022,
+            1,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1103,
+            1,
+            80,
+            80
+          ],
+          [
+            1184,
+            1,
+            80,
+            80
+          ],
+          [
+            1265,
+            1,
+            80,
+            80
+          ],
+          [
+            1346,
+            1,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1427,
+            1,
+            80,
+            80
+          ],
+          [
+            1508,
+            1,
+            80,
+            80
+          ],
+          [
+            1589,
+            1,
+            80,
+            80
+          ],
+          [
+            1670,
+            1,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            1751,
+            1,
+            80,
+            80
+          ],
+          [
+            1832,
+            1,
+            80,
+            80
+          ],
+          [
+            1913,
+            1,
+            80,
+            80
+          ],
+          [
+            1,
+            130,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            82,
+            130,
+            80,
+            80
+          ],
+          [
+            163,
+            130,
+            80,
+            80
+          ],
+          [
+            244,
+            130,
+            80,
+            80
+          ],
+          [
+            325,
+            130,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            406,
+            130,
+            80,
+            80
+          ],
+          [
+            487,
+            130,
+            80,
+            80
+          ],
+          [
+            568,
+            130,
+            80,
+            80
+          ],
+          [
+            649,
+            130,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "skiff",
+      "group": "props",
+      "src": "assets/skiff.png",
+      "x": 95,
+      "y": 470,
+      "scale": 0.42,
+      "scaleX": 0.42,
+      "scaleY": 0.42,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "life": {
+        "kind": "drift",
+        "rock": 3,
+        "seed": 604466011,
+        "phase": 4.63,
+        "bounds": {
+          "x": 65,
+          "y": 448,
+          "w": 60,
+          "h": 40
+        },
+        "driftX": 1.5,
+        "driftY": 1,
+        "period": 7,
+        "walkPct": 0.076,
+        "rockRate": 0.3,
+        "faceMotion": false
+      },
+      "srcAt": [
+        1,
+        1,
+        129,
+        128
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

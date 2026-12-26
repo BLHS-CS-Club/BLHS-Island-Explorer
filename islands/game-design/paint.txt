@@ -1,0 +1,21 @@
+ISLAND
+A small steep green island. At the back stand dark blue and plum cliffs with big ledges, thick brown roots, hanging ferns and dark firs on top, and the sunny rocks on the right are rose and terracotta. An arcade machine as big as a house stands in the cliff like an old temple: dark plum wood with worn edges, moss and vines, a teal panther paw on its side, gold light bulbs round a glowing turquoise screen with a little jumping level on it, a yellow sign. Thick pink evening clouds pour out past its foot and down to the sea on the left. Next to it sits a huge friendly teal kraken with yellow eyes, holds on to the cliff with two arms and lifts a gold coin. In front lies a calm floor of big old flat rose grey stones, with short grass, ferns and pink flowers round it. Three small machines, a notice board, lamps, wide plain wooden steps, a wooden dock. One small rock with grass on top floats in front.
+
+GAME
+The front of a giant arcade machine from very close, seen straight from the front, in warm evening light. Almost all of it is its big dark screen, switched off, from the left edge to the right edge. Over the screen runs a dark plum wooden edge with a row of small gold light bulbs.
+
+Under the screen is the machine's board, dark plum wood with worn edges, from the left edge to the right edge, with another row of small gold light bulbs along its top. The left two thirds of the board are empty. On the right stand a joystick with a red ball on top and two round buttons, one yellow and one teal.
+
+THINGS
+Everything else in the game is cut out of paintings the other islands already have. scripts/island-factory/islands/game-design/scenes/make.py in the engine repo does it.
+kraken: the head of a friendly teal kraken with big yellow eyes and strong eyebrows, seen from the front, 190x150
+heart: a small red heart
+
+HOST
+The host is painted already.
+
+COVER
+The two coin doors of a giant old arcade machine from very close. Each door is a dark plum metal plate with rivets, a round steel lock and scratches along its edges, and in its middle is a big coin slot that glows warm orange, with a shiny gold coin halfway in.
+
+TROPHY
+a small gold arcade machine with a teal screen and a tiny red ball joystick

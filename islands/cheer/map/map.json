@@ -1,0 +1,652 @@
+{
+  "id": "cheer",
+  "w": 560,
+  "h": 464,
+  "base": {
+    "w": 544,
+    "h": 404,
+    "ox": 14,
+    "oy": 17
+  },
+  "class": "island",
+  "title": "Cheer",
+  "meta": {
+    "pier": [
+      258,
+      404
+    ],
+    "bearing": 45,
+    "berth": [
+      258,
+      419
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/cheer/spec.json",
+      "builtAt": "2026-12-25T22:02:53.355Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    258,
+    380
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        236,
+        253,
+        278,
+        329
+      ],
+      "px": 3311
+    }
+  ],
+  "occluders": [
+    {
+      "id": 62,
+      "baseline": 207
+    },
+    {
+      "id": 63,
+      "baseline": 213
+    },
+    {
+      "id": 64,
+      "baseline": 215
+    },
+    {
+      "id": 65,
+      "baseline": 213
+    },
+    {
+      "id": 66,
+      "baseline": 211
+    },
+    {
+      "id": 67,
+      "baseline": 208
+    },
+    {
+      "id": 68,
+      "baseline": 206
+    },
+    {
+      "id": 69,
+      "baseline": 203
+    },
+    {
+      "id": 70,
+      "baseline": 201
+    },
+    {
+      "id": 71,
+      "baseline": 198
+    },
+    {
+      "id": 72,
+      "baseline": 196
+    },
+    {
+      "id": 73,
+      "baseline": 193
+    },
+    {
+      "id": 74,
+      "baseline": 190
+    },
+    {
+      "id": 75,
+      "baseline": 188
+    },
+    {
+      "id": 76,
+      "baseline": 186
+    },
+    {
+      "id": 77,
+      "baseline": 183
+    },
+    {
+      "id": 78,
+      "baseline": 181
+    },
+    {
+      "id": 79,
+      "baseline": 196
+    },
+    {
+      "id": 80,
+      "baseline": 198
+    },
+    {
+      "id": 81,
+      "baseline": 199
+    },
+    {
+      "id": 82,
+      "baseline": 197
+    },
+    {
+      "id": 83,
+      "baseline": 194
+    },
+    {
+      "id": 84,
+      "baseline": 203
+    },
+    {
+      "id": 85,
+      "baseline": 205
+    },
+    {
+      "id": 86,
+      "baseline": 206
+    },
+    {
+      "id": 87,
+      "baseline": 205
+    },
+    {
+      "id": 88,
+      "baseline": 202
+    },
+    {
+      "id": 89,
+      "baseline": 212
+    },
+    {
+      "id": 90,
+      "baseline": 213
+    },
+    {
+      "id": 91,
+      "baseline": 213
+    },
+    {
+      "id": 92,
+      "baseline": 211
+    },
+    {
+      "id": 93,
+      "baseline": 209
+    },
+    {
+      "id": 94,
+      "baseline": 218
+    },
+    {
+      "id": 95,
+      "baseline": 220
+    },
+    {
+      "id": 96,
+      "baseline": 221
+    },
+    {
+      "id": 97,
+      "baseline": 218
+    },
+    {
+      "id": 98,
+      "baseline": 216
+    },
+    {
+      "id": 99,
+      "baseline": 225
+    },
+    {
+      "id": 100,
+      "baseline": 227
+    },
+    {
+      "id": 101,
+      "baseline": 228
+    },
+    {
+      "id": 102,
+      "baseline": 226
+    },
+    {
+      "id": 103,
+      "baseline": 224
+    },
+    {
+      "id": 104,
+      "baseline": 257
+    },
+    {
+      "id": 105,
+      "baseline": 259
+    },
+    {
+      "id": 106,
+      "baseline": 257
+    },
+    {
+      "id": 107,
+      "baseline": 255
+    },
+    {
+      "id": 108,
+      "baseline": 252
+    },
+    {
+      "id": 109,
+      "baseline": 248
+    },
+    {
+      "id": 110,
+      "baseline": 247
+    },
+    {
+      "id": 111,
+      "baseline": 245
+    },
+    {
+      "id": 112,
+      "baseline": 243
+    },
+    {
+      "id": 113,
+      "baseline": 241
+    },
+    {
+      "id": 114,
+      "baseline": 274
+    },
+    {
+      "id": 115,
+      "baseline": 274
+    },
+    {
+      "id": 116,
+      "baseline": 274
+    },
+    {
+      "id": 117,
+      "baseline": 267
+    },
+    {
+      "id": 118,
+      "baseline": 264
+    },
+    {
+      "id": 119,
+      "baseline": 264
+    },
+    {
+      "id": 120,
+      "baseline": 262
+    },
+    {
+      "id": 121,
+      "baseline": 261
+    },
+    {
+      "id": 122,
+      "baseline": 260
+    },
+    {
+      "id": 123,
+      "baseline": 256
+    },
+    {
+      "id": 124,
+      "baseline": 255
+    },
+    {
+      "id": 127,
+      "baseline": 322
+    },
+    {
+      "id": 128,
+      "baseline": 322
+    },
+    {
+      "id": 129,
+      "baseline": 322
+    },
+    {
+      "id": 130,
+      "baseline": 322
+    },
+    {
+      "id": 131,
+      "baseline": 322
+    },
+    {
+      "id": 132,
+      "baseline": 322
+    },
+    {
+      "id": 133,
+      "baseline": 322
+    },
+    {
+      "id": 134,
+      "baseline": 322
+    },
+    {
+      "id": 135,
+      "baseline": 322
+    },
+    {
+      "id": 136,
+      "baseline": 322
+    },
+    {
+      "id": 137,
+      "baseline": 322
+    },
+    {
+      "id": 138,
+      "baseline": 322
+    },
+    {
+      "id": 139,
+      "baseline": 322
+    },
+    {
+      "id": 140,
+      "baseline": 322
+    },
+    {
+      "id": 141,
+      "baseline": 322
+    },
+    {
+      "id": 142,
+      "baseline": 322
+    },
+    {
+      "id": 143,
+      "baseline": 322
+    },
+    {
+      "id": 144,
+      "baseline": 322
+    },
+    {
+      "id": 145,
+      "baseline": 323
+    },
+    {
+      "id": 146,
+      "baseline": 325
+    },
+    {
+      "id": 147,
+      "baseline": 328
+    },
+    {
+      "id": 148,
+      "baseline": 329
+    },
+    {
+      "id": 149,
+      "baseline": 326
+    },
+    {
+      "id": 150,
+      "baseline": 322
+    },
+    {
+      "id": 151,
+      "baseline": 319
+    },
+    {
+      "id": 152,
+      "baseline": 318
+    },
+    {
+      "id": 153,
+      "baseline": 318
+    },
+    {
+      "id": 154,
+      "baseline": 318
+    },
+    {
+      "id": 155,
+      "baseline": 318
+    },
+    {
+      "id": 156,
+      "baseline": 318
+    },
+    {
+      "id": 157,
+      "baseline": 318
+    },
+    {
+      "id": 158,
+      "baseline": 349
+    },
+    {
+      "id": 159,
+      "baseline": 350
+    },
+    {
+      "id": 160,
+      "baseline": 348
+    },
+    {
+      "id": 161,
+      "baseline": 345
+    },
+    {
+      "id": 162,
+      "baseline": 342
+    },
+    {
+      "id": 163,
+      "baseline": 339
+    },
+    {
+      "id": 164,
+      "baseline": 336
+    },
+    {
+      "id": 165,
+      "baseline": 334
+    },
+    {
+      "id": 166,
+      "baseline": 334
+    },
+    {
+      "id": 167,
+      "baseline": 347
+    },
+    {
+      "id": 168,
+      "baseline": 174
+    },
+    {
+      "id": 169,
+      "baseline": 174
+    },
+    {
+      "id": 170,
+      "baseline": 186
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 258,
+      "y": 217,
+      "r": 11,
+      "stand": [
+        271,
+        222
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "Coach Robb",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 187,
+      "y": 341,
+      "r": 19,
+      "stand": [
+        202,
+        349
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "captain",
+      "kind": "post",
+      "x": 218,
+      "y": 253,
+      "r": 24,
+      "placement": "captain",
+      "label": "Cheer captain",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "shout",
+      "kind": "region",
+      "x": 386,
+      "y": 194,
+      "r": 1,
+      "placement": "shout",
+      "label": "",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "yell",
+      "kind": "region",
+      "x": 386,
+      "y": 194,
+      "r": 1,
+      "placement": "yell",
+      "label": "",
+      "meta": {
+        "docId": 5
+      }
+    },
+    {
+      "name": "yell_hill",
+      "kind": "region",
+      "x": 386,
+      "y": 194,
+      "r": 1,
+      "placement": "yell_hill",
+      "label": "",
+      "meta": {
+        "docId": 6
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 177,
+      "y": 229,
+      "r": 14,
+      "stand": [
+        177,
+        229
+      ],
+      "facing": "west",
+      "label": "the boxes",
+      "meta": {
+        "docId": 7
+      }
+    },
+    {
+      "name": "the_boxes",
+      "kind": "post",
+      "x": 200,
+      "y": 211,
+      "r": 14,
+      "stand": [
+        200,
+        211
+      ],
+      "facing": "west",
+      "label": "the last box",
+      "meta": {
+        "docId": 8
+      }
+    },
+    {
+      "name": "the_hole",
+      "kind": "post",
+      "x": 344,
+      "y": 242,
+      "r": 14,
+      "stand": [
+        344,
+        242
+      ],
+      "facing": "north-east",
+      "label": "the hole in the hill",
+      "meta": {
+        "docId": 9
+      }
+    },
+    {
+      "name": "small_end",
+      "kind": "post",
+      "x": 134,
+      "y": 149,
+      "r": 14,
+      "stand": [
+        134,
+        149
+      ],
+      "facing": "north",
+      "label": "the small end",
+      "meta": {
+        "docId": 10
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "cheer"
+}

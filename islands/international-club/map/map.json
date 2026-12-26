@@ -1,0 +1,161 @@
+{
+  "id": "international-club",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 372,
+    "h": 416,
+    "ox": 106,
+    "oy": 26
+  },
+  "class": "island",
+  "title": "International Club",
+  "meta": {
+    "pier": [
+      462,
+      421
+    ],
+    "bearing": 315,
+    "berth": [
+      482,
+      431
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/international-club/spec.json",
+      "builtAt": "2026-12-25T04:13:56.657Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    416,
+    398
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 308
+    },
+    {
+      "id": 2,
+      "baseline": 321
+    },
+    {
+      "id": 3,
+      "baseline": 363
+    },
+    {
+      "id": 4,
+      "baseline": 370
+    },
+    {
+      "id": 5,
+      "baseline": 373
+    },
+    {
+      "id": 6,
+      "baseline": 375
+    },
+    {
+      "id": 7,
+      "baseline": 378
+    },
+    {
+      "id": 8,
+      "baseline": 382
+    },
+    {
+      "id": 9,
+      "baseline": 389
+    },
+    {
+      "id": 10,
+      "baseline": 406
+    },
+    {
+      "id": 11,
+      "baseline": 421
+    },
+    {
+      "id": 12,
+      "baseline": 430
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 272,
+      "y": 328,
+      "r": 11,
+      "stand": [
+        285,
+        333
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the boy with the soup",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 358,
+      "y": 299,
+      "r": 18,
+      "stand": [
+        343,
+        306
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 256,
+      "y": 314,
+      "r": 14,
+      "stand": [
+        256,
+        314
+      ],
+      "facing": "north",
+      "label": "the round table",
+      "meta": {
+        "docId": 3
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "international-club"
+}

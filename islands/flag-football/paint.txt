@@ -1,0 +1,23 @@
+ISLAND
+A football field that climbs a steep hill in three giant flat steps. Each step is calm short mowed grass in light and dark green stripes with a few thin white lines, and the top one ends in a teal end zone with one big cream paw print. Over it a giant black flag belt with stitches and a big shiny square gold buckle hangs between two white poles as tall as houses, and two huge plain yellow cloth flags hang down from it like a gate. One straight wide plain flight of cream stone stairs goes from each step down to the next. White poles with gold balls and thin yellow flags stand along the sides. The hill is violet gray rock with grass, dark firs and small red and golden trees. In the middle stand a wooden rack with yellow and teal strips of cloth and two orange cones, lower down a bench and an orange cooler. At the bottom a calm sand colored landing has an empty notice board, crates, two lamps and a dock.
+
+GAME
+The empty football field of a high school at night, seen from the middle of the field right behind somebody who runs up it, low over the grass and looking straight ahead to the far end.
+
+The lower three quarters are short plain green turf that starts as wide as the picture and gets narrower and narrower to the back until it meets the horizon in the middle. It's completely empty, with nothing on it and no lines on it.
+
+On the left and on the right a red brown running track with thin white lanes runs next to the turf to the same spot. Outside of the track on the right one long high stand goes back to that spot, with a bright blue front wall, rows of empty silver benches, and a dark metal roof over it with long lamps under it. On the left there's only a small low silver stand without a roof.
+
+At the horizon stand tall narrow nearly black firs close together. In front of them, a little to the right of the middle, stands a tall plain dark gray building without windows, and on the left a small black scoreboard that's turned off. Four thin tall light poles with bright lamps stand behind the stands. The sky is deep blue with a few small stars.
+
+THINGS
+paw_box: a black wooden box, wider than it is tall, with one big teal cat paw print on its front
+
+HOST
+The host is painted already.
+
+COVER
+A close look straight down at the grass of a football field with white chalk lines. Two brown leather footballs lie on it, and around them lie two black belts with plain black plastic clips and flat bright yellow cloth flags.
+
+TROPHY
+a small gold football standing on its tip on a round dark wooden block that wears a black belt with a square gold buckle and two yellow flags

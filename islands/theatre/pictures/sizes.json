@@ -1,0 +1,5 @@
+{
+  "sea": {"w": 475, "h": 387, "x": -237.5, "y": -189.5, "person": 27, "people": "lead painter rock"},
+  "host": {"who": "host", "w": 58, "h": 68, "x": 15, "y": 6, "n": 25, "loop": [5, 17], "back": false},
+  "trophy": [48, 56]
+}

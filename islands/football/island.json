@@ -1,0 +1,103 @@
+{
+  "name": "Football",
+  "about": "You're the quarterback of the football team. There are no tryouts, so anybody can play.",
+  "later_years": [
+    "It's Neon Night, the first home game, and you have two receivers.",
+    "Olympia comes to Panther Stadium. You're behind, and you play defense too.",
+    "You play in the state final at Husky Stadium, and you need three touchdowns."
+  ],
+  "spot": "football",
+  "run_by": "{host}",
+  "source": "https://blhs.sumnersd.org/athletics/our-sports/fall-sports",
+  "badges": {
+    "football-black-and-white": "Black and White",
+    "football-neon-night": "Neon Night",
+    "football-olympia": "Olympia Game",
+    "football-state-final": "State Final"
+  },
+  "people_say": {
+    "great": [
+      "I saw you play last night. You can really throw a football.",
+      "I was at Neon Night. How did you even see the ball?",
+      "I can't believe you guys beat Olympia.",
+      "You won the state final? My whole family watched it."
+    ],
+    "good": [
+      "Both teams were from our school? I was so confused.",
+      "Neon Night was so loud. I still have paint on my face.",
+      "I was at the Olympia game. Those guys are huge.",
+      "I went to the state final. We had the worst seats."
+    ],
+    "rough": "I was at your game. That other team was really good."
+  },
+  "facts": {
+    "what": {
+      "text": "Football is a fall sport with a varsity team, a JV team and a freshman team. There are no tryouts. The team plays in the 4A South Puget Sound League, and its home games are at Panther Stadium. It won 3 games and lost 7 in the 2026 season.",
+      "source": "Teams and tryouts: https://blhs.sumnersd.org/athletics/our-sports/fall-sports. League: https://blhs.sumnersd.org/athletics/our-sports/league-classification. Games: https://www.maxpreps.com/wa/bonney-lake/bonney-lake-panthers/football/schedule/. Panther Stadium: the Bonney Lake Insider (thebonneylakeinsider.com), Oct 7, 2023"
+    },
+    "when": [
+      {
+        "text": "The season starts in August, and the state final is in December.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf"
+      },
+      {
+        "text": "Practice for the next season starts on Wednesday, August 18, 2027.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf",
+        "until": "2027-08-18"
+      },
+      {
+        "text": "The next state final is on December 4, 2027 at Husky Stadium in Seattle.",
+        "source": "https://www.wiaa.com/2026-27-tournament-dates-welcome/",
+        "until": "2027-12-04"
+      }
+    ],
+    "how_to_join": {
+      "text": "Get a physical exam before your first practice, and it counts for 24 months. You have to be passing five of your six classes. Then come to the first practice, because nobody gets cut.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf and https://blhs.sumnersd.org/athletics/our-sports/fall-sports"
+    }
+  },
+  "extras": {
+    "air": "field",
+    "now_and_then": [
+      ["gull", 30, 100, 0.5]
+    ],
+    "ground": "grass",
+    "patches": [
+      ["wood", 404, 392, 440, 380, 480, 404, 452, 416],
+      ["stone", 345, 384, 382, 407, 448, 369, 412, 349],
+      ["track", 108, 296, 322, 184, 360, 203, 144, 320]
+    ],
+    "stairs": [
+      [346, 324, 373, 306, 410, 366, 380, 382]
+    ],
+    "host_voice": [2],
+    "host_sound": [
+      "knock",
+      0.35,
+      [11]
+    ],
+    "photo": [0.54, 0.34],
+    "songs": ["stadium", "race", "evening", "sea-2", "school"],
+    "game_sounds": {
+      "drop": ["fruit"]
+    },
+    "game_ground": "grass",
+    "yearbook": [
+      "I threw my first touchdown in the Black and White game.",
+      "I had two receivers on Neon Night, and everybody glowed.",
+      "I took the ball away from Olympia and scored with it.",
+      "I played in the state final at Husky Stadium."
+    ],
+    "report": {
+      "by_year": [
+        {"text": "The first practice is on Wednesday, August 18, 2027, and there are no tryouts.", "until": "2027-08-18"},
+        "You need a physical before the first practice. That's a checkup at the doctor, and it's good for two years.",
+        "You have to pass five of your six classes to play.",
+        {"text": "The next state final is on December 4, 2027 at Husky Stadium in Seattle.", "until": "2027-12-04"},
+        "The season starts in August, and there are no tryouts.",
+        "The state final is in December, at Husky Stadium in Seattle."
+      ]
+    },
+    "game_link": "touchdown"
+  }
+}

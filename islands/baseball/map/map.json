@@ -1,0 +1,496 @@
+{
+  "id": "baseball",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 431,
+    "h": 382,
+    "ox": 49,
+    "oy": 68
+  },
+  "class": "island",
+  "title": "Baseball",
+  "meta": {
+    "pier": [
+      61,
+      418
+    ],
+    "bearing": 45,
+    "berth": [
+      42,
+      427
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/baseball/spec.json",
+      "builtAt": "2026-12-25T20:53:52.988Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    87,
+    405
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        123,
+        302,
+        192,
+        373
+      ],
+      "px": 2185
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 245
+    },
+    {
+      "id": 2,
+      "baseline": 247
+    },
+    {
+      "id": 3,
+      "baseline": 248
+    },
+    {
+      "id": 4,
+      "baseline": 249
+    },
+    {
+      "id": 5,
+      "baseline": 251
+    },
+    {
+      "id": 6,
+      "baseline": 252
+    },
+    {
+      "id": 7,
+      "baseline": 253
+    },
+    {
+      "id": 8,
+      "baseline": 254
+    },
+    {
+      "id": 9,
+      "baseline": 255
+    },
+    {
+      "id": 10,
+      "baseline": 256
+    },
+    {
+      "id": 11,
+      "baseline": 258
+    },
+    {
+      "id": 12,
+      "baseline": 259
+    },
+    {
+      "id": 13,
+      "baseline": 260
+    },
+    {
+      "id": 14,
+      "baseline": 261
+    },
+    {
+      "id": 15,
+      "baseline": 287
+    },
+    {
+      "id": 16,
+      "baseline": 287
+    },
+    {
+      "id": 17,
+      "baseline": 287
+    },
+    {
+      "id": 18,
+      "baseline": 287
+    },
+    {
+      "id": 19,
+      "baseline": 287
+    },
+    {
+      "id": 20,
+      "baseline": 287
+    },
+    {
+      "id": 21,
+      "baseline": 286
+    },
+    {
+      "id": 22,
+      "baseline": 284
+    },
+    {
+      "id": 23,
+      "baseline": 281
+    },
+    {
+      "id": 24,
+      "baseline": 279
+    },
+    {
+      "id": 25,
+      "baseline": 276
+    },
+    {
+      "id": 26,
+      "baseline": 274
+    },
+    {
+      "id": 27,
+      "baseline": 272
+    },
+    {
+      "id": 28,
+      "baseline": 269
+    },
+    {
+      "id": 29,
+      "baseline": 267
+    },
+    {
+      "id": 30,
+      "baseline": 264
+    },
+    {
+      "id": 31,
+      "baseline": 262
+    },
+    {
+      "id": 32,
+      "baseline": 259
+    },
+    {
+      "id": 33,
+      "baseline": 262
+    },
+    {
+      "id": 34,
+      "baseline": 287
+    },
+    {
+      "id": 35,
+      "baseline": 291
+    },
+    {
+      "id": 36,
+      "baseline": 294
+    },
+    {
+      "id": 37,
+      "baseline": 293
+    },
+    {
+      "id": 38,
+      "baseline": 289
+    },
+    {
+      "id": 39,
+      "baseline": 286
+    },
+    {
+      "id": 40,
+      "baseline": 283
+    },
+    {
+      "id": 41,
+      "baseline": 280
+    },
+    {
+      "id": 42,
+      "baseline": 277
+    },
+    {
+      "id": 43,
+      "baseline": 274
+    },
+    {
+      "id": 44,
+      "baseline": 291
+    },
+    {
+      "id": 45,
+      "baseline": 296
+    },
+    {
+      "id": 46,
+      "baseline": 296
+    },
+    {
+      "id": 47,
+      "baseline": 295
+    },
+    {
+      "id": 48,
+      "baseline": 292
+    },
+    {
+      "id": 49,
+      "baseline": 309
+    },
+    {
+      "id": 50,
+      "baseline": 316
+    },
+    {
+      "id": 51,
+      "baseline": 329
+    },
+    {
+      "id": 52,
+      "baseline": 330
+    },
+    {
+      "id": 53,
+      "baseline": 336
+    },
+    {
+      "id": 54,
+      "baseline": 336
+    },
+    {
+      "id": 55,
+      "baseline": 335
+    },
+    {
+      "id": 56,
+      "baseline": 333
+    },
+    {
+      "id": 57,
+      "baseline": 331
+    },
+    {
+      "id": 58,
+      "baseline": 330
+    },
+    {
+      "id": 59,
+      "baseline": 328
+    },
+    {
+      "id": 60,
+      "baseline": 327
+    },
+    {
+      "id": 61,
+      "baseline": 325
+    },
+    {
+      "id": 62,
+      "baseline": 324
+    },
+    {
+      "id": 63,
+      "baseline": 322
+    },
+    {
+      "id": 64,
+      "baseline": 320
+    },
+    {
+      "id": 65,
+      "baseline": 318
+    },
+    {
+      "id": 66,
+      "baseline": 316
+    },
+    {
+      "id": 67,
+      "baseline": 315
+    },
+    {
+      "id": 68,
+      "baseline": 311
+    },
+    {
+      "id": 69,
+      "baseline": 309
+    },
+    {
+      "id": 70,
+      "baseline": 307
+    },
+    {
+      "id": 71,
+      "baseline": 305
+    },
+    {
+      "id": 72,
+      "baseline": 302
+    },
+    {
+      "id": 73,
+      "baseline": 300
+    },
+    {
+      "id": 74,
+      "baseline": 296
+    },
+    {
+      "id": 75,
+      "baseline": 291
+    },
+    {
+      "id": 76,
+      "baseline": 287
+    },
+    {
+      "id": 77,
+      "baseline": 282
+    },
+    {
+      "id": 78,
+      "baseline": 278
+    },
+    {
+      "id": 79,
+      "baseline": 383
+    },
+    {
+      "id": 80,
+      "baseline": 386
+    },
+    {
+      "id": 81,
+      "baseline": 385
+    },
+    {
+      "id": 82,
+      "baseline": 383
+    },
+    {
+      "id": 83,
+      "baseline": 380
+    },
+    {
+      "id": 84,
+      "baseline": 375
+    },
+    {
+      "id": 85,
+      "baseline": 371
+    },
+    {
+      "id": 86,
+      "baseline": 410
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 205,
+      "y": 286,
+      "r": 11,
+      "stand": [
+        218,
+        291
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the one with the bat",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 86,
+      "y": 361,
+      "r": 28,
+      "stand": [
+        101,
+        384
+      ],
+      "facing": "north-west",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "red_boat",
+      "kind": "region",
+      "x": 166,
+      "y": 437,
+      "r": 1,
+      "placement": "red-boat",
+      "label": "",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "red_boat_front",
+      "kind": "region",
+      "x": 166,
+      "y": 437,
+      "r": 1,
+      "placement": "red-boat-front",
+      "label": "",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 245,
+      "y": 286,
+      "r": 14,
+      "stand": [
+        245,
+        286
+      ],
+      "facing": "east",
+      "label": "the bucket",
+      "meta": {
+        "docId": 5
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "baseball"
+}

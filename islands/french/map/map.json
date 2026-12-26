@@ -1,0 +1,554 @@
+{
+  "id": "french",
+  "w": 560,
+  "h": 496,
+  "base": {
+    "w": 532,
+    "h": 458,
+    "ox": 14,
+    "oy": 18
+  },
+  "class": "island",
+  "title": "French",
+  "meta": {
+    "pier": [
+      446,
+      445
+    ],
+    "bearing": 315,
+    "berth": [
+      466,
+      454
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/french/spec.json",
+      "builtAt": "2026-12-25T06:22:17.208Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    416,
+    431
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        299,
+        347,
+        374,
+        401
+      ],
+      "px": 1910
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 324
+    },
+    {
+      "id": 2,
+      "baseline": 324
+    },
+    {
+      "id": 3,
+      "baseline": 324
+    },
+    {
+      "id": 4,
+      "baseline": 324
+    },
+    {
+      "id": 5,
+      "baseline": 324
+    },
+    {
+      "id": 6,
+      "baseline": 324
+    },
+    {
+      "id": 7,
+      "baseline": 324
+    },
+    {
+      "id": 8,
+      "baseline": 326
+    },
+    {
+      "id": 9,
+      "baseline": 329
+    },
+    {
+      "id": 10,
+      "baseline": 332
+    },
+    {
+      "id": 11,
+      "baseline": 335
+    },
+    {
+      "id": 12,
+      "baseline": 334
+    },
+    {
+      "id": 13,
+      "baseline": 335
+    },
+    {
+      "id": 14,
+      "baseline": 335
+    },
+    {
+      "id": 15,
+      "baseline": 333
+    },
+    {
+      "id": 16,
+      "baseline": 331
+    },
+    {
+      "id": 17,
+      "baseline": 327
+    },
+    {
+      "id": 18,
+      "baseline": 321
+    },
+    {
+      "id": 19,
+      "baseline": 316
+    },
+    {
+      "id": 20,
+      "baseline": 311
+    },
+    {
+      "id": 21,
+      "baseline": 305
+    },
+    {
+      "id": 22,
+      "baseline": 300
+    },
+    {
+      "id": 23,
+      "baseline": 295
+    },
+    {
+      "id": 24,
+      "baseline": 289
+    },
+    {
+      "id": 25,
+      "baseline": 288
+    },
+    {
+      "id": 26,
+      "baseline": 291
+    },
+    {
+      "id": 27,
+      "baseline": 293
+    },
+    {
+      "id": 28,
+      "baseline": 295
+    },
+    {
+      "id": 29,
+      "baseline": 298
+    },
+    {
+      "id": 30,
+      "baseline": 296
+    },
+    {
+      "id": 31,
+      "baseline": 294
+    },
+    {
+      "id": 32,
+      "baseline": 291
+    },
+    {
+      "id": 33,
+      "baseline": 285
+    },
+    {
+      "id": 34,
+      "baseline": 280
+    },
+    {
+      "id": 35,
+      "baseline": 274
+    },
+    {
+      "id": 36,
+      "baseline": 269
+    },
+    {
+      "id": 37,
+      "baseline": 263
+    },
+    {
+      "id": 38,
+      "baseline": 258
+    },
+    {
+      "id": 39,
+      "baseline": 253
+    },
+    {
+      "id": 40,
+      "baseline": 248
+    },
+    {
+      "id": 41,
+      "baseline": 251
+    },
+    {
+      "id": 42,
+      "baseline": 255
+    },
+    {
+      "id": 43,
+      "baseline": 255
+    },
+    {
+      "id": 44,
+      "baseline": 257
+    },
+    {
+      "id": 45,
+      "baseline": 260
+    },
+    {
+      "id": 46,
+      "baseline": 258
+    },
+    {
+      "id": 47,
+      "baseline": 254
+    },
+    {
+      "id": 48,
+      "baseline": 250
+    },
+    {
+      "id": 49,
+      "baseline": 244
+    },
+    {
+      "id": 50,
+      "baseline": 239
+    },
+    {
+      "id": 51,
+      "baseline": 234
+    },
+    {
+      "id": 52,
+      "baseline": 228
+    },
+    {
+      "id": 53,
+      "baseline": 223
+    },
+    {
+      "id": 54,
+      "baseline": 218
+    },
+    {
+      "id": 55,
+      "baseline": 212
+    },
+    {
+      "id": 56,
+      "baseline": 210
+    },
+    {
+      "id": 57,
+      "baseline": 216
+    },
+    {
+      "id": 58,
+      "baseline": 219
+    },
+    {
+      "id": 59,
+      "baseline": 220
+    },
+    {
+      "id": 60,
+      "baseline": 221
+    },
+    {
+      "id": 61,
+      "baseline": 220
+    },
+    {
+      "id": 62,
+      "baseline": 217
+    },
+    {
+      "id": 63,
+      "baseline": 215
+    },
+    {
+      "id": 64,
+      "baseline": 214
+    },
+    {
+      "id": 65,
+      "baseline": 262
+    },
+    {
+      "id": 66,
+      "baseline": 262
+    },
+    {
+      "id": 67,
+      "baseline": 260
+    },
+    {
+      "id": 68,
+      "baseline": 260
+    },
+    {
+      "id": 69,
+      "baseline": 259
+    },
+    {
+      "id": 70,
+      "baseline": 275
+    },
+    {
+      "id": 71,
+      "baseline": 275
+    },
+    {
+      "id": 72,
+      "baseline": 278
+    },
+    {
+      "id": 73,
+      "baseline": 281
+    },
+    {
+      "id": 74,
+      "baseline": 282
+    },
+    {
+      "id": 75,
+      "baseline": 284
+    },
+    {
+      "id": 76,
+      "baseline": 283
+    },
+    {
+      "id": 77,
+      "baseline": 276
+    },
+    {
+      "id": 78,
+      "baseline": 273
+    },
+    {
+      "id": 79,
+      "baseline": 271
+    },
+    {
+      "id": 80,
+      "baseline": 267
+    },
+    {
+      "id": 81,
+      "baseline": 266
+    },
+    {
+      "id": 82,
+      "baseline": 266
+    },
+    {
+      "id": 83,
+      "baseline": 288
+    },
+    {
+      "id": 84,
+      "baseline": 288
+    },
+    {
+      "id": 85,
+      "baseline": 290
+    },
+    {
+      "id": 86,
+      "baseline": 290
+    },
+    {
+      "id": 87,
+      "baseline": 289
+    },
+    {
+      "id": 88,
+      "baseline": 289
+    },
+    {
+      "id": 89,
+      "baseline": 289
+    },
+    {
+      "id": 90,
+      "baseline": 328
+    },
+    {
+      "id": 91,
+      "baseline": 330
+    },
+    {
+      "id": 92,
+      "baseline": 328
+    },
+    {
+      "id": 93,
+      "baseline": 325
+    },
+    {
+      "id": 94,
+      "baseline": 323
+    },
+    {
+      "id": 95,
+      "baseline": 320
+    },
+    {
+      "id": 96,
+      "baseline": 319
+    },
+    {
+      "id": 97,
+      "baseline": 340
+    },
+    {
+      "id": 98,
+      "baseline": 339
+    },
+    {
+      "id": 99,
+      "baseline": 438
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 263,
+      "y": 276,
+      "r": 11,
+      "stand": [
+        276,
+        281
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "the girl with the long braids",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 425,
+      "y": 399,
+      "r": 19,
+      "stand": [
+        409,
+        407
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 381,
+      "y": 299,
+      "r": 14,
+      "stand": [
+        381,
+        299
+      ],
+      "facing": "north",
+      "label": "the painted rock",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "lamp",
+      "kind": "post",
+      "x": 179,
+      "y": 283,
+      "r": 14,
+      "stand": [
+        179,
+        283
+      ],
+      "label": "lamp",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "paint",
+      "kind": "post",
+      "x": 361,
+      "y": 271,
+      "r": 14,
+      "stand": [
+        361,
+        271
+      ],
+      "label": "paint",
+      "meta": {
+        "docId": 5
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "french"
+}

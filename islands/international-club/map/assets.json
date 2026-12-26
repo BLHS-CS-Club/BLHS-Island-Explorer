@@ -1,0 +1,1055 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png",
+          "assets/host/north-east-4.png",
+          "assets/host/north-east-5.png",
+          "assets/host/north-east-6.png",
+          "assets/host/north-east-7.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png",
+          "assets/host/north-west-4.png",
+          "assets/host/north-west-5.png",
+          "assets/host/north-west-6.png",
+          "assets/host/north-west-7.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png",
+          "assets/host/south-east-4.png",
+          "assets/host/south-east-5.png",
+          "assets/host/south-east-6.png",
+          "assets/host/south-east-7.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png",
+          "assets/host/south-west-4.png",
+          "assets/host/south-west-5.png",
+          "assets/host/south-west-6.png",
+          "assets/host/south-west-7.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png",
+          "assets/host/east-4.png",
+          "assets/host/east-5.png",
+          "assets/host/east-6.png",
+          "assets/host/east-7.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png",
+          "assets/host/west-4.png",
+          "assets/host/west-5.png",
+          "assets/host/west-6.png",
+          "assets/host/west-7.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png",
+          "assets/host/north-4.png",
+          "assets/host/north-5.png",
+          "assets/host/north-6.png",
+          "assets/host/north-7.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png",
+          "assets/host/south-4.png",
+          "assets/host/south-5.png",
+          "assets/host/south-6.png",
+          "assets/host/south-7.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 272,
+      "y": 328,
+      "scale": 0.3103,
+      "scaleX": 0.3103,
+      "scaleY": 0.3103,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        1297,
+        105,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            239,
+            1,
+            80,
+            80
+          ],
+          [
+            239,
+            1,
+            80,
+            80
+          ],
+          [
+            320,
+            1,
+            80,
+            80
+          ],
+          [
+            320,
+            1,
+            80,
+            80
+          ],
+          [
+            320,
+            1,
+            80,
+            80
+          ],
+          [
+            320,
+            1,
+            80,
+            80
+          ],
+          [
+            239,
+            1,
+            80,
+            80
+          ],
+          [
+            239,
+            1,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            401,
+            1,
+            80,
+            80
+          ],
+          [
+            401,
+            1,
+            80,
+            80
+          ],
+          [
+            482,
+            1,
+            80,
+            80
+          ],
+          [
+            482,
+            1,
+            80,
+            80
+          ],
+          [
+            482,
+            1,
+            80,
+            80
+          ],
+          [
+            482,
+            1,
+            80,
+            80
+          ],
+          [
+            401,
+            1,
+            80,
+            80
+          ],
+          [
+            401,
+            1,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            563,
+            1,
+            80,
+            80
+          ],
+          [
+            644,
+            1,
+            80,
+            80
+          ],
+          [
+            725,
+            1,
+            80,
+            80
+          ],
+          [
+            806,
+            1,
+            80,
+            80
+          ],
+          [
+            887,
+            1,
+            80,
+            80
+          ],
+          [
+            968,
+            1,
+            80,
+            80
+          ],
+          [
+            1049,
+            1,
+            80,
+            80
+          ],
+          [
+            1130,
+            1,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1211,
+            1,
+            80,
+            80
+          ],
+          [
+            1292,
+            1,
+            80,
+            80
+          ],
+          [
+            1373,
+            1,
+            80,
+            80
+          ],
+          [
+            1454,
+            1,
+            80,
+            80
+          ],
+          [
+            1535,
+            1,
+            80,
+            80
+          ],
+          [
+            1616,
+            1,
+            80,
+            80
+          ],
+          [
+            1697,
+            1,
+            80,
+            80
+          ],
+          [
+            1778,
+            1,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1859,
+            1,
+            80,
+            80
+          ],
+          [
+            1940,
+            1,
+            80,
+            80
+          ],
+          [
+            1,
+            105,
+            80,
+            80
+          ],
+          [
+            82,
+            105,
+            80,
+            80
+          ],
+          [
+            163,
+            105,
+            80,
+            80
+          ],
+          [
+            244,
+            105,
+            80,
+            80
+          ],
+          [
+            325,
+            105,
+            80,
+            80
+          ],
+          [
+            406,
+            105,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            487,
+            105,
+            80,
+            80
+          ],
+          [
+            568,
+            105,
+            80,
+            80
+          ],
+          [
+            649,
+            105,
+            80,
+            80
+          ],
+          [
+            730,
+            105,
+            80,
+            80
+          ],
+          [
+            811,
+            105,
+            80,
+            80
+          ],
+          [
+            892,
+            105,
+            80,
+            80
+          ],
+          [
+            973,
+            105,
+            80,
+            80
+          ],
+          [
+            1054,
+            105,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            1135,
+            105,
+            80,
+            80
+          ],
+          [
+            1135,
+            105,
+            80,
+            80
+          ],
+          [
+            1216,
+            105,
+            80,
+            80
+          ],
+          [
+            1216,
+            105,
+            80,
+            80
+          ],
+          [
+            1216,
+            105,
+            80,
+            80
+          ],
+          [
+            1216,
+            105,
+            80,
+            80
+          ],
+          [
+            1135,
+            105,
+            80,
+            80
+          ],
+          [
+            1135,
+            105,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            1297,
+            105,
+            80,
+            80
+          ],
+          [
+            1378,
+            105,
+            80,
+            80
+          ],
+          [
+            1459,
+            105,
+            80,
+            80
+          ],
+          [
+            1540,
+            105,
+            80,
+            80
+          ],
+          [
+            1621,
+            105,
+            80,
+            80
+          ],
+          [
+            1702,
+            105,
+            80,
+            80
+          ],
+          [
+            1783,
+            105,
+            80,
+            80
+          ],
+          [
+            1864,
+            105,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "boat-row",
+      "group": "props",
+      "src": "assets/boat-row.png",
+      "x": 315,
+      "y": 461,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.9,
+        "period": 3.7,
+        "phase": 5.2,
+        "rock": 1.2,
+        "rockRate": 0.162,
+        "seed": 100
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        232,
+        186,
+        70,
+        67
+      ]
+    },
+    {
+      "id": "boat-lake",
+      "group": "props",
+      "src": "assets/boat-lake.png",
+      "x": 213,
+      "y": 447,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.9,
+        "period": 4.7,
+        "phase": 4,
+        "rock": 1.2,
+        "rockRate": 0.128,
+        "seed": 101
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        1,
+        186,
+        90,
+        73
+      ]
+    },
+    {
+      "id": "boat-stage",
+      "group": "props",
+      "src": "assets/boat-stage.png",
+      "x": 117,
+      "y": 437,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.4,
+        "period": 5.7,
+        "phase": 3.1,
+        "rock": 0,
+        "rockRate": 0.105,
+        "seed": 102
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        132,
+        1,
+        106,
+        95
+      ]
+    },
+    {
+      "id": "boat-fruit",
+      "group": "props",
+      "src": "assets/boat-fruit.png",
+      "x": 88,
+      "y": 377,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.9,
+        "period": 4.3,
+        "phase": 2.3,
+        "rock": 0,
+        "rockRate": 0.14,
+        "seed": 103
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        897,
+        186,
+        74,
+        46
+      ]
+    },
+    {
+      "id": "rim-fruit",
+      "group": "props",
+      "src": "assets/rim-fruit.png",
+      "x": 120,
+      "y": 366,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -256,
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        972,
+        186,
+        28,
+        43
+      ]
+    },
+    {
+      "id": "boat-ferry",
+      "group": "props",
+      "src": "assets/boat-ferry.png",
+      "x": 67,
+      "y": 317,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.4,
+        "period": 6.1,
+        "phase": 1.4,
+        "rock": 0,
+        "rockRate": 0.098,
+        "seed": 105
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        506,
+        186,
+        130,
+        55
+      ]
+    },
+    {
+      "id": "rim-ferry",
+      "group": "props",
+      "src": "assets/rim-ferry.png",
+      "x": 124,
+      "y": 326,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -216,
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        762,
+        186,
+        32,
+        50
+      ]
+    },
+    {
+      "id": "boat-house",
+      "group": "props",
+      "src": "assets/boat-house.png",
+      "x": 138,
+      "y": 276,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.4,
+        "period": 5.2,
+        "phase": 0.2,
+        "rock": 0,
+        "rockRate": 0.115,
+        "seed": 107
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        1945,
+        105,
+        100,
+        77
+      ]
+    },
+    {
+      "id": "rim-house",
+      "group": "props",
+      "src": "assets/rim-house.png",
+      "x": 162,
+      "y": 285,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -175,
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        372,
+        186,
+        68,
+        59
+      ]
+    },
+    {
+      "id": "boat-bus",
+      "group": "props",
+      "src": "assets/boat-bus.png",
+      "x": 448,
+      "y": 367,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.4,
+        "period": 5.4,
+        "phase": 0.9,
+        "rock": 0,
+        "rockRate": 0.111,
+        "seed": 109
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        637,
+        186,
+        124,
+        54
+      ]
+    },
+    {
+      "id": "rim-bus",
+      "group": "props",
+      "src": "assets/rim-bus.png",
+      "x": 393,
+      "y": 376,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -266,
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        92,
+        186,
+        32,
+        70
+      ]
+    },
+    {
+      "id": "boat-class",
+      "group": "props",
+      "src": "assets/boat-class.png",
+      "x": 380,
+      "y": 293,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 1.4,
+        "period": 6.3,
+        "phase": 3.6,
+        "rock": 0,
+        "rockRate": 0.095,
+        "seed": 111
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        1,
+        1,
+        130,
+        103
+      ]
+    },
+    {
+      "id": "rim-class",
+      "group": "props",
+      "src": "assets/rim-class.png",
+      "x": 359,
+      "y": 302,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -192,
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        125,
+        186,
+        106,
+        67
+      ]
+    },
+    {
+      "id": "leaves-cherry",
+      "group": "props",
+      "src": "assets/leaves-cherry.png",
+      "x": 172,
+      "y": 237,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 32,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 0,
+        "period": 6,
+        "phase": 16.900000000000002,
+        "rock": 1.3,
+        "rockRate": 0.15,
+        "seed": 153
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        303,
+        186,
+        68,
+        61
+      ]
+    },
+    {
+      "id": "leaves-maple",
+      "group": "props",
+      "src": "assets/leaves-maple.png",
+      "x": 338,
+      "y": 241,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 30,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 0,
+        "period": 6,
+        "phase": 18.2,
+        "rock": 1.3,
+        "rockRate": 0.17,
+        "seed": 154
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        441,
+        186,
+        64,
+        58
+      ]
+    },
+    {
+      "id": "leaves-olive",
+      "group": "props",
+      "src": "assets/leaves-olive.png",
+      "x": 394,
+      "y": 293,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 28,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 0,
+        "period": 6,
+        "phase": 19.5,
+        "rock": 1.3,
+        "rockRate": 0.19,
+        "seed": 155
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        795,
+        186,
+        50,
+        49
+      ]
+    },
+    {
+      "id": "leaves-palm",
+      "group": "props",
+      "src": "assets/leaves-palm.png",
+      "x": 127,
+      "y": 315,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": 27,
+      "life": {
+        "kind": "drift",
+        "driftX": 0,
+        "driftY": 0,
+        "period": 6,
+        "phase": 20.8,
+        "rock": 1.3,
+        "rockRate": 0.13,
+        "seed": 156
+      },
+      "foot": [
+        0,
+        0,
+        0
+      ],
+      "srcAt": [
+        846,
+        186,
+        50,
+        48
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

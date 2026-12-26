@@ -1,0 +1,1721 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png",
+          "assets/host/north-east-4.png",
+          "assets/host/north-east-5.png",
+          "assets/host/north-east-6.png",
+          "assets/host/north-east-7.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png",
+          "assets/host/north-west-4.png",
+          "assets/host/north-west-5.png",
+          "assets/host/north-west-6.png",
+          "assets/host/north-west-7.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png",
+          "assets/host/south-east-4.png",
+          "assets/host/south-east-5.png",
+          "assets/host/south-east-6.png",
+          "assets/host/south-east-7.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png",
+          "assets/host/south-west-4.png",
+          "assets/host/south-west-5.png",
+          "assets/host/south-west-6.png",
+          "assets/host/south-west-7.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png",
+          "assets/host/east-4.png",
+          "assets/host/east-5.png",
+          "assets/host/east-6.png",
+          "assets/host/east-7.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png",
+          "assets/host/west-4.png",
+          "assets/host/west-5.png",
+          "assets/host/west-6.png",
+          "assets/host/west-7.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png",
+          "assets/host/north-4.png",
+          "assets/host/north-5.png",
+          "assets/host/north-6.png",
+          "assets/host/north-7.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png",
+          "assets/host/south-4.png",
+          "assets/host/south-5.png",
+          "assets/host/south-6.png",
+          "assets/host/south-7.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 247,
+      "y": 270,
+      "scale": 0.3057,
+      "scaleX": 0.3057,
+      "scaleY": 0.3057,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        1459,
+        331,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            421,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ],
+          [
+            502,
+            166,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            583,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ],
+          [
+            664,
+            166,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            745,
+            166,
+            80,
+            80
+          ],
+          [
+            826,
+            166,
+            80,
+            80
+          ],
+          [
+            907,
+            166,
+            80,
+            80
+          ],
+          [
+            988,
+            166,
+            80,
+            80
+          ],
+          [
+            1069,
+            166,
+            80,
+            80
+          ],
+          [
+            1150,
+            166,
+            80,
+            80
+          ],
+          [
+            1231,
+            166,
+            80,
+            80
+          ],
+          [
+            1312,
+            166,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1393,
+            166,
+            80,
+            80
+          ],
+          [
+            1474,
+            166,
+            80,
+            80
+          ],
+          [
+            1555,
+            166,
+            80,
+            80
+          ],
+          [
+            1636,
+            166,
+            80,
+            80
+          ],
+          [
+            1717,
+            166,
+            80,
+            80
+          ],
+          [
+            1798,
+            166,
+            80,
+            80
+          ],
+          [
+            1879,
+            166,
+            80,
+            80
+          ],
+          [
+            1960,
+            166,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1,
+            331,
+            80,
+            80
+          ],
+          [
+            82,
+            331,
+            80,
+            80
+          ],
+          [
+            163,
+            331,
+            80,
+            80
+          ],
+          [
+            244,
+            331,
+            80,
+            80
+          ],
+          [
+            325,
+            331,
+            80,
+            80
+          ],
+          [
+            406,
+            331,
+            80,
+            80
+          ],
+          [
+            487,
+            331,
+            80,
+            80
+          ],
+          [
+            568,
+            331,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            649,
+            331,
+            80,
+            80
+          ],
+          [
+            730,
+            331,
+            80,
+            80
+          ],
+          [
+            811,
+            331,
+            80,
+            80
+          ],
+          [
+            892,
+            331,
+            80,
+            80
+          ],
+          [
+            973,
+            331,
+            80,
+            80
+          ],
+          [
+            1054,
+            331,
+            80,
+            80
+          ],
+          [
+            1135,
+            331,
+            80,
+            80
+          ],
+          [
+            1216,
+            331,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            1297,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ],
+          [
+            1378,
+            331,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            1459,
+            331,
+            80,
+            80
+          ],
+          [
+            1540,
+            331,
+            80,
+            80
+          ],
+          [
+            1621,
+            331,
+            80,
+            80
+          ],
+          [
+            1702,
+            331,
+            80,
+            80
+          ],
+          [
+            1783,
+            331,
+            80,
+            80
+          ],
+          [
+            1864,
+            331,
+            80,
+            80
+          ],
+          [
+            1945,
+            331,
+            80,
+            80
+          ],
+          [
+            1,
+            412,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "the shoe taps its toe",
+      "group": "effects",
+      "frames": [
+        "assets/the shoe taps its toe/0.png",
+        "assets/the shoe taps its toe/1.png",
+        "assets/the shoe taps its toe/2.png",
+        "assets/the shoe taps its toe/3.png",
+        "assets/the shoe taps its toe/4.png",
+        "assets/the shoe taps its toe/5.png",
+        "assets/the shoe taps its toe/6.png",
+        "assets/the shoe taps its toe/7.png",
+        "assets/the shoe taps its toe/8.png",
+        "assets/the shoe taps its toe/9.png",
+        "assets/the shoe taps its toe/10.png",
+        "assets/the shoe taps its toe/11.png",
+        "assets/the shoe taps its toe/12.png",
+        "assets/the shoe taps its toe/13.png",
+        "assets/the shoe taps its toe/14.png",
+        "assets/the shoe taps its toe/15.png",
+        "assets/the shoe taps its toe/16.png",
+        "assets/the shoe taps its toe/17.png",
+        "assets/the shoe taps its toe/18.png",
+        "assets/the shoe taps its toe/19.png",
+        "assets/the shoe taps its toe/20.png",
+        "assets/the shoe taps its toe/21.png",
+        "assets/the shoe taps its toe/22.png",
+        "assets/the shoe taps its toe/23.png",
+        "assets/the shoe taps its toe/24.png",
+        "assets/the shoe taps its toe/25.png",
+        "assets/the shoe taps its toe/26.png",
+        "assets/the shoe taps its toe/27.png",
+        "assets/the shoe taps its toe/28.png",
+        "assets/the shoe taps its toe/29.png",
+        "assets/the shoe taps its toe/30.png",
+        "assets/the shoe taps its toe/31.png",
+        "assets/the shoe taps its toe/32.png",
+        "assets/the shoe taps its toe/33.png",
+        "assets/the shoe taps its toe/34.png",
+        "assets/the shoe taps its toe/35.png",
+        "assets/the shoe taps its toe/36.png",
+        "assets/the shoe taps its toe/37.png",
+        "assets/the shoe taps its toe/38.png",
+        "assets/the shoe taps its toe/39.png",
+        "assets/the shoe taps its toe/40.png",
+        "assets/the shoe taps its toe/41.png",
+        "assets/the shoe taps its toe/42.png",
+        "assets/the shoe taps its toe/43.png",
+        "assets/the shoe taps its toe/44.png",
+        "assets/the shoe taps its toe/45.png",
+        "assets/the shoe taps its toe/46.png",
+        "assets/the shoe taps its toe/47.png",
+        "assets/the shoe taps its toe/48.png",
+        "assets/the shoe taps its toe/49.png",
+        "assets/the shoe taps its toe/50.png",
+        "assets/the shoe taps its toe/51.png",
+        "assets/the shoe taps its toe/52.png",
+        "assets/the shoe taps its toe/53.png",
+        "assets/the shoe taps its toe/54.png",
+        "assets/the shoe taps its toe/55.png",
+        "assets/the shoe taps its toe/56.png",
+        "assets/the shoe taps its toe/57.png",
+        "assets/the shoe taps its toe/58.png",
+        "assets/the shoe taps its toe/59.png",
+        "assets/the shoe taps its toe/60.png",
+        "assets/the shoe taps its toe/61.png",
+        "assets/the shoe taps its toe/62.png",
+        "assets/the shoe taps its toe/63.png",
+        "assets/the shoe taps its toe/64.png",
+        "assets/the shoe taps its toe/65.png",
+        "assets/the shoe taps its toe/66.png",
+        "assets/the shoe taps its toe/67.png",
+        "assets/the shoe taps its toe/68.png",
+        "assets/the shoe taps its toe/69.png",
+        "assets/the shoe taps its toe/70.png",
+        "assets/the shoe taps its toe/71.png"
+      ],
+      "fps": 8,
+      "x": 304,
+      "y": 292,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          106,
+          1,
+          104,
+          164
+        ],
+        [
+          211,
+          1,
+          104,
+          164
+        ],
+        [
+          316,
+          1,
+          104,
+          164
+        ],
+        [
+          421,
+          1,
+          104,
+          164
+        ],
+        [
+          316,
+          1,
+          104,
+          164
+        ],
+        [
+          526,
+          1,
+          104,
+          164
+        ],
+        [
+          631,
+          1,
+          104,
+          164
+        ],
+        [
+          736,
+          1,
+          104,
+          164
+        ],
+        [
+          841,
+          1,
+          104,
+          164
+        ],
+        [
+          946,
+          1,
+          104,
+          164
+        ],
+        [
+          1051,
+          1,
+          104,
+          164
+        ],
+        [
+          1156,
+          1,
+          104,
+          164
+        ],
+        [
+          1261,
+          1,
+          104,
+          164
+        ],
+        [
+          1366,
+          1,
+          104,
+          164
+        ],
+        [
+          1471,
+          1,
+          104,
+          164
+        ],
+        [
+          1576,
+          1,
+          104,
+          164
+        ],
+        [
+          1681,
+          1,
+          104,
+          164
+        ],
+        [
+          1786,
+          1,
+          104,
+          164
+        ],
+        [
+          1891,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          166,
+          104,
+          164
+        ],
+        [
+          106,
+          166,
+          104,
+          164
+        ],
+        [
+          211,
+          166,
+          104,
+          164
+        ],
+        [
+          316,
+          166,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ],
+        [
+          1,
+          1,
+          104,
+          164
+        ]
+      ]
+    },
+    {
+      "id": "the shoe is out of breath",
+      "group": "effects",
+      "frames": [
+        "assets/the shoe is out of breath/0.png",
+        "assets/the shoe is out of breath/1.png",
+        "assets/the shoe is out of breath/2.png",
+        "assets/the shoe is out of breath/3.png",
+        "assets/the shoe is out of breath/4.png",
+        "assets/the shoe is out of breath/5.png",
+        "assets/the shoe is out of breath/6.png",
+        "assets/the shoe is out of breath/7.png",
+        "assets/the shoe is out of breath/8.png",
+        "assets/the shoe is out of breath/9.png",
+        "assets/the shoe is out of breath/10.png",
+        "assets/the shoe is out of breath/11.png",
+        "assets/the shoe is out of breath/12.png",
+        "assets/the shoe is out of breath/13.png",
+        "assets/the shoe is out of breath/14.png",
+        "assets/the shoe is out of breath/15.png",
+        "assets/the shoe is out of breath/16.png",
+        "assets/the shoe is out of breath/17.png",
+        "assets/the shoe is out of breath/18.png",
+        "assets/the shoe is out of breath/19.png",
+        "assets/the shoe is out of breath/20.png",
+        "assets/the shoe is out of breath/21.png",
+        "assets/the shoe is out of breath/22.png",
+        "assets/the shoe is out of breath/23.png"
+      ],
+      "fps": 8,
+      "x": 387,
+      "y": 108,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -301,
+      "framesAt": [
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          168,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          125,
+          412,
+          42,
+          44
+        ],
+        [
+          82,
+          412,
+          42,
+          44
+        ]
+      ]
+    },
+    {
+      "id": "the duck",
+      "group": "effects",
+      "frames": [
+        "assets/the duck/0.png",
+        "assets/the duck/1.png",
+        "assets/the duck/2.png",
+        "assets/the duck/3.png",
+        "assets/the duck/4.png",
+        "assets/the duck/5.png",
+        "assets/the duck/6.png",
+        "assets/the duck/7.png",
+        "assets/the duck/8.png",
+        "assets/the duck/9.png",
+        "assets/the duck/10.png",
+        "assets/the duck/11.png",
+        "assets/the duck/12.png",
+        "assets/the duck/13.png",
+        "assets/the duck/14.png",
+        "assets/the duck/15.png",
+        "assets/the duck/16.png",
+        "assets/the duck/17.png",
+        "assets/the duck/18.png",
+        "assets/the duck/19.png",
+        "assets/the duck/20.png",
+        "assets/the duck/21.png",
+        "assets/the duck/22.png",
+        "assets/the duck/23.png",
+        "assets/the duck/24.png",
+        "assets/the duck/25.png",
+        "assets/the duck/26.png",
+        "assets/the duck/27.png",
+        "assets/the duck/28.png",
+        "assets/the duck/29.png",
+        "assets/the duck/30.png",
+        "assets/the duck/31.png",
+        "assets/the duck/32.png",
+        "assets/the duck/33.png",
+        "assets/the duck/34.png",
+        "assets/the duck/35.png",
+        "assets/the duck/36.png",
+        "assets/the duck/37.png",
+        "assets/the duck/38.png",
+        "assets/the duck/39.png",
+        "assets/the duck/40.png",
+        "assets/the duck/41.png",
+        "assets/the duck/42.png",
+        "assets/the duck/43.png",
+        "assets/the duck/44.png",
+        "assets/the duck/45.png",
+        "assets/the duck/46.png",
+        "assets/the duck/47.png",
+        "assets/the duck/48.png",
+        "assets/the duck/49.png",
+        "assets/the duck/50.png",
+        "assets/the duck/51.png",
+        "assets/the duck/52.png",
+        "assets/the duck/53.png",
+        "assets/the duck/54.png",
+        "assets/the duck/55.png",
+        "assets/the duck/56.png",
+        "assets/the duck/57.png",
+        "assets/the duck/58.png",
+        "assets/the duck/59.png",
+        "assets/the duck/60.png",
+        "assets/the duck/61.png",
+        "assets/the duck/62.png",
+        "assets/the duck/63.png"
+      ],
+      "fps": 6,
+      "x": 192,
+      "y": 352,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          270,
+          412,
+          40,
+          26
+        ],
+        [
+          311,
+          412,
+          40,
+          26
+        ],
+        [
+          352,
+          412,
+          40,
+          26
+        ],
+        [
+          393,
+          412,
+          40,
+          26
+        ],
+        [
+          393,
+          412,
+          40,
+          26
+        ],
+        [
+          434,
+          412,
+          40,
+          26
+        ],
+        [
+          434,
+          412,
+          40,
+          26
+        ],
+        [
+          475,
+          412,
+          40,
+          26
+        ],
+        [
+          516,
+          412,
+          40,
+          26
+        ],
+        [
+          557,
+          412,
+          40,
+          26
+        ],
+        [
+          557,
+          412,
+          40,
+          26
+        ],
+        [
+          598,
+          412,
+          40,
+          26
+        ],
+        [
+          639,
+          412,
+          40,
+          26
+        ],
+        [
+          598,
+          412,
+          40,
+          26
+        ],
+        [
+          598,
+          412,
+          40,
+          26
+        ],
+        [
+          598,
+          412,
+          40,
+          26
+        ],
+        [
+          680,
+          412,
+          40,
+          26
+        ],
+        [
+          721,
+          412,
+          40,
+          26
+        ],
+        [
+          721,
+          412,
+          40,
+          26
+        ],
+        [
+          721,
+          412,
+          40,
+          26
+        ],
+        [
+          721,
+          412,
+          40,
+          26
+        ],
+        [
+          721,
+          412,
+          40,
+          26
+        ],
+        [
+          762,
+          412,
+          40,
+          26
+        ],
+        [
+          762,
+          412,
+          40,
+          26
+        ],
+        [
+          803,
+          412,
+          40,
+          26
+        ],
+        [
+          803,
+          412,
+          40,
+          26
+        ],
+        [
+          844,
+          412,
+          40,
+          26
+        ],
+        [
+          885,
+          412,
+          40,
+          26
+        ],
+        [
+          926,
+          412,
+          40,
+          26
+        ],
+        [
+          967,
+          412,
+          40,
+          26
+        ],
+        [
+          1008,
+          412,
+          40,
+          26
+        ],
+        [
+          1008,
+          412,
+          40,
+          26
+        ],
+        [
+          1049,
+          412,
+          40,
+          26
+        ],
+        [
+          1090,
+          412,
+          40,
+          26
+        ],
+        [
+          1131,
+          412,
+          40,
+          26
+        ],
+        [
+          1172,
+          412,
+          40,
+          26
+        ],
+        [
+          1213,
+          412,
+          40,
+          26
+        ],
+        [
+          1213,
+          412,
+          40,
+          26
+        ],
+        [
+          1254,
+          412,
+          40,
+          26
+        ],
+        [
+          1295,
+          412,
+          40,
+          26
+        ],
+        [
+          1336,
+          412,
+          40,
+          26
+        ],
+        [
+          1377,
+          412,
+          40,
+          26
+        ],
+        [
+          1377,
+          412,
+          40,
+          26
+        ],
+        [
+          1418,
+          412,
+          40,
+          26
+        ],
+        [
+          1459,
+          412,
+          40,
+          26
+        ],
+        [
+          1459,
+          412,
+          40,
+          26
+        ],
+        [
+          1500,
+          412,
+          40,
+          26
+        ],
+        [
+          1500,
+          412,
+          40,
+          26
+        ],
+        [
+          1459,
+          412,
+          40,
+          26
+        ],
+        [
+          1541,
+          412,
+          40,
+          26
+        ],
+        [
+          1541,
+          412,
+          40,
+          26
+        ],
+        [
+          1541,
+          412,
+          40,
+          26
+        ],
+        [
+          1582,
+          412,
+          40,
+          26
+        ],
+        [
+          1582,
+          412,
+          40,
+          26
+        ],
+        [
+          1623,
+          412,
+          40,
+          26
+        ],
+        [
+          1623,
+          412,
+          40,
+          26
+        ],
+        [
+          1664,
+          412,
+          40,
+          26
+        ],
+        [
+          1664,
+          412,
+          40,
+          26
+        ],
+        [
+          1705,
+          412,
+          40,
+          26
+        ],
+        [
+          1705,
+          412,
+          40,
+          26
+        ],
+        [
+          1746,
+          412,
+          40,
+          26
+        ],
+        [
+          1746,
+          412,
+          40,
+          26
+        ],
+        [
+          1787,
+          412,
+          40,
+          26
+        ],
+        [
+          270,
+          412,
+          40,
+          26
+        ]
+      ]
+    },
+    {
+      "id": "skiff",
+      "group": "props",
+      "src": "assets/skiff.png",
+      "x": 103,
+      "y": 442,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "life": {
+        "kind": "drift",
+        "rock": 3,
+        "seed": 604466114,
+        "phase": 5.63,
+        "bounds": {
+          "x": 97,
+          "y": 436,
+          "w": 12,
+          "h": 10
+        },
+        "driftX": 1.5,
+        "driftY": 1,
+        "period": 7,
+        "walkPct": 0.076,
+        "rockRate": 0.3,
+        "faceMotion": false
+      },
+      "srcAt": [
+        211,
+        412,
+        58,
+        39
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

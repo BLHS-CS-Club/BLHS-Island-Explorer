@@ -1,0 +1,62 @@
+{
+  "name": "Concert Choir",
+  "about": "You steer your voice down a dark street and into the windows.",
+  "later_years": [
+    "The stage flies to New York, and it only stays up while somebody sings.",
+    "You hop up and down the stairs of a hotel in Seattle, and every step is a note.",
+    "Four voices have to fit at the state contest, and then a whole window lights up."
+  ],
+  "spot": "choir",
+  "classes": ["choir"],
+  "every_year": true,
+  "source": "2024-2025 SBLSD Course Catalog, Music, the school newsletter of December 5, 2024, and the state contest's page at wmea.org",
+  "badges": {
+    "choir-windows": "Every Window",
+    "choir-new-york": "All the Way to New York",
+    "choir-mouse-king": "The Mouse King Sang",
+    "choir-fifth-voice": "The Fifth Voice"
+  },
+  "people_say": {
+    "great": ["You woke up my whole street.", "Is that goose still with you?", "Was that really the Mouse King?", "I got goosebumps twice."],
+    "good": ["Was that you guys outside my window?", "Who had the hiccups?", "Do you know any songs that aren't Christmas?", "How far is Ellensburg?"],
+    "rough": "I only sing in the car."
+  },
+  "facts": {
+    "what": {
+      "text": "Concert Choir is a singing class for the whole year. The jazz choir is called Vocal Persuasion, and in December 2024 they sang in the lobby of a big hotel in Seattle. In 2025 a small group from Bonney Lake was 2nd in the state, and the best baritone in the state was from here too.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf; school newsletter, December 5, 2024; https://wmea.org/wp-content/uploads/2025/04/2025-Friday-Morning-Results.pdf; https://wmea.org/wp-content/uploads/2025/04/2025-Solo-Saturday-Afternoon-Results.pdf"
+    },
+    "when": [
+      {
+        "text": "It's a class during the school day. The winter concert is in the PAC, the school's theater, in the middle of December, and it's free.",
+        "source": "the school's newsletters"
+      },
+      {
+        "text": "The state contest for solos and small groups is on April 23 and 24, 2027 at Central Washington University in Ellensburg.",
+        "until": "2027-04-24",
+        "source": "https://wmea.org/state-solo-and-ensemble-contest/ (December 2026)"
+      }
+    ],
+    "how_to_join": {
+      "text": "Choose it when you pick your classes in the spring. Anybody from 9th to 12th grade can take Concert Choir, and you don't have to try out. For the small choirs you do.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog"
+    }
+  },
+  "extras": {
+    "photo": [0.49, 0.38],
+    "yearbook": [
+      "We sang at every window on one street in Tehaleh.",
+      "We sang all the way to New York and brought a goose.",
+      "The Mouse King sang with us on the stairs.",
+      "We sang so well together that I heard a fifth voice."
+    ],
+    "report": {
+      "by_year": [
+        "Anybody can take Concert Choir. You don't have to try out.",
+        "The winter concert is in the PAC, the school's theater, in the middle of December, and it's free.",
+        "The jazz choir is called Vocal Persuasion. You have to try out for that one.",
+        "Before you get to state you have to win one of 22 regional contests."
+      ]
+    }
+  }
+}

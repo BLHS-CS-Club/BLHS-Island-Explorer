@@ -1,0 +1,93 @@
+{
+  "name": "Flag Football",
+  "about": "Girls flag football. You run with two flags on your belt, and nobody's allowed to tackle you.",
+  "later_years": [
+    "You play defense. One of them has the ball, and you pull her flag before she gets past you.",
+    "You run under the long throws at Sumner and jump for the ball.",
+    "You play the state final, and a girl on the sideline shows you every play with her arms."
+  ],
+  "spot": "flag-football",
+  "kind": "sport",
+  "run_by": "{who}",
+  "source": "https://blhs.sumnersd.org/athletics/our-sports/winter-sports",
+  "badges": {
+    "flag-first-game": "First Game Ever",
+    "flag-grabber": "Flag Grabber",
+    "flag-sumner": "Down the Hill",
+    "flag-final": "Flag Final"
+  },
+  "people_say": {
+    "great": [
+      "It was freezing at your flag football game, and I still watched all of it.",
+      "I heard almost nobody got past you at flag football practice.",
+      "Everybody is talking about your catch at Sumner. How far did you run for it?",
+      "You won the flag football final! I still don't know what those hand signals mean."
+    ],
+    "good": [
+      "I was at your flag football game. My hands were frozen after ten minutes.",
+      "I watched you practice flag football. I could never tell who had the ball.",
+      "How was flag football at Sumner? I heard their stands were full.",
+      "I watched the flag football final. It was so loud in there."
+    ],
+    "rough": "I watched you play flag football. I thought you were allowed to tackle people."
+  },
+  "facts": {
+    "what": {
+      "text": "Girls flag football is the newest school sport in Washington. The schools voted for it in April 2025. Bonney Lake's first game ever was on December 2, 2025 at home against Spanaway Lake. In the first season there were three teams, and nobody got cut.",
+      "source": "The vote: https://www.columbian.com/news/2025/apr/21/girls-flag-football-added-transfer-rules-changed-by-vote-of-wiaa-representative-assembly/. First game: thebonneylakeinsider.com, December 3, 2025. Teams: https://blhs.sumnersd.org/athletics/our-sports/winter-sports"
+    },
+    "when": [
+      {
+        "text": "The season {when}.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf"
+      },
+      {
+        "text": "This school year practice started on November 16, 2026, and the season ends on February 27, 2027. The semifinals and the final are on February 26 and 27 at Memorial Stadium in Federal Way.",
+        "until": "2027-02-27",
+        "source": "Season: https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf. Final: https://www.wiaa.com/2026-27-tournament-dates-welcome/"
+      }
+    ],
+    "how_to_join": {
+      "text": "Talk to {host}, and get a physical exam before your first practice. It counts for 24 months. You have to be passing five of your six classes.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf. Coach: https://app.smore.com/n/9gwby-sblsd-news (December 4, 2025)"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "stands_stomp": ["stomp_once", 0.8],
+      "stands_clap": ["clap_once", 0.7],
+      "flag_off": ["flag_rip", 1],
+      "huddle": ["hey", 0.8],
+      "wet_step": ["step_water", 0.6]
+    },
+    "photo": [
+      0.59,
+      0.45
+    ],
+    "yearbook": [
+      "I played in the first flag football game our school had.",
+      "I played defense and pulled everybody's flags.",
+      "I ran under every long throw at Sumner.",
+      "I knew the hand signals by heart at the state final."
+    ],
+    "report": {
+      "by_year": [
+        "The first game ever was on December 2, 2025, against Spanaway Lake.",
+        "There are three teams, and in the first season nobody got cut.",
+        "You need a physical before your first practice, and it's good for two years.",
+        {
+          "text": "The state final is at Memorial Stadium in Federal Way, on February 27, 2027.",
+          "until": "2027-02-27"
+        },
+        "The season {when}."
+      ]
+    },
+    "songs": [
+      "stadium",
+      "school",
+      "race",
+      "stadium",
+      "evening"
+    ]
+  }
+}

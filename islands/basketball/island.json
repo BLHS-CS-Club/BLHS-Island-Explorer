@@ -1,0 +1,96 @@
+{
+  "name": "Basketball",
+  "about": "The girls and boys basketball teams. You have to try out, and it starts with a three point contest.",
+  "later_years": [
+    "You play one on one against a guy from South Kitsap who remembers everything you do.",
+    "You play the last four seconds of ten games, and the last one is against Sumner.",
+    "You're behind at Emerald Ridge, and if you win this one, you go to state."
+  ],
+  "spot": "basketball",
+  "run_by": "{host}",
+  "source": "https://blhs.sumnersd.org/athletics/our-sports/winter-sports",
+  "badges": {
+    "basketball-shootout": "Three Point Contest",
+    "basketball-one-on-one": "One on One",
+    "basketball-four-seconds": "Four Seconds Left",
+    "basketball-state": "One Win from State"
+  },
+  "people_say": {
+    "great": [
+      "I saw you at the three point contest. You're trying out for the team, right?",
+      "I heard you won against that kid from South Kitsap.",
+      "I was at the Sumner game. I lost my voice in the last four seconds.",
+      "I was at Emerald Ridge when you won. I can't believe we're going to state."
+    ],
+    "good": [
+      "How tall do you have to be for basketball?",
+      "Was that kid from South Kitsap any good?",
+      "All your games were so close. I couldn't even watch the end.",
+      "I was at Emerald Ridge. You were so far behind, I thought it was over."
+    ],
+    "rough": "I watched your game. Some days nothing goes in."
+  },
+  "facts": {
+    "what": {
+      "text": "Basketball is a winter sport. The girls and the boys each have a varsity team, a JV team and a C team, and you have to try out. In the 2025-26 season the boys won 20 games for the first time, and the girls played at state.",
+      "source": "Teams and tryouts: https://blhs.sumnersd.org/athletics/our-sports/winter-sports. 20 wins: Bonney Lake Insider, August 3, 2026. Girls at state: https://www.wpanetwork.com/m2/tourn.php?act=vt&tid=4960"
+    },
+    "when": [
+      {
+        "text": "The season starts in November, and state is in March.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf"
+      },
+      {
+        "text": "The next one starts on Monday, November 15, 2027.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf",
+        "until": "2027-11-15"
+      },
+      {
+        "text": "This winter the boys play at Sumner on January 6 and at home against Curtis on January 8.",
+        "source": "https://www.maxpreps.com/wa/bonney-lake/bonney-lake-panthers/basketball/schedule/",
+        "until": "2027-01-08"
+      },
+      {
+        "text": "State ends in the Tacoma Dome from March 3 to 6, 2027.",
+        "source": "https://www.wiaa.com/2026-27-tournament-dates-welcome/",
+        "until": "2027-03-06"
+      }
+    ],
+    "how_to_join": {
+      "text": "Come to tryouts when the season starts in November. Before that you need a physical exam, which counts for 24 months, and you have to be passing five of your six classes.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf and https://blhs.sumnersd.org/athletics/our-sports/winter-sports"
+    }
+  },
+  "extras": {
+    "air": "atlas",
+    "now_and_then": [["gull", 30, 100, 0.5]],
+    "ground": "stone",
+    "patches": [
+      ["wood", 351, 395, 372, 385, 413, 406, 394, 421],
+      ["track", 98, 234, 235, 168, 388, 243, 257, 310]
+    ],
+    "stairs": [[279, 300, 299, 288, 327, 331, 305, 341], [347, 327, 371, 315, 396, 350, 374, 367]],
+    "dock": [403, 412],
+    "host_voice": [2, 1.08],
+    "host_sound": ["catch", 0.5, [23]],
+    "photo": [0.41, 0.2],
+    "songs": ["race", "stadium", "school", "sea-2", "evening"],
+    "yearbook": [
+      "I made baskets on the roof until my arms hurt.",
+      "I played the kid from South Kitsap, and he's really good.",
+      "Ten games in a row came down to the last second.",
+      "We were one win away from state."
+    ],
+    "report": {
+      "by_year": [
+        {"text": "The next season starts on Monday, November 15, 2027, and you have to try out.", "until": "2027-11-15"},
+        "You need a physical before the first practice. That's a checkup at the doctor, and it's good for two years.",
+        "You have to pass five of your six classes to play.",
+        {"text": "State ends in the Tacoma Dome, from March 3 to 6, 2027.", "until": "2027-03-06"},
+        "The season starts in November, and you have to try out.",
+        "The state tournament is in the Tacoma Dome, in March."
+      ]
+    },
+    "game_link": "shootout"
+  }
+}

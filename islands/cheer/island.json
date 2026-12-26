@@ -1,0 +1,80 @@
+{
+  "name": "Cheer",
+  "about": "The cheer team leads the crowd at football games and competes too. You make everybody shout back.",
+  "later_years": [
+    "The team stands all the way up a hill and throws you from one group to the next.",
+    "You're one dot in a picture made of 40 cheerleaders at the Thanksgiving parade in New York.",
+    "You're at state in Yakima, and a freshman stands on your paws."
+  ],
+  "spot": "cheer",
+  "run_by": "{host}",
+  "source": "WIAA Handbook, season dates and state results, and the school paper, https://www.thebonneylakeinsider.com",
+  "badges": {
+    "cheer-nobody-knew": "Back to the Game",
+    "cheer-mini-panthers": "Up the Whole Hill",
+    "cheer-34th-street": "Thanksgiving Parade",
+    "cheer-dome": "Cheered at State"
+  },
+  "people_say": {
+    "great": [
+      "Was that you with the megaphone? I was in the third row.",
+      "Did they really throw you up that whole hill?",
+      "I saw the running panther on TV. Which dot were you?",
+      "I was at state when you threw that girl up to the roof."
+    ],
+    "good": [
+      "Were you down there with the cheerleaders at the football game?",
+      "Is it scary to get thrown that high?",
+      "Was it cold at the parade in New York?",
+      "How did cheer do at state?"
+    ],
+    "rough": "I never know the moves at games. I just clap when everybody else claps."
+  },
+  "facts": {
+    "what": {
+      "text": "The team cheers at games and competes against other schools. Coach Robb has been the head coach since August 2025. At state in February 2026 they came fourth out of six in their group, which is for routines without any tumbling, so you don't need to know how to do a flip.",
+      "source": "Results: https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/cheer/25-26/Results.pdf (February 9, 2026). Coach: https://www.thebonneylakeinsider.com/post/bonney-lake-cheer-qualifies-for-state-putting-the-panthers-back-on-the-map.html (January 15, 2026)"
+    },
+    "when": [
+      {
+        "text": "The competitions go from November to February, and 4A state is on the last day, at the SunDome in Yakima.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf and https://www.wiaa.com/2026-27-tournament-dates-welcome/"
+      },
+      {
+        "text": "This time they start on November 2, 2026, and state is on February 6, 2027.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf and https://www.wiaa.com/2026-27-tournament-dates-welcome/",
+        "until": "2027-02-06"
+      }
+    ],
+    "how_to_join": {
+      "text": "Teams get picked in the spring, before the school year they're for, and there can be a camp in the summer too. Ask {host} or {athletic director}, the athletic director, when that is. For stunts your hair has to be away from your face and off your shoulders.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf (December 4, 2026) and https://www.thebonneylakeinsider.com/post/bonney-lake-cheer-qualifies-for-state-putting-the-panthers-back-on-the-map.html"
+    }
+  },
+  "extras": {
+    "host_voice": [6],
+    "game_sounds": {
+      "pom": ["leaves", 0.8, 1.3]
+    },
+    "photo": [0.46, 0.18],
+    "yearbook": [
+      "I was at a football game and didn't see one second of it.",
+      "They threw me up a whole hill and somebody always caught me.",
+      "I was the eye of a panther in the parade in New York.",
+      "At state I held somebody up in front of the whole dome."
+    ],
+    "report": {
+      "by_year": [
+        "Cheer teams get picked in the spring, before the school year they're for.",
+        "The Mini Panthers are 4 to 14 years old, and they cheer with the team at the Black and White game in August.",
+        "Two of our cheerleaders were in the Macy's Thanksgiving Day Parade in New York in 2025.",
+        {
+          "text": "4A state is on February 6, 2027 at the SunDome in Yakima.",
+          "until": "2027-02-06"
+        },
+        "At state in February 2026 the team came fourth out of six in its group.",
+        "4A state is at the SunDome in Yakima, in February."
+      ]
+    }
+  }
+}

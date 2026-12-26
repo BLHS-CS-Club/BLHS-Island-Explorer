@@ -1,0 +1,335 @@
+{
+  "id": "gymnastics",
+  "w": 512,
+  "h": 512,
+  "base": {
+    "w": 481,
+    "h": 457,
+    "ox": 14,
+    "oy": 7
+  },
+  "class": "island",
+  "title": "Gymnastics",
+  "meta": {
+    "pier": [
+      67,
+      413
+    ],
+    "bearing": 45,
+    "berth": [
+      49,
+      422
+    ],
+    "factory": {
+      "spec": "scripts/island-factory/islands/gymnastics/spec.json",
+      "builtAt": "2026-12-25T16:57:29.277Z",
+      "seaPixels": 0,
+      "erode": 0
+    }
+  },
+  "encoding": {
+    "blocked": 0,
+    "L0": 40,
+    "ramp01": 50,
+    "L1": 60,
+    "ramp12": 70,
+    "L2": 80,
+    "ramp23": 90,
+    "L3": 100,
+    "stepTolerance": 10
+  },
+  "spawn": [
+    90,
+    401
+  ],
+  "character": {
+    "heightPx": 27,
+    "hip": 2,
+    "hipDY": 1
+  },
+  "speed": 66,
+  "yScale": 0.72,
+  "stairs": [
+    {
+      "value": 50,
+      "connects": [
+        40,
+        60
+      ],
+      "rect": [
+        123,
+        313,
+        194,
+        384
+      ],
+      "px": 2272
+    }
+  ],
+  "occluders": [
+    {
+      "id": 1,
+      "baseline": 280
+    },
+    {
+      "id": 2,
+      "baseline": 324
+    },
+    {
+      "id": 3,
+      "baseline": 326
+    },
+    {
+      "id": 4,
+      "baseline": 327
+    },
+    {
+      "id": 5,
+      "baseline": 329
+    },
+    {
+      "id": 6,
+      "baseline": 332
+    },
+    {
+      "id": 7,
+      "baseline": 335
+    },
+    {
+      "id": 8,
+      "baseline": 337
+    },
+    {
+      "id": 9,
+      "baseline": 340
+    },
+    {
+      "id": 10,
+      "baseline": 342
+    },
+    {
+      "id": 11,
+      "baseline": 345
+    },
+    {
+      "id": 12,
+      "baseline": 347
+    },
+    {
+      "id": 13,
+      "baseline": 350
+    },
+    {
+      "id": 14,
+      "baseline": 352
+    },
+    {
+      "id": 15,
+      "baseline": 352
+    },
+    {
+      "id": 16,
+      "baseline": 349
+    },
+    {
+      "id": 17,
+      "baseline": 346
+    },
+    {
+      "id": 18,
+      "baseline": 343
+    },
+    {
+      "id": 19,
+      "baseline": 341
+    },
+    {
+      "id": 20,
+      "baseline": 338
+    },
+    {
+      "id": 21,
+      "baseline": 336
+    },
+    {
+      "id": 22,
+      "baseline": 333
+    },
+    {
+      "id": 23,
+      "baseline": 331
+    },
+    {
+      "id": 24,
+      "baseline": 328
+    },
+    {
+      "id": 25,
+      "baseline": 325
+    },
+    {
+      "id": 26,
+      "baseline": 323
+    },
+    {
+      "id": 27,
+      "baseline": 320
+    },
+    {
+      "id": 28,
+      "baseline": 318
+    },
+    {
+      "id": 29,
+      "baseline": 316
+    },
+    {
+      "id": 30,
+      "baseline": 314
+    },
+    {
+      "id": 31,
+      "baseline": 312
+    },
+    {
+      "id": 32,
+      "baseline": 341
+    },
+    {
+      "id": 33,
+      "baseline": 343
+    },
+    {
+      "id": 34,
+      "baseline": 359
+    },
+    {
+      "id": 35,
+      "baseline": 356
+    },
+    {
+      "id": 36,
+      "baseline": 358
+    },
+    {
+      "id": 37,
+      "baseline": 360
+    },
+    {
+      "id": 38,
+      "baseline": 364
+    },
+    {
+      "id": 39,
+      "baseline": 368
+    },
+    {
+      "id": 40,
+      "baseline": 370
+    },
+    {
+      "id": 41,
+      "baseline": 367
+    },
+    {
+      "id": 42,
+      "baseline": 373
+    },
+    {
+      "id": 43,
+      "baseline": 373
+    },
+    {
+      "id": 44,
+      "baseline": 418
+    }
+  ],
+  "anchors": [
+    {
+      "name": "host",
+      "kind": "post",
+      "x": 275,
+      "y": 271,
+      "r": 11,
+      "stand": [
+        288,
+        277
+      ],
+      "placement": "host",
+      "facing": "north-west",
+      "label": "a gymnast",
+      "meta": {
+        "ring": [
+          10,
+          5
+        ],
+        "docId": 1
+      }
+    },
+    {
+      "name": "the_board",
+      "kind": "post",
+      "x": 93,
+      "y": 359,
+      "r": 18,
+      "stand": [
+        83,
+        371
+      ],
+      "facing": "north-east",
+      "label": "the notice board",
+      "meta": {
+        "docId": 2
+      }
+    },
+    {
+      "name": "game",
+      "kind": "post",
+      "x": 296,
+      "y": 260,
+      "r": 14,
+      "stand": [
+        296,
+        260
+      ],
+      "label": "game",
+      "meta": {
+        "docId": 3
+      }
+    },
+    {
+      "name": "foam",
+      "kind": "post",
+      "x": 214,
+      "y": 250,
+      "r": 14,
+      "stand": [
+        214,
+        250
+      ],
+      "facing": "north-west",
+      "label": "the foam",
+      "meta": {
+        "docId": 4
+      }
+    },
+    {
+      "name": "films",
+      "kind": "post",
+      "x": 156,
+      "y": 286,
+      "r": 14,
+      "stand": [
+        156,
+        286
+      ],
+      "facing": "east",
+      "label": "the best view",
+      "meta": {
+        "docId": 5
+      }
+    }
+  ],
+  "events": [],
+  "contract": 2,
+  "slug": "gymnastics"
+}

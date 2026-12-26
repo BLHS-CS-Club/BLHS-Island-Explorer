@@ -1,0 +1,5 @@
+{
+  "sea": {"w": 459, "h": 534, "x": -229.5, "y": -267, "person": 27, "people": "sophomore junior freshman"},
+  "host": {"who": "host", "w": 46, "h": 68, "x": 18, "y": 6, "n": 25, "loop": [5, 14], "back": false},
+  "trophy": [34, 52]
+}

@@ -1,0 +1,30 @@
+ISLAND
+A garden island with a giant pink brain. It fills the whole back, and each half is as big as a house: two high round domes grown out of thick hedges full of pink cherry blossoms, which wind around each other in folds like a real brain, with deep dark plum gaps and a few dark leaves between them. A wide straight path of calm pale gravel runs between the halves to a big empty teal banner on two dark poles. The garden is flat pale lilac stone. On the left is a small round bed of orange flowers between nine small slate blue stone plates, on the right the same bed between six big ones. On the right a light oak door in a red brown frame stands without any wall, and a long wall of raw boards lies on two trestles between orange cones. On the left are a cream folding wall and a big rock painted teal. One wide plain flight of pale steps goes down to a stone landing with an empty notice board, a lamp and a dock.
+
+GAME
+A garden at night, seen straight from the front like a stage, with orange paper lanterns on ropes above it.
+
+At the back dark hedges full of small pink flowers go from the left edge to the right edge. On the left, between tall fir trees, the full moon stands over the sea.
+
+On the right a hedge as big as a house is cut like a brain, and next to it a stone panther sits on a low wall with a lantern.
+
+In front is dark grass, and in the middle of it a low half round stage out of old boards. Nothing stands on it.
+
+THINGS
+bear: somebody in a fluffy brown bear costume with a light belly, standing on two legs, seen from the front, both arms down
+bear_up: the same person in the same fluffy brown bear costume, seen from the front, both arms up in the air
+banner: a plain teal cloth banner with one white mountain in its upper half and nothing written on it
+rim: a round wooden wheel on a low stand, twice as high as a person, with small round lamps all around its edge
+disc: the front of that wheel, light pink boards with a big dark purple spiral on them and a brass knob in the middle
+lantern: a huge teal paper lantern that looks like the head and shoulders of a bear, lit from the inside
+net: a round white net with a brown rim and a short handle, seen from the front
+throw: eighteen things somebody could throw, each one alone: a pillow, a bucket, an alarm clock, a cactus, a teapot, a sneaker, a pine cone, a pumpkin, a donut, a rubber duck, a plate of watermelon, a bell, a cake, books, a boot, a goose, an umbrella and a small red sofa
+
+HOST
+The host is painted already.
+
+COVER
+The same garden at night. In the middle is the big wooden wheel with the purple spiral, and below it the upper half of the panther's face looks straight at you with huge green eyes. On both sides a rubber duck, an alarm clock, a cake, a pumpkin and a lot of other things fly through the air.
+
+TROPHY
+a small golden stand with a golden brain on it that looks like round hedges winding around each other

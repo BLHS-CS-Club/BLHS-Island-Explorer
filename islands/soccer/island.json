@@ -1,0 +1,66 @@
+{
+  "name": "Soccer",
+  "about": "The boys play in the spring and the girls in the fall. You try out against three goalkeepers.",
+  "later_years": [
+    "It's halftime, and you play against the town's little kids in a dinosaur costume.",
+    "It's raining on Pink Out Night and we're two goals behind. You pass until somebody can score.",
+    "You're the goalkeeper in the state final, and you have to stop every ball."
+  ],
+  "spot": "soccer",
+  "source": "WIAA season dates and handbook for 2026-27, the Bonney Lake Insider, and Wikipedia about the 2013 title",
+  "badges": {
+    "soccer-list": "Made the List",
+    "soccer-dinosaur": "Halftime Dinosaur",
+    "soccer-pink-out": "Pink Out in the Rain",
+    "soccer-gloves": "The Gloves"
+  },
+  "people_say": {
+    "great": ["I saw you at soccer tryouts. One of your balls flew around a whole person.", "You were the dinosaur at halftime, right? My little brother wants a tail now.", "I lost my umbrella on Pink Out Night, but that soccer game was worth it.", "You were the goalkeeper in the state final! Do your hands hurt?"],
+    "good": ["Did you try out for soccer, too? Which team did you make?", "I saw the soccer game at halftime. Is the dinosaur coming back?", "Everybody got so wet on Pink Out Night. Are you dry again?", "I watched the state final. That number 10 on the other team was really good."],
+    "rough": "I tried soccer once. My ball always goes straight up."
+  },
+  "facts": {
+    "what": {
+      "text": "Bonney Lake has a girls' team in the fall and a boys' team in the spring. The boys won state in 2013 with a 1 to 0 win over Shorecrest, and it was the first state title the school ever won.",
+      "source": "https://en.wikipedia.org/wiki/Bonney_Lake_High_School (December 2026)"
+    },
+    "when": [
+        {"text": "The boys start practice on Monday, March 1, 2027, and the girls on Monday, August 23, 2027. State is at Sparks Stadium in Puyallup, on May 28 and 29 for the boys and on November 19 and 20 for the girls.",
+         "until": "2027-08-23",
+         "source": "WIAA 2026-27 season dates and https://www.wiaa.com/2026-27-tournament-dates-welcome/ (December 2026)"},
+        {"text": "The boys play in the spring and the girls in the fall, and state is at Sparks Stadium in Puyallup.",
+         "source": "WIAA 2026-27 season dates and https://www.wiaa.com/2026-27-tournament-dates-welcome/ (December 2026)"}
+    ],
+    "how_to_join": {
+      "text": "You try out, and there's a varsity, a JV and a C team. You need a physical exam before your first practice, and it counts for 24 months. With six classes a day you have to be passing five of them.",
+      "source": "WIAA 2026-27 Handbook (December 2026), and the school's soccer pages for the three teams"
+    }
+  },
+  "extras": {
+    "photo": [0.5, 0.21],
+    "game_ground": "grass",
+    "game_sounds": {
+      "pass": ["ball", 0.7, 1.3],
+      "rain": ["wash", 0.3, 0.8],
+      "wet_feet": ["step_water", 0.22, 1.1],
+      "feet": ["step_grass", 0.45, 0.9],
+      "growl": ["purr", 1, 0.5],
+      "ding": ["bell", 0.6, 1.6],
+      "clang": ["metal", 1, 0.8]
+    },
+    "yearbook": [
+      "I tried out for soccer. One of my balls is still up there.",
+      "I played soccer against little kids in a dinosaur costume.",
+      "I played soccer on Pink Out Night, and it rained all game.",
+      "I was the goalkeeper in the state soccer final."
+    ],
+    "report": {
+      "by_year": [
+        "The boys play in the spring and the girls in the fall. Each of them has a varsity, a JV and a C team.",
+        "At some halftimes big kids in costumes play against little kids from the town's soccer club.",
+        "If one team is 8 goals ahead after 60 minutes, the game ends early.",
+        "The boys won state in 2013, 1 to 0. It was the first state title the school ever won."
+      ]
+    }
+  }
+}

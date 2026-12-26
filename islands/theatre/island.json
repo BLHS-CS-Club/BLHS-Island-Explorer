@@ -1,0 +1,70 @@
+{
+  "name": "Theatre",
+  "about": "It's an acting class. You play the reflection of a vampire who's never seen himself in a mirror.",
+  "later_years": [
+    "You act without a script. All you have is a broom, and the class yells what it is.",
+    "You learn a sad speech by heart and say it all alone for three judges.",
+    "It's a play by Shakespeare, and your class is a forest that walks up to a castle."
+  ],
+  "spot": "theatre",
+  "run_by": "{who}",
+  "classes": ["drama"],
+  "every_year": true,
+  "source": "2024-2025 SBLSD Course Catalog (Beginning Acting, Advanced Actor's Studio), the Washington State Thespians' page, and the chamber's page about the opening of the BLHS PAC",
+  "badges": {
+    "theatre-mirror": "The Reflection",
+    "theatre-broom": "Yes, And",
+    "theatre-heart": "By Heart",
+    "theatre-forest": "A Tree in Sneakers"
+  },
+  "people_say": {
+    "great": ["Who was that vampire?", "How did nine people fit on one broom?", "O parking spot. I can't get it out of my head.", "Did that forest just move?"],
+    "good": ["I really thought that was a mirror.", "Did you guys make all of that up?", "Is that speech a true story?", "Why do those trees have sneakers?"],
+    "rough": "I could never do that. I'd forget every line."
+  },
+  "facts": {
+    "what": {
+      "text": "Beginning Acting is an acting class that takes one semester. Advanced Actor's Studio comes after it. That one is a full year, and you can take it more than once, because every semester is about something else.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog, https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    },
+    "when": [
+      {
+        "text": "It's a class during the school day.",
+        "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog"
+      },
+      {
+        "text": "The state Thespian Festival is on April 1 and 2, 2027, in Seattle.",
+        "source": "https://www.wathespians.org/ (December 2026)",
+        "until": "2027-04-02"
+      },
+      {
+        "text": "The school's next musical, Legally Blonde, is from April 16 to 18, 2027.",
+        "source": "broadwayworld.com's list of high school shows (December 2026)",
+        "until": "2027-04-18"
+      }
+    ],
+    "how_to_join": {
+      "text": "Pick Beginning Acting in the spring, with the rest of next year's classes. Anybody from 9th to 12th grade can take it, and there's nothing you have to take first. Your counselor can help. Advanced Actor's Studio starts in 10th grade.",
+      "source": "2024-2025 Sumner-Bonney Lake School District High School Course Catalog"
+    }
+  },
+  "extras": {
+    "host_voice": [2],
+    "game_sounds": {"seat": ["crate", 0.22, 1.5], "lustre": ["parts", 0.25, 1.7], "knees": ["hull", 0.7, 1.35], "hat": ["cloth", 0.5, 0.8], "thor_meows": ["meow", 1, 0.85]},
+    "photo": [0.46, 0.2],
+    "yearbook": [
+      "I was a vampire's reflection, and he believed me.",
+      "I flew through a storm with my whole class on one broom.",
+      "I still know a whole speech about a parking spot.",
+      "I was the top of a giant tree, and we all wore sneakers."
+    ],
+    "report": {
+      "by_year": [
+        "Beginning Acting is one semester, from 9th grade, and there's nothing you have to take first.",
+        "The school's theater has 552 seats and a full fly loft, so a whole set can go straight up out of sight.",
+        "At the Thespys, a contest for student actors, you can do a speech alone in front of judges.",
+        "One semester of the advanced class is Shakespeare, and going to see a live play is homework (2024-25 catalog)."
+      ]
+    }
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "name": "Spanish",
+  "about": "You run a market stall where everyone talks to you in Spanish.",
+  "later_years": [
+    "You run the market again, and people talk in whole sentences.",
+    "People forget the word for something, so they describe it to you.",
+    "You run the night market, and people keep changing their minds."
+  ],
+  "spot": "spanish",
+  "classes": ["spanish-1", "spanish-2", "spanish-3", "spanish-4"],
+  "owner": "Ashwath Polali",
+  "source": "2024-2025 SBLSD Course Catalog, World Languages, pp.57-59",
+  "map": "plaza-1",
+  "badges": {
+    "spanish-mercado": "El mercado",
+    "spanish-charla": "La charla",
+    "spanish-pistas": "Las pistas",
+    "spanish-cuatro": "Cuatro años"
+  },
+  "people_say": {
+    "great": [
+      "I ordered in Spanish and you got it right away.",
+      "When did your Spanish get so good?",
+      "How did you know I wanted cheese?",
+      "Sorry I kept changing my order."
+    ],
+    "good": [
+      "Was that you at the market?",
+      "Do you ever get a break at that market?",
+      "I always forget the word for cheese.",
+      "That night market was way too busy."
+    ],
+    "rough": "I can never hear anybody at that market either."
+  },
+  "facts": {
+    "what": {
+      "text": "World language classes at Bonney Lake High. BLHS offers Spanish I, II, III and IV, Heritage Spanish I and II, and AP Spanish Language and Culture for grades 11 and 12. Two world language credits are part of the 24 credits needed to graduate, and a Personalized Pathway can replace up to two of them. In Washington, a student who meets the English graduation requirement and earns four credits of one world language, or passes an approved language test such as an AP world language exam, earns the Seal of Biliteracy, and BLHS gives a medal for it at graduation.",
+      "source": "SBLSD 2024-2025 High School Course Catalog, World Languages pp.57-59, Advanced Placement table, and Graduation Requirements pp.6-7: https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf. Seal of Biliteracy: RCW 28A.300.575, WAC 392-410-350, and OSPI: https://ospi.k12.wa.us/student-success/resources-subject-area/world-languages/washington-state-seal-biliteracy. The medal: the BLHS counseling office's honors and cords list, 2026-06-28."
+    },
+    "when": {
+      "text": "A class during the school day, taking one of the six periods on the regular bell schedule. AP Spanish Language and Culture is for juniors and seniors.",
+      "source": "BLHS regular bell schedule: https://blhs.sumnersd.org/our-school/school-schedule/regular-bell-schedule. Grade levels: SBLSD 2024-2025 High School Course Catalog, Advanced Placement table."
+    },
+    "how_to_join": {
+      "text": "Ask for Spanish I when you choose your classes. Every student in an AP course, AP Spanish included, is expected to take the AP exam.",
+      "source": "SBLSD 2024-2025 High School Course Catalog, World Languages pp.57-59 and Advanced Placement p.1: https://resources.finalsite.net/images/v1725491194/sumnersdorg/rrivtb2vbsacvkg8iy4s/NewCompleted2024-2025CourseCatalog.pdf"
+    }
+  },
+  "extras": {
+    "air": "plaza",
+    "now_and_then": [["gull", 45, 140, 0.4]],
+    "ground": "stone",
+    "patches": [["wood", 386, 404, 408, 392, 474, 426, 452, 440]],
+    "stairs": [
+      [304, 308, 344, 291, 380, 318, 332, 349],
+      [330, 349, 351, 359, 339, 372, 315, 360],
+      [288, 372, 318, 382, 279, 438, 253, 424]
+    ],
+    "dock": [463, 433],
+    "host_sound": ["page", 0.6, [15]],
+    "photo": [0.6, 0.26],
+    "songs": ["plaza", "evening", "sea-4", "beach", "sea-2"],
+    "game_sounds": {"pick": ["fruit"], "drop": ["crate"], "pop": ["firework"]},
+    "game_ground": "stone",
+    "yearbook": [
+      "I ran a market where everybody spoke Spanish.",
+      "People talked in whole sentences this year.",
+      "I had to guess what people were describing.",
+      "I ran the night market and it was so busy."
+    ],
+    "report": {"by_year": ["f-seal", "f-languages", "f-college-here", "f-guaranteed"]},
+    "game_link": "market"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "shut": 400,
+  "open": 460,
+  "sounds": ["banner", "banner"],
+  "pieces": [
+    {"src": "cover-cloth", "at": [0, -6], "from": [0, -440]},
+    {"src": "cover-flags", "at": [0, 44], "from": [0, -80], "wait": 166, "idle": [12, 0, 1100]},
+    {"src": "cover-flags", "at": [-14, 85], "from": [0, -121], "wait": 148, "idle": [-12, 0, 1190]},
+    {"src": "cover-flags", "at": [0, 126], "from": [0, -162], "wait": 130, "idle": [12, 0, 1280]},
+    {"src": "cover-flags", "at": [-14, 167], "from": [0, -203], "wait": 112, "idle": [-12, 0, 1100]},
+    {"src": "cover-flags", "at": [0, 208], "from": [0, -244], "wait": 94, "idle": [12, 0, 1190]},
+    {"src": "cover-flags", "at": [-14, 249], "from": [0, -285], "wait": 76, "idle": [-12, 0, 1280]},
+    {"src": "cover-flags", "at": [0, 290], "from": [0, -326], "wait": 58, "idle": [12, 0, 1100]},
+    {"src": "cover-flags", "at": [-14, 331], "from": [0, -367], "wait": 40, "idle": [-12, 0, 1190]}
+  ]
+}

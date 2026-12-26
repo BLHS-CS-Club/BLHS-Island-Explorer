@@ -1,0 +1,1035 @@
+{
+  "assets": [
+    {
+      "id": "host",
+      "group": "people",
+      "dirs": {
+        "north-east": [
+          "assets/host/north-east-0.png",
+          "assets/host/north-east-1.png",
+          "assets/host/north-east-2.png",
+          "assets/host/north-east-3.png"
+        ],
+        "north-west": [
+          "assets/host/north-west-0.png",
+          "assets/host/north-west-1.png",
+          "assets/host/north-west-2.png",
+          "assets/host/north-west-3.png"
+        ],
+        "south-east": [
+          "assets/host/south-east-0.png",
+          "assets/host/south-east-1.png",
+          "assets/host/south-east-2.png",
+          "assets/host/south-east-3.png"
+        ],
+        "south-west": [
+          "assets/host/south-west-0.png",
+          "assets/host/south-west-1.png",
+          "assets/host/south-west-2.png",
+          "assets/host/south-west-3.png"
+        ],
+        "east": [
+          "assets/host/east-0.png",
+          "assets/host/east-1.png",
+          "assets/host/east-2.png",
+          "assets/host/east-3.png"
+        ],
+        "west": [
+          "assets/host/west-0.png",
+          "assets/host/west-1.png",
+          "assets/host/west-2.png",
+          "assets/host/west-3.png"
+        ],
+        "north": [
+          "assets/host/north-0.png",
+          "assets/host/north-1.png",
+          "assets/host/north-2.png",
+          "assets/host/north-3.png"
+        ],
+        "south": [
+          "assets/host/south-0.png",
+          "assets/host/south-1.png",
+          "assets/host/south-2.png",
+          "assets/host/south-3.png"
+        ]
+      },
+      "src": "assets/host/south-0.png",
+      "facing": "south",
+      "fps": 4,
+      "x": 265,
+      "y": 316,
+      "scale": 0.3057,
+      "scaleX": 0.3057,
+      "scaleY": 0.3057,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "srcAt": [
+        811,
+        1135,
+        80,
+        80
+      ],
+      "dirsAt": {
+        "north-east": [
+          [
+            586,
+            968,
+            80,
+            80
+          ],
+          [
+            667,
+            968,
+            80,
+            80
+          ],
+          [
+            748,
+            968,
+            80,
+            80
+          ],
+          [
+            829,
+            968,
+            80,
+            80
+          ]
+        ],
+        "north-west": [
+          [
+            910,
+            968,
+            80,
+            80
+          ],
+          [
+            991,
+            968,
+            80,
+            80
+          ],
+          [
+            1072,
+            968,
+            80,
+            80
+          ],
+          [
+            1153,
+            968,
+            80,
+            80
+          ]
+        ],
+        "south-east": [
+          [
+            1234,
+            968,
+            80,
+            80
+          ],
+          [
+            1315,
+            968,
+            80,
+            80
+          ],
+          [
+            1396,
+            968,
+            80,
+            80
+          ],
+          [
+            1477,
+            968,
+            80,
+            80
+          ]
+        ],
+        "south-west": [
+          [
+            1558,
+            968,
+            80,
+            80
+          ],
+          [
+            1639,
+            968,
+            80,
+            80
+          ],
+          [
+            1720,
+            968,
+            80,
+            80
+          ],
+          [
+            1801,
+            968,
+            80,
+            80
+          ]
+        ],
+        "east": [
+          [
+            1882,
+            968,
+            80,
+            80
+          ],
+          [
+            1963,
+            968,
+            80,
+            80
+          ],
+          [
+            1,
+            1135,
+            80,
+            80
+          ],
+          [
+            82,
+            1135,
+            80,
+            80
+          ]
+        ],
+        "west": [
+          [
+            163,
+            1135,
+            80,
+            80
+          ],
+          [
+            244,
+            1135,
+            80,
+            80
+          ],
+          [
+            325,
+            1135,
+            80,
+            80
+          ],
+          [
+            406,
+            1135,
+            80,
+            80
+          ]
+        ],
+        "north": [
+          [
+            487,
+            1135,
+            80,
+            80
+          ],
+          [
+            568,
+            1135,
+            80,
+            80
+          ],
+          [
+            649,
+            1135,
+            80,
+            80
+          ],
+          [
+            730,
+            1135,
+            80,
+            80
+          ]
+        ],
+        "south": [
+          [
+            811,
+            1135,
+            80,
+            80
+          ],
+          [
+            892,
+            1135,
+            80,
+            80
+          ],
+          [
+            973,
+            1135,
+            80,
+            80
+          ],
+          [
+            1054,
+            1135,
+            80,
+            80
+          ]
+        ]
+      }
+    },
+    {
+      "id": "the big boat rows",
+      "group": "effects",
+      "frames": [
+        "assets/the big boat rows/0.png",
+        "assets/the big boat rows/1.png",
+        "assets/the big boat rows/2.png",
+        "assets/the big boat rows/3.png",
+        "assets/the big boat rows/4.png",
+        "assets/the big boat rows/5.png",
+        "assets/the big boat rows/6.png",
+        "assets/the big boat rows/7.png",
+        "assets/the big boat rows/8.png",
+        "assets/the big boat rows/9.png",
+        "assets/the big boat rows/10.png",
+        "assets/the big boat rows/11.png",
+        "assets/the big boat rows/12.png",
+        "assets/the big boat rows/13.png",
+        "assets/the big boat rows/14.png",
+        "assets/the big boat rows/15.png",
+        "assets/the big boat rows/16.png",
+        "assets/the big boat rows/17.png",
+        "assets/the big boat rows/18.png",
+        "assets/the big boat rows/19.png",
+        "assets/the big boat rows/20.png",
+        "assets/the big boat rows/21.png",
+        "assets/the big boat rows/22.png",
+        "assets/the big boat rows/23.png"
+      ],
+      "fps": 8,
+      "x": 215,
+      "y": 284,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1696,
+          423,
+          194,
+          166
+        ],
+        [
+          1,
+          634,
+          194,
+          166
+        ],
+        [
+          196,
+          634,
+          194,
+          166
+        ],
+        [
+          391,
+          634,
+          194,
+          166
+        ],
+        [
+          586,
+          634,
+          194,
+          166
+        ],
+        [
+          781,
+          634,
+          194,
+          166
+        ],
+        [
+          976,
+          634,
+          194,
+          166
+        ],
+        [
+          1171,
+          634,
+          194,
+          166
+        ],
+        [
+          1366,
+          634,
+          194,
+          166
+        ],
+        [
+          1561,
+          634,
+          194,
+          166
+        ],
+        [
+          1756,
+          634,
+          194,
+          166
+        ],
+        [
+          1,
+          801,
+          194,
+          166
+        ],
+        [
+          196,
+          801,
+          194,
+          166
+        ],
+        [
+          391,
+          801,
+          194,
+          166
+        ],
+        [
+          586,
+          801,
+          194,
+          166
+        ],
+        [
+          781,
+          801,
+          194,
+          166
+        ],
+        [
+          976,
+          801,
+          194,
+          166
+        ],
+        [
+          1171,
+          801,
+          194,
+          166
+        ],
+        [
+          1366,
+          801,
+          194,
+          166
+        ],
+        [
+          1561,
+          801,
+          194,
+          166
+        ],
+        [
+          1756,
+          801,
+          194,
+          166
+        ],
+        [
+          1,
+          968,
+          194,
+          166
+        ],
+        [
+          196,
+          968,
+          194,
+          166
+        ],
+        [
+          391,
+          968,
+          194,
+          166
+        ]
+      ]
+    },
+    {
+      "id": "the beat",
+      "group": "effects",
+      "frames": [
+        "assets/the beat/0.png",
+        "assets/the beat/1.png",
+        "assets/the beat/2.png",
+        "assets/the beat/3.png",
+        "assets/the beat/4.png",
+        "assets/the beat/5.png",
+        "assets/the beat/6.png",
+        "assets/the beat/7.png",
+        "assets/the beat/8.png",
+        "assets/the beat/9.png",
+        "assets/the beat/10.png",
+        "assets/the beat/11.png",
+        "assets/the beat/12.png",
+        "assets/the beat/13.png",
+        "assets/the beat/14.png",
+        "assets/the beat/15.png",
+        "assets/the beat/16.png",
+        "assets/the beat/17.png",
+        "assets/the beat/18.png",
+        "assets/the beat/19.png",
+        "assets/the beat/20.png",
+        "assets/the beat/21.png",
+        "assets/the beat/22.png",
+        "assets/the beat/23.png"
+      ],
+      "fps": 8,
+      "x": 287,
+      "y": 446,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1,
+          1,
+          338,
+          210
+        ],
+        [
+          340,
+          1,
+          338,
+          210
+        ],
+        [
+          679,
+          1,
+          338,
+          210
+        ],
+        [
+          1018,
+          1,
+          338,
+          210
+        ],
+        [
+          1357,
+          1,
+          338,
+          210
+        ],
+        [
+          1696,
+          1,
+          338,
+          210
+        ],
+        [
+          1,
+          212,
+          338,
+          210
+        ],
+        [
+          340,
+          212,
+          338,
+          210
+        ],
+        [
+          679,
+          212,
+          338,
+          210
+        ],
+        [
+          1018,
+          212,
+          338,
+          210
+        ],
+        [
+          1357,
+          212,
+          338,
+          210
+        ],
+        [
+          1696,
+          212,
+          338,
+          210
+        ],
+        [
+          1,
+          423,
+          338,
+          210
+        ],
+        [
+          340,
+          423,
+          338,
+          210
+        ],
+        [
+          679,
+          423,
+          338,
+          210
+        ],
+        [
+          1018,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ],
+        [
+          1357,
+          423,
+          338,
+          210
+        ]
+      ]
+    },
+    {
+      "id": "the dragon blinks",
+      "group": "effects",
+      "frames": [
+        "assets/the dragon blinks/0.png",
+        "assets/the dragon blinks/1.png",
+        "assets/the dragon blinks/2.png",
+        "assets/the dragon blinks/3.png",
+        "assets/the dragon blinks/4.png",
+        "assets/the dragon blinks/5.png",
+        "assets/the dragon blinks/6.png",
+        "assets/the dragon blinks/7.png",
+        "assets/the dragon blinks/8.png",
+        "assets/the dragon blinks/9.png",
+        "assets/the dragon blinks/10.png",
+        "assets/the dragon blinks/11.png",
+        "assets/the dragon blinks/12.png",
+        "assets/the dragon blinks/13.png",
+        "assets/the dragon blinks/14.png",
+        "assets/the dragon blinks/15.png",
+        "assets/the dragon blinks/16.png",
+        "assets/the dragon blinks/17.png",
+        "assets/the dragon blinks/18.png",
+        "assets/the dragon blinks/19.png",
+        "assets/the dragon blinks/20.png",
+        "assets/the dragon blinks/21.png",
+        "assets/the dragon blinks/22.png",
+        "assets/the dragon blinks/23.png",
+        "assets/the dragon blinks/24.png",
+        "assets/the dragon blinks/25.png",
+        "assets/the dragon blinks/26.png",
+        "assets/the dragon blinks/27.png",
+        "assets/the dragon blinks/28.png",
+        "assets/the dragon blinks/29.png",
+        "assets/the dragon blinks/30.png",
+        "assets/the dragon blinks/31.png",
+        "assets/the dragon blinks/32.png",
+        "assets/the dragon blinks/33.png",
+        "assets/the dragon blinks/34.png",
+        "assets/the dragon blinks/35.png",
+        "assets/the dragon blinks/36.png",
+        "assets/the dragon blinks/37.png",
+        "assets/the dragon blinks/38.png",
+        "assets/the dragon blinks/39.png",
+        "assets/the dragon blinks/40.png",
+        "assets/the dragon blinks/41.png",
+        "assets/the dragon blinks/42.png",
+        "assets/the dragon blinks/43.png",
+        "assets/the dragon blinks/44.png",
+        "assets/the dragon blinks/45.png"
+      ],
+      "fps": 8,
+      "x": 305,
+      "y": 56,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "z": -300,
+      "framesAt": [
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1213,
+          1135,
+          18,
+          18
+        ],
+        [
+          1232,
+          1135,
+          18,
+          18
+        ],
+        [
+          1213,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1213,
+          1135,
+          18,
+          18
+        ],
+        [
+          1232,
+          1135,
+          18,
+          18
+        ],
+        [
+          1232,
+          1135,
+          18,
+          18
+        ],
+        [
+          1213,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ],
+        [
+          1194,
+          1135,
+          18,
+          18
+        ]
+      ]
+    },
+    {
+      "id": "skiff",
+      "group": "props",
+      "src": "assets/skiff.png",
+      "x": 397,
+      "y": 494,
+      "scale": 1,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rot": 0,
+      "flipX": false,
+      "flipY": false,
+      "life": {
+        "kind": "drift",
+        "rock": 3,
+        "seed": 604466408,
+        "phase": 5.63,
+        "bounds": {
+          "x": 391,
+          "y": 488,
+          "w": 12,
+          "h": 10
+        },
+        "driftX": 1.5,
+        "driftY": 1,
+        "period": 7,
+        "walkPct": 0.076,
+        "rockRate": 0.3,
+        "faceMotion": false
+      },
+      "srcAt": [
+        1135,
+        1135,
+        58,
+        39
+      ]
+    }
+  ],
+  "atlas": "atlas.png"
+}

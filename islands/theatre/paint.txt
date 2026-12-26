@@ -1,0 +1,151 @@
+ISLAND
+An old theater stage on a rock in the sea. At the back stand two giant round masks out of carved wood, as high as a house: on the left a face of worn shiny gold that laughs with shut eyes, on the right a sad face of green copper with rust, and two thin waterfalls run out of its eyes into a stone channel and over the right edge into the sea. A golden moon with a sleeping face hangs on a rope between them. Behind them dark firs, a weeping willow, ferns and roses. The floor is calm brown boards with a round wine red carpet. The sides are one heavy wine red velvet curtain with golden swags, fringe and tassels, and under it dark rocks with roots, ivy and moss. On the left a painted cloth in a wooden frame and a red tin car, on the right a golden mirror on red wallpaper, old seats, wooden boxes and a rack full of costumes. Plain cream steps go down to a stone landing and a wooden dock.
+
+GAME
+A wide wooden theater stage under a bright blue sky, seen straight from the front on a sunny day.
+
+The top third is the sky with a few small white clouds. In the middle of it stands Mount Rainier, very big and white with blue shadows, and in front of it a low row of dark green firs goes from the left edge to the right edge.
+
+On the right, behind the firs, stands one thin yellow building crane.
+
+On the far left and on the far right a heavy wine red velvet curtain with a golden edge hangs from the top down to the floor. The two curtains are pulled open, and they only cover the outer tenth on each side.
+
+Under the firs a low plain wall of light orange wood goes from the left curtain to the right curtain.
+
+The lower half is the empty stage floor, long light orange planks that run from left to right, with nothing on it.
+
+THINGS
+judge_table: a long narrow table with a plum purple cloth down to the floor, a white sheet of paper and a glass of water on it, seen straight from the front, 124x42
+feather_hat: a wide wine red hat with a golden band and one long white feather
+hill_banner: a long teal cloth banner between two hands, 196x30. White letters on it say BUILD THE HILL
+rowboat: a brown wooden rowboat, seen straight from the side, 190x50
+hall: the front hall of an old house at night with green wallpaper and dark wood, and in the middle a huge mirror in a wide golden frame whose glass is empty, 688x384. The six flames of its candles are cut out
+moonroom: what's in the mirror, the same hall with blue moonlight, a tall clock, gray curtains and a fireplace, 368x220. The panes of the window are empty
+moonsky: the full moon behind that window, 78x120
+gold: the room in the mirror when the sun comes up, 368x220
+flame: the flame of a candle, 5x10
+lamp: a big chandelier with candles on a long chain, 96x138
+tower: a tall wobbly pile of pots, 39x127
+cake: a birthday cake with three candles
+bucket: a metal bucket
+tail: the tail of a black panther that stands straight up, 22x58
+shade: a yellow lampshade, worn as a hat, 39x35
+eyes: two big green cat eyes in the dark, eight times next to each other, 106x44 each: straight ahead, left, right, up, down, crossed, half shut and shut
+crack1: a hole in a broken mirror with splinters around it and long cracks that catch the moonlight, 106x180
+crack2: another one, 120x184
+crack3: a third one, 106x180
+night_cloud: a small dark cloud at night, 93x57
+bare: an empty stage at night with a brick wall, ropes, a ladder, a chair and a rack of coats, and one warm lamp over the middle, 688x384
+street: a street of old houses at night with lit windows, striped roofs over the shops and strings of lights, 688x384. It goes on over both ends
+storm: a stormy sea at night with big waves far away, dark clouds, lightning and rain, 688x384
+sky: castles over the clouds in front of the sunrise, with purple clouds and a snowy mountain, 688x384. It goes on over both ends
+stick: a piece of a broomstick, 40x7
+brush: the straw of a broom, seen from the side, 46x31
+long_bus: a very long yellow school bus from the side, 426x120
+school_bus: a yellow school bus from the side
+cloud_1: a big thick cloud with the low sun on one side, golden edges and plum shadows, 142x99
+cloud_3: a small one in the same light, 93x57
+thunder_1: a long black storm cloud with a bolt of lightning glowing inside, 127x72
+thunder_2: a high black storm cloud with a bolt of lightning glowing inside, 124x98
+arms_up: the whole class from the front with both arms up in the air, eleven people next to each other, 74x84 each
+candy: a piece of red candy in its paper
+candy2: a piece of teal candy in its paper
+goose: a goose that flies to the left
+sheep: a sheep from the side
+sheep_up: the same sheep while it jumps
+small_whale: a whale that jumps out of the water
+rain: rain that falls in front, it goes on over all four ends
+rain_far: rain that falls further away, it goes on over all four ends
+wave_56: one long dark wave with white lines and foam along its top, 440 wide, with a top that is 56 high
+wave_64: one long dark wave with white lines and foam along its top, 440 wide, with a top that is 64 high
+wave_80: one long dark wave with white lines and foam along its top, 440 wide, with a top that is 80 high
+wave_100: one long dark wave with white lines and foam along its top, 440 wide, with a top that is 100 high
+count_closed_front: a long black cape with a high collar that hangs down closed, seen from the front
+count_closed_back: a long black cape with a high collar that hangs down closed, seen from the back
+count_flare_front: a long black cape with a high collar that swings out a little, seen from the front
+count_flare_back: a long black cape with a high collar that swings out a little, seen from the back
+count_wide_front: a long black cape with a high collar that is held wide open like the wings of a bat, seen from the front
+count_wide_back: a long black cape with a high collar that is held wide open like the wings of a bat, seen from the back
+count_heap_front: a long black cape with a high collar that lies in a heap because he ducks, seen from the front
+count_heap_back: a long black cape with a high collar that lies in a heap because he ducks, seen from the back
+thorc_closed_front: a long teal cape with a high collar that hangs down closed, seen from the front
+thorc_closed_back: a long teal cape with a high collar that hangs down closed, seen from the back
+thorc_flare_front: a long teal cape with a high collar that swings out a little, seen from the front
+thorc_flare_back: a long teal cape with a high collar that swings out a little, seen from the back
+thorc_wide_front: a long teal cape with a high collar that is held wide open like the wings of a bat, seen from the front
+thorc_wide_back: a long teal cape with a high collar that is held wide open like the wings of a bat, seen from the back
+thorc_heap_front: a long teal cape with a high collar that lies in a heap because he ducks, seen from the front
+thorc_heap_back: a long teal cape with a high collar that lies in a heap because he ducks, seen from the back
+count_head_front: the head of the boy who plays the count, from the front
+thorc_head_front: Thor's head, from the front
+count_head_back: the head of the boy who plays the count, from the back
+thorc_head_back: Thor's head, from the back
+opera: the inside of a grand old opera house at night, seen from its stage, 688x384. Red velvet, golden boxes, one door at the end of the rows
+chandelier: a big golden chandelier full of candles, 124x106
+candles: a row of small candles along the edge of the stage, 688x21
+candles_2: the same candles, and the flames lean the other way
+doors: the double door at the end of the hall, 56x66
+front: the boards of the stage by themselves, 688x82
+seats_1: row 1 of the red seats, counted from the front, 254x13
+seats_2: row 2 of the red seats, counted from the front, 254x13
+seats_3: row 3 of the red seats, counted from the front, 254x13
+seats_4: row 4 of the red seats, counted from the front, 254x13
+seat_1: seat 1 of the first row, 25x29
+seat_2: seat 2 of the first row, 25x29
+seat_3: seat 3 of the first row, 25x29
+seat_4: seat 4 of the first row, 25x29
+seat_5: seat 5 of the first row, 25x29
+seat_6: seat 6 of the first row, 25x29
+seat_7: seat 7 of the first row, 25x29
+seat_8: seat 8 of the first row, 25x29
+spot: a painted board with a parking lot at night on it, 128x80. One empty spot between a blue car and a green truck, and a street lamp shines only on it
+little_spot: the empty spot alone, small enough for one of the boxes in the opera house
+portable: a long beige school trailer with one grey door and a ramp
+little_portable: the same, small enough for one of the boxes in the opera house
+car: a small red car from the side
+little_car: the same, small enough for one of the boxes in the opera house
+road_sign: an empty green road sign on two posts
+little_road_sign: the same, small enough for one of the boxes in the opera house
+pizza_plate: a slice of pizza on a white plate
+little_pizza_plate: the same, small enough for one of the boxes in the opera house
+gold_bell: a golden bell with a red bow
+little_gold_bell: the same, small enough for one of the boxes in the opera house
+bus: a short yellow school bus from the side
+little_bus: the same, small enough for one of the boxes in the opera house
+ghostlight: a bare light bulb on a thin black stand
+paper: a big wide empty sheet of paper on a short stick, 114x70
+signs: every word he can write on it, in the game's own letters without a line round them, 800x276
+broomstick: an old straw broom
+flood: dark sea water with foam on top, 720x100
+wash: the edge of that water with foam on it, where it runs out over the boards of the stage, 688x33
+castle: a hill in Scotland on a wild night, 688x384. Old oaks on the left, a black castle with a balcony on the right, a giant moon
+lavender_1: a bush of purple heather that grows in front of everybody on the left
+lavender_2: a high bush of purple heather in the left corner
+lavender_3: a low bush of purple heather that grows in front of everybody on the right
+lavender_4: a high bush of purple heather in the right corner
+trees: fifteen kids who look out of tree costumes, standing, with two steps in teal sneakers, and once more with nothing that hangs down, 1500x488
+costumes: six tree costumes with nobody in them, 600x122
+spotlight: a soft round spot of light on the ground
+lit_lantern: an old iron lantern with a flame behind its glass
+tears: two streams of water for somebody who cries, three pictures, 84x20
+beams: the light on its way from the lantern down to the hill, for nine distances, 512x1008
+railing: the railing of the castle's balcony, with nothing between its bars
+flock: a grumpy sheep with thick wool and moonlight on its back, five times: twice it walks on two legs, it screams, it stands, it lies in the grass, 480x80
+paper_crown: a golden crown out of paper
+
+MOVES
+thor, up: he throws both fists straight up into the air as high as he can, holds them there for a moment and takes them down again, both feet stay on the ground the whole time
+thor, side: he leans far to the right and points there with a straight arm, the other fist on his hip, both feet stay on the ground
+thor, shout: he puts both paws around his wide open mouth and shouts up into the sky as loud as he can
+thor, tuck: he's rolled up like a ball in the air, both arms around his knees
+thor, balance: he stands on one leg with both arms stretched out to the sides
+thor, slide: he slides to the right on his belly with his arms in front of him and his mouth open
+
+HOST
+The host is painted already.
+
+COVER
+The view out of a tree costume, seen from inside it. Around the edge are dark brown cardboard, strips of silver tape and green cloth leaves, and in the middle is one big round hole. Through the hole you see a stage of light orange boards in the sun, a flat red cardboard car, and a wide wine red hat with a long white feather that lies on the floor.
+
+TROPHY
+two small theater masks out of gold on one stand, one laughs, and the other one cries one blue glass tear

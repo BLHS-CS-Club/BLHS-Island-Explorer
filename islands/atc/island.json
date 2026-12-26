@@ -1,25 +1,75 @@
 {
-  "format": 1,
-  "programme": "atc",
+  "name": "CS Club",
+  "about": "You learn to code by making islands for this game.",
+  "later_years": [
+    "You fix the stairs and the bridges in the game, and you need loops for that.",
+    "You fix the doors, a traffic light and a moving plank.",
+    "You fix three games in one day, and nobody knows which lines are wrong."
+  ],
+  "spot": "cs-club",
+  "run_by": "{host}",
+  "owner": "{host}",
+  "source": "student-founded Sep 2025",
   "map": "atc-1",
-  "title": "CS Club",
-  "owner": "Ashwath Polali",
-  "entry": "island.py",
-  "modules": ["island.py", "lines.py"],
-  "content": {
+  "badges": {
+    "atc-bugs": "Fixed 5 bugs",
+    "atc-loops": "Fixed the loops",
+    "atc-rules": "Fixed the rules",
+    "atc-games": "Fixed 3 games"
+  },
+  "people_say": {
+    "great": [
+      "I can't beat your score in that duck game.",
+      "Did you fix the bridges in that game?",
+      "People keep playing your game in class.",
+      "Was my game one of the ones you fixed?"
+    ],
+    "good": [
+      "What was wrong with that game?",
+      "Can you look at my phone? It does this thing.",
+      "Who made it so the doors open in that game?",
+      "Do people just bring you their broken games now?"
+    ],
+    "rough": "I heard that bug took forever."
+  },
+  "facts": {
     "what": {
       "text": "The computer science club at Bonney Lake High. Members build real software the school uses, including this game, and compete through SkillsUSA. In its first year it placed first, second and third at Regionals in Computer Programming, first and third at State, and one member competed at Nationals.",
       "source": "Ashwath Polali, who founded the club in September 2025. The CS Club is not on the official BLHS clubs list, so there is no page to cite."
     },
     "when": {
-      "text": "Wednesdays, 2:15 to 3:30, room 305.",
+      "text": "{days}, {time}, {where}.",
       "source": "Ashwath Polali, club founder."
     },
     "how_to_join": {
       "text": "Show up after school and fill out a form. There is no tryout and nobody is cut.",
       "source": "Ashwath Polali, club founder."
-    },
-    "blurb": "the club that builds this game",
-    "sticker": "first-program"
+    }
+  },
+  "extras": {
+    "air": "summit",
+    "now_and_then": [],
+    "ground": "snow",
+    "patches": [
+      ["wood", 168, 434, 270, 386, 296, 404, 204, 456],
+      ["wood", 230, 290, 270, 274, 334, 372, 308, 392],
+      ["wood", 244, 262, 318, 152, 356, 160, 278, 278]
+    ],
+    "stairs": [[318, 152, 356, 160, 275, 275, 248, 266], [249, 289, 268, 276, 332, 371, 308, 382]],
+    "dock": [184, 447, 50],
+    "host_sound": ["key", 1, [5, 8, 10, 12, 18, 20]],
+    "photo": [0.52, 0.17],
+    "small_photo": [0.52, 0.25],
+    "songs": ["evening", "sea-2", "school", "beach", "sea-4"],
+    "game_sounds": {"pick": ["key"], "page": ["mouse"], "drop": ["board", 0.5], "whoosh": ["cloth", 0.6]},
+    "yearbook": [
+      "I fixed the bugs in the game we're making.",
+      "I used loops to fix the stairs and the bridges.",
+      "I fixed the doors and the traffic light.",
+      "I fixed three games in one day."
+    ],
+    "report": {"by_year": ["f-cs-club", "f-college-here", "f-skills-center", "f-cte-cord"]},
+    "link": "club",
+    "game_link": "fix"
   }
 }

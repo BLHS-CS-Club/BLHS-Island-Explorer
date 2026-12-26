@@ -1,0 +1,104 @@
+{
+  "name": "Business & Marketing",
+  "run_by": "Jeff Wolff",
+  "about": "You learn how to sell things and run a store. You start with a stool and five bags of chips.",
+  "later_years": [
+    "You're in the student store, a real store that students run. You roll along the shelves on a ladder.",
+    "You're the manager of the student store. You throw your workers onto the boats with a line.",
+    "You plan your own store and build it in one night, and the man next door copies everything."
+  ],
+  "spot": "business",
+  "classes": ["ibam", "retail-management", "retail-manager", "entrepreneurship"],
+  "every_year": true,
+  "source": "2024-2025 SBLSD Course Catalog, Business and Marketing, https://wadeca.org/wp-content/uploads/2026/07/WA-DECA-Calendar-of-Events-2026-2027.pdf, and the Bonney Lake Insider from June 8, 2026",
+  "badges": {
+    "business-chips-on-a-stool": "Five Bags of Chips",
+    "business-student-store": "Student Store",
+    "business-manager": "Store Manager",
+    "business-own-store": "My Own Store"
+  },
+  "people_say": {
+    "great": [
+      "I heard you sold chips in business class. All that money from five bags?",
+      "The lights were out and I still got my black shirt. How'd you find it?",
+      "I bought cocoa at the harbor, and the guy selling it came flying in.",
+      "Is that giant hoodie on the roof yours? I can see it from my bus."
+    ],
+    "good": [
+      "Are you the one who sells chips before school? Do you have any left?",
+      "Does the student store still have black shirts? I need one for the next game.",
+      "I saw you at the harbor last night. Do they like getting thrown?",
+      "I was at your store when it opened. Is there a black hoodie, too?"
+    ],
+    "rough": "I wanted to buy something at your store, but the line was too long."
+  },
+  "facts": {
+    "what": {
+      "text": "Business at Bonney Lake High starts with Intro to Business and Marketing, which takes one semester and is open to 9th graders. After that you can work in the student store, lead it as a manager, or plan your own business in Entrepreneurship. {host of deca} teaches business and runs DECA, the business club.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Business and Marketing. Mr. Wolff: the school's own club page, read in June 2026 (docs/blhs/sourced-facts.md)"
+    },
+    "when": [
+      {
+        "text": "The classes are during the school day. DECA meets on {days of deca} from {time of deca} in {where of deca}.",
+        "source": "The school's own club page, read in June 2026 (docs/blhs/sourced-facts.md)"
+      },
+      {
+        "text": "DECA also checks student stores and gives the good ones a certificate. The papers for that are due January 14, 2027.",
+        "source": "https://wadeca.org/wp-content/uploads/2026/07/WA-DECA-Calendar-of-Events-2026-2027.pdf",
+        "until": "2027-01-14"
+      }
+    ],
+    "how_to_join": {
+      "text": "Choose Intro to Business and Marketing when you pick your classes. You need it for Retail Management, which is the student store, and for Entrepreneurship, and those start in 10th grade.",
+      "source": "2024-2025 Sumner-Bonney Lake High School Course Catalog, Business and Marketing"
+    }
+  },
+  "extras": {
+    "game_sounds": {
+      "throw": ["sail", 0.7, 1.5],
+      "boing": ["rope", 0.8, 1.3],
+      "lands": ["sail", 0.5, 0.9],
+      "counter": ["crate", 0.35, 1.3],
+      "coin": ["key", 0.5, 1.6],
+      "falls_in": ["splash_big", 0.8],
+      "comes_up": ["plop", 0.8],
+      "jump": ["cloth", 0.7, 1.4],
+      "ready": ["fruit", 0.5, 1.5],
+      "wind": ["wash", 0.35, 0.7],
+      "rocket": ["firework", 0.6],
+      "aww": ["aww", 0.5],
+      "boom": ["crate", 0.9, 0.7],
+      "gush": ["parts", 0.7, 1.2],
+      "sneeze": ["gasp", 0.8, 1.4],
+      "coughs": ["blow", 0.3, 2],
+      "sews": ["sewing", 0.6, 1.3],
+      "gulp": ["cork_pop", 0.6, 0.8],
+      "rent": ["knock", 0.8],
+      "rattle": ["hurdle", 0.6, 1.2],
+      "crash": ["hurdle", 1, 0.7],
+      "switch": ["switch", 0.6],
+      "chime": ["trophy", 0.4, 1.3],
+      "birds": ["blackbird", 0.6],
+      "boat_horn": ["ship_horn", 0.7, 1.5],
+      "piece": ["board", 0.45, 1.3],
+      "clink": ["key", 0.25, 1.7],
+      "money": ["card", 0.7]
+    },
+    "photo": [0.5, 0.24],
+    "yearbook": [
+      "I took a business class and started with five bags of chips.",
+      "I found black shirts in the student store in the dark.",
+      "I was a manager and threw people onto boats all night.",
+      "I built my own store in one night. It has a giant hoodie."
+    ],
+    "report": {
+      "by_year": [
+        "DECA is the business club. It meets on {days of deca} from {time of deca} in {where of deca}, with {host of deca}.",
+        "The student store is a class. It's called Retail Management, and you can get your food worker card in it.",
+        {"text": "DECA gives good student stores a certificate. The papers for it are due January 14, 2027.", "until": "2027-01-14"},
+        "A sophomore's DECA project from 2012 turned into a real clothing store in Sumner. He was 15.",
+        "DECA checks student stores and gives the good ones a certificate."
+      ]
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "name": "Gymnastics",
+  "about": "You have 15 days until your first meet, and you do as many flips on the bars as you can.",
+  "later_years": [
+    "You're on the beam against Sumner, on a ship, in a storm.",
+    "You do flips in a pink light until you're over the clouds.",
+    "You do six vaults at state, and then all four events in one run."
+  ],
+  "spot": "gymnastics",
+  "source": "WIAA season dates and gymnastics rules for 2026-27, the SPSL 4A handbook 2025-26, and the Courier-Herald of February 25, 2016",
+  "badges": {
+    "gymnastics-days": "Fifteen Days",
+    "gymnastics-judge": "Four Inches",
+    "gymnastics-nine": "Nine Point Six",
+    "gymnastics-state": "Six Go, Five Count"
+  },
+  "people_say": {
+    "great": ["I'd throw up after the first flip.", "Sumner got really quiet.", "You did all that in the dark?", "I couldn't watch that last one."],
+    "good": ["Is there still foam in your ears?", "I'd fall off just standing there.", "Did you really see the moon from up there?", "Which of the four's the hardest?"],
+    "rough": "My last cartwheel was in third grade."
+  },
+  "facts": {
+    "what": {
+      "text": "Gymnastics at Bonney Lake High is a girls sport in the winter, with a varsity and a JV. There are four events: vault, bars, beam and floor. Nobody gets cut, so you don't have to be good at it already.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Gymnastics/26-27/26-27_GymnasticsPostseasonSOPs.pdf (December 11, 2026)"
+    },
+    "when": [
+      {
+        "text": "It's a winter sport. The next season starts on Monday, November 15, 2027, and you need 15 days of practice before your first meet.",
+        "until": "2027-11-15",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026) and https://www.wiaa.com/2026-27-tournament-dates-welcome/ (December 23, 2026)"
+      },
+      {
+        "text": "It's a winter sport. Practice starts in November, and you need 15 days of it before your first meet.",
+        "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/Handbook/26-27/2026-2027%20Season%20Dates.pdf (October 26, 2026) and https://www.wiaa.com/2026-27-tournament-dates-welcome/ (December 23, 2026)"
+      }
+    ],
+    "how_to_join": {
+      "text": "Nobody gets cut. You need a physical exam before your first practice, and it counts for 24 months. The school hasn't listed a coach yet, so ask at the office.",
+      "source": "https://wiaa-dna4aga5arc0gyeb.westus2-01.azurewebsites.net/results/handbook/26-27/26-27%20Handbook.pdf (December 4, 2026)"
+    }
+  },
+  "extras": {
+    "photo": [0.54, 0.24],
+    "game_ground": "hall",
+    "game_sounds": {
+      "clap": ["stick", 1, 1.1],
+      "clack": ["card", 1, 1],
+      "trip": ["tap", 0.9, 0.6],
+      "lamp_out": ["switch", 0.5, 0.8],
+      "flip": ["cloth", 0.4, 1.4],
+      "snow_slides": ["sand", 0.9, 0.7],
+      "grab": ["catch", 0.8],
+      "tock": ["tap", 0.4, 0.75],
+      "tick": ["tap", 0.4, 1.0],
+      "dong": ["bell", 0.7, 0.8],
+      "flap": ["wings", 0.6],
+      "squawk": ["gull", 0.5, 1.7],
+      "chain": ["metal", 0.3, 0.8],
+      "foam": ["plop", 0.9, 0.7],
+      "bonk": ["knock", 0.9, 0.7],
+      "spring": ["board", 0.8, 1.4],
+      "steps": ["tap", 0.3, 0.7],
+      "pick": ["chalk"],
+      "drop": ["board", 0.7]
+    },
+    "yearbook": [
+      "I practiced for fifteen days over a pit of foam.",
+      "The ship at our meet rolled over, and I kept my balance.",
+      "I did flips until I was over the clouds.",
+      "I did all four events at state."
+    ],
+    "report": {
+      "by_year": [
+        "Nobody gets cut, and you need 15 days of practice before your first meet.",
+        "A beam is four inches wide, and ten points are the most you can get.",
+        "In February 2016 a gymnast from here won silver on the floor at state, with a 9.6.",
+        "At state six go on each event, and only the best five scores count."
+      ]
+    }
+  }
+}
