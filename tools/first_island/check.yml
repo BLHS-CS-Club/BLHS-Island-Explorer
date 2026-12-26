@@ -1,0 +1,28 @@
+# Plays the finished lighthouse and every example after a change, so nobody gets a folder with something broken in it.
+# On somebody's own branch it says which of the eight things work.
+name: lighthouse
+
+on:
+  push:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: the finished one still works, and so do the mistakes that get explained
+        if: github.ref_name == 'main'
+        run: python -m unittest -v
+
+      - name: which of the eight things work
+        if: github.ref_name != 'main'
+        run: |
+          for folder in first/*/; do
+            [ -f "$folder/island.json" ] || continue
+            python tools/steps.py done "$folder" || true
+          done

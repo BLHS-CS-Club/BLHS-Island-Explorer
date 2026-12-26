@@ -1,0 +1,26 @@
+{
+  "files.autoSave": "onFocusChange",
+  "files.eol": "\n",
+  "editor.tabSize": 4,
+  "editor.insertSpaces": true,
+  "git.enableSmartCommit": true,
+  "git.confirmSync": false,
+  "git.postCommitCommand": "sync",
+  "git.autofetch": true,
+  "python.analysis.extraPaths": ["."],
+  "python.analysis.stubPath": ".vscode/typings",
+  "python.terminal.launchArgs": ["play.py", "--file"],
+  "files.exclude": {
+    "**/__pycache__": true,
+    ".github": true, ".vscode": true, ".gitignore": true, ".gitattributes": true, ".mine": true, ".first": true, "download.json": true,
+    "python": true, "template": true, "tests": true, "tools": true,
+    "play.py": true, "play.cmd": true, "pictures.json": true, "places.json": true, "this-year.json": true,
+    "**/grape.py": true, "**/vine.py": true, "**/minigame.py": true,
+    "first/*/island.json": true, "first/*/paint.txt": true, "first/*/map": true
+  },
+  "explorer.compactFolders": false,
+  "workbench.editorAssociations": { "*.md": "vscode.markdown.preview.editor" },
+  "debug.openDebug": "neverOpen",
+  "debug.internalConsoleOptions": "neverOpen",
+  "debug.showInStatusBar": "never"
+}

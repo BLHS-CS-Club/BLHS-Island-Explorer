@@ -7,8 +7,8 @@ from minigame import Actor, Game, chance
 class Lighthouse(Game):
     title = "Bring the ships home"
     how = {
-        1: "Keep the light on a ship until it's in the harbor. The ones in the dark drift to the rocks.",
-        2: "Bring in everybody but the pirates. They have black sails.",
+        1: "Hold the light on a ship until it's in the harbor. In the dark they drift onto the rocks.",
+        2: "Bring in all the ships except for the pirates. They have black sails.",
     }
     my_rule = "After a minute a sea monster opens its eye. It eats ships, and it's scared of the light."
     controls = [("mouse", "move the light"), ("arrows", "move the light")]
@@ -118,7 +118,7 @@ class Lighthouse(Game):
                 self.hungry = self.time + 3
 
     def storm(self):
-        self.banner("A storm", "You can see everything when there's lightning.")
+        self.banner("A storm", "When there's lightning, you can see everything.")
         self.mother = Actor("mother", 320, 190, layer="floor", shadow=False)
         self.lightning()
         self.every(7, self.lightning)

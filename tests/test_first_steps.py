@@ -1,4 +1,4 @@
-"""Checks the twelve things in everybody's lighthouse: that the shortest one gets through all of them, one after the
+"""Checks the eight things in everybody's lighthouse: that the shortest one gets through all of them, one after the
 other, that it doesn't matter how somebody writes it, and that the mistakes people make come out as a sentence that helps.
 """
 import json
@@ -17,7 +17,7 @@ from tools import steps
 
 FINISHED = os.path.join(pump.REPO, "template", "lighthouse")
 
-# the shortest lighthouse that does everything, as what somebody adds for each of the twelve: (file, what gets replaced, with what)
+# the shortest lighthouse that does everything, as what somebody adds for each of the eight: (file, what gets replaced, with what)
 SAILOR = '''from grape import on_talk, person
 from vine import say
 
@@ -30,34 +30,17 @@ def pete():
 '''
 PARTS = (
     (("island.py", "", SAILOR),),
-    (("island.py", "import say", "import choose, get, say, set_flag"),
-     ("island.py", "def pete():\n", '''def pete():
-    flags = yield get("flags")
-    if "fish" in flags:
-        yield say("You're the one with the fish.", who="pete")
-        return
-    if "soup" in flags:
-        yield say("The soup is all gone.", who="pete")
-        return
-'''),
+    (("island.py", "import say", "import choose, say"),
      ("island.py", 'still wet.", who="pete")\n', '''still wet.", who="pete")
     pick = yield choose(["Eat some fish", "Eat some soup"])
     if pick == 0:
-        yield set_flag("fish")
+        yield say("You're the one with the fish.", who="pete")
     else:
-        yield set_flag("soup")
-''')),
-    (("island.py", "say, set_flag\n", "say, set_flag, sound\n"),
-     ("island.py", 'set_flag("soup")\n', '''set_flag("soup")
-
-
-@on_talk("bell")
-def bell():
-    yield sound("bell")
+        yield say("The soup is all gone.", who="pete")
 ''')),
     (("island.py", "import on_talk", "import island, on_talk"),
-     ("island.py", "set_flag, sound\n", "set_flag, sound\n\nfrom lighthouse import Boats\n"),
-     ("island.py", 'sound("bell")\n', '''sound("bell")
+     ("island.py", "choose, say\n", "choose, say\n\nfrom lighthouse import Boats\n"),
+     ("island.py", 'all gone.", who="pete")\n', '''all gone.", who="pete")
 
 
 person("olga", "grandmother", at=(292, 255), label="Olga")
@@ -69,9 +52,11 @@ island(host="olga", game=Boats, hello=["I can't find my glasses. Can you look af
 class Boats(Game):
     title = "Boats in the dark"
     how = "Help the boats."
+    clock = 90
+    goals = (60, 120, 200)
 ''')),
     (("lighthouse.py", "import Game\n", "import Actor, Game\n"),
-     ("lighthouse.py", "boats.\"\n", '''boats."
+     ("lighthouse.py", "(60, 120, 200)\n", '''(60, 120, 200)
     scene = "stage"
     darkness = 0.9
 
@@ -115,31 +100,6 @@ class Boats(Game):
                     self.boats.remove(boat)
                     boat.remove()
 ''')),
-    (("lighthouse.py", "self.every(2, self.one_more)\n", '''self.every(2, self.one_more)
-        self.far = 70
-        self.after(30, self.mist)
-
-    def mist(self):
-        self.call("Here comes the fog")
-        self.lamp.shines = 45
-        self.far = 45
-        Actor("fog", 200, 150, scale=3, alpha=0.5, layer="screen")
-'''),
-     ("lighthouse.py", "self.lamp) < 70", "self.lamp) < self.far")),
-    (("lighthouse.py", 'scene = "stage"\n', 'scene = "stage"\n    clock = 90\n    goals = (60, 120, 200)\n'),
-     ("island.py", 'after the boats?"])', 'after the boats?"], after=["I found my glasses!"], lost="They can all swim, right?")')),
-    (("lighthouse.py", "shines=6))\n", '''shines=6))
-        if self.level >= 2 and random.randint(1, 3) == 1:
-            self.boats[-1].picture = "pirate"
-'''),
-     ("lighthouse.py", "                    self.good(boat, 10)\n", '''                    if boat.picture == "pirate":
-                        self.bad(boat, "Who are you?")
-                    else:
-                        self.good(boat, 10)
-'''),
-     ("lighthouse.py", '                    self.bad(boat, "Oh no!")\n', '''                    if boat.picture == "ship":
-                        self.bad(boat, "Oh no!")
-''')),
     (("lighthouse.py", "boats.\"\n", 'boats."\n    my_rule = "The light goes out for a second when you hit the bell."\n'),),
 )
 
@@ -163,9 +123,10 @@ def talk():
     a = yield choose(["Yes", "They make me sick"])
     if a == 0:
         yield set_flag("likes_boats")
+        yield say("Me too.", who="captain")
     else:
         yield set_flag("gets_sick")
-    yield say("Thought so.", who="captain")
+        yield say("Then stay on the dock.", who="captain")
 
 
 @on_talk("bell")
@@ -255,7 +216,7 @@ class Ships(Game):
 
 
 def shortest(n):
-    """Its two files after the first n of the twelve."""
+    """Its two files after the first n of the eight."""
     files = {"island.py": "", "lighthouse.py": ""}
     for part in PARTS[:n]:
         for name, old, new in part:
@@ -288,9 +249,9 @@ class OneAfterTheOther(ALighthouse):
             got = self.look(shortest(n))
             works = got["works"]
             with self.subTest(n=n, said=got["say"]):
-                self.assertEqual(len(steps.left(works)), 12 - n, works)
+                self.assertEqual(len(steps.left(works)), 8 - n, works)
                 self.assertTrue(all(works[:n]), works)
-                self.assertEqual(got["say"] is None, n == 12)
+                self.assertEqual(got["say"] is None, n == 8)
 
     def test_the_finished_one_does_all_of_it(self):
         got = steps.look(FINISHED)
@@ -302,9 +263,9 @@ class OneAfterTheOther(ALighthouse):
 
     def test_every_line_at_the_end_of_the_page_works(self):
         around, _, leads = steps.MORE_ON_THE_ISLAND.partition("# Somebody walks ahead")
-        files = shortest(12)
-        for old, new in (("import island, on_talk, person", "import island, on_talk, person, thing"), ("set_flag, sound\n", "set_flag, sound, lead_to\n"),
-                         ('person("olga"', around + '\nperson("olga"'), ('    yield sound("bell")\n', '    yield sound("bell")\n    %s\n' % leads.split("\n")[1].replace("ben", "pete"))):
+        files = shortest(8)
+        for old, new in (("import island, on_talk, person", "import island, on_talk, person, thing"), ("import choose, say\n", "import choose, lead_to, say\n"),
+                         ('person("olga"', around + '\nperson("olga"'), ('The soup is all gone.", who="pete")\n', 'The soup is all gone.", who="pete")\n        %s\n' % leads.split("\n")[1].replace("ben", "pete"))):
             self.assertIn(old, files["island.py"])
             files["island.py"] = files["island.py"].replace(old, new)
         files["lighthouse.py"] = files["lighthouse.py"].replace("import Actor, Game", "import Actor, Ball, Game").replace(
@@ -314,7 +275,7 @@ class OneAfterTheOther(ALighthouse):
         self.assertEqual((steps.left(got["works"]), got["say"], got["starts"]), ([], None, "olga"))
 
     def test_everything_else_that_can_stand_around(self):
-        files = shortest(12)
+        files = shortest(8)
         files["island.py"] = files["island.py"].replace("import island, on_talk, person", "import island, on_talk, person, thing").replace("at=(292, 255)", 'at="host"').replace('person("olga"', '''person("ana", "girl-braids", walks="anywhere")
 person("kim", "boy-hoodie", at="wreck", does="dances")
 thing("crate", at="shed", size=2)
@@ -329,10 +290,13 @@ person("olga"''')
         self.assertEqual((steps.left(got["works"]), got["say"], got["starts"]), ([], None, "olga"))
 
     def test_the_page_is_made_out_of_the_same_words(self):
-        with open(steps.PAGE, encoding="utf-8") as f:
-            self.assertEqual(f.read(), steps.page(), "run python tools/steps.py page")
-        for to in re.findall(r"\]\(\.\./([^)]+)\)", steps.page()):
-            self.assertTrue(os.path.isfile(os.path.join(pump.REPO, to)), to)
+        with open(os.path.join(pump.REPO, *steps.PAGE.split("/")), encoding="utf-8") as f:
+            page = f.read()
+        if steps.PAGE == "first/README.md":
+            self.assertEqual(page, steps.page(), "run python tools/steps.py page")
+        self.assertIn("### 8. Your own rule", page)
+        for to in re.findall(r"\]\(((?!https:)[^)]+)\)", page):
+            self.assertTrue(os.path.isfile(os.path.join(pump.REPO, os.path.dirname(steps.PAGE), to)), to)
         pump.load("lighthouse", os.path.dirname(FINISHED))
         import lighthouse
         self.assertIn("you get the stars for %d, %d and %d" % lighthouse.Lighthouse.goals, steps.page())
@@ -349,61 +313,51 @@ person("olga"''')
 
 
 class TheMistakes(ALighthouse):
-    """What somebody hears for the mistakes people make: (after how many of the twelve, the file, what's there, what they wrote, what they hear)."""
+    """What somebody hears for the mistakes people make: (after how many of the eight, the file, what's there, what they wrote, what they hear)."""
     SAYS = (
         (1, "island.py", "(360, 412)", "(120, 200)", "Nobody stands near the dock. You put pete at 120 and 200"),
         (1, "island.py", "at=(360, 412)", 'walks="anywhere"', "because pete walks around. Take walks out and write at=(360, 412) instead."),
         (1, "island.py", '@on_talk("pete")', '@on_talk("peter")', "You call them pete in one place and peter in the other."),
         (1, "island.py", "yield say", "say", "has say without yield in front"),
         (1, "island.py", ', who="pete")', ")", "Nobody can see who is talking."),
-        (2, "island.py", 'set_flag("soup")', 'set_flag("fish")', 'looks for "soup", and nothing writes that down. Put yield set_flag("soup") under the button that goes with it.'),
-        (2, "island.py", 'with the fish.", who="pete")\n        return\n', 'with the fish.", who="pete")\n', "and then he still asks you again"),
-        (2, "island.py", 'yield get("flags")', 'yield get("flag")', "Did you mean flags?"),
-        (2, "island.py", '        yield set_flag("soup")\n', '        yield say("Okay.", who="pete")\n', 'looks for "soup", and nothing writes that down. Put yield set_flag("soup") under the button that goes with it.'),
-        (2, "island.py", '    else:\n        yield set_flag("soup")\n', '        yield set_flag("soup")\n', 'When you press "Eat some soup", nothing gets written down'),
-        (3, "island.py", 'yield sound("bell")', 'yield say("Ding.")', "You can press E at the bell, but nobody hears anything."),
-        (3, "island.py", '@on_talk("bell")', '@on_talk("bel")', "Did you mean bell?"),
-        (4, "island.py", 'island(host="olga"', 'dict(host="olga"', "Nobody starts your game yet."),
-        (4, "island.py", "(292, 255)", "(190, 332)", "Nobody in front of the lighthouse opens your game."),
-        (4, "island.py", "(292, 255)", '"shed"', "Nobody in front of the lighthouse opens your game."),
-        (4, "island.py", "(292, 255)", '"hots"', "puts olga at hots, and there's no spot called that on your map. Did you mean host?"),
-        (4, "island.py", 'host="olga"', 'host="host"', 'Write host="olga" in the brackets of island'),
-        (5, "lighthouse.py", "    darkness = 0.9\n", "", "it's day, so nobody can see the light"),
-        (5, "lighthouse.py", ", shines=70", "", "It's dark now, and nothing in your game shines."),
-        (5, "lighthouse.py", "shines=70", "shine=70", "writes shine in the brackets of Actor, and the game's word for that is shines."),
-        (5, "lighthouse.py", "darkness = 0.9", "dark = 0.9", "the game's word for that is darkness"),
-        (5, "lighthouse.py", "self.mouse[0], self.mouse[1], 8", "self.mouse[0], 120, 8", "The light only goes left and right."),
-        (5, "lighthouse.py", "def update(", "def updaet(", "Did you mean update?"),
-        (5, "lighthouse.py", "        if self.mouse:\n    ", "", "it's None until somebody moves it"),
-        (5, "lighthouse.py", "self.lamp.toward(self.mouse[0], self.mouse[1], 8)", "self.lamp = self.mouse", "write self.lamp.x = self.mouse[0]"),
-        (5, "lighthouse.py", "self.lamp = Actor", "lamp = Actor", "makes lamp without self in front"),
-        (6, "lighthouse.py", "[0, 640]", "[200, 400]", "Your ships start in the middle of the water"),
-        (6, "lighthouse.py", "[0, 640]", "[0, 0]", "All of your ships come from the same side."),
-        (6, "lighthouse.py", "self.one_more)", "self.one_more())", "every() needs only the name"),
-        (6, "lighthouse.py", "boat.toward(320, 200, 0.5)", "pass", "There are ships at the edge, but they stay there."),
-        (6, "lighthouse.py", "self.boats.append(Actor(", "boat = (Actor(", "goes through self.boats, and nothing ever gets put in there. Write self.boats.append(boat) where you make one."),
-        (6, "lighthouse.py", "self.every(2, self.one_more)", "pass", "makes one_more, and nothing ever runs it. Write self.one_more() where it should happen, or put self.one_more into self.every or self.after in start."),
-        (7, "lighthouse.py", "self.good(boat, 10)", "pass", "there are no points for it"),
-        (7, "lighthouse.py", "< 70", "> 70", "Ships get home in the dark too."),
-        (7, "lighthouse.py", "                    self.boats.remove(boat)\n                    boat.remove()\n", "", "A ship gets to the harbor and stays there."),
-        (8, "lighthouse.py", 'self.bad(boat, "Oh no!")', "pass", "A ship gets to the rocks, and nothing happens."),
-        (8, "lighthouse.py", '"Oh no!")\n                    self.boats.remove(boat)\n                    boat.remove()\n', '"Oh no!")\n', "A ship on the rocks is a mistake again and again"),
-        (8, "lighthouse.py", "boat.toward(near.x, near.y, 0.6)", "boat.toward(random.choice([120, 520]), random.choice([20, 285]), 0.6)", "none of them got to a rock in 35 seconds"),
-        (8, "lighthouse.py", "near = self.rock\n", "near = self.rok\n", "Did you mean .rock?"),
-        (9, "lighthouse.py", "self.lamp.shines = 45", "pass", "Make its shines smaller"),
-        (9, "lighthouse.py", 'Actor("fog", 200, 150, scale=3, alpha=0.5, layer="screen")', "pass", "there's no fog on the water"),
-        (9, "lighthouse.py", ', layer="screen"', "", "nobody can see it, because the dark is over it"),
-        (9, "lighthouse.py", "self.far = 45", "self.far = 70", "ships still sail home from as far away as before"),
-        (9, "lighthouse.py", "self.after(30, self.mist)", "pass", "makes mist, and nothing ever runs it"),
-        (10, "lighthouse.py", "(60, 120, 200)", "(200, 120, 60)", "The numbers in goals have to get bigger"),
-        (10, "island.py", ', lost="They can all swim, right?"', "", "The keeper says the usual thing when you didn't get a star."),
-        (11, "lighthouse.py", 'self.bad(boat, "Who are you?")', "self.good(boat, 10)", "counts like every other ship"),
-        (11, "lighthouse.py", "self.level >= 2 and ", "", "The pirates come in the first year already."),
-        (11, "lighthouse.py", "self.level >= 2", "self.level == 2", "but none in the fourth"),
-        (11, "lighthouse.py", 'if boat.picture == "ship":', "if near:", "A pirate ship on the rocks is a mistake too, so nobody can do it right."),
-        (12, "lighthouse.py", "The light goes out for a second when you hit the bell.", "Faster ships", "Write my_rule as a whole sentence"),
-        (12, "lighthouse.py", "The light goes out for a second when you hit the bell.", "After a minute a sea monster opens its eye. It eats ships, and it's scared of the light!", "The finished one has the same rule already"),
-        (12, "lighthouse.py", "my_rule", "my_rul", "the check looks for my_rule"),
+        (2, "island.py", 'choose(["Eat some fish", "Eat some soup"])', 'choose("Eat some fish")', "choose needs its buttons in square brackets."),
+        (2, "island.py", ', "Eat some soup"]', "]", "There's only one button."),
+        (2, "island.py", "if pick == 0:", "if pick < 5:", "He says the same thing no matter which button you press."),
+        (2, "island.py", "if pick == 0:", 'if pick == "Eat some fish":', "looks for the words on a button, but pick is a number. Write pick == 0 for the first button."),
+        (2, "island.py", "yield choose", "choose", "has choose without yield in front, so it does nothing."),
+        (3, "island.py", 'island(host="olga"', 'dict(host="olga"', "Nobody starts your game yet."),
+        (3, "island.py", "(292, 255)", "(190, 332)", "Nobody in front of the lighthouse opens your game."),
+        (3, "island.py", "(292, 255)", '"shed"', "Nobody in front of the lighthouse opens your game."),
+        (3, "island.py", "(292, 255)", '"hots"', "puts olga at hots, and there's no spot called that on your map. Did you mean host?"),
+        (3, "island.py", 'host="olga"', 'host="host"', 'Write host="olga" in the brackets of island'),
+        (3, "lighthouse.py", "    clock = 90\n", "", "Your game never ends. Write clock = 90"),
+        (3, "lighthouse.py", "    goals = (60, 120, 200)\n", "", "You didn't say yet how many points a star is."),
+        (3, "lighthouse.py", "(60, 120, 200)", "(200, 120, 60)", "The numbers in goals have to get bigger"),
+        (4, "lighthouse.py", "    darkness = 0.9\n", "", "it's day, so nobody can see the light"),
+        (4, "lighthouse.py", ", shines=70", "", "It's dark now, and nothing in your game shines."),
+        (4, "lighthouse.py", "shines=70", "shine=70", "writes shine in the brackets of Actor, and the game's word for that is shines."),
+        (4, "lighthouse.py", "darkness = 0.9", "dark = 0.9", "the game's word for that is darkness"),
+        (4, "lighthouse.py", "self.mouse[0], self.mouse[1], 8", "self.mouse[0], 120, 8", "The light only goes left and right."),
+        (4, "lighthouse.py", "def update(", "def updaet(", "Did you mean update?"),
+        (4, "lighthouse.py", "        if self.mouse:\n    ", "", "it's None until somebody moves it"),
+        (4, "lighthouse.py", "self.lamp.toward(self.mouse[0], self.mouse[1], 8)", "self.lamp = self.mouse", "write self.lamp.x = self.mouse[0]"),
+        (4, "lighthouse.py", "self.lamp = Actor", "lamp = Actor", "makes lamp without self in front"),
+        (5, "lighthouse.py", "[0, 640]", "[200, 400]", "Your ships start in the middle of the water"),
+        (5, "lighthouse.py", "[0, 640]", "[0, 0]", "All of your ships come from the same side."),
+        (5, "lighthouse.py", "self.one_more)", "self.one_more())", "every() needs only the name"),
+        (5, "lighthouse.py", "boat.toward(320, 200, 0.5)", "pass", "There are ships at the edge, but they stay there."),
+        (5, "lighthouse.py", "self.boats.append(Actor(", "boat = (Actor(", "goes through self.boats, and nothing ever gets put in there. Write self.boats.append(boat) where you make one."),
+        (5, "lighthouse.py", "self.every(2, self.one_more)", "pass", "makes one_more, and nothing ever runs it. Write self.one_more() where it should happen, or put self.one_more into self.every or self.after in start."),
+        (6, "lighthouse.py", "self.good(boat, 10)", "pass", "there are no points for it"),
+        (6, "lighthouse.py", "< 70", "> 70", "Ships get home in the dark too."),
+        (6, "lighthouse.py", "                    self.boats.remove(boat)\n                    boat.remove()\n", "", "A ship gets to the harbor and stays there."),
+        (7, "lighthouse.py", 'self.bad(boat, "Oh no!")', "pass", "A ship gets to the rocks, and nothing happens."),
+        (7, "lighthouse.py", '"Oh no!")\n                    self.boats.remove(boat)\n                    boat.remove()\n', '"Oh no!")\n', "A ship on the rocks is a mistake again and again"),
+        (7, "lighthouse.py", "boat.toward(near.x, near.y, 0.6)", "boat.toward(random.choice([120, 520]), random.choice([20, 285]), 0.6)", "none of them got to a rock in 35 seconds"),
+        (7, "lighthouse.py", "near = self.rock\n", "near = self.rok\n", "Did you mean .rock?"),
+        (8, "lighthouse.py", "The light goes out for a second when you hit the bell.", "Faster ships", "Write my_rule as a whole sentence"),
+        (8, "lighthouse.py", "The light goes out for a second when you hit the bell.", "After a minute a sea monster opens its eye. It eats ships, and it's scared of the light!", "The finished one has the same rule already"),
+        (8, "lighthouse.py", "my_rule", "my_rul", "the check looks for my_rule"),
     )
 
     def test_every_one_of_them(self):
@@ -421,10 +375,8 @@ class TheMistakes(ALighthouse):
     def test_a_light_that_is_a_picture(self):
         for right, wrong, hears in (
                 ('Actor("light"', 'Actor("lite"', "Did you mean light?"),
-                ("self.beam.scale = 1.9", "pass", "Make its scale smaller"),
-                ("self.wide = 42", "self.wide = 60", "ships still sail home from as far away as before"),
                 ('Actor("fog", 100 + i * 150, 150', 'Actor("cloud", 100 + i * 150, 150', "asks for a picture called cloud, and there isn't one"),
-                ("alpha=0.5", "alpha=0", "there's no fog on the water")):
+                ("ship.steer(self)", "False", "makes steer, and nothing ever runs it.")):
             with self.subTest(wrong=wrong):
                 self.assertIn(right, ANOTHER["lighthouse.py"])
                 got = self.look(dict(ANOTHER, **{"lighthouse.py": ANOTHER["lighthouse.py"].replace(right, wrong)}))
@@ -432,18 +384,18 @@ class TheMistakes(ALighthouse):
 
     def test_a_moon_and_a_lamp_that_shine_too(self):
         for more in ("Actor(None, 560, 40, shines=120)", 'Actor("buoy", 320, 200, shines=90)'):
-            files = shortest(9)
+            files = shortest(7)
             files["lighthouse.py"] = files["lighthouse.py"].replace("    def start(self):\n", "    def start(self):\n        %s\n" % more)
-            self.assertEqual(steps.left(self.look(files)["works"]), [9, 10, 11], more)
+            self.assertEqual(steps.left(self.look(files)["works"]), [7], more)
 
     def test_one_mistake_takes_nothing_away(self):
-        files = shortest(9)
+        files = shortest(7)
         files["lighthouse.py"] = files["lighthouse.py"].replace("near = self.rock\n", "near = self.rok\n")
         works = self.look(files)["works"]
-        self.assertEqual(steps.left(steps.since(works, [True] * 9 + [False] * 3)), [9, 10, 11])
+        self.assertEqual(steps.left(steps.since(works, [True] * 7 + [False])), [7])
 
     def test_something_that_never_ends(self):
-        files = shortest(8)
+        files = shortest(7)
         files["lighthouse.py"] = files["lighthouse.py"].replace("near = self.rock\n", "near = self.rock\n                while True: pass\n")
         got = steps.check(folder_with(os.path.join(self.home, "maya"), files), 5)
         self.assertIn("has a loop that never ends", got["say"]["say"])
@@ -475,20 +427,20 @@ class ACopy(ALighthouse):
                          "Most of your code is the same as the finished one's, so it doesn't count yet. Write those parts again by yourself, without looking.")
 
     def test_only_the_game(self):
-        self.assertIn("the finished one's", steps.copied(folder_with(os.path.join(self.home, "maya"), dict(shortest(4), **{"lighthouse.py": self.finished()["lighthouse.py"]}))))
+        self.assertIn("the finished one's", steps.copied(folder_with(os.path.join(self.home, "maya"), dict(shortest(3), **{"lighthouse.py": self.finished()["lighthouse.py"]}))))
 
     def test_somebody_elses(self):
-        zoe, maya = folder_with(os.path.join(self.home, "zoe"), shortest(12)), folder_with(os.path.join(self.home, "maya"), dict(shortest(12), **{"island.py": ANOTHER["island.py"]}))
+        zoe, maya = folder_with(os.path.join(self.home, "zoe"), shortest(8)), folder_with(os.path.join(self.home, "maya"), dict(shortest(8), **{"island.py": ANOTHER["island.py"]}))
         with unittest.mock.patch.object(steps, "others", lambda folder: [FINISHED, zoe]):
             self.assertIn("the same as the one from zoe", steps.copied(maya))
 
     def test_everybody_who_wrote_it_alone_is_fine(self):
-        mine = [folder_with(os.path.join(self.home, "n%d" % n), shortest(n)) for n in range(1, 13)] + [folder_with(os.path.join(self.home, "ben"), ANOTHER)]
-        self.assertEqual([steps.copied(folder) for folder in mine], [None] * 13)
+        mine = [folder_with(os.path.join(self.home, "n%d" % n), shortest(n)) for n in range(1, 9)] + [folder_with(os.path.join(self.home, "ben"), ANOTHER)]
+        self.assertEqual([steps.copied(folder) for folder in mine], [None] * 9)
         self.assertLess(max(steps.like(mine[-1], mine[-2]), steps.like(mine[-2], mine[-1]), steps.like(mine[-2], FINISHED)), 0.3)
 
     def test_it_is_said_when_everything_else_works(self):
-        now = {"works": [True] * 12, "say": None, "copied": "Most of it is the same."}
+        now = {"works": [True] * 8, "say": None, "copied": "Most of it is the same."}
         self.assertEqual(steps.missing(now), "Most of it is the same.")
         self.assertIn("Most of it is the same.", steps.news(None, now, "first/maya"))
 

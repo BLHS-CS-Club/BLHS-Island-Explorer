@@ -1,0 +1,42 @@
+# Keeps one download of the whole folder on GitHub, because the school computers don't have Git.
+# start.cmd gets it from there, and every change to main makes a new one.
+name: download
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: download
+  cancel-in-progress: true
+
+jobs:
+  zip:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # python isn't on the school computers and a student can't always install it, so the folder brings
+      # its own, the official windows build that runs out of a folder. the hash is the one python.org's
+      # file had when this was written, so a changed file stops the build
+      - name: get python
+        run: |
+          curl -fsSL -o python-embed.zip https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip
+          echo "009d6bf7e3b2ddca3d784fa09f90fe54336d5b60f0e0f305c37f400bf83cfd3b  python-embed.zip" | sha256sum -c -
+
+      - name: put it all in one file
+        run: python3 tools/make_download.py python-embed.zip first-island.zip
+
+      - name: put it where start.cmd looks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view download > /dev/null 2>&1; then
+            gh release create download --title "For the school computers" \
+              --notes "Download start.cmd and open it. It gets everything, and then it opens VS Code and the game."
+          fi
+          gh release upload download first-island.zip newest.txt tools/start.cmd --clobber

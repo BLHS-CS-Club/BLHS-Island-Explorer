@@ -1,4 +1,5 @@
-# Every pull request runs what a member runs before they open one.
+# Every pull request runs what a member runs before they open one, and only for the island that changed.
+# When something else changed, everything gets played, in many parts at the same time.
 #
 # Nothing here needs the engine. The two checks that compare this repo against it
 # skip themselves when there is no checkout next door, which on GitHub there
@@ -10,9 +11,15 @@ on:
   push:
     branches: [main]
 
+concurrency:
+  group: islands-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  check:
+  plan:
     runs-on: ubuntu-24.04
+    outputs:
+      parts: ${{ steps.plan.outputs.parts }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,17 +34,35 @@ jobs:
       - name: every island loads, and the manifests are right
         run: python tools/manifest.py
 
-      # a lighthouse goes in when all twelve things work and it isn't a copy, and the same check runs on everybody's own computer
-      - name: all twelve things work in a lighthouse
-        if: github.event_name == 'pull_request'
-        run: |
-          git diff --name-only --diff-filter=d "origin/${{ github.base_ref }}...HEAD" -- first | cut -d/ -f1,2 | sort -u | while read -r folder; do
-            [ -f "$folder/island.json" ] || continue
-            python tools/steps.py done "$folder" || exit 1
-          done
+      - name: what this change needs
+        id: plan
+        env:
+          BASE: ${{ github.base_ref }}
+        run: echo "parts=$(python tools/parts.py plan ${BASE:+"origin/$BASE"})" >> "$GITHUB_OUTPUT"
 
-      - name: the skeleton and the CS Club island
-        run: python -m unittest tests.test_skeleton tests.test_the_club -v
+  play:
+    needs: plan
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: every test in the repo
-        run: python -m unittest -v
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: play it
+        env:
+          PART: ${{ matrix.part }}
+        run: python tools/parts.py "$PART"
+
+  # main only lets something in when this one is green
+  check:
+    needs: [plan, play]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: '[ "${{ needs.plan.result }} ${{ needs.play.result }}" = "success success" ]'

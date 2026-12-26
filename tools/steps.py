@@ -1,4 +1,4 @@
-"""The twelve things everybody's lighthouse has to do, and which of them work.
+"""The eight things everybody's lighthouse has to do, and which of them work.
 
     python tools/steps.py done first/maya   says what's missing, and GitHub runs this on a pull request
     python tools/steps.py page              writes first/README.md again after somebody changed the words in here
@@ -27,7 +27,9 @@ if REPO not in sys.path:
 
 from tools import errors, manifest  # noqa: E402  (needs the path line above)
 
-PAGE = os.path.join(REPO, "first", "README.md")
+with open(os.path.join(REPO, "tools", "home.json"), encoding="utf-8") as _f:
+    # the folder that's only for the lighthouse has it on its front page
+    PAGE = "README.md" if "next" in json.load(_f) else "first/README.md"
 FINISHED = os.path.join(REPO, "template", "lighthouse")
 
 # where all the words are, the way the page links to it
@@ -36,6 +38,8 @@ WORDS = "[docs/VOCABULARY.md](../docs/VOCABULARY.md)"
 with open(os.path.join(FINISHED, "map", "map.json"), encoding="utf-8") as _f:
     SPOTS = {a["name"]: (a["x"], a["y"]) for a in json.load(_f)["anchors"]}
 HARBOR = (320, 262)
+# what the finished one gives one, two and three stars for
+STARS = (100, 200, 350)
 # the sailor stands here, a bit to the left of where they come onto the island
 BY_THE_DOCK = SPOTS["dock"][0] - 38, SPOTS["dock"][1] - 11
 
@@ -62,23 +66,18 @@ THINGS = (
           "Type these lines into `island.py` and save the file, and then he's there. The two numbers after `at` are how far right and how far down he stands, and `sailor` is what he looks like. "
           "After that you change what he says, because it only counts when the words are yours.",
           FIRST_LINES),
-    Thing("He remembers you",
-          "He asks you something with two buttons. When you talk to him again, he still knows which one you pressed and says something that fits it.",
-          "`choose`, `if` and `else`, `set_flag` and `get`",
-          ("02-choice", "03-remember"),
-          "A flag is a word that the game writes down for you. Take a different one for each button, and look for both of them at the top, before he asks you anything."),
-    Thing("The bell rings",
-          "There's a bell on the small rock on the right. When you press E next to it, you hear it.",
-          '`on_talk` with the name of the spot, which is "bell", and `sound`',
-          ("04-go-somewhere",),
-          "It works like the sailor, but the bell is there already, so it doesn't need a `person`. At the end of this page there are some sounds that fit."),
+    Thing("He asks you something",
+          "He asks you something with two buttons, and what he says after that depends on which one you press.",
+          "`choose`, `if` and `else`",
+          ("02-choice",),
+          "`choose` gives you a number back, and that's 0 for the first button and 1 for the second one. Write down the number with `pick =` in front, and then ask with `if` which one it is."),
     Thing("The keeper opens your game",
-          "The keeper stands in front of the lighthouse and asks you for help. After that a sign comes up with the name of your game and how to play it, and then the game starts.",
-          "`person` and `island` in island.py, and `class`, `Game`, `title` and `how` in lighthouse.py",
+          "The keeper stands in front of the lighthouse and asks you for help. After that a sign comes up with the name of your game and how to play it, and then the game starts. After a minute and a half it's over, and you get up to three stars for your points.",
+          "`person` and `island` in island.py, and `class`, `Game`, `title`, `how`, `clock` and `goals` in lighthouse.py",
           ("skeleton", "08-click"),
           "The spot in front of the lighthouse is called `host`, so write `at=\"host\"` for her and leave the two numbers away. What she can look like is in %s, under People. "
-          "Your game is a `class` in `lighthouse.py`, and for now it only needs a `title` and a `how`. "
-          "Then `island.py` imports it, the same way the skeleton gets its [kitchen](../examples/skeleton/kitchen.py). `island` goes at the very end, and `host=` is the name you gave her in `person`." % WORDS),
+          "Your game is a `class` in `lighthouse.py`, and nothing happens in it yet. `clock` is how many seconds it takes, and `goals` is how many points you need for one, two and three stars. In the finished one a ship is 10 points, and you get the stars for %d, %d and %d. "
+          "Then `island.py` imports your game, the same way the skeleton gets its [kitchen](../examples/skeleton/kitchen.py). `island` goes at the very end, and `host=` is the name you gave her in `person`." % ((WORDS,) + STARS)),
     Thing("You hold the light",
           "It's night on the water, and there's a light that goes where your mouse goes. You can also do it with the arrow keys, one of the two is enough.",
           "`scene`, `darkness`, `start`, an `Actor` that `shines`, `update` and `self.mouse`. For the arrow keys it's `self.arrows` and `move`",
@@ -95,31 +94,13 @@ THINGS = (
           "`near`, `if`, `toward`, `good` and `remove`",
           ("16-flashlight", "15-more-and-more"),
           "The harbor is at %d and %d. `near` is true when two things are closer to each other than the number you give it, and a ship is in the light when it's closer than the light `shines`. "
-          "The ships in the dark stand still until you get to number 8. `remove` on your list takes a ship out of the list, and `remove` on the ship takes it off the screen, so you need both." % HARBOR),
+          "The ships in the dark stand still until you get to number 7. `remove` on your list takes a ship out of the list, and `remove` on the ship takes it off the screen, so you need both." % HARBOR),
     Thing("The dark takes them to the rocks",
           "A ship in the dark drifts to one of the rocks. When it gets there, you see and hear that something went wrong.",
           "`else`, `toward` and `bad`",
           ("09-falling", "15-more-and-more"),
-          "There are no rocks on the water yet, so put a few there in `start`. A ship is either in the light or in the dark, so the `else` belongs to your `if` from number 7. "
+          "There are no rocks on the water yet, so put a few there in `start`. A ship is either in the light or in the dark, so the `else` belongs to your `if` from number 6. "
           "Every ship picks its rock when it comes in and remembers it, the way a bug in example 15 remembers how fast it is. If it picks a new one in every `update`, it never gets there."),
-    Thing("Fog comes in",
-          "After half a minute fog comes in, and from then on the light is smaller and doesn't reach as far.",
-          "`after`, `banner`, `shines` and an `Actor` with the picture `fog`",
-          ("15-more-and-more",),
-          "One fog is 200 wide, so take a few of them. In the dark you only see it with `layer=\"screen\"`, and `alpha=0.3` lets you see through it. The light gets smaller when you give its `shines` a smaller number. "
-          "If you wrote a number of your own after `near`, that one has to get smaller too, or ships sail home from outside of the light."),
-    Thing("The night ends",
-          "After a minute and a half the game is over, and you get up to three stars for your points. When you didn't get one, the keeper says something else than when it went well.",
-          "`clock` and `goals` in your game, and `after=` and `lost=` in `island`",
-          ("skeleton",),
-          "`after=` is what the keeper says when it went well, and it has nothing to do with the `after` from number 9. In the finished one a ship is 10 points, `good` counts double and triple when you go a while without a mistake, "
-          "and a ship on the rocks takes 10 away. There you get the stars for 100, 200 and 350, so play yours a few times and pick numbers that fit."),
-    Thing("The second year",
-          "From the second school year on there are pirates too. Their ships have black sails, and it's a mistake when one of them gets to the harbor. When it ends up on the rocks, that's fine.",
-          "`self.level`, `random` and `picture`",
-          ("13-four-years",),
-          "`picture` is the name of the picture an `Actor` has, and for these it's `pirate`. You can ask for it in an `if`, and you can also change it. Tell people about the pirates before the game starts, "
-          "because `hello=` and `how` can say something else every year. To play the second year, press the 2 at the bottom left."),
     Thing("Your own rule",
           "There's one thing in your game that nobody else has, and you come up with it. Write it down in one sentence as `my_rule`, right under the title.",
           "whatever your rule needs, and %s has all the words there are" % WORDS,
@@ -127,10 +108,10 @@ THINGS = (
           "In the finished one that's the sea monster. When you don't have an idea yet, look at the pictures and the lines at the end of this page. Take something you like, and think about what it does when the light is on it and what it does in the dark. "
           "The check can't know what your rule does, so somebody from the club reads your sentence and tries it out."),
 )
-# the first four are on the island, and everything after that happens in the game
-IN_THE_GAME = 4
-# the pictures in the order they have on the page. The twelve things need the first five
-PICTURES = ("ship", "rock", "wreck", "fog", "pirate", "light", "barrel", "bottle", "buoy", "whale", "shark", "tentacle", "monster", "monster_scared", "monster_asleep", "mother")
+# the first three are on the island, and everything after that happens in the game
+IN_THE_GAME = 3
+# the pictures in the order they have on the page. The eight things need the first two
+PICTURES = ("ship", "rock", "wreck", "pirate", "fog", "light", "barrel", "bottle", "buoy", "whale", "shark", "tentacle", "monster", "monster_scared", "monster_asleep", "mother")
 SHIPS = ("ship", "pirate")
 NOT_A_SHIP = tuple(name for name in PICTURES if name not in SHIPS)
 
@@ -199,9 +180,7 @@ class Isle:
                 flags.append(intent.get("flag"))
             if kind == "choose":
                 return min(pick, max(0, len(intent.get("options") or ()) - 1))
-            got = engine(intent)
-            return Asked(got, self.asked) if kind == "get" and intent["path"] == "flags" else got
-        self.asked = []
+            return engine(intent)
         random.seed(5)
         return self.careful(key, year, lambda: self.pump.run(key, answer))
 
@@ -229,18 +208,6 @@ class Isle:
             random.seed(seed)
             return self.pump.begin(type(game)(game.level, **game.settings))
         return self.careful("start", game.level, begin)
-
-
-class Asked(list):
-    """The list of flags, and it writes down which ones somebody looked for."""
-
-    def __init__(self, flags, asked):
-        super().__init__(flags)
-        self.asked = asked
-
-    def __contains__(self, flag):
-        self.asked.append(flag)
-        return super().__contains__(flag)
 
 
 def words(seen):
@@ -282,8 +249,8 @@ class Night:
     def __init__(self, isle, year, player, seconds, until=None, seed=1, by_eye=False, score=0):
         self.isle, self.by_eye, self.on, self.held = isle, by_eye, None, None
         self.game = game = isle.fresh(isle.game(year), seed)
-        # when something went right or wrong, everything that was on the water, what's there now, and the fog and the light all the time
-        self.rights, self.wrongs, self.seen, self.now, self.weather = [], [], [], {}, []
+        # when something went right or wrong, everything that was on the water, and what's there now
+        self.rights, self.wrongs, self.seen, self.now = [], [], [], {}
         # somebody who loses every ship has to get to the end too
         game.lives = game.lives and 99
         game.score = score
@@ -337,7 +304,6 @@ class Night:
                 was.gone = actor.picture == "wreck" != was.first
         for i, was in self.now.items():
             was.gone = was.gone or i not in here
-        self.weather.append((len(fog(self.game)), self.light and (self.light.shines, self.light.scale)))
 
     @property
     def light(self):
@@ -391,11 +357,6 @@ def lights(game):
     """Everything that can be the light somebody holds. What's called light comes first, and then what shines the farthest."""
     there = [a for a in game._all if a.picture == "light" or a.shines and a.picture not in SHIPS + NOT_A_SHIP]
     return sorted(there, key=lambda a: (a.picture != "light", -a.shines))
-
-
-def fog(game):
-    """The fog that's on the water and that somebody can see."""
-    return [a for a in game._all if a.picture == "fog" and a.alpha > 0.1 and -60 < a.x < 700]
 
 
 def still(night, n):
@@ -483,51 +444,18 @@ def sailor_talks(isle):
         raise Missing("He's there, and now change what %s says to something of your own." % name)
 
 
-def sailor_remembers(isle):
+def sailor_asks(isle):
     key = "talk:" + the_sailor(isle)
-    first = isle.visit(key)
-    asked = [i for i in first if i["kind"] == "choose"]
+    asked = [i for i in isle.visit(key) if i["kind"] == "choose"]
     if not asked:
         raise Missing("The sailor doesn't ask you anything yet. Put a choose with two buttons in his function.")
     if isinstance(asked[0].get("options"), str):
         raise Missing('choose needs its buttons in square brackets. Write them like choose(["one", "two"]).')
     if len(asked[0].get("options") or ()) < 2:
         raise Missing("There's only one button. Put a second one in the square brackets, with a comma in between.")
-    again, wrote, looked, right_away, kept, twice = [], [], [], [], [], False
-    for pick in (0, 1):
-        flags = []
-        right_away.append(words(isle.visit(key, 1, flags, pick)))
-        second = isle.visit(key, 1, flags, pick)
-        again.append(words(second))
-        twice = twice or any(i["kind"] == "choose" and i.get("options") == asked[0]["options"] for i in second)
-        looked += isle.asked
-        kept.append(list(flags))
-        wrote += flags
-    if not wrote:
-        raise Missing("Nothing gets written down when you press a button. Put yield set_flag after it, with a word for what they said.")
-    if not looked:
-        raise Missing('You write down %s, but you never look if it\'s there. Get the list with yield get("flags") at the start and ask with if and in.' % wrote[0])
-    if not set(wrote) & set(looked):
-        raise Missing("You write down %s and look for %s. It has to be the same word both times." % (wrote[0], looked[0]))
-    if again[0] == again[1]:
-        if again[0] == right_away[0]:
-            raise Missing("He says the same thing the second time. Look for the word you wrote down first, before he asks anything.")
-        raise Missing("He says the same thing the second time, no matter which button it was. Write down another word for each button, and look for both of them.")
-    if twice:
-        button = next((asked[0]["options"][n] for n in (0, 1) if not kept[n]), None)
-        if button:
-            raise Missing('When you press "%s", nothing gets written down, so he asks again the next time. Put a yield set_flag there too, with another word.' % button)
-        raise Missing("He knows what you said, and then he still asks you again. Look for your words at the top, and write return under what he says there, because that ends the function.")
-
-
-def bell_rings(isle):
-    if "bell" not in isle.hosts:
-        slip = next((h for h in isle.hosts if errors.closest(h, ["bell"])), None)
-        if slip:
-            raise Stopped(errors.no_spot(isle.folder, slip, list(SPOTS) + list(isle.people)))
-        raise Missing('Nothing happens at the bell yet. Write @on_talk("bell") and a function under it, the same way as for the sailor.')
-    if not [i for i in isle.visit("talk:bell") if i["kind"] == "sound"]:
-        raise Missing("You can press E at the bell, but nobody hears anything. Put a yield sound in its function.")
+    first, second = [words(isle.visit(key, pick=pick)) for pick in (0, 1)]
+    if first == second:
+        raise Missing("He says the same thing no matter which button you press. Ask with if whether it was 0, and let him say something else in the else.")
 
 
 def keeper_opens_it(isle):
@@ -556,6 +484,15 @@ def keeper_opens_it(isle):
         raise Missing("The keeper doesn't ask for help before the game starts. Put hello= in the brackets of island, with a list of what she says.")
     if plain(said[0]) in not_theirs(isle.folder):
         raise Missing("The keeper says somebody else's words, so change them in hello=.")
+    fresh = isle.fresh(game)
+    if fresh.clock and fresh.clock > 300:
+        raise Missing("Your game goes on for %d seconds, and nobody plays that long. Write a smaller number after clock." % fresh.clock)
+    if not Night(isle, 1, still, (fresh.clock or 90) + 5).game.over:
+        raise Missing("Your game never ends. Write clock = 90 under the title, and it's over after a minute and a half.")
+    if fresh.goals is isle.minigame.Game.goals:
+        raise Missing("You didn't say yet how many points a star is. Write goals = with three numbers in brackets under clock.")
+    if fresh.goals and not isinstance(fresh.goals[0], str) and list(fresh.goals) != sorted(set(fresh.goals)):
+        raise Missing("The numbers in goals have to get bigger, because the first one is for one star and the last one is for three.")
 
 
 def light_moves(isle):
@@ -613,7 +550,7 @@ def ships_come(isle):
         raise Missing("No ship comes in yet. Make a function that puts an Actor with the picture ship at the edge, where x is 0 or 640, and run it again and again with self.every.")
     moved = [s for s in ships if s.moved()]
     if not moved and any(s.moved() for s in Night(isle, 1, follows(), 20, until=lambda night: any(s.moved() for s in night.ships())).ships()):
-        # at number 7 they only sail when the light is on them, and number 8 is for the ones in the dark
+        # at number 6 they only sail when the light is on them, and number 7 is for the ones in the dark
         moved = ships
     if not moved:
         raise Missing("There are ships at the edge, but they stay there. In update, go through all of them with for and move each one.")
@@ -684,116 +621,6 @@ def on_the_rocks(night):
     return [s for s in night.ships() if (s.gone or s.until - s.there > 1) and any(far(s.at, rock) < 30 for rock in rocks)]
 
 
-def fog_comes(isle):
-    night = Night(isle, 1, still, min(isle.fresh(isle.game()).clock or 60, 300) * 0.8)
-    clear, light = night.weather[0]
-    if not light:
-        raise Missing("There has to be a light first.")
-    comes = [size for many, size in night.weather if many > clear]
-    # the light and the fog don't have to change in the same moment
-    smaller = [size for many, size in night.weather if size and any(now < was * 0.95 for now, was in zip(size, light))]
-    if comes and smaller:
-        was, now = reaches(isle)
-        if was and now and now > was * 0.95:
-            raise Missing("The light looks smaller in the fog, but ships still sail home from as far away as before. The number after near has to get smaller too.")
-        if night.game.darkness > 0.5 and not any(a.layer == "screen" or a.shines for a in fog(night.game)):
-            raise Missing('The fog is there, but nobody can see it, because the dark is over it. Write layer="screen" in its brackets, and it\'s on top.')
-        return
-    if comes:
-        raise Missing("Fog comes in, but the light is as big as before. Make its %s smaller in the same function." % ("shines" if light[0] else "scale"))
-    if clear:
-        raise Missing("The fog is there from the start. Let it come in after half a minute, in a function that you give to self.after.")
-    if smaller:
-        raise Missing("The light gets smaller, but there's no fog on the water. Put an Actor or two with the picture fog in the same function.")
-    raise Missing("After half a minute it's still the same night. Use self.after in start with 30 and the name of a function, and let the fog in and make the light smaller in there.")
-
-
-def reaches(isle):
-    """How far away from the light a ship still sails to the harbor, before the fog and in it. It's None where no ship did that."""
-    far_out, was = {False: [], True: []}, {}
-
-    def way(x, y, to):
-        return to[0] - x, to[1] - y
-
-    def same(a, b, much):
-        return a[0] * b[0] + a[1] * b[1] > much * far((0, 0), a) * far((0, 0), b)
-
-    def player(night, n):
-        light, rocks = night.light, [(rock.x, rock.y) for rock in night.rocks()]
-        if not light or not rocks:
-            return {}
-        for ship in night.ships():
-            if ship in was and not ship.gone:
-                (x, y), at, foggy = was[ship]
-                step = way(x, y, ship.at)
-                if far((0, 0), step) > 0.2 and same(step, way(x, y, HARBOR), 0.9999) and not any(same(step, way(x, y, rock), 0.999) for rock in rocks):
-                    far_out[foggy].append(far((x, y), at))
-            was[ship] = ship.at, (light.x, light.y), bool(fog(night.game))
-        # every ship on its way to this rock comes into the light from outside
-        return night.hold(*rocks[which])
-    for which in (0, -1):
-        Night(isle, 1, player, min(isle.fresh(isle.game()).clock or 60, 300))
-        if all(far_out.values()):
-            break
-    return [max(those, default=None) for those in far_out.values()]
-
-
-def it_ends(isle):
-    key, game = isle.games()[0] if isle.games() else (None, isle.game())
-    fresh = isle.fresh(game)
-    if fresh.clock and fresh.clock > 300:
-        raise Missing("Your game goes on for %d seconds, and nobody plays that long. Write a smaller number after clock." % fresh.clock)
-    if not Night(isle, 1, still, (fresh.clock or 90) + 5).game.over:
-        raise Missing("Your game never ends. Write clock = 90 under the title, and it's over after a minute and a half.")
-    if fresh.goals is isle.minigame.Game.goals:
-        raise Missing("You didn't say yet how many points a star is. Write goals = with three numbers in brackets under clock.")
-    if fresh.goals and not isinstance(fresh.goals[0], str) and list(fresh.goals) != sorted(set(fresh.goals)):
-        raise Missing("The numbers in goals have to get bigger, because the first one is for one star and the last one is for three.")
-    won, lost = [after_the_game(isle.visit(key, stars=stars)) for stars in (3, 0)]
-    ours = [i.get("text") for i in isle.visit(key, stars=0) if i["kind"] == "say"][-1:]
-    if not won:
-        raise Missing("Nobody says anything when it went well. Put after= in the brackets of island, with a list of what the keeper says.")
-    if not lost or ours[0].startswith("You need at least one star for this one"):
-        raise Missing("The keeper says the usual thing when you didn't get a star. Put lost= in the brackets of island, with words of your own.")
-    if won == lost:
-        raise Missing("The keeper says the same thing when you win and when you lose. Write other words for one of them.")
-
-
-def after_the_game(seen):
-    at = max(n for n, i in enumerate(seen) if i["kind"] == "minigame")
-    return words(seen[at:])
-
-
-def second_year(isle):
-    game = isle.game(2)
-    if game.level < 2:
-        raise Missing("Your game never hears which year it is, because you start it yourself. Let island start it, and self.level is right every year.")
-    strange = "pirate"
-    if [s for s in Night(isle, 1, still, 25).seen if s.first == strange]:
-        raise Missing("The pirates come in the first year already. Put an if with self.level around them.")
-    if not any(Night(isle, 2, still, 40, until=lambda night: night.ships(strange), seed=seed).ships(strange) for seed in (1, 2, 3)):
-        raise Missing("I played the second year for a while, and no pirates came. Where you make a new ship, write if self.level >= 2: and give some of them the picture pirate.")
-    if not any(Night(isle, 4, still, 40, until=lambda night: night.ships(strange), seed=seed).ships(strange) for seed in (1, 2, 3)):
-        raise Missing("There are pirates in the second year, but none in the fourth. Write >= 2 after self.level, so they come in every year after that too.")
-    home, wrong = 0, 0
-    for by_eye in (False, True):
-        for seed in (1, 2, 3):
-            # with some points already, because nobody can lose any at 0
-            night = Night(isle, 2, follows(strange), 45, until=lambda night: len(night.home(strange)) > 2, seed=seed, by_eye=by_eye, score=500)
-            got = night.home(strange)[:-1] or night.home(strange)
-            home, wrong = home + len(got), wrong + len([s for s in got if night.ended(s, night.wrongs)])
-        if home:
-            break
-    if not home:
-        raise Missing("I held the light on a pirate ship, and it never got to the harbor. It should get there like the others, and then it's a mistake.")
-    if wrong < home:
-        raise Missing("Pirates get to the harbor, and that counts like every other ship. Ask there with if ship.picture == \"pirate\": and use self.bad for those.")
-    dark = Night(isle, 2, away, 60)
-    lost = [s for s in on_the_rocks(dark) if s.first == strange and s.gone]
-    if len(lost) > 1 and all(any(abs(s.until - at) < 0.04 for at in dark.wrongs) for s in lost):
-        raise Missing("A pirate ship on the rocks is a mistake too, so nobody can do it right. Ask for the picture there as well, and only use self.bad for a normal ship.")
-
-
 def own_rule(isle):
     rule = getattr(type(isle.game()), "my_rule", None)
     if rule is None:
@@ -811,7 +638,7 @@ def rule_of(folder):
                  if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) and [t.id for t in n.targets if isinstance(t, ast.Name)] == ["my_rule"]), None)
 
 
-LOOKS = (sailor_talks, sailor_remembers, bell_rings, keeper_opens_it, light_moves, ships_come, light_brings_home, dark_takes_them, fog_comes, it_ends, second_year, own_rule)
+LOOKS = (sailor_talks, sailor_asks, keeper_opens_it, light_moves, ships_come, light_brings_home, dark_takes_them, own_rule)
 
 
 # ---- the mistakes that are nearly always why ------------------------------------------------------
@@ -848,12 +675,12 @@ def used_names(folder):
 
 # everything from the light on happens in the game
 GAME = tuple(range(IN_THE_GAME, len(THINGS)))
-# which of the twelve a function belongs to that never runs
-RUNS_FOR = {"start": GAME, "update": (4, 5, 6, 7), "time_up": (9,), "click": GAME, "press": GAME, "play": GAME, "demo": ()}
+# which of the eight a function belongs to that never runs
+RUNS_FOR = {"start": GAME, "update": (3, 4, 5, 6), "time_up": (2,), "click": GAME, "press": GAME, "play": GAME, "demo": ()}
 
 
 def slipped(folder):
-    """Mistakes nobody says anything about, as (which of the twelve they matter for, the mistake)."""
+    """Mistakes nobody says anything about, as (which of the eight they matter for, the mistake)."""
     used = used_names(folder)
     for name, tree in errors.trees(folder).items():
         over = {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
@@ -863,20 +690,9 @@ def slipped(folder):
 
         def tell(which, node, rest):
             return which, errors.problem(folder, name, node.lineno, rest)
-        # a word they look for that nothing writes down
-        lists = {t.id for n in ast.walk(tree) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Yield) and isinstance(n.value.value, ast.Call)
-                 and errors.called(n.value.value) == "get" for t in n.targets if isinstance(t, ast.Name)}
-        written = [c.args[0] for c in ast.walk(tree) if isinstance(c, ast.Call) and errors.called(c) == "set_flag" and c.args]
-        for n in ast.walk(tree) if all(isinstance(w, ast.Constant) for w in written) else ():
-            if isinstance(n, ast.Compare) and isinstance(n.ops[0], ast.In) and isinstance(n.left, ast.Constant) and getattr(n.comparators[0], "id", "") in lists:
-                word, wrote = str(n.left.value), [str(w.value) for w in written]
-                if word not in wrote and wrote:
-                    asked = [str(c.left.value) for c in ast.walk(tree) if isinstance(c, ast.Compare) and isinstance(c.left, ast.Constant)]
-                    near = errors.closest(word, [w for w in wrote if w not in asked], 0.7)
-                    yield tell((1,), n, 'looks for "%s", and nothing writes that down.%s' % (word, ' Did you mean "%s"?' % near if near else ' Put yield set_flag("%s") under the button that goes with it.' % word))
         for n in ast.walk(tree):
             if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Name) and n.value.func.id in vines:
-                yield tell((0, 1, 2), n, "has %s without yield in front, so it does nothing." % n.value.func.id)
+                yield tell((0, 1), n, "has %s without yield in front, so it does nothing." % n.value.func.id)
             if isinstance(n, ast.Compare) and isinstance(n.left, ast.Name) and isinstance(n.comparators[0], ast.Constant) and isinstance(n.comparators[0].value, str) and n.left.id in picks:
                 yield tell((1,), n, "looks for the words on a button, but %s is a number. Write %s == 0 for the first button." % (n.left.id, n.left.id))
             if isinstance(n, ast.Expr) and isinstance(n.value, (ast.Attribute, ast.Name)):
@@ -901,9 +717,9 @@ def slipped(folder):
                     word = part.targets[0].id if isinstance(part, ast.Assign) and isinstance(part.targets[0], ast.Name) else ""
                     near = errors.closest(word, errors.of_a_game(), 0.75) if word and word not in errors.of_a_game() | used | {"my_rule"} else ""
                     if near:
-                        yield tell((3,) + GAME, part, "makes %s, and every game calls that %s. Write it the same way." % (word, near))
+                        yield tell((2,) + GAME, part, "makes %s, and every game calls that %s. Write it the same way." % (word, near))
                     if word and errors.closest(word, ["my_rule"], 0.7) and word != "my_rule":
-                        yield tell((11,), part, "makes %s, and the check looks for my_rule. Write it the same way." % word)
+                        yield tell((len(THINGS) - 1,), part, "makes %s, and the check looks for my_rule. Write it the same way." % word)
             if isinstance(n, ast.Expr) and isinstance(n.value, ast.BinOp) and isinstance(n.value.left, (ast.Attribute, ast.Name)):
                 left = ast.unparse(n.value.left)
                 yield tell(GAME, n, "works out a new number and then forgets it. Write %s = %s." % (left, ast.unparse(n.value)))
@@ -921,7 +737,7 @@ def slipped(folder):
                 yield tell(RUNS_FOR[near] if near else GAME, n, "makes %s, and nothing ever runs it.%s" % (n.name, " Did you mean %s?" % near if near else " Write self.%s() where it should happen, or put self.%s into self.every or self.after in start." % (n.name, n.name)))
             elif isinstance(home, ast.Module) and n.name not in used:
                 if errors.yields(n):
-                    yield tell((0, 1, 2), n, 'makes %s, and nothing ever runs it. Write @on_talk with a name in its brackets on the line over it.' % n.name)
+                    yield tell((0, 1), n, 'makes %s, and nothing ever runs it. Write @on_talk with a name in its brackets on the line over it.' % n.name)
                 else:
                     yield tell(GAME, n, "makes %s, and nothing ever runs it. Write %s() where it should happen." % (n.name, n.name))
 
@@ -931,7 +747,8 @@ def slipped(folder):
 def others(folder):
     """The finished one, and everybody else's in first/."""
     home = os.path.join(REPO, "first")
-    here = [os.path.join(home, name) for name in sorted(os.listdir(home)) if os.path.isfile(os.path.join(home, name, "island.py"))]
+    names = sorted(os.listdir(home)) if os.path.isdir(home) else ()
+    here = [os.path.join(home, name) for name in names if os.path.isfile(os.path.join(home, name, "island.py"))]
     return [f for f in [FINISHED] + here if os.path.normcase(os.path.abspath(f)) != os.path.normcase(os.path.abspath(folder))]
 
 
@@ -1016,7 +833,7 @@ def copied(folder):
 # ---- the answer ---------------------------------------------------------------------------------
 
 def look(folder):
-    """Which of the twelve work, one sentence about the first one that doesn't, and one when it's a copy. None is for when something broke on the way there."""
+    """Which of the eight work, one sentence about the first one that doesn't, and one when it's a copy. None is for when something broke on the way there."""
     nothing = {"works": None, "say": None, "copied": None, "starts": None}
     before = errors.in_the_code(folder)
     if before:
@@ -1115,12 +932,12 @@ def news(was, now, at):
     out = ["", "  %s, %s" % (at, in_short(now["works"]))] + ["  New: %s." % THINGS[n].name for n in fresh]
     if not (now["say"] and now["say"]["link"]):
         # a mistake in the code is in the terminal already, with a link to its line
-        out.append("  " + (missing(now) or ALL_OF_IT + " If you want more, there are five harder ones at the end of first/README.md."))
+        out.append("  " + (missing(now) or ALL_OF_IT + " If you want to put more in it, there are ideas at the end of %s." % PAGE))
     return "\n".join(out)
 
 
 def listed(now, at):
-    """All twelve, with a word in front of the ones that work."""
+    """All eight, with a word in front of the ones that work."""
     out = ["", "  %s, %s" % (at, in_short(now["works"])), ""]
     out += ["  %5s  %2d  %s" % ("works" if now["works"][n] else "", n + 1, thing.name) for n, thing in enumerate(THINGS)]
     return "\n".join(out + ["", "  " + (missing(now) or ALL_OF_IT), "", "  Type  list  and a number to read about one of them."])
@@ -1146,20 +963,21 @@ def shows(names):
 
 START = """# The lighthouse
 
-Everybody in the club builds this island first, and after that you make your own ones for the game. You get the map, the pictures and the sounds, and you write the code. So it's up to you who's on the island, what they say and how the game goes.
+Everybody in the club builds this island first, and after that you can make islands for the game. The map, the pictures and the sounds are done, and you write the code. So it's up to you who's on the island, what they say and how the game goes.
 
-## How you start
+![The lighthouse with the keeper in front of it](%(up)sdocs/lighthouse.png)
 
-1. Type `first` in the terminal where the game is running, or `.\\play first` when it isn't, and pick a nickname.
-2. Two pages open in your browser. The one in front is the finished lighthouse, so play that first, in year 1 and in year 2. You pick the year at the bottom left.
-3. The other page is your island, and nobody is on it yet. In VS Code you open the folder `first` on the left, then the one with your nickname in it, and then `island.py`. It's empty.
-4. Type in the lines from number 1 and save the file with Ctrl and S. Now there's a sailor on your island, and you can go and talk to him.
+The keeper needs somebody who holds the light at night, and that's the game you build.
 
-It stays like that until the end. You write something, save it and look at it in the game. In the corner of the game it says how much of your island works, like `3 of 12 work`, and the terminal says what's next.
+![A ship in the light, on its way to the harbor](%(up)sdocs/lighthouse-game.png)
 
-When you mistype something, the game and the terminal both say which line it is and what's wrong with it, so look there first. It takes a few meetings until all twelve work, and when you type `first` the next time, your island is the way you left it.
+%(start)s
 
-Every number on this page says what has to happen, which words you need for it and which example has them in it. Type the name of the example in the terminal, like `02-choice`, and the game plays it. Then open its file, change something in there and save it, so you see what a line does. Type `first` when you want to go back to your own island.
+It stays like that until the end. You write something, save it and look at it in the game. In the corner of the game it says how much of your island works, like `3 of 8 work`, and the terminal says what's next.
+
+When you mistype something, the game and the terminal both say which line it is and what's wrong with it, so look there first.
+
+Every number on this page says what has to happen, which words you need for it and which example has them in it. An example is a small island that shows one thing. Type its name in the terminal, like `02-choice`, and the game plays it. Then open its file, change something in there and save it, so you see what a line does. Type `first` when you want to go back to your own island.
 
 A few things are the same everywhere:
 
@@ -1169,43 +987,51 @@ A few things are the same everywhere:
 
 The check only looks at what happens in your game. So everybody on your island can have another name, and it doesn't matter how you write your code. But when most of it is the same as somebody else's, it doesn't count.
 
-## The twelve things"""
+## The eight things"""
+
+# how somebody gets to their own empty island, when the game is there already
+HERE = """## How you start
+
+1. Type `first` in the terminal where the game is running, or `.\\play first` when it isn't, and pick a nickname.
+2. Two pages open in your browser. The one in front is the finished lighthouse, so play that one first.
+3. The other page is your island, and nobody is on it yet. In VS Code you open the folder `first` on the left, then the one with your nickname in it, and then `island.py`. It's empty.
+4. Type in the lines from number 1 and save the file with Ctrl and S. Now there's a sailor on your island, and you can go and talk to him."""
 
 PLACE = """## Where everything is
 
-This is the island. A name works in `@on_talk("bell")` and in `at="shed"`. A place without a name needs two numbers, how far right it is and how far down, like `at=(%d, %d)`.
+This is the island. A name works in `@on_talk("bell")` and in `at="shed"`. A place without a name needs two numbers, how far right it is and how far down, like `at=(%(right)d, %(down)d)`.
 
-![The island with the name and the numbers of every spot](../docs/lighthouse-island.png)
+![The island with the name and the numbers of every spot](%(up)sdocs/lighthouse-island.png)
 
 This is the water your game is on. You get it with `scene = "stage"`. It's 640 wide and 300 tall, and the harbor is at 320 and 262.
 
-![The water with its numbers and the harbor](../docs/lighthouse-water.png)
+![The water with its numbers and the harbor](%(up)sdocs/lighthouse-water.png)
 
-These are the pictures, and the word under each one is its name in `Actor`. The twelve things only need the first five, so take the others for your own rule.
+These are the pictures, and the word under each one is its name in `Actor`. The eight things only need the first two, so take the others for your own rule.
 
-![Every picture of the lighthouse with its name](../docs/lighthouse-pictures.png)
+![Every picture of the lighthouse with its name](%(up)sdocs/lighthouse-pictures.png)
 
 The x and y of an `Actor` are where the middle of its bottom edge is. For a light without a picture they're the middle of the light. With `alpha=0.5` you can see through something. `layer="floor"` puts it under everything else and `layer="air"` over everything else, and with `layer="screen"` it's even over the dark.
 
-The picture `light` is only for a night without `darkness`. It's %d wide and %d tall, and with `scale=4` it's four times as big. `z=-%d` moves it down then, so its middle is where your mouse is.
+The picture `light` is only for a night without `darkness`. It's %(wide)d wide and %(tall)d tall, and with `scale=4` it's four times as big. `z=-%(half)d` moves it down then, so its middle is where your mouse is.
 
 Some sounds that fit are `bell`, `metal`, `wave`, `gull`, `splash` and `rope`, and they work with `yield sound` on the island and with `self.sound` in your game. Hover over a word in VS Code to read about everything it can do.
 
 ## What else you can put in
 
-You don't need any of this for the twelve things. Every one of these works the way it's written here, so type one in, save the file and look at what it does. One or two more people on the island are enough, because with ten of them nobody finds the keeper.
+You don't need any of this for the eight things. Every one of these works the way it's written here, so type one in, save the file and look at what it does. One or two more people on the island are enough, because with ten of them nobody finds the keeper.
 
 These go into `island.py`. For the last two you add `thing` to what you import from `grape`, and `lead_to` to what you import from `vine`:
 
 ```python
-%s```
+%(on_the_island)s```
 
 These go into your game, for example at the end of `start`. `Ball` comes from `minigame`, the same as `Actor`:
 
 ```python
-%s```
+%(in_the_game)s```
 
-%s has all of them."""
+%(words)s has all of them."""
 
 # what somebody can put in for fun, and tests/test_first_steps.py runs every line of it
 MORE_ON_THE_ISLAND = """# Somebody dances. "cheers", "jogs" and "chats" work too.
@@ -1241,21 +1067,34 @@ self.ball = Ball("ball", 100, 262, shines=30)
 self.ball.send(500, 262, 1.5)
 """
 
+# what somebody can build when the eight things work, as (what happens, what they need for it, the examples)
+MORE = (
+    ("The bell on the small rock rings when you press E next to it.", '`@on_talk("bell")` and `sound`', ("04-go-somewhere",)),
+    ("When you talk to the sailor again, he still knows which button you pressed.", "`set_flag` and `get`", ("03-remember",)),
+    ("The keeper says something else when it went well than when you didn't get a star.", "`after=` and `lost=` in `island`", ("skeleton",)),
+    ("After half a minute fog comes in, and the light doesn't reach as far any more.", '`after`, `banner` and an `Actor` with the picture `fog`. Write `layer="screen", alpha=0.3` in its brackets, so you see it in the dark', ("15-more-and-more",)),
+    ("From the second year on there are pirates with black sails, and they aren't allowed in the harbor. You play the second year with the 2 at the bottom left.", "`self.level` and `ship.picture`", ("13-four-years",)),
+)
 HARDER = (
     "Ships in the light sail around the rocks and never over them.",
     "Every ship is its own thing that knows what to do, so you make a second class with `class Ship(Actor):` and your `update` gets a lot shorter.",
-    "There's a second light that nobody holds. It always goes to the ship that is closest to the rocks.",
     "The light uses oil and gets smaller all the time. Now and then a barrel floats by, and when the light is on it, you get some oil back.",
     "Ships don't sail through each other. When two of them get too close, the one behind waits.",
 )
 
 END = """## When you want more
 
-If you know Python already, the twelve things won't take you long. These five are harder, and nobody has to do them:
+The finished lighthouse can do a few more things than the eight, and yours can do them too:
 
-%s
+%(more)s
 
-## When all twelve work
+These are harder, for people who know Python already:
+
+%(harder)s
+
+%(end)s"""
+
+ALL_EIGHT = """## When all eight work
 
 Type `hand in`. It plays your island in all four school years, and when nothing breaks, it opens a page on GitHub, which is where everybody in the club puts their code, and tells you what to press. The check runs there again, somebody from the club plays your lighthouse and tries your own rule, and everybody can play it from the link on that page.
 
@@ -1272,16 +1111,23 @@ def size(name):
         return 40, 36
 
 
-def page():
-    """first/README.md, with everything about the lighthouse in it."""
+def page(up="../", start=HERE, end=ALL_EIGHT):
+    """first/README.md, with everything about the lighthouse in it. `up` is how you get from the page to the big folder."""
     wide, tall = size("light")
-    out = [START]
+
+    def link(name):
+        return "[examples/%s](%sexamples/%s/island.py)" % (name, up, name)
+    out = [START % {"up": up, "start": start}]
     for n, thing in enumerate(THINGS):
         out += ["", "### %d. %s" % (n + 1, thing.name), "", thing.what, "", "You need %s.%s" % (
-            thing.words, " %s you how that goes." % shows(["[examples/%s](../examples/%s/island.py)" % (e, e) for e in thing.examples]) if thing.examples else "")]
+            thing.words, " %s you how that goes." % shows([link(e) for e in thing.examples]) if thing.examples else "")]
         out += ["", "```python", thing.code.rstrip(), "```"] if thing.code else []
         out += ["", thing.more] if thing.more else []
-    return "\n".join(out + ["", PLACE % (BY_THE_DOCK + (wide, tall, tall * 4 // 2, MORE_ON_THE_ISLAND, MORE_IN_THE_GAME, WORDS)), "", END % "\n".join("- " + one for one in HARDER)]) + "\n"
+    out += ["", PLACE % {"right": BY_THE_DOCK[0], "down": BY_THE_DOCK[1], "wide": wide, "tall": tall, "half": tall * 4 // 2, "up": up,
+                         "on_the_island": MORE_ON_THE_ISLAND, "in_the_game": MORE_IN_THE_GAME, "words": WORDS}]
+    more = "\n".join("- %s You need %s. %s you how that goes." % (what, words, shows([link(e) for e in examples])) for what, words, examples in MORE)
+    out += ["", END % {"more": more, "harder": "\n".join("- " + one for one in HARDER), "end": end}]
+    return "\n".join(out).replace("](../", "](" + up) + "\n"
 
 
 def draw():
@@ -1342,14 +1188,14 @@ def draw():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["page"]:
-        with open(PAGE, "w", encoding="utf-8", newline="\n") as f:
+        with open(os.path.join(REPO, *PAGE.split("/")), "w", encoding="utf-8", newline="\n") as f:
             f.write(page())
     elif sys.argv[1:] == ["pictures"]:
         draw()
     elif sys.argv[1:2] == ["done"]:
         here = os.path.abspath(sys.argv[2])
         now = check(here)
-        print("%s: %s" % (errors.rel(here), missing(now) or "all twelve things work. The rule nobody else has: %s" % rule_of(here)))
+        print("%s: %s" % (errors.rel(here), missing(now) or "all eight things work. The rule nobody else has: %s" % rule_of(here)))
         sys.exit(1 if missing(now) else 0)
     else:
         if sys.argv[2:]:

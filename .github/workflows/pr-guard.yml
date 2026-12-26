@@ -52,19 +52,6 @@ jobs:
               got = subprocess.run(["gh", "api", *words], capture_output=True, text=True)
               return got.stdout if got.returncode == 0 else ""
 
-          def with_a_first_island(login, folder):
-              # one nickname or account on each line of first/open.txt is enough, and that's read from main and not from the pull request
-              names = gh("-H", "Accept: application/vnd.github.raw", "repos/%s/contents/first/open.txt?ref=main" % env["REPO"]).lower().split("\n")
-              if login.lower() in [n.strip() for n in names] or folder in [n.strip() for n in names]:
-                  return True
-              # an island that's on main already doesn't have to wait for anything
-              if gh("repos/%s/contents/practice/%s?ref=main" % (env["REPO"], folder)):
-                  return True
-              theirs = gh("--paginate", "repos/%s/pulls?state=all&per_page=100" % env["REPO"],
-                          "--jq", '.[] | select(.user.login == "%s") | select(.merged_at != null or .state == "open") | .number' % login).split()
-              return any(re.search(r"^first/[a-z0-9-]+/island\.py$", gh("--paginate", "repos/%s/pulls/%s/files" % (env["REPO"], n), "--jq", ".[].filename"), re.M)
-                         for n in theirs)
-
           def json_of(text):
               # an island.json is only read here, and nothing in it ever runs
               try:
@@ -148,7 +135,6 @@ jobs:
           at = next(iter(folders)) if len(folders) == 1 else None
           first_one, folder = (at.startswith("first/"), at.split("/")[1]) if at else (False, None)
           author = re.sub(r"[^A-Za-z0-9-]", "", env["AUTHOR"])
-          waits = bool(at) and not first_one and not problems and not with_a_first_island(author, folder)
           repo, sha = env.get("HEAD_REPO", ""), env.get("HEAD_SHA", "")
           lines = ["<!-- play-link -->"]
           if problems:
@@ -178,10 +164,6 @@ jobs:
               def link(owner_repo, ref):
                   base = "https://raw.githubusercontent.com/%s/%s/%s/" % (owner_repo, ref, at)
                   return "%s/?scene=pmap%s&grape=%s" % (env["GAME"], where, quote(base, safe=""))
-              if waits:
-                  problems.append("This is an island for the game, and there's no lighthouse from %s yet." % author)
-                  lines += ["Everybody builds the lighthouse before they make an island for the game, and there isn't one from you yet. Type `first` in the terminal to start it. "
-                            "This one stays right here until then.", ""]
               lines.append("[Play %s](%s) in the real game, the way it is in this pull request (`%s`)."
                            % (at, link(repo, sha), sha[:7]))
               lines += ["", "Once it's merged, [this link](%s) plays it for anybody you send it to."

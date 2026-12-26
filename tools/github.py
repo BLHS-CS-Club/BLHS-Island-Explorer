@@ -27,11 +27,16 @@ import urllib.request
 import webbrowser
 import zipfile
 
-from tools import errors, manifest, mapvis, places, steps
+from tools import button, errors, manifest, mapvis, places, steps
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# where the islands are on GitHub (set BLHS_HOME_URL for a different copy)
-HOME = os.environ.get("BLHS_HOME_URL", "https://github.com/BLHS-CS-Club/BLHS-Island-Explorer").rstrip("/")
+with open(os.path.join(REPO, "tools", "home.json"), encoding="utf-8") as _f:
+    _home = json.load(_f)
+# where this folder is on GitHub (set BLHS_HOME_URL for a different copy), and what its download is called
+HOME = os.environ.get("BLHS_HOME_URL", _home["home"]).rstrip("/")
+ZIP = "/releases/download/download/" + _home["zip"]
+# only the folder for the first island has this one. It's where the islands for the game are
+NEXT = _home.get("next")
 MAIN = "origin/main"
 # every file an island can have in it. pr-guard.yml looks at a pull request with the same list
 FITS = re.compile(r"island\.json|paint\.txt|[a-z_][a-z0-9_]*\.py|art/[a-z0-9_-]+\.png|(map(/[a-z0-9_-]+)*|pictures)/[a-z0-9_-]+\.(png|webp|json)")
@@ -241,11 +246,11 @@ def api():
     return re.sub(r"^https://github\.com/", "https://api.github.com/repos/", HOME)
 
 
-def web(path, way="GET", at=None):
+def web(path, way="GET", at=None, seconds=60):
     """A page on GitHub: what's in it, False when there is no page like that, or None when GitHub doesn't answer."""
     page = urllib.request.Request((at or HOME) + path, method=way, headers={"User-Agent": "blhs-play"})
     try:
-        with urllib.request.urlopen(page, timeout=60) as got:
+        with urllib.request.urlopen(page, timeout=seconds) as got:
             return got.read() or True
     except urllib.error.HTTPError as e:
         return False if e.code == 404 else None
@@ -355,6 +360,8 @@ def is_yours(at):
 def new_island(name=None, first=False):
     """Makes practice/<name> for the island somebody has a yes for in MAPVIS, or gets it back when it's on GitHub already. The first one is first/<nickname>, and that's the lighthouse without its code."""
     place, fill = None, without_code
+    if NEXT and not first:
+        raise SystemExit("  In this folder everybody builds the lighthouse. The islands for the game are in another one, and that's %s" % NEXT)
     if first:
         name = slug(name or ask("  Pick a nickname. Everybody can read it on GitHub, so it doesn't have to be your name: "))
     else:
@@ -379,6 +386,7 @@ def new_island(name=None, first=False):
     # somebody who picked a place that's taken said already that it's theirs, and MAPVIS knows whose it is
     (new_branch if with_git() else new_folder)(name, at, fill, bool(place and place["by"] and (not place.get("map") or place["by"].who == nickname)))
     remember(name, sure=True)
+    button.put(os.path.join(REPO, *at.split("/")))
     if first:
         keep_first(name=name)
     return name
@@ -387,7 +395,7 @@ def new_island(name=None, first=False):
 # ---- the first island ------------------------------------------------------------------------
 
 def kept_first():
-    """What this computer knows about somebody's first island: its name and which of the twelve things worked."""
+    """What this computer knows about somebody's first island: its name and which of the eight things worked."""
     try:
         with open(os.path.join(REPO, ".first"), encoding="utf-8") as f:
             return json.load(f)
@@ -444,7 +452,7 @@ def first_comes_first():
     if here:
         missing = what_is_missing(name)
         if missing:
-            raise SystemExit("  You can make an island for the game when your lighthouse is finished. %s\n  Type  list  to see all twelve things." % missing)
+            raise SystemExit("  You can make an island for the game when your lighthouse is finished. %s\n  Type  list  to see all eight things." % missing)
     there_now = handed_in(name) if name else False
     if there_now or there_now is None and here:
         return name
@@ -470,7 +478,7 @@ def without_code(name):
     info.update(name=title + "'s Lighthouse" if len(title) <= 17 else title[:30], owner=name)
     write(os.path.join(folder, "island.json"), (json.dumps(info, indent=2) + "\n").encode("utf-8"))
     say("  Your island is in the folder first/%s. The map and the pictures are in it already, and you write the code.\n"
-        "  Play the finished one first, in year 1 and in year 2. Then open first/README.md, it says how to start." % name)
+        "  Play the finished one first, and then open %s, because it says how to start." % (name, steps.PAGE))
 
 
 # ---- getting it here, or making it ------------------------------------------------------------
@@ -681,7 +689,8 @@ def hand_in(name=None, anyway=False):
     remember(name)
     went = (hand_in_with_git if with_git() else hand_in_by_hand)(name)
     if went and first and not anyway:
-        say("  In a minute there's a comment on that page with a link that plays your lighthouse, and you can send it to anybody. "
+        say("  Your lighthouse is finished. Show it to somebody who runs the club, let them play it and tell them your own rule. After that you can make an island for the game." if NEXT else
+            "  In a minute there's a comment on that page with a link that plays your lighthouse, and you can send it to anybody. "
             "Next comes an island for the game. Pick a gray place on the ocean in MAPVIS and answer the questions about it, and when your idea has a yes, type  new  here.")
     if went and not first and not anyway:
         by_the_way(folder)
@@ -711,6 +720,9 @@ def hand_in_with_git(name):
     others = (git("diff", "--name-only", "HEAD", "--", ".", ":!" + at) or "").split("\n")
     if others != [""]:
         say("  You also changed %s. That stays on this computer, because you only hand in your own folder." % errors.listed(others))
+    if NEXT:
+        say("  %s is on GitHub now, on a branch of its own that's called %s." % (at, branch))
+        return True
     say("  %s, and a page just opened. If it has a green button that says Create pull request, press it.%s" % (
         "Everything in %s is on GitHub already" % at if same else "%s is on GitHub now" % at,
         " If it doesn't, it's in the pull request you already have." if before else ""))
@@ -720,6 +732,9 @@ def hand_in_with_git(name):
 
 def hand_in_by_hand(name):
     at = at_of(name)
+    if NEXT:
+        say("  There's no Git on this computer, so %s is only here. Put a copy of that folder into your Google Drive if you want to keep it." % at)
+        return True
     before = web("/tree/%s/%s" % (name, at), "HEAD")
     if before is None:
         say("  GitHub doesn't answer. Check that you're online, and then hand in again. Your work is safe in %s." % at)
@@ -825,6 +840,21 @@ def came():
         return {}
 
 
+def made_from():
+    """The commit this download was made from. Older ones don't say."""
+    try:
+        with open(os.path.join(REPO, CAME), encoding="utf-8") as f:
+            return json.load(f).get("commit") or ""
+    except (OSError, ValueError):
+        return ""
+
+
+def newest_is():
+    """The commit the newest download was made from, or an empty string when GitHub doesn't say."""
+    said = web("/releases/download/download/newest.txt", seconds=6)
+    return said.decode("utf-8", "replace").strip() if isinstance(said, bytes) else ""
+
+
 def changed(at):
     """If anything in a folder is different from how it came."""
     here, was = {}, {f: s for f, s in came().items() if f.startswith(at + "/")}
@@ -836,13 +866,16 @@ def changed(at):
 
 
 def newest_download():
+    if made_from() and newest_is() == made_from():
+        return True
     say("  getting the newest download, which takes a minute")
-    got = web("/releases/download/download/cs-club-islands.zip")
+    got = web(ZIP)
     if not got:
         say("  GitHub doesn't answer. Check that you're online and try again.")
         return False
     with zipfile.ZipFile(io.BytesIO(got)) as z:
-        new = {f: z.read(f) for f in z.namelist() if not f.endswith("/") and ".." not in f and not f.startswith(("/", "python/"))}
+        new = {f: z.read(f) for f in z.namelist() if not f.endswith("/") and ".." not in f and not f.startswith(("/", "python/"))
+               and not ("/" in f and os.path.basename(f) in button.NAMES)}
     was = came()
     # a folder of somebody's own that has something new in it is theirs, and the starter is nobody's
     theirs = tuple("%s/%s/" % (root, n) for root in OWN for n in (os.listdir(os.path.join(REPO, root)) if os.path.isdir(os.path.join(REPO, root)) else ())

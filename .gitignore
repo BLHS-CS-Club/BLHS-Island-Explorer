@@ -1,4 +1,8 @@
 __pycache__/
+# the three small files that make the play button work everywhere, see tools/button.py
+/*/**/grape.py
+/*/**/vine.py
+/*/**/minigame.py
 *.pyc
 .idea/
 .DS_Store

@@ -14,7 +14,7 @@ import unittest
 from unittest import mock
 
 from tests import pump
-from tools import github, lazy, people
+from tools import github, lazy, parts, people
 
 # the games somebody can still win without looking, and who does it. When you've fixed one, take it out of here.
 # Nothing ever gets added, because a new game that somebody wins like that isn't done yet
@@ -89,13 +89,16 @@ island(host="host", game=Fair, hello=["Hi."])
 class EveryGame(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows = lazy.everybody(lazy.islands())
+        folders = parts.mine(lazy.islands())
+        cls.names = {os.path.basename(folder) for folder in folders}
+        cls.rows = lazy.everybody(folders)
 
     def known(self, a_list, island):
         return {(year, who) for year, players in a_list.get(island, {}).items() for who in players.split()}
 
     def each(self, *lists):
-        for island in sorted({row["island"] for row in self.rows}.union(*lists)):
+        # on GitHub this is only a part of the islands, and the lists have all of them
+        for island in sorted(self.names.intersection({row["island"] for row in self.rows}.union(*lists))):
             with self.subTest(island=island):
                 yield island, [row for row in self.rows if row["island"] == island]
 
@@ -121,7 +124,7 @@ class EveryGame(unittest.TestCase):
     def test_somebody_can_play_every_island(self):
         folders = [folder for folder in lazy.islands(["islands"]) if any(row["island"] == os.path.basename(folder) for row in self.rows)]
         without = [os.path.basename(folder) for folder in folders if not lazy.knows_how(folder)]
-        self.assertEqual(sorted(without), sorted(NOT_PLAYED), "tools/people.py says what goes into tests/plays/")
+        self.assertEqual(sorted(without), sorted(self.names.intersection(NOT_PLAYED)), "tools/people.py says what goes into tests/plays/")
 
 
 class WithAnIsland(unittest.TestCase):

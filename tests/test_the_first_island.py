@@ -57,11 +57,11 @@ class TheFirst:
         self.begins()
         self.assertIn('Next is number 1, "The sailor talks". island.py is still empty.', self.locked())
         self.works_on_it(6)
-        self.assertIn('Next is number 7, "The light brings them home".', self.locked())
+        self.assertIn('Next is number 7, "The dark takes them to the rocks".', self.locked())
         done, said = self.hand_in()
         self.assertFalse(done)
         self.assertIn("Your lighthouse isn't finished yet. Next is number 7", said)
-        self.works_on_it(12)
+        self.works_on_it(8)
         self.assertIn("now it only has to get on GitHub. Type  hand in", self.locked())
         done, said = self.hand_in("my lighthouse")
         self.assertTrue(done, said)
@@ -79,9 +79,9 @@ class TheFirst:
         self.assertFalse(done)
         # her words are the finished one's too, and that comes first
         self.assertIn("now change what sailor says to something of your own", said)
-        self.works_on_it(12)
+        self.works_on_it(8)
         shutil.copy(os.path.join(FINISHED, "lighthouse.py"), os.path.join(self.here, "first", "maya"))
-        handing.write(self.here, {"first/maya/island.py": shortest(12)["island.py"].replace("Boats", "Lighthouse"),
+        handing.write(self.here, {"first/maya/island.py": shortest(8)["island.py"].replace("Boats", "Lighthouse"),
                                   "first/maya/lighthouse.py": handing.read(self.here, "first/maya/lighthouse.py").replace("After a minute a sea monster opens its eye.", "A whale swims by.")})
         done, said = self.hand_in()
         self.assertFalse(done)
@@ -109,7 +109,7 @@ class WithGit(TheFirst, handing.PretendGitHub):
         LOCK()
 
     def test_a_nickname_somebody_else_has(self):
-        self.from_ash("noah's first island", {"first/noah/island.json": handing.island("noah")["practice/noah/island.json"], "first/noah/island.py": shortest(12)["island.py"]})
+        self.from_ash("noah's first island", {"first/noah/island.json": handing.island("noah")["practice/noah/island.json"], "first/noah/island.py": shortest(8)["island.py"]})
         self.answers[:] = ["n"]
         with self.assertRaises(SystemExit):
             github.new_island("noah", first=True)
@@ -134,14 +134,14 @@ class WithoutGit(TheFirst, handing.TheDownload):
 
     def test_on_another_computer(self):
         self.begins()
-        self.works_on_it(12)
+        self.works_on_it(8)
         self.upload()
         shutil.rmtree(self.here)
         self.unzip()
         # it's only on a branch, so it has to come here before anybody can say that it's finished
         self.answers[:] = ["y"]
         self.assertEqual(github.new_island("maya", first=True), "maya")
-        self.assertEqual(handing.read(self.here, "first/maya/lighthouse.py"), shortest(12)["lighthouse.py"])
+        self.assertEqual(handing.read(self.here, "first/maya/lighthouse.py"), shortest(8)["lighthouse.py"])
         LOCK()
 
     def test_ash_can_open_it_for_somebody(self):
@@ -152,13 +152,13 @@ class WithoutGit(TheFirst, handing.TheDownload):
     def test_the_newest_leaves_it_alone(self):
         self.begins()
         self.works_on_it(3)
-        self.from_ash("a lot", {"first/leo/island.json": handing.island("leo")["practice/leo/island.json"], "first/leo/island.py": shortest(12)["island.py"], "minigame.py": "# two\n"})
+        self.from_ash("a lot", {"first/leo/island.json": handing.island("leo")["practice/leo/island.json"], "first/leo/island.py": shortest(8)["island.py"], "minigame.py": "# two\n"})
         self.assertTrue(github.newest())
-        self.assertEqual((handing.read(self.here, "first/maya/island.py"), handing.read(self.here, "first/leo/island.py")), (shortest(3)["island.py"], shortest(12)["island.py"]))
+        self.assertEqual((handing.read(self.here, "first/maya/island.py"), handing.read(self.here, "first/leo/island.py")), (shortest(3)["island.py"], shortest(8)["island.py"]))
 
     def test_without_internet_it_goes_by_what_works(self):
         self.begins()
-        self.works_on_it(12)
+        self.works_on_it(8)
         self.patch(github, HOME="http://127.0.0.1:9/x")
         LOCK()
 
@@ -180,13 +180,13 @@ class NextToTheGame(practice.APageThatIsOpen):
         return self.show.state()
 
     def test_the_corner_says_how_much_works(self):
-        self.assertEqual([self.saved(n)["works"] for n in (0, 3, 5, 12)], ["0 of 12 work", "3 of 12 work", "5 of 12 work", "12 of 12 work"])
-        self.assertIn("New: The bell rings.", self.news[1])
+        self.assertEqual([self.saved(n)["works"] for n in (0, 3, 5, 8)], ["0 of 8 work", "3 of 8 work", "5 of 8 work", "8 of 8 work"])
+        self.assertIn("New: The keeper opens your game.", self.news[1])
         self.assertIn("All of it works, so type  hand in  now.", self.news[3])
 
     def test_they_start_next_to_the_keeper_when_everything_new_is_in_the_game(self):
         began = []
-        for n in (0, 3, 4, 7):
+        for n in (0, 2, 3, 6):
             self.saved(n)
             began.append((re.findall(r"at=(\w+)", self.show.url()) or [None])[0])
         self.assertEqual(began, [None, None, "olga", "olga"])

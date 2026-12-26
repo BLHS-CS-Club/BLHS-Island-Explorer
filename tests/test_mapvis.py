@@ -102,7 +102,7 @@ def pretend_mapvis(test):
     test.addCleanup(server.server_close)
     test.addCleanup(server.shutdown)
     for on, name, what in ((names, "AT", os.path.join(kept, "typings")), (mapvis, "KEPT", os.path.join(kept, "kept")),
-                           (mapvis, "AT", "http://127.0.0.1:%d" % server.server_port), (mapvis, "_was", SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None))):
+                           (mapvis, "AT", "http://127.0.0.1:%d" % server.server_port), (mapvis, "_was", SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None, boxes={}))):
         fake = mock.patch.object(on, name, what)
         fake.start()
         test.addCleanup(fake.stop)

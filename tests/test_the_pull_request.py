@@ -18,7 +18,7 @@ PLACES = [{"id": "calculus", "name": "Calculus", "who": "free"}, {"id": "orchest
 
 @unittest.skipUnless(os.path.isfile(GUARD), "no .github folder here, so this is the download and not the repository")
 class APullRequest(unittest.TestCase):
-    def guard(self, files, author="maya-r", pulls=(), on_main=(), open_for="", said=None, others=None):
+    def guard(self, files, author="maya-r", pulls=(), on_main=(), said=None, others=None):
         """`pulls` is (who, which files) for every pull request that's open or merged. What comes back is if it can go in, and the comment.
         `said` is what its island.json has in it, and `others` what the ones in other folders have in theirs."""
         with open(GUARD, encoding="utf-8") as f:
@@ -26,9 +26,7 @@ class APullRequest(unittest.TestCase):
 
         def gh(words, **_):
             asked, out = " ".join(words), None
-            if "contents/first/open.txt?ref=main" in asked:
-                out = "One nickname on each line.\n" + open_for
-            elif "contents/places.json?ref=main" in asked:
+            if "contents/places.json?ref=main" in asked:
                 out = json.dumps({"waters": [], "places": PLACES})
             elif "contents/practice?ref=main" in asked:
                 out = "\n".join(["starter"] + [at.split("/")[1] for at in on_main])
@@ -67,19 +65,11 @@ class APullRequest(unittest.TestCase):
         self.assertIn("[Play first/maya](https://game/?scene=pmap&map=atc-1&deep=1&grape=https%%3A%%2F%%2Fraw.githubusercontent.com%%2FBLHS-CS-Club%%2Fx%%2F%s%%2Ffirst%%2Fmaya%%2F)" % SHA, said)
         self.assertIn("%2Fmain%2Ffirst%2Fmaya%2F", said)
 
-    def test_an_island_for_the_game_waits_for_the_first_one(self):
-        chess = ["practice/chess/island.py", "practice/chess/island.json"]
-        first = ("maya-r", ["first/maya/island.json", "first/maya/island.py"])
-        fits, said = self.guard(chess)
-        self.assertFalse(fits)
-        self.assertIn("Everybody builds the lighthouse before they make an island for the game", said)
+    def test_an_island_for_the_game_goes_in_with_a_link(self):
+        # the lighthouse is in a repo of its own, so nothing here waits for one
+        fits, said = self.guard(["practice/chess/island.py", "practice/chess/island.json"])
+        self.assertTrue(fits, said)
         self.assertIn("[Play practice/chess]", said)
-        for more in (dict(pulls=[first]), dict(open_for="maya-r\n"), dict(open_for="chess\n"), dict(on_main=["practice/chess"])):
-            with self.subTest(**more):
-                self.assertTrue(self.guard(chess, **more)[0])
-        # somebody else's doesn't count, and neither does a pull request without one
-        for pulls in ([("leo", first[1])], [("maya-r", ["practice/band/island.py"])]):
-            self.assertFalse(self.guard(chess, pulls=pulls)[0])
 
     def test_two_people_build_the_same_place(self):
         first = [("maya-r", ["first/maya/island.py"])]

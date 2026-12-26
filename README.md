@@ -6,23 +6,23 @@ This is where the islands live, one folder each. CS Club members write them in P
 
 ## Press run
 
-1. [Download the folder](https://github.com/BLHS-CS-Club/BLHS-Island-Explorer/releases/download/download/cs-club-islands.zip), unzip it and open it in VS Code. If you have Git, you can clone it instead.
+1. Press Clone Git Repository on the first page of VS Code, paste `https://github.com/BLHS-CS-Club/BLHS-Island-Explorer`, pick a place for the folder, and open it when VS Code asks.
 2. Open `practice/starter/island.py`.
-3. Press the triangle at the top right. On a computer that doesn't have Python, like the ones at school, type `.\play starter` in the terminal and press enter, because the download brings its own Python.
+3. Press the triangle at the top right.
 
 A browser tab opens with the game, and you're standing next to the club president. Change what he says, save the file, and the game starts over with your words in it. If your code has a mistake, it shows on top of the game and in the terminal, with the line it's on.
 
+On a computer without Git you can [download the folder](https://github.com/BLHS-CS-Club/BLHS-Island-Explorer/releases/download/download/cs-club-islands.zip) and unzip it instead. That one brings its own Python, so there's nothing to install.
+
 ## Your first island
 
-Everybody in the club builds the lighthouse before they make an island for the game. Type `first` in the terminal where the game is running, or `.\play first` when it isn't, and pick a nickname. You get the map, the pictures and the sounds, and you write all of the code: who's on the island, what they say, and the game where you bring the ships home at night.
-
-There's a finished one, and `show me` plays it next to yours, so you always see what yours has to do. [first/README.md](first/README.md) has the twelve things that have to happen. The game plays your island every time you save and says how many of them work.
+Everybody in the club builds the lighthouse before they make an island for the game, and that one has a folder of its own called [First-Island](https://github.com/BLHS-CS-Club/First-Island). The map, the pictures and the sounds are done, and you write all of the code: who's on the island, what they say, and the game where you bring the ships home at night. When somebody who runs the club has played yours, you go on here.
 
 ## An island for the game
 
-When your lighthouse is handed in, you can make an island for the game, and that one starts in [MAPVIS](https://mapvis-csc.vercel.app). Pick a gray place on the ocean there, answer the five questions about it and press Ask for a yes. Somebody who runs the club reads your idea and answers it.
+An island for the game starts in [MAPVIS](https://mapvis-csc.vercel.app). Pick a gray place on the ocean there, answer the five questions about it and press Ask for a yes. Somebody who runs the club reads your idea and answers it.
 
-When it has a yes, type `new` in the terminal. The first time, a page in MAPVIS asks if this is your computer, and one click is enough. Then you get a folder for your island in `practice`, and the game opens it right away with a small game in it. Everything in that game is a gray box with its name on it until somebody has painted it. If your idea doesn't have a yes yet, `new` says what comes next.
+When it has a yes, type `new` in the terminal. The first time, a page in MAPVIS asks if this is your computer, and one click is enough. Then you get a folder for your island in `practice`, and the game opens it right away with a small game in it. What you put on the Scene in MAPVIS is on the screen of that game, under the same names, and everything is a gray box with its name on it until somebody has painted it. If your idea doesn't have a yes yet, `new` says what comes next.
 
 Who stands where and what lies around is on the page Spots of your map in MAPVIS. For everybody and everything you put there it writes the line of python, so you only have to copy it into `island.py`.
 
@@ -32,9 +32,6 @@ The terminal where the game is running listens to you, so you can type these in 
 
 | type this | and it |
 | --- | --- |
-| `first` | gives you the lighthouse without its code, or plays yours when you have one |
-| `show me` | plays the finished lighthouse next to yours |
-| `list` | says which of the twelve things work in yours and what's missing in the next one |
 | `draw boat` | opens a page where you draw a picture called boat, and it's on your island when you press save |
 | `new` | makes the folder for your island when your idea has a yes in MAPVIS. If you wrote something in the starter, that comes along |
 | `check` | looks for mistakes, and nothing goes to GitHub |
@@ -323,10 +320,10 @@ When the player walks to the spot named `host` and presses E, the game calls tha
 
 ## Where things are
 
-- `first` has everybody's lighthouse, and the page with the twelve things
 - `practice` has the islands for the game that aren't finished yet, and the starter
 - `games` has nine small games that you can turn into your own, and `games/steps` shows how one of them was made
 - `examples` has 17 small islands that each show you one thing, and `skeleton`
+- `template` and `first` have the lighthouse and its eight steps, and [First-Island](https://github.com/BLHS-CS-Club/First-Island) gets made out of them
 - `islands` has the finished ones. You can read all of their code, and their paintings are locked, so they only open in the game
 - `docs` has the words and the pictures
 - `places.json` has every place on the ocean, with who builds it

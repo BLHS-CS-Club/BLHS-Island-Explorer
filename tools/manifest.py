@@ -19,7 +19,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from tools import dates  # noqa: E402  (needs the path line above)
+from tools import button, dates  # noqa: E402  (needs the path line above)
 
 # the engine writes these lists and tools/sync.py copies them here
 with open(os.path.join(REPO, "tools", "words.json"), encoding="utf-8") as _file:
@@ -258,7 +258,7 @@ def walk(folder):
     out = []
     for name in sorted(os.listdir(folder)):
         path = os.path.join(folder, name)
-        if re.fullmatch(r"\..*|__pycache__|Thumbs\.db|desktop\.ini", name):
+        if re.fullmatch(r"\..*|__pycache__|Thumbs\.db|desktop\.ini", name) or button.is_one(path):
             continue
         out += ["%s/%s" % (name, f) for f in walk(path)] if os.path.isdir(path) else [name]
     return out

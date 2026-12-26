@@ -2,9 +2,8 @@
 import os
 import random
 import runpy
+import struct
 import unittest
-
-from PIL import Image
 
 import minigame
 from tests import pump
@@ -89,8 +88,9 @@ class Mud(unittest.TestCase):
             at = os.path.join(FOLDER, "art", "wet_%s.png" % name)
             if pump.locked(at):
                 self.skipTest("the paintings only open in the game now")
-            with Image.open(at) as picture:
-                self.assertEqual(wide, picture.size[0])
+            # a png says how big it is in its first 24 bytes
+            with open(at, "rb") as picture:
+                self.assertEqual(wide, struct.unpack(">II", picture.read(24)[16:])[0])
 
     def test_a_tent_throws_him_up(self):
         game = begin(2)

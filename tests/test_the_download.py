@@ -7,7 +7,7 @@ import tempfile
 import unittest
 import zipfile
 
-from tools import github, make_download
+from tools import button, github, make_download
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -29,7 +29,12 @@ class TheDownload(unittest.TestCase):
                 self.assertEqual({n for n in names if n.startswith((".git", "archive", "old/"))}, set())
                 # the list says what every file was like, so play.py knows later which ones somebody changed
                 came = json.loads(z.read(github.CAME))["files"]
-                self.assertEqual(set(came), {n for n in names if not n.endswith("/") and not n.startswith("python/")} - {github.CAME})
+                self.assertEqual(set(came), {n for n in names if not n.endswith("/") and not n.startswith("python/") and not ("/" in n and os.path.basename(n) in button.NAMES)} - {github.CAME})
+                # the play button works in every folder, with the python that comes along too
+                for folder in ("python", "practice/starter", "examples/01-talk", "template/lighthouse"):
+                    self.assertEqual([n for n in button.NAMES if "%s/%s" % (folder, n) not in names], [], folder)
+                self.assertEqual(json.loads(z.read(".vscode/settings.json"))["python.defaultInterpreterPath"], "${workspaceFolder}/python/python.exe")
+                self.assertEqual(json.loads(z.read(github.CAME))["commit"], github.git("rev-parse", "HEAD"))
                 self.assertEqual(came["play.py"], github.sha(z.read("play.py")))
 
     def test_git_calls_a_file_the_same(self):
@@ -48,9 +53,8 @@ class TheDownload(unittest.TestCase):
         # what it makes has the name that play.py asks for
         made = re.search(r"python3 tools/make_download\.py python-embed\.zip (\S+)", workflow).group(1)
         self.assertLess(workflow.index("sha256sum"), workflow.index("make_download"))
-        self.assertIn("gh release upload download %s --clobber" % made, workflow)
-        with open(os.path.join(REPO, "tools", "github.py"), encoding="utf-8") as f:
-            self.assertIn("/releases/download/download/%s" % made, f.read())
+        self.assertIn("gh release upload download %s newest.txt" % made, workflow)
+        self.assertEqual("/releases/download/download/%s" % made, github.ZIP)
 
 
 if __name__ == "__main__":

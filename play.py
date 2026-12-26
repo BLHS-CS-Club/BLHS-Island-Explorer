@@ -1,8 +1,8 @@
 """Run the real game on your island.
 
-    python play.py                  plays your own island, or starts your first one if you don't have one yet
+    python play.py                  plays your own island, or the starter if you don't have one yet
     python play.py show me          plays the finished lighthouse, so you see what yours has to do
-    python play.py list             says which of the twelve things work in your lighthouse
+    python play.py list             says which of the eight things work in your lighthouse
     python play.py atc              plays the island in that folder
     python play.py atc --year 2     plays it in that school year, 1 to 4
     python play.py --new            makes the folder for your island, when your idea for it has a yes in MAPVIS
@@ -40,7 +40,7 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from tools import errors, github, manifest, mapvis, names, review, steps  # noqa: E402  (needs the path line above)
+from tools import button, editor, errors, github, manifest, mapvis, names, review, steps  # noqa: E402  (needs the path line above)
 from tools.errors import rel  # noqa: E402
 
 # where the game itself comes from (set BLHS_GAME_URL to point at a different copy)
@@ -642,7 +642,7 @@ def draw(name):
 
 
 def show_list(now=None, one=None):
-    """All twelve things in the terminal with what's missing, or everything about one of them."""
+    """All eight things in the terminal with what's missing, or everything about one of them."""
     if one:
         return github.say("\n" + steps.told(max(1, min(one, len(steps.THINGS))) - 1))
     islands = find_islands()
@@ -736,6 +736,22 @@ def asked(path):
         return None
 
 
+def up_to_date():
+    """Gets what's new since the last time, without a word when there's nothing. True when play.py changed too."""
+    before = made_of()
+    if github.newest_is() in ("", github.made_from()):
+        return False
+    github.newest_download()
+    return made_of() != before
+
+
+def open_code(island):
+    """Opens VS Code with the island in it. start.cmd does that, because nobody has it open yet when they start there."""
+    at = rel(find_islands()[island])
+    if github.opens and not editor.show("README.md", at + "/island.py"):
+        say("  There's no VS Code on this computer. Open %s/island.py in another editor, it's in %s" % (at, REPO))
+
+
 def already_running(island, at, year):
     """If play.py is already running, ask it to show this island instead of starting again."""
     said = asked("/_play/switch?" + urllib.parse.urlencode([(k, v) for k, v in (("island", island), ("at", at), ("year", year)) if v]))
@@ -762,12 +778,18 @@ def main(argv):
 
     at = value_of("--at")
     file = value_of("--file")
+    alone, code = "--button" in argv, "--code" in argv
     asked_year = "--year" in argv
     year = value_of("--year")
     if asked_year and year not in YEARS:
         raise SystemExit("there are four school years, so --year needs a 1, 2, 3 or 4 after it")
     github.opens = "--no-open" not in argv and github.somebody_there()
-    words, islands = [a for a in argv if a not in ("--no-open", "--only")], find_islands()
+    words, islands = [a for a in argv if a not in ("--no-open", "--only", "--button", "--code")], find_islands()
+    if code and not github.with_git() and up_to_date():
+        # play.py is another one now, so that one starts
+        return sys.exit(subprocess.call([sys.executable, os.path.join(REPO, "play.py")] + sys.argv[1:]))
+    for folder in [os.path.join(REPO, "python")] + list(islands.values()):
+        button.put(folder)
     reviews = words[:1] == ["review"]
     if reviews:
         if review.is_open(PORT):
@@ -804,10 +826,12 @@ def main(argv):
     if wanted and wanted not in islands:
         raise SystemExit("there's no island called %r here, the ones that exist are %s"
                          % (wanted, ", ".join(sorted(islands))))
-    # somebody who has nothing of their own yet starts with their first island
-    island = wanted or github.mine() or github.new_island(first=True)
+    # somebody who has nothing of their own yet starts with the lighthouse in its own folder, and with the starter here
+    island = wanted or github.mine() or (github.new_island(first=True) if github.NEXT else "starter")
     islands = find_islands()
     github.remember(island)
+    if code:
+        open_code(island)
 
     if review.is_open(PORT) and already_running(island, at, year):
         return
@@ -826,6 +850,8 @@ def main(argv):
     say("  the game reloads when you save, and errors show up here")
     if not reviews:
         say(next_up(island))
+    if alone:
+        say("  VS Code can help you more when it has the whole folder open. Press File, Open Folder, and pick %s" % REPO)
     if github.news():
         say("  " + github.news())
     Handler.show.state()

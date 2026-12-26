@@ -16,7 +16,7 @@ import re
 import tokenize
 import warnings
 
-from tools import dates, manifest, meant as likely, this_year
+from tools import button, dates, manifest, meant as likely, this_year
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # the files the game brings, which are never where a member's mistake is
@@ -77,7 +77,7 @@ def read(path):
 
 def files(folder):
     """The names of the island's own python files."""
-    return sorted(n for n in os.listdir(folder) if n.endswith(".py")) if os.path.isdir(folder) else []
+    return sorted(n for n in os.listdir(folder) if n.endswith(".py") and not button.is_one(os.path.join(folder, n))) if os.path.isdir(folder) else []
 
 
 def parsed(path):

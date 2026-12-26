@@ -2,9 +2,8 @@
 import os
 import random
 import runpy
+import struct
 import unittest
-
-from PIL import Image
 
 import minigame
 from tests import pump
@@ -143,8 +142,9 @@ class Shoe(unittest.TestCase):
             at = os.path.join(FOLDER, "art", name + ".png")
             if pump.locked(at):
                 self.skipTest("the paintings only open in the game now")
-            with Image.open(at) as picture:
-                size = picture.size
+            # a png says how big it is in its first 24 bytes
+            with open(at, "rb") as picture:
+                size = struct.unpack(">II", picture.read(24)[16:])
             self.assertEqual((long, slope.TALL + round(abs(up(long)))), size, name)
 
     def test_the_giant_one_comes_loose_and_gets_whoever_stands_there(self):

@@ -106,7 +106,7 @@ class APageThatIsOpen(unittest.TestCase):
         for on, name, new in ((play, "find_islands", lambda: {"mine": self.folder, "band": os.path.join(pump.ISLANDS, "band")}),
                               (play, "in_the_game", lambda: self.website), (play, "say", self.said.append),
                               (mapvis, "newest", lambda slug: self.published), (mapvis, "KEPT", kept), (names, "AT", os.path.join(kept, "typings")),
-                              (mapvis, "_was", SimpleNamespace(silent=0.0, sent=False, asked=None))):
+                              (mapvis, "_was", SimpleNamespace(silent=0.0, sent=False, asked=None, boxes={}))):
             fake = mock.patch.object(on, name, new)
             fake.start()
             self.addCleanup(fake.stop)

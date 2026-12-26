@@ -1,5 +1,6 @@
 # One line ending everywhere. The game fetches these files over HTTP and writes
 # them straight into a Python runtime, so what git checks out is what runs.
 * text=auto eol=lf
+*.cmd text eol=crlf
 *.png binary
 *.webp binary
