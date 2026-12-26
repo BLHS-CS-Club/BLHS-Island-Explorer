@@ -129,11 +129,11 @@ def in_the_game():
         return None
 
 
-def check(folder):
-    """What is wrong with the island before the game even runs it, as a list of errors."""
+def check(folder, drawn=()):
+    """What is wrong with the island before the game even runs it, as a list of errors. drawn are the names of the pictures that only MAPVIS has."""
     # it needs no map before it's handed in, so only the terminal says that there is none
     no_map = manifest.NO_MAP % manifest.read(folder).at
-    return errors.in_the_code(folder) + errors.in_the_json(folder, [f for f in manifest.faults(folder) if f != no_map])
+    return errors.in_the_code(folder, drawn) + errors.in_the_json(folder, [f for f in manifest.faults(folder) if f != no_map])
 
 
 def say(text):
@@ -207,7 +207,9 @@ class Show:
             self.came = mapvis.of(isle, {manifest.wants(i["folder"], i["island"]).map for i in self.theirs if i["folder"] != self.island}, PORT)
         if self.came.folder:
             isle = manifest.read(self.came.folder, isle.at)
-        self.checked = check(self.folder)
+            # a box from the Scene stays one until somebody has painted it
+            isle.boxes = self.came.gray
+        self.checked = check(self.folder, [f[:-4] for f in isle.art])
         # nobody has to paint the lighthouse, it's the same pictures for everybody
         gray = "" if rel(self.folder).startswith(("first/", "template/")) else errors.still_gray(self.folder, isle)
         if gray != (self.said_gray or ""):

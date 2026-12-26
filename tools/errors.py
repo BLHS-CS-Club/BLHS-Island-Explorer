@@ -1488,10 +1488,11 @@ def own_pictures(isle, found):
     return names.union(isle.gray, [f[:-4] for f in isle.art if f not in strips])
 
 
-def lost_names(folder):
+def lost_names(folder, drawn=()):
     """A sound, an instrument, a note or a picture that isn't there. Most of them only stop the game when it gets to that line, and a test can miss it."""
     isle, found = manifest.read(folder), trees(folder)
     own, tones = own_pictures(isle, found), manifest.LISTS["instrument"]
+    own = own and own.union(drawn)
     # the ones it may play. most games have none
     here = os.path.basename(os.path.abspath(folder))
     may = tones if here in manifest.LISTS["music"] else manifest.LISTS["dance_drum"] if here in manifest.LISTS["dance"] else []
@@ -1649,8 +1650,8 @@ def written_out(folder):
         yield from in_the_json(folder, this_year.in_json(said, manifest.called(folder) + "/island.json", own))
 
 
-def in_the_code(folder):
-    """What can be seen to be wrong just by reading the files."""
+def in_the_code(folder, drawn=()):
+    """What can be seen to be wrong just by reading the files. drawn are the names of the pictures that only MAPVIS has."""
     out = []
     for name in files(folder):
         try:
@@ -1668,7 +1669,7 @@ def in_the_code(folder):
                     said = needs_self(part, name)
                     out.append(problem(folder, name, said.line, said.rest))
     out += [problem(folder, name, line, ENDLESS) for name, line in endless(folder, surely=True)]
-    return out + list(for_nothing(folder)) + list(in_quotes(folder)) + list(taken(folder)) + list(quiet_words(folder)) + list(silent(folder)) + list(too_early(folder)) + list(two_islands(folder)) + list(too_big(folder)) + list(slips(folder)) + list(nearly(folder)) + list(lights(folder)) + list(strangers(folder)) + list(lost_places(folder)) + list(lost_lines(folder)) + list(lost_moves(folder)) + list(lost_spots(folder)) + list(last_days(folder)) + list(lost_names(folder)) + list(written_out(folder))
+    return out + list(for_nothing(folder)) + list(in_quotes(folder)) + list(taken(folder)) + list(quiet_words(folder)) + list(silent(folder)) + list(too_early(folder)) + list(two_islands(folder)) + list(too_big(folder)) + list(slips(folder)) + list(nearly(folder)) + list(lights(folder)) + list(strangers(folder)) + list(lost_places(folder)) + list(lost_lines(folder)) + list(lost_moves(folder)) + list(lost_spots(folder)) + list(last_days(folder)) + list(lost_names(folder, drawn)) + list(written_out(folder))
 
 
 def in_the_json(folder, faults):

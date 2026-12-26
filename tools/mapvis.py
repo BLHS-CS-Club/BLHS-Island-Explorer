@@ -15,11 +15,13 @@ import os
 import re
 import secrets
 import shutil
+import struct
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
 from types import SimpleNamespace
 
 from tools import errors, github, manifest
@@ -40,7 +42,7 @@ QUIET = 60
 _lock = threading.RLock()
 # the letters MAPVIS has to send back with a key, so nobody else can give play.py one
 _state = secrets.token_urlsafe(16)
-_was = SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None)
+_was = SimpleNamespace(silent=0.0, sent=False, asked=None, lit=None, boxes={})
 
 
 # ---- what this computer keeps --------------------------------------------------------------
@@ -152,6 +154,8 @@ def newest(slug):
         # it can still be in the game, and that one is for everybody
         status, said = ask(slug)
         how = "published"
+    # a map nobody can walk on yet has its boxes already
+    _was.boxes = boxes_in(said)
     if status == 200 and all_here(said):
         store(_map_file(slug), json.dumps(said).encode("utf-8"))
         tidy()
@@ -169,6 +173,26 @@ def last(slug):
     said = stored(_map_file(slug))
     there = isinstance(said.get("map"), dict) and all(os.path.isfile(_file("files", f["sha256"])) for f in files(said).values())
     return (said, "kept") if there else (None, "silent")
+
+
+def boxes_in(said):
+    """The boxes on the Scene that nobody has painted yet, as {name: (wide, high, color)}."""
+    out = {}
+    for name, box in ((said or {}).get("boxes") or {}).items():
+        if manifest.NAME.fullmatch(name) and re.fullmatch(r"#[0-9a-fA-F]{6}", str(box[2])):
+            out[name] = (max(3, min(688, int(box[0]))), max(3, min(384, int(box[1]))), box[2])
+    return out
+
+
+def drawn(wide, high, color):
+    """The picture of a box: one color, with a darker line round it."""
+    inside = bytes(int(color[i:i + 2], 16) for i in (1, 3, 5))
+    line = bytes(part * 6 // 10 for part in inside)
+    edge, row = b"\0" + line * wide, b"\0" + line + inside * (wide - 2) + line
+    def part(kind, what):
+        return struct.pack(">I", len(what)) + kind + what + struct.pack(">I", zlib.crc32(kind + what))
+    return (b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0))
+            + part(b"IDAT", zlib.compress(edge + row * (high - 2) + edge)) + part(b"IEND", b""))
 
 
 def files(said):
@@ -228,7 +252,7 @@ def tidy():
 
 # ---- the island with its map ---------------------------------------------------------------------
 
-NOTHING = SimpleNamespace(slug=None, said=None, how=None, folder=None, version=None)
+NOTHING = SimpleNamespace(slug=None, said=None, how=None, folder=None, version=None, boxes={}, gray=())
 
 WHY = {
     "missing": "there's no map called %s in MAPVIS, or it's in a group you aren't in",
@@ -292,9 +316,11 @@ def of(isle, maps, port):
             said, how = _was.asked[2]
         else:
             said, how = now(slug)
-        came = SimpleNamespace(slug=slug, said=said, how=how, folder=None, version=said and said.get("version"))
-        if said:
-            came.folder = laid_out(isle.dir, said, _file("shown", str(port), isle.folder))
+        boxes = boxes_in(said) or _was.boxes
+        came = SimpleNamespace(slug=slug, said=said, how=how, folder=None, version=said and said.get("version"), boxes=boxes,
+                               gray=[n for n in boxes if "art/%s.png" % n not in together(isle.dir, said)])
+        if said or boxes:
+            came.folder = laid_out(isle.dir, said, _file("shown", str(port), isle.folder), boxes)
     return came
 
 
@@ -306,7 +332,7 @@ def newer(came, just_now=False):
     with _lock:
         fine = just_now and _was.asked and _was.asked[0] == came.slug and time.monotonic() - _was.asked[1] < 3
         said, how = _was.asked[2] if fine else now(came.slug)
-    return (said and said.get("version")) != came.version or how != came.how
+    return (said and said.get("version")) != came.version or how != came.how or not said and _was.boxes != came.boxes
 
 
 def sha(path):
@@ -317,10 +343,10 @@ def sha(path):
 def together(folder, said):
     """Every file of the island the way the game shows it, as {name: where it is}. This is what goes into the island's folder with a yes too."""
     out = {n: os.path.join(folder, *n.split("/")) for n in manifest.walk(folder)}
-    new, before = files(said), brought(folder) or {}
+    new, before = files(said or {}), brought(folder) or {}
     for part in ("map/", "pictures/"):
         # half a map from here and half from there wouldn't fit together
-        if any(n.startswith(part) for n in new) or part == "map/":
+        if any(n.startswith(part) for n in new) or part == "map/" and said:
             out = {n: at for n, at in out.items() if not n.startswith(part)}
     for name, f in new.items():
         # a picture somebody put in the folder by hand is the one they want to see
@@ -343,17 +369,24 @@ def map_json(folder, said):
     return json.dumps(m, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
-def laid_out(folder, said, to):
-    """Puts the island and its map from MAPVIS together in a folder of their own, and the game gets its files from there."""
+def laid_out(folder, said, to, boxes):
+    """Puts the island and its map from MAPVIS together in a folder of their own, and the game gets its files from there. What isn't painted yet is the box from
+    the Scene, and that one only exists in here."""
     want = together(folder, said)
+    for name, box in boxes.items():
+        if "art/%s.png" % name not in want:
+            want["art/%s.png" % name] = _file("boxes", "%s-%d-%d-%s.png" % ((name,) + box[:2] + (box[2][1:],)))
+            if not os.path.isfile(want["art/%s.png" % name]):
+                store(want["art/%s.png" % name], drawn(*box))
     for name, at in want.items():
         put, now = os.path.join(to, *name.split("/")), os.stat(at)
         if not os.path.isfile(put) or (os.path.getsize(put), os.path.getmtime(put)) != (now.st_size, now.st_mtime):
             os.makedirs(os.path.dirname(put), exist_ok=True)
             shutil.copy2(at, put)
-    store(os.path.join(to, "map", "map.json"), map_json(folder, said))
+    if said:
+        store(os.path.join(to, "map", "map.json"), map_json(folder, said))
     for name in manifest.walk(to):
-        if name not in want and name != "map/map.json":
+        if name not in want and not (said and name == "map/map.json"):
             os.remove(os.path.join(to, *name.split("/")))
     return to
 

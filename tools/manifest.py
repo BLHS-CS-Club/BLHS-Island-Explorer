@@ -245,7 +245,7 @@ def still_gray(isle):
     """The things from paint.txt that nobody has painted yet, without the ones the game has a picture of already."""
     with open(os.path.join(REPO, "pictures.json"), encoding="utf-8") as f:
         shared = set(json.load(f)["things"])
-    return [name for name in isle.gray if name not in shared]
+    return [name for name in dict.fromkeys(isle.gray + list(getattr(isle, "boxes", ()))) if name not in shared]
 
 
 def unpainted(isle):

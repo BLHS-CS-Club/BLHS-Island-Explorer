@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import tempfile
 import threading
 import time
@@ -47,7 +48,7 @@ class PretendMapvis(BaseHTTPRequestHandler):
                 return self.no(401, "key")
             if not m or self.server.keys[who] not in m["people"]:
                 return self.no(404, "missing")
-            return self.has(m["now"], "now-%d" % m["rev"]) if m["now"] else self.no(404, "not ready")
+            return self.has(m["now"], "now-%d" % m["rev"]) if m["now"] else self.no(404, "not ready", boxes=m.get("boxes") or {})
         return self.has(m["live"], 1) if m and m["live"] else self.no(404, "missing")
 
     def do_POST(self):
@@ -56,8 +57,8 @@ class PretendMapvis(BaseHTTPRequestHandler):
         self.server.told.append((nick, self.path, said))
         self.answer(200, b'{"ok":true}', "application/json") if nick else self.no(401, "key")
 
-    def no(self, status, code):
-        self.answer(status, json.dumps({"error": code, "say": "A sentence."}).encode("utf-8") if self.server.new else b'{"error":"no such map"}', "application/json")
+    def no(self, status, code, **more):
+        self.answer(status, json.dumps(dict(more, error=code, say="A sentence.")).encode("utf-8") if self.server.new else b'{"error":"no such map"}', "application/json")
 
     def has(self, island, version):
         def one(name):
@@ -68,6 +69,7 @@ class PretendMapvis(BaseHTTPRequestHandler):
         said = {"slug": m["slug"], "version": version, "map": m, "files": {n[4:]: one(n) for n in island if n.startswith("map/") and n != "map/map.json"}}
         if self.server.new:
             said["folder"] = {n: one(n) for n in island if not n.startswith("map/")}
+            said["boxes"] = self.server.maps[m["slug"]].get("boxes") or {}
         self.answer(200, json.dumps(said).encode("utf-8"), "application/json")
 
     def answer(self, status, body, kind):
@@ -236,6 +238,35 @@ class TheNewestMap(WithMapvis):
         self.later()
         self.show()
         self.assertNotIn("gray room", "\n".join(self.said))
+
+    def test_the_boxes_from_the_scene_are_in_the_game_until_they_are_painted(self):
+        with open(os.path.join(manifest.REPO, "tools", "gray", "game.py"), "rb") as f:
+            self.put("game.py", f.read() + b"\n\nclass Tennis(MyGame):\n    def start(self):\n        self.machine = Actor(\"machine\", 320, 80)\n")
+
+        def missing():
+            return [e["say"] for e in show.checked if "machine" in e["say"]]
+
+        # there's no painting and no floor yet, only a box on the Scene
+        self.server.maps["kelp"].update(now=None, live=None, boxes={"machine": [34, 44, "#2f918b"], "../../evil": [1, 1, "#000000"]})
+        show = self.show()
+        self.assertIsNone(show.came.said)
+        self.assertEqual(missing(), [])
+        self.assertEqual(os.listdir(os.path.join(show.came.folder, "art")), ["machine.png"])
+        with open(os.path.join(show.came.folder, "art", "machine.png"), "rb") as f:
+            self.assertEqual(struct.unpack(">II", f.read()[16:24]), (34, 44))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "art")), "a box isn't a picture, so it never gets into their own folder")
+        self.assertIn("has to be painted: machine.", "\n".join(self.said))
+        # somebody changes it on the Scene and comes back to the game
+        self.server.maps["kelp"]["boxes"] = {"machine": [50, 44, "#2f918b"]}
+        self.later()
+        self.assertTrue(mapvis.newer(show.came))
+        # and then it's painted
+        self.server.maps["kelp"]["now"] = painted("kelp", art__machine_png=b"a machine")
+        self.later()
+        show = self.show()
+        with open(os.path.join(show.came.folder, "art", "machine.png"), "rb") as f:
+            self.assertEqual(f.read(), b"a machine")
+        self.assertEqual(missing(), [])
 
     def test_a_picture_somebody_drew_is_the_one_they_see(self):
         self.put("art/pot.png", b"their own pot")
