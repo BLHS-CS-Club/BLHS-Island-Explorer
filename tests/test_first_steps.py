@@ -13,7 +13,7 @@ import unittest
 import unittest.mock
 
 from tests import pump
-from tools import button, finished, steps
+from tools import button, finished, make_first, steps
 
 START = finished.TEMPLATE
 FINISHED = finished.folder()
@@ -77,6 +77,14 @@ class OneAfterTheOther(ALighthouse):
     def test_the_finished_one_does_all_of_it(self):
         got = steps.look(FINISHED)
         self.assertEqual((steps.left(got["works"]), got["say"], steps.missing(got)), ([], None, ""))
+
+    def test_the_repo_for_new_members_can_count_them_too(self):
+        # only a part of the files goes into First-Island, and everything steps.py needs has to be one of them
+        to = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, to, True)
+        make_first.make(to)
+        got = subprocess.run([sys.executable, "tools/steps.py", "finished"], cwd=to, capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
 
     def test_it_does_not_matter_how_somebody_writes_it(self):
         got = self.look(ANOTHER)

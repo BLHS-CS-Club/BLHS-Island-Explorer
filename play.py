@@ -107,16 +107,17 @@ def made_of():
 
 
 def stamp(folder):
-    """A number that changes whenever a file in the island is saved."""
-    latest = 0.0
+    """A number that changes whenever a file in the island gets saved, copied in or deleted."""
+    all_of_them = 0.0
     for here in [folder] + [os.path.join(folder, sub) for sub in ("art", "map", "pictures")]:
         for name in os.listdir(here) if os.path.isdir(here) else ():
             if name.endswith(tuple(KINDS)) or name == "paint.txt":
                 try:
-                    latest = max(latest, os.path.getmtime(os.path.join(here, name)))
+                    # the sum and not the newest one, because a file that's copied in from Drive can be older than the rest
+                    all_of_them += os.path.getmtime(os.path.join(here, name))
                 except OSError:
                     pass  # it was deleted or renamed just now, and the next look sees that
-    return latest
+    return all_of_them
 
 
 def in_the_game():

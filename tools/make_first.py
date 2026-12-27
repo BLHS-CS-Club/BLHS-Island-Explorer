@@ -17,7 +17,7 @@ EXTRA = "tools/first_island/"
 ISLANDS = ("atc", "spanish", "robotics", "band")
 FILES = re.compile(r"play\.(py|cmd)|(grape|vine|minigame)\.py|(pictures|places|this-year)\.json|\.gitignore|"
                    r"examples/.+|template/lighthouse/.+|islands/(%s)/.+|docs/(VOCABULARY\.md|tasks/.+|(lighthouse[a-z-]*|pictures)\.png)|"
-                   r"tools/(?!first_island/|make_first|sync|vocabulary|lazy|people|play_through|parts).+|\.vscode/(extensions|launch|tasks)\.json" % "|".join(ISLANDS))
+                   r"tests/(__init__|pump)\.py|tools/(?!first_island/|make_first|sync|vocabulary|lazy|people|parts).+|\.vscode/(extensions|launch|tasks)\.json" % "|".join(ISLANDS))
 # what's different there, as {where it goes: where it is here}
 OTHERS = {"README.md": "README.md", "docs/SETUP.md": "SETUP.md", "tools/home.json": "home.json", "tools/start.cmd": "start.cmd", ".vscode/settings.json": "settings.json",
           ".github/workflows/download.yml": "download.yml", ".github/workflows/lighthouse.yml": "check.yml"}
