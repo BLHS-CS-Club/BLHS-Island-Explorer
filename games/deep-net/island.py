@@ -1,4 +1,4 @@
-"""Let something down and pull it up. The README shows how this game was made, and it's all gray boxes.
+"""Let something down and pull it up. docs/MINIGAMES.md shows how this game was made, and it's all gray boxes.
 
 Three things to change first:
 1. Easy:   put your own animals into DEPTH, and change MANY.

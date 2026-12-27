@@ -9,7 +9,7 @@ summer. So an island only says which one it wants, and the right one shows up:
 
     yield say("We meet {days} in {where}.", who="host")        "We meet Tuesdays in room 506."
 
-README.md has all of the words.
+docs/ISLAND-JSON.md has all of the words.
 """
 import ast
 import difflib

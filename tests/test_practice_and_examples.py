@@ -61,7 +61,8 @@ class PracticeIslandsAndExamples(unittest.TestCase):
         import grape
         for root, name in self.each():
             pump.load(name, root)
-            self.assertTrue(pump.handlers(), "%s gives the game nothing to call" % name)
+            if name != "lighthouse":    # that one starts empty, and the club writes it
+                self.assertTrue(pump.handlers(), "%s gives the game nothing to call" % name)
             for key, fn in sorted(grape._handlers.items()):
                 with self.subTest(island=name, handler=key):
                     self.assertTrue(inspect.isgeneratorfunction(fn))

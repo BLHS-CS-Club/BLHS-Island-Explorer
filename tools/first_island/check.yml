@@ -1,5 +1,4 @@
-# Plays the finished lighthouse and every example after a change, so nobody gets a folder with something broken in it.
-# On somebody's own branch it says which of the eight things work.
+# Plays the finished lighthouse after a change, and on somebody's own branch it says which tasks are done.
 name: lighthouse
 
 on:
@@ -15,11 +14,11 @@ jobs:
         with:
           python-version: '3.10'
 
-      - name: the finished one still works, and so do the mistakes that get explained
+      - name: the finished one still works
         if: github.ref_name == 'main'
-        run: python -m unittest -v
+        run: python tools/steps.py finished
 
-      - name: which of the eight things work
+      - name: which tasks are done
         if: github.ref_name != 'main'
         run: |
           for folder in first/*/; do

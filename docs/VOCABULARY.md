@@ -1,16 +1,11 @@
-# The words
+# Commands
 
-These are the 36 things your island can tell the game to do. They only happen when there's a
-`yield` in front of them, and when you forget it, play.py shows you which line it is.
+These are the 36 commands for your island. All of them need `yield` in front.
 
-Where it says `anchor`, `at` or `to`, you write the name of a spot on your map. The CS Club room
-has `host`, `the_desk`, `trophies` and `the_lab`, and on your own map they're the names you gave
-them in MAPVIS.
+`anchor`, `at` and `to` are the name of a spot on your map. The CS Club room has `host`, `the_desk`,
+`trophies` and `the_lab`. On your own map you name them in MAPVIS.
 
-Hover over a word in VS Code to see what goes in its brackets, with a line you can copy.
-
-If you're building the lighthouse, [first/README.md](../first/README.md) says which of these words you need
-for what, so you don't have to read all of this first.
+Hover over a command in VS Code to see how it works.
 
 ## an island with a game on it
 
@@ -66,8 +61,7 @@ There are ten small games in `examples/`, and each one shows you something new:
 
 `examples/skeleton` is a bigger one with something else to say and a new rule in every school year.
 
-`games/` has nine whole games that you can turn into your own, and each one is a different kind. The
-[README](../README.md#from-an-idea-to-a-game) shows how somebody got from an idea to a game with them.
+`games/` has nine whole games you can copy, and [Making a minigame](MINIGAMES.md) is about those.
 
 ## the words for a game
 
@@ -371,11 +365,11 @@ over. It goes in the brackets of another word, and it's the only one that doesn'
 yield say(until("2027-04-18", "The play is this Friday.", "Ask me about the next play."), who="host")
 ```
 
-The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list and in `island.json`.
+[island.json](ISLAND-JSON.md#dates) can have dates too.
 
 ## talking
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `say` | `say(text, who=None, portrait=None)` | Shows one line in the talk box and waits for the player to click. |
 | `choose` | `choose(options, prompt=None, who=None)` | Shows buttons for the player to pick from, and gives back which one they picked. |
@@ -383,7 +377,7 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## showing the player where to go
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `guide_to` | `guide_to(anchor)` | Puts an arrow and a trail on the map pointing to a spot, and your next line runs straight away without waiting for the player to get there. |
 | `highlight` | `highlight(anchor, on=True)` | Lights up one thing on the map where it stands, with no arrow and no trail. |
@@ -392,13 +386,13 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## how the player stands
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `pose` | `pose(name=None, facing=None)` | Makes the player sit, lie down or stand, or turns them to face a direction, without walking. |
 
 ## moving other people
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `actor_move` | `actor_move(actor, to, off=None, facing=None, pace=None)` | Walks another character over to a spot, and your next line runs once they get there. |
 | `lead_to` | `lead_to(actor, to, off=None, pace=None)` | Has a character walk ahead to a spot while the player follows them, like a guided tour. |
@@ -409,7 +403,7 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## paths and the camera
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `route` | `route(path, who=None, backwards=False)` | Walks the player or a character along a path drawn in MAPVIS, and your next line runs at the end. |
 | `framing` | `framing(shot, ms=None)` | Moves the camera to a shot somebody set up in MAPVIS, and your next line runs once it gets there. |
@@ -417,7 +411,7 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## waiting and sound
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `wait` | `wait(ms)` | Pauses your island for a while before the next line runs. |
 | `wait_for` | `wait_for(anchor, ms=None)` | Waits until the player walks into a spot, and gives back True if they did. |
@@ -426,7 +420,7 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## what's on the screen
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `movie` | `movie(on=True)` | Puts black bars on the screen and takes the controls away, for a part the player only watches. |
 | `objective` | `objective(text=None)` | Sets the one line at the bottom of the screen that tells the player what to do next. |
@@ -436,20 +430,20 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## questions with a score
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `play` | `play(beat, title=None, items=None)` | Runs a scored activity, like a quiz question, and gives back the player's score. |
 
 ## making things appear
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `show` | `show(anchor, visible=True)` | Makes a thing or a person on your island appear or disappear. |
 | `fx` | `fx(name, anchor=None)` | Plays a short visual effect, and your next line runs when it has finished. |
 
 ## going somewhere else
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `enter` | `enter(map, at=None)` | Takes the player to another map, the same way walking through a door does. |
 | `sail_to` | `sail_to(map)` | Sails the player to another island, and the game does the whole trip for them. |
@@ -457,14 +451,14 @@ The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list 
 
 ## what the game remembers
 
-| word | how you write it | what it does |
+| command | how to write it | what it does |
 |---|---|---|
 | `get` | `get(path)` | Gives back one fact about the player's game so far, like which school year they are in. |
 | `set_flag` | `set_flag(flag)` | Writes down a flag, which is a note about the player that your island can read back later. |
 | `award` | `award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=None, stars=None, percent=None, missed=None)` | Puts your island's grade on the player's transcript, and shows a card telling them. |
 | `log` | `log(event, data=None)` | Writes one line to the game's records for the people who run it, and the player sees nothing. |
 
-## words that only take what's on their list
+## commands with a list of choices
 
 - `view(shot)`: `island`, `walk`, `close`
 - `actor_move(pace=) and lead_to(pace=)`: `stroll`, `walk`, `run`

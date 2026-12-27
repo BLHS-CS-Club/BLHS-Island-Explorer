@@ -240,8 +240,7 @@ There are ten small games in `examples/`, and each one shows you something new:
 
 `examples/skeleton` is a bigger one with something else to say and a new rule in every school year.
 
-`games/` has nine whole games that you can turn into your own, and each one is a different kind. The
-[README](../README.md#from-an-idea-to-a-game) shows how somebody got from an idea to a game with them.
+`games/` has nine whole games you can copy, and [Making a minigame](MINIGAMES.md) is about those.
 
 %s
 
@@ -307,7 +306,7 @@ over. It goes in the brackets of another word, and it's the only one that doesn'
 yield say(until("2027-04-18", "The play is this Friday.", "Ask me about the next play."), who="host")
 ```
 
-The [README](../README.md#a-line-with-a-date-in-it) shows how it goes in a list and in `island.json`."""
+[island.json](ISLAND-JSON.md#dates) can have dates too."""
 A_MOVE = """\
 self.girl.play("dribble", again=True)             # goes on until she does something else
 self.girl.play("shoot")                           # once, and then she stands there again
@@ -356,31 +355,26 @@ def render(ts, py):
 
     heads = dict(HEADINGS)
     out = [
-        "# The words",
+        "# Commands",
         "",
-        "These are the %d things your island can tell the game to do. They only happen when there's a" % len(engine),
-        "`yield` in front of them, and when you forget it, play.py shows you which line it is.",
+        "These are the %d commands for your island. All of them need `yield` in front." % len(engine),
         "",
-        "Where it says `anchor`, `at` or `to`, you write the name of a spot on your map. The CS Club room",
-        "has `host`, `the_desk`, `trophies` and `the_lab`, and on your own map they're the names you gave",
-        "them in MAPVIS.",
+        "`anchor`, `at` and `to` are the name of a spot on your map. The CS Club room has `host`, `the_desk`,",
+        "`trophies` and `the_lab`. On your own map you name them in MAPVIS.",
         "",
-        "Hover over a word in VS Code to see what goes in its brackets, with a line you can copy.",
-        "",
-        "If you're building the lighthouse, [first/README.md](../first/README.md) says which of these words you need",
-        "for what, so you don't have to read all of this first.",
+        "Hover over a command in VS Code to see how it works.",
         "",
         A_GAME % (first_game(), small_games(), for_a_game(), A_MOVE, SOMEBODY, WALKING, PUT),
     ]
     for word in engine:
         if word in heads:
             out += ["", "## %s" % heads[word], "",
-                    "| word | how you write it | what it does |", "|---|---|---|"]
+                    "| command | how to write it | what it does |", "|---|---|---|"]
         b = built[word]
         out.append("| `%s` | `%s(%s)` | %s |"
                    % (word, word, b["args"], b["first"] or "see vine.py"))
 
-    out += ["", "## words that only take what's on their list", ""]
+    out += ["", "## commands with a list of choices", ""]
     for where, const in CHOICES:
         out.append("- `%s`: %s" % (where, ", ".join("`%s`" % v for v in listed(ts, const))))
     out.append("- `open(ui)`: %s" % ", ".join("`%s`" % v for v in panels(ts)))

@@ -1,4 +1,4 @@
-"""Checks the small games in games/ that members copy from, and the page in the README about them.
+"""Checks the small games in games/ that members copy from, and docs/MINIGAMES.md, which is about them.
 
 That nobody gets a star without looking and everybody who tries can win is in test_lazy.py.
 """
@@ -16,7 +16,7 @@ from tools import button, errors, manifest
 STEPS = os.path.join(pump.GAMES, "steps")
 WHOLE = [name for name in sorted(os.listdir(pump.GAMES)) if name != "steps"]
 SMALL = [name for name in WHOLE if name != "deep-net"]
-README = os.path.join(pump.REPO, "README.md")
+PAGE = os.path.join(pump.REPO, "docs", "MINIGAMES.md")
 
 
 def read(*path):
@@ -35,9 +35,7 @@ def code_lines(source):
 
 
 def the_page():
-    """The part of the README from an idea to a game."""
-    text = read(README)
-    return text[text.index("## From an idea to a game"):text.index("## What's in an island's folder")]
+    return read(PAGE)
 
 
 def the_game(name, root):
@@ -111,7 +109,7 @@ def grayed(name):
 
 
 class TheDeepNetFromTheFirstLineToTheLast(unittest.TestCase):
-    """The README shows how the deep net was made, and what it shows is the code in games/steps."""
+    """docs/MINIGAMES.md shows how the deep net was made, and what it shows is the code in games/steps."""
 
     def tearDown(self):
         pump.load("skeleton")
@@ -142,27 +140,25 @@ class TheDeepNetFromTheFirstLineToTheLast(unittest.TestCase):
             before = has
 
     def test_the_page_shows_the_code_that_is_in_there(self):
-        shown = re.findall(r"\*\*Step (\d), (\d+) lines\.\*\*(.*?)```python\n(.*?)```", the_page(), re.S)
-        self.assertEqual([step for step, *rest in shown], list("12345"))
-        for (step, lines, says, code), path in zip(shown, self.files()):
+        shown = re.findall(r"### `([a-z0-9-]+)`: [^\n]+\n(?:(?!###).)*?```python\n(.*?)```", the_page(), re.S)
+        self.assertEqual([name for name, _ in shown], [os.path.basename(os.path.dirname(path)) for path in self.files()])
+        for (name, code), path in zip(shown, self.files()):
             source = read(path)
-            with self.subTest(step=step):
-                # the number VS Code shows at the last line
-                self.assertEqual(int(lines), len(source.splitlines()))
-                self.assertIn("`%s`" % os.path.basename(os.path.dirname(path)), says)
+            with self.subTest(step=name):
                 for row in filter(None, code.split("\n")):
                     if row.strip() != "...":         # that's where the page leaves something out
                         self.assertIn(row.strip(), [line.strip() for line in source.split("\n")])
 
 
-class ThePageFromAnIdeaToAGame(unittest.TestCase):
+class ThePageAboutThem(unittest.TestCase):
     def test_every_game_is_on_it_with_a_picture(self):
         page = the_page()
         for name in WHOLE:
             with self.subTest(game=name):
                 self.assertIn("`%s`:" % name, page)
-                path = "docs/screenshots/games/%s.png" % name
+                path = "screenshots/games/%s.png" % name
                 self.assertIn("](%s)" % path, page)
+                path = os.path.join("docs", path)
                 with open(os.path.join(pump.REPO, path), "rb") as f:
                     head = f.read(24)
                 self.assertEqual(struct.unpack(">I", head[16:20])[0], 480)

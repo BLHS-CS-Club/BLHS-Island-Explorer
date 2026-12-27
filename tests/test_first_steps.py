@@ -1,5 +1,5 @@
-"""Checks the eight things in everybody's lighthouse: that the shortest one gets through all of them, one after the
-other, that it doesn't matter how somebody writes it, and that the mistakes people make come out as a sentence that helps.
+"""Checks the eight tasks of everybody's lighthouse: that the answers get through all of them, one after the other,
+that it doesn't matter how somebody writes it, and that the mistakes people make come out as a sentence that helps.
 """
 import json
 import os
@@ -13,206 +13,15 @@ import unittest
 import unittest.mock
 
 from tests import pump
-from tools import steps
+from tools import button, finished, steps
 
-FINISHED = os.path.join(pump.REPO, "template", "lighthouse")
+START = finished.TEMPLATE
+FINISHED = finished.folder()
 
-# the shortest lighthouse that does everything, as what somebody adds for each of the eight: (file, what gets replaced, with what)
-SAILOR = '''from grape import on_talk, person
-from vine import say
-
-person("pete", "sailor", at=(360, 412), label="Pete")
-
-
-@on_talk("pete")
-def pete():
-    yield say("My feet are still wet.", who="pete")
-'''
-PARTS = (
-    (("island.py", "", SAILOR),),
-    (("island.py", "import say", "import choose, say"),
-     ("island.py", 'still wet.", who="pete")\n', '''still wet.", who="pete")
-    pick = yield choose(["Eat some fish", "Eat some soup"])
-    if pick == 0:
-        yield say("You're the one with the fish.", who="pete")
-    else:
-        yield say("The soup is all gone.", who="pete")
-''')),
-    (("island.py", "import on_talk", "import island, on_talk"),
-     ("island.py", "choose, say\n", "choose, say\n\nfrom lighthouse import Boats\n"),
-     ("island.py", 'all gone.", who="pete")\n', '''all gone.", who="pete")
-
-
-person("olga", "grandmother", at=(292, 255), label="Olga")
-island(host="olga", game=Boats, hello=["I can't find my glasses. Can you look after the boats?"])
-'''),
-     ("lighthouse.py", "", '''from minigame import Game
-
-
-class Boats(Game):
-    title = "Boats in the dark"
-    how = "Help the boats."
-    clock = 90
-    goals = (60, 120, 200)
-''')),
-    (("lighthouse.py", "import Game\n", "import Actor, Game\n"),
-     ("lighthouse.py", "(60, 120, 200)\n", '''(60, 120, 200)
-    scene = "stage"
-    darkness = 0.9
-
-    def start(self):
-        self.lamp = Actor(None, 320, 120, shines=70)
-
-    def update(self, dt):
-        if self.mouse:
-            self.lamp.toward(self.mouse[0], self.mouse[1], 8)
-''')),
-    (("lighthouse.py", "from minigame", "import random\n\nfrom minigame"),
-     ("lighthouse.py", "shines=70)\n", '''shines=70)
-        self.boats = []
-        self.every(2, self.one_more)
-
-    def one_more(self):
-        self.boats.append(Actor("ship", random.choice([0, 640]), random.randint(40, 170), shines=6))
-'''),
-     ("lighthouse.py", "self.mouse[1], 8)\n", '''self.mouse[1], 8)
-        for boat in list(self.boats):
-            boat.toward(320, 200, 0.5)
-''')),
-    (("lighthouse.py", "Actor, Game", "Actor, Game, distance"),
-     ("lighthouse.py", "            boat.toward(320, 200, 0.5)\n", '''            if distance(boat, self.lamp) < 70:
-                if boat.toward(320, 262, 1.5):
-                    self.good(boat, 10)
-                    self.boats.remove(boat)
-                    boat.remove()
-''')),
-    (("lighthouse.py", "shines=70)\n", '''shines=70)
-        self.rock = Actor("rock", 100, 240)
-        self.other = Actor("rock", 540, 240)
-'''),
-     ("lighthouse.py", "                    boat.remove()\n", '''                    boat.remove()
-            else:
-                near = self.rock
-                if boat.x > 320:
-                    near = self.other
-                if boat.toward(near.x, near.y, 0.6):
-                    self.bad(boat, "Oh no!")
-                    self.boats.remove(boat)
-                    boat.remove()
-''')),
-    (("lighthouse.py", "boats.\"\n", 'boats."\n    my_rule = "The light goes out for a second when you hit the bell."\n'),),
-)
-
-
-# one from somebody who knows Python: another class for the ships, the arrow keys, a clock of its own, lives, and a light that's a picture on a bright night
-ANOTHER = {"island.py": '''from grape import island, on_talk, person
-from vine import choose, get, say, set_flag, sound
-from lighthouse import Ships
-
-
-@on_talk("captain")
-def talk():
-    known = yield get("flags")
-    if "likes_boats" in known:
-        yield say("There's the one who likes boats.", who="captain")
-        return
-    if "gets_sick" in known:
-        yield say("Don't look at the waves, then you won't get sick.", who="captain")
-        return
-    yield say("Hey. Do you like boats?", who="captain")
-    a = yield choose(["Yes", "They make me sick"])
-    if a == 0:
-        yield set_flag("likes_boats")
-        yield say("Me too.", who="captain")
-    else:
-        yield set_flag("gets_sick")
-        yield say("Then stay on the dock.", who="captain")
-
-
-@on_talk("bell")
-def bell():
-    yield say("DING DONG")
-    yield sound("bell")
-
-person("captain", "sailor", at=(372, 416), label="Captain Ben")
-person("old_lady", "grandmother", at=(300, 258), label="The keeper")
-island(host="old_lady", game=Ships, hello=["I can't see that well anymore. Can you look for the ships?"],
-       after=["You have good eyes."], lost="Maybe you need glasses too.")
-''', "lighthouse.py": '''import math
-import random
-from minigame import Actor, Game, distance
-
-
-class Ship(Actor):
-    wind = 0.5
-
-    def steer(self, game):
-        if distance(self, game.beam) < game.wide:
-            self.angle = 0
-            return self.toward(320, 262, 1.2)
-        nearest = min(game.stones, key=lambda s: distance(self, s))
-        self.angle = 8 * math.sin(game.time * 3)
-        if self.toward(nearest.x, nearest.y, self.wind):
-            game.sink(self)
-        return False
-
-
-class Ships(Game):
-    title = "Eyes on the water"
-    how = "Use the arrow keys to turn the lighthouse to the ships."
-    my_rule = "The wind gets stronger all the time and pushes the ships faster."
-    controls = [("arrows", "turn the light")]
-    scene = "stage"
-    clock = 60
-    goals = (50, 150, 250)
-    wide = 60
-    lives = 8
-
-    def start(self):
-        self.stones = [Actor("rock", x, y) for x, y in ((90, 240), (230, 235), (410, 235), (550, 240))]
-        self.beam = Actor("light", 320, 150, z=-50, scale=2.8, layer="floor", speed=420)
-        self.fleet = []
-        self.next_one = 1
-        self.foggy = False
-
-    def update(self, dt):
-        self.beam.x = max(20, min(620, self.beam.x + self.arrows[0] * 7))
-        self.beam.y = max(20, min(290, self.beam.y + self.arrows[1] * 7))
-        if self.time > self.next_one:
-            self.next_one = self.time + 3
-            self.fleet.append(self.launch())
-            Ship.wind += 0.02
-        if self.time > 30 and not self.foggy:
-            self.foggy = True
-            self.call("It's getting foggy")
-            self.beam.scale = 1.9
-            self.wide = 42
-            for i in range(4):
-                Actor("fog", 100 + i * 150, 150, layer="air", alpha=0.5)
-        for ship in self.fleet:
-            if ship.steer(self):
-                self.docked(ship)
-        self.fleet = [s for s in self.fleet if not s.gone]
-
-    def launch(self):
-        kind = "pirate" if self.level >= 2 and random.random() < 0.4 else "ship"
-        return Ship(kind, random.choice([0, 640]), random.randrange(40, 180))
-
-    def docked(self, ship):
-        if ship.picture == "pirate":
-            self.bad(ship, "Pirates!")
-            self.lives -= 1
-        else:
-            self.good(ship)
-        ship.remove()
-
-    def sink(self, ship):
-        if ship.picture == "ship":
-            self.bad(ship)
-            self.lives -= 1
-            self.shake()
-        ship.remove()
-'''}
+# the code after every task, and two other ways to write all of it. They're answers, so they're locked
+OTHER_WAYS = {}
+exec(finished.files()["others/lighthouses.py"], OTHER_WAYS)
+PARTS, ANOTHER = OTHER_WAYS["PARTS"], OTHER_WAYS["ANOTHER"]
 
 
 def shortest(n):
@@ -226,11 +35,16 @@ def shortest(n):
 
 def folder_with(at, files):
     """A lighthouse with that code in it, the way play.py makes one."""
-    shutil.copytree(FINISHED, at, ignore=shutil.ignore_patterns("*.py", "__pycache__"), dirs_exist_ok=True)
+    shutil.copytree(START, at, ignore=shutil.ignore_patterns("*.bin", "__pycache__", *button.NAMES), dirs_exist_ok=True)
     for name, code in files.items():
         with open(os.path.join(at, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(code)
     return at
+
+
+def page(n):
+    with open(os.path.join(pump.REPO, "first", "tasks", "%s.md" % n), encoding="utf-8") as f:
+        return f.read()
 
 
 class ALighthouse(unittest.TestCase):
@@ -244,6 +58,13 @@ class ALighthouse(unittest.TestCase):
 
 
 class OneAfterTheOther(ALighthouse):
+    def test_the_answer_of_every_task(self):
+        for n in range(len(steps.THINGS) + 1):
+            got = self.look({name: finished.files()["task-%d/%s" % (n, name)] for name in ("island.py", "lighthouse.py")} if n else {})
+            with self.subTest(task=n, said=got["say"]):
+                self.assertEqual(got["works"], [True] * n + [False] * (8 - n))
+                self.assertEqual(steps.missing(got).startswith("Task %d (" % (n + 1)), n < 8)
+
     def test_every_part_makes_one_more_work(self):
         for n in range(len(steps.THINGS) + 1):
             got = self.look(shortest(n))
@@ -255,22 +76,27 @@ class OneAfterTheOther(ALighthouse):
 
     def test_the_finished_one_does_all_of_it(self):
         got = steps.look(FINISHED)
-        self.assertEqual((steps.left(got["works"]), got["say"], got["copied"], steps.missing(got)), ([], None, None, ""))
+        self.assertEqual((steps.left(got["works"]), got["say"], steps.missing(got)), ([], None, ""))
 
     def test_it_does_not_matter_how_somebody_writes_it(self):
         got = self.look(ANOTHER)
-        self.assertEqual((steps.left(got["works"]), got["say"], got["copied"]), ([], None, None))
+        self.assertEqual((steps.left(got["works"]), got["say"]), ([], None))
 
-    def test_every_line_at_the_end_of_the_page_works(self):
-        around, _, leads = steps.MORE_ON_THE_ISLAND.partition("# Somebody walks ahead")
+    def test_every_line_on_the_last_two_pages_works(self):
         files = shortest(8)
-        for old, new in (("import island, on_talk, person", "import island, on_talk, person, thing"), ("import choose, say\n", "import choose, lead_to, say\n"),
-                         ('person("olga"', around + '\nperson("olga"'), ('The soup is all gone.", who="pete")\n', 'The soup is all gone.", who="pete")\n        %s\n' % leads.split("\n")[1].replace("ben", "pete"))):
-            self.assertIn(old, files["island.py"])
-            files["island.py"] = files["island.py"].replace(old, new)
-        files["lighthouse.py"] = files["lighthouse.py"].replace("import Actor, Game", "import Actor, Ball, Game").replace(
-            "    def start(self):\n", "    def start(self):\n" + textwrap.indent(steps.MORE_IN_THE_GAME, "        "))
-        self.assertIn("lead_to", files["island.py"])
+        said = re.findall(r"^\| `([^`]+)` \|", page(8), re.M)
+        self.assertEqual(len(said), 8)
+        people = re.findall(r"`(person\([^`]+\))`", page("extra"))
+        self.assertEqual(len(people), 2)
+        files["island.py"] = files["island.py"].replace('person("olga"', "\n".join(people) + '\nperson("olga"')
+        files["lighthouse.py"] = files["lighthouse.py"].replace("    def start(self):\n", """    def fog(self):
+        pass
+
+    def start(self):
+        self.whale = Actor("whale", 100, 250, shines=50)
+        ship = Actor("barrel", 300, 40)
+        %s
+""" % "\n        ".join(said))
         got = self.look(files)
         self.assertEqual((steps.left(got["works"]), got["say"], got["starts"]), ([], None, "olga"))
 
@@ -289,27 +115,28 @@ person("olga"''')
         got = self.look(files)
         self.assertEqual((steps.left(got["works"]), got["say"], got["starts"]), ([], None, "olga"))
 
-    def test_the_page_is_made_out_of_the_same_words(self):
-        with open(os.path.join(pump.REPO, *steps.PAGE.split("/")), encoding="utf-8") as f:
-            page = f.read()
-        if steps.PAGE == "first/README.md":
-            self.assertEqual(page, steps.page(), "run python tools/steps.py page")
-        self.assertIn("### 8. Your own rule", page)
-        for to in re.findall(r"\]\(((?!https:)[^)]+)\)", page):
-            self.assertTrue(os.path.isfile(os.path.join(pump.REPO, os.path.dirname(steps.PAGE), to)), to)
-        pump.load("lighthouse", os.path.dirname(FINISHED))
-        import lighthouse
-        self.assertIn("you get the stars for %d, %d and %d" % lighthouse.Lighthouse.goals, steps.page())
-        for n, thing in enumerate(steps.THINGS):
-            self.assertNotRegex(steps.told(n), r"[`\]]|\.\.", thing.name)
+    def test_the_pages(self):
+        front = os.path.join(pump.REPO, "tools", "first_island", "README.md")
+        with open(front, encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(re.findall(r"^\| (\d)\. \[([^]]+)\]\(tasks/(\d)\.md\)", text, re.M), [(str(n), name, str(n)) for n, name in enumerate(steps.THINGS, 1)])
+        for n, name in enumerate(steps.THINGS, 1):
+            with self.subTest(task=n):
+                self.assertTrue(page(n).startswith("# Task %d: %s\n" % (n, name)))
+                self.assertNotRegex(steps.told(n - 1), r"`|\]\(|\*\*|</?(details|summary)|!\[", name)
+        for n in list(range(1, 9)) + ["extra"]:
+            for to in re.findall(r"\]\(((?!https:)[^)#]+)", page(n)):
+                self.assertTrue(os.path.isfile(os.path.join(pump.REPO, "first", "tasks", to)), (n, to))
 
-    def test_the_map_has_every_spot_the_page_talks_about(self):
+    def test_what_everybody_starts_with_says_where_every_task_goes(self):
+        code = ""
+        for name in ("island.py", "lighthouse.py"):
+            with open(os.path.join(START, name), encoding="utf-8") as f:
+                code += f.read()
+        self.assertEqual(set(re.findall(r"# Task (\d)", code)), set("1234567"))
+
+    def test_the_map_has_every_spot_the_pages_talk_about(self):
         self.assertLessEqual({"dock", "host", "bell", "shed", "wreck"}, set(steps.SPOTS), "the map lost a spot, so mend the map")
-
-    def test_the_page_never_has_a_line_of_the_finished_one(self):
-        with open(os.path.join(FINISHED, "lighthouse.py"), encoding="utf-8") as f:
-            code = [line.strip() for line in f if len(line.strip()) > 25 and not line.strip().startswith(('"""', "scene"))]
-        self.assertEqual([line for line in code if line in steps.page()], [])
 
 
 class TheMistakes(ALighthouse):
@@ -407,42 +234,6 @@ class TheMistakes(ALighthouse):
         self.assertEqual((waits.communicate()[0].strip(), waits.returncode), ("done", 0))
         loops.communicate()
         self.assertEqual(loops.returncode, steps.ENDLESS)
-
-
-class ACopy(ALighthouse):
-    def finished(self):
-        out = {}
-        for name in ("island.py", "lighthouse.py"):
-            with open(os.path.join(FINISHED, name), encoding="utf-8") as f:
-                out[name] = f.read()
-        return out
-
-    def test_the_finished_one_with_other_names_and_numbers(self):
-        files = {}
-        for name, code in self.finished().items():
-            for old, new in (("ships", "boats"), ("ship", "boat"), ("new_ship", "one_more"), ("make_light", "lamp"), ("rocks", "stones"), ("saved", "home_now"), ("keeper", "grandma"), ("sailor", "pete")):
-                code = re.sub(r"\b%s\b(?!\")" % old, new, code)
-            files[name] = re.sub(r"\b(\d\d)\b", lambda m: str(int(m[1]) + 3), code)
-        self.assertEqual(steps.copied(folder_with(os.path.join(self.home, "maya"), files)),
-                         "Most of your code is the same as the finished one's, so it doesn't count yet. Write those parts again by yourself, without looking.")
-
-    def test_only_the_game(self):
-        self.assertIn("the finished one's", steps.copied(folder_with(os.path.join(self.home, "maya"), dict(shortest(3), **{"lighthouse.py": self.finished()["lighthouse.py"]}))))
-
-    def test_somebody_elses(self):
-        zoe, maya = folder_with(os.path.join(self.home, "zoe"), shortest(8)), folder_with(os.path.join(self.home, "maya"), dict(shortest(8), **{"island.py": ANOTHER["island.py"]}))
-        with unittest.mock.patch.object(steps, "others", lambda folder: [FINISHED, zoe]):
-            self.assertIn("the same as the one from zoe", steps.copied(maya))
-
-    def test_everybody_who_wrote_it_alone_is_fine(self):
-        mine = [folder_with(os.path.join(self.home, "n%d" % n), shortest(n)) for n in range(1, 9)] + [folder_with(os.path.join(self.home, "ben"), ANOTHER)]
-        self.assertEqual([steps.copied(folder) for folder in mine], [None] * 9)
-        self.assertLess(max(steps.like(mine[-1], mine[-2]), steps.like(mine[-2], mine[-1]), steps.like(mine[-2], FINISHED)), 0.3)
-
-    def test_it_is_said_when_everything_else_works(self):
-        now = {"works": [True] * 8, "say": None, "copied": "Most of it is the same."}
-        self.assertEqual(steps.missing(now), "Most of it is the same.")
-        self.assertIn("Most of it is the same.", steps.news(None, now, "first/maya"))
 
 
 if __name__ == "__main__":

@@ -982,7 +982,12 @@ def nobody(folder, who, line):
 
 def no_spot(folder, spot, has):
     """The island talks about a spot that isn't on its map."""
-    name, line = line_with(folder, spot) or (files(folder)[0], None)
+    found = line_with(folder, spot)
+    # nobody wrote that name himself, it's where somebody reads what's in board=
+    board = not found and spot == "the_board" and next(((name, given["board"].lineno) for name, given in brought(folder, "island") if "board" in given), None)
+    if board:
+        return problem(folder, *board, 'has board= in it, and there\'s no spot called the_board on this map. Make one in MAPVIS and call it "the board".')
+    name, line = found or (files(folder)[0], None)
     return problem(folder, name, line, lost(spot, has))
 
 

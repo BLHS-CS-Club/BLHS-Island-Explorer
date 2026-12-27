@@ -33,7 +33,7 @@ if REPO not in sys.path:
 
 from tools import errors, manifest, people  # noqa: E402  (needs the path line above)
 
-# where the games are. first/ isn't in here, because the eight things say what a lighthouse has to do
+# where the games are. first/ isn't in here, because the tasks say what a lighthouse has to do
 ROOTS = ("islands", "template", "games", "examples")
 YEARS = (1, 2, 3, 4)
 PLAYS = os.path.join(REPO, "tests", "plays")

@@ -10,7 +10,7 @@ from unittest import mock
 import play
 from tests import test_handing_in as handing
 from tests import test_practice_and_examples as practice
-from tests.test_first_steps import FINISHED, folder_with, shortest
+from tests.test_first_steps import FINISHED, START, folder_with, shortest
 from tools import github, manifest, steps
 
 # the pretend GitHub in the other file leaves this one out
@@ -45,22 +45,22 @@ class TheFirst:
 
     def begins(self):
         self.assertEqual(github.new_island("Maya", first=True), "maya")
-        self.assertIn("Your island is in the folder first/maya. The map and the pictures are in it already, and you write the code.", self.told())
-        self.assertEqual([handing.read(self.here, "first/maya/" + name) for name in ("island.py", "lighthouse.py")], ["", ""])
+        self.assertIn("Your island is in the folder first/maya.", self.told())
+        self.assertEqual([handing.read(self.here, "first/maya/" + name) for name in ("island.py", "lighthouse.py")], [handing.read(self.here, "template/lighthouse/" + name) for name in ("island.py", "lighthouse.py")])
         folder = os.path.join(self.here, "first", "maya")
-        self.assertEqual(sorted(manifest.walk(folder)), sorted(f for f in manifest.walk(FINISHED) if not f.startswith("__pycache__")))
+        self.assertEqual(sorted(manifest.walk(folder)), sorted(f for f in manifest.walk(START) if f != "finished.bin" and not f.startswith("__pycache__")))
         self.assertEqual((manifest.faults(folder), manifest.read(folder).said["name"], manifest.read(folder).said["owner"]), ([], "Maya's Lighthouse", "maya"))
         self.assertEqual((github.my_first(), github.mine()), ("maya", "maya"))
 
     def the_whole_way(self, upload=lambda: None):
         self.assertIn("Type  first  to start yours", self.locked(""))
         self.begins()
-        self.assertIn('Next is number 1, "The sailor talks". island.py is still empty.', self.locked())
+        self.assertIn("Task 1 (Make the sailor talk): There's nobody on your island yet.", self.locked())
         self.works_on_it(6)
-        self.assertIn('Next is number 7, "The dark takes them to the rocks".', self.locked())
+        self.assertIn("Task 7 (Add the rocks): ", self.locked())
         done, said = self.hand_in()
         self.assertFalse(done)
-        self.assertIn("Your lighthouse isn't finished yet. Next is number 7", said)
+        self.assertIn("Your lighthouse isn't finished yet. Task 7 (Add the rocks)", said)
         self.works_on_it(8)
         self.assertIn("now it only has to get on GitHub. Type  hand in", self.locked())
         done, said = self.hand_in("my lighthouse")
@@ -70,22 +70,6 @@ class TheFirst:
         self.assertEqual(self.pull_request(), sorted("first/maya/" + f for f in manifest.walk(os.path.join(self.here, "first", "maya"))))
         LOCK()
         return said
-
-    def test_a_copy_does_not_get_in(self):
-        self.begins()
-        for name in ("island.py", "lighthouse.py"):
-            shutil.copy(os.path.join(FINISHED, name), os.path.join(self.here, "first", "maya"))
-        done, said = self.hand_in()
-        self.assertFalse(done)
-        # her words are the finished one's too, and that comes first
-        self.assertIn("now change what sailor says to something of your own", said)
-        self.works_on_it(8)
-        shutil.copy(os.path.join(FINISHED, "lighthouse.py"), os.path.join(self.here, "first", "maya"))
-        handing.write(self.here, {"first/maya/island.py": shortest(8)["island.py"].replace("Boats", "Lighthouse"),
-                                  "first/maya/lighthouse.py": handing.read(self.here, "first/maya/lighthouse.py").replace("After a minute a sea monster opens its eye.", "A whale swims by.")})
-        done, said = self.hand_in()
-        self.assertFalse(done)
-        self.assertIn("Your lighthouse isn't finished yet. Most of your code is the same as the finished one's", said)
 
 
 class WithGit(TheFirst, handing.PretendGitHub):
@@ -180,9 +164,9 @@ class NextToTheGame(practice.APageThatIsOpen):
         return self.show.state()
 
     def test_the_corner_says_how_much_works(self):
-        self.assertEqual([self.saved(n)["works"] for n in (0, 3, 5, 8)], ["0 of 8 work", "3 of 8 work", "5 of 8 work", "8 of 8 work"])
-        self.assertIn("New: The keeper opens your game.", self.news[1])
-        self.assertIn("All of it works, so type  hand in  now.", self.news[3])
+        self.assertEqual([self.saved(n)["works"] for n in (0, 3, 5, 8)], ["0 of 8 tasks done", "3 of 8 tasks done", "5 of 8 tasks done", "8 of 8 tasks done"])
+        self.assertIn("Done: Task 3 (Start the game)", self.news[1])
+        self.assertIn("All 8 tasks are done.", self.news[3])
 
     def test_they_start_next_to_the_keeper_when_everything_new_is_in_the_game(self):
         began = []

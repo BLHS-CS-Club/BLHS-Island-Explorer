@@ -1,6 +1,6 @@
 """Everything between this folder and GitHub.
 
-    python play.py first            makes first/<name> with the lighthouse in it but no code, or gets yours back from GitHub
+    python play.py first            makes first/<name> with the lighthouse in it, or gets yours back from GitHub
     python play.py --new            makes islands/<name> for your island when its idea has a yes in MAPVIS
     python play.py check            says what's wrong with your island, and nothing goes to GitHub
     python play.py hand in          puts your island on GitHub and opens the page for the pull request
@@ -379,8 +379,8 @@ def is_yours(at):
 
 
 def new_island(name=None, first=False):
-    """Makes islands/<name> for the island somebody has a yes for in MAPVIS, or gets it back when it's on GitHub already. The first one is first/<nickname>, and that's the lighthouse without its code."""
-    place, fill = None, without_code
+    """Makes islands/<name> for the island somebody has a yes for in MAPVIS, or gets it back when it's on GitHub already. The first one is first/<nickname>, and that's the lighthouse everybody starts with."""
+    place, fill = None, the_lighthouse
     if NEXT and not first:
         raise SystemExit("  In this folder everybody builds the lighthouse. The islands for the game are in another one, and that's %s" % NEXT)
     if first:
@@ -416,7 +416,7 @@ def new_island(name=None, first=False):
 # ---- the first island ------------------------------------------------------------------------
 
 def kept_first():
-    """What this computer knows about somebody's first island: its name and which of the eight things worked."""
+    """What this computer knows about somebody's first island: its name and which of the tasks were done."""
     try:
         with open(os.path.join(REPO, ".first"), encoding="utf-8") as f:
             return json.load(f)
@@ -473,7 +473,7 @@ def first_comes_first():
     if here:
         missing = what_is_missing(name)
         if missing:
-            raise SystemExit("  You can make an island for the game when your lighthouse is finished. %s\n  Type  list  to see all eight things." % missing)
+            raise SystemExit("  You can make an island for the game when your lighthouse is finished. %s\n  Type  list  to see all the tasks." % missing)
     there_now = handed_in(name) if name else False
     if there_now or there_now is None and here:
         return name
@@ -487,19 +487,17 @@ def what_is_missing(name):
     return steps.missing(dict(now, works=steps.since(now["works"], kept_first().get("works") if my_first() == name else None)))
 
 
-def without_code(name):
-    """first/<name> with the map and the pictures of the lighthouse in it, and nothing in its two python files."""
+def the_lighthouse(name):
+    """first/<name> with the map and the pictures of the lighthouse in it, and two python files that say where every task goes."""
     lighthouse, folder = os.path.join(REPO, "template", "lighthouse"), os.path.join(REPO, "first", name)
-    shutil.copytree(lighthouse, folder, ignore=shutil.ignore_patterns("*.py", "__pycache__"), dirs_exist_ok=True)
-    for file in ("island.py", "lighthouse.py"):
-        write(os.path.join(folder, file), b"")
+    shutil.copytree(lighthouse, folder, ignore=shutil.ignore_patterns("*.bin", "__pycache__", *button.NAMES), dirs_exist_ok=True)
     with open(os.path.join(lighthouse, "island.json"), encoding="utf-8") as f:
         info = json.load(f)
     title = name.replace("-", " ").title()
     info.update(name=title + "'s Lighthouse" if len(title) <= 17 else title[:30], owner=name)
     write(os.path.join(folder, "island.json"), (json.dumps(info, indent=2) + "\n").encode("utf-8"))
-    say("  Your island is in the folder first/%s. The map and the pictures are in it already, and you write the code.\n"
-        "  Play the finished one first, and then open %s, because it says how to start." % (name, steps.PAGE))
+    say("  Your island is in the folder first/%s.\n"
+        "  Play the finished one first. Then start with task 1, it's in %s/1.md" % (name, steps.TASKS))
 
 
 # ---- getting it here, or making it ------------------------------------------------------------
@@ -721,7 +719,7 @@ def hand_in(name=None, anyway=False):
     remember(name)
     went = (hand_in_with_git if with_git() else hand_in_by_hand)(name)
     if went and first and not anyway:
-        say("  Your lighthouse is finished. Show it to somebody who runs the club, let them play it and tell them your own rule. After that you can make an island for the game." if NEXT else
+        say("  Your lighthouse is finished. Show it to an officer. After that you can make an island for the game." if NEXT else
             "  In a minute there's a comment on that page with a link that plays your lighthouse, and you can send it to anybody. "
             "Next comes an island for the game. Pick a gray place on the ocean in MAPVIS and answer the questions about it, and when your idea has a yes, type  new  here.")
     if went and not first and not anyway:

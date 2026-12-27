@@ -19,7 +19,7 @@ from unittest import mock
 
 import play
 from tests import pump
-from tools import errors, github, make_download, manifest, mapvis
+from tools import errors, finished, github, make_download, manifest, mapvis
 
 STARTER = os.path.join(pump.TEMPLATE, "starter")
 HI = 'from grape import on_talk\nfrom vine import say\n\n\n@on_talk("host")\ndef talk():\n    yield say("%s", who="host")\n    yield say("Bye.")\n'
@@ -686,8 +686,10 @@ class ThePretendPlayer(unittest.TestCase):
         for root in (pump.ISLANDS, pump.EXAMPLES, pump.TEMPLATE):
             for name in sorted(os.listdir(root)):
                 if name not in manifest.OWN and os.path.isfile(os.path.join(root, name, "island.json")):
+                    # the lighthouse in template is the empty one the club starts with
+                    folder = finished.folder() if name == "lighthouse" else os.path.join(root, name)
                     with self.subTest(island=name):
-                        self.assertEqual(github.play_through(os.path.join(root, name)), [])
+                        self.assertEqual(github.play_through(folder), [])
 
     def test_a_mistake_nobody_sees_in_the_first_year(self):
         self.assertEqual(self.through("13-four-years", "if self.level >= 3:", "if self.level >= 3 and self.orchard:"),

@@ -72,7 +72,7 @@ def one_island(at):
         fine = False
         print("\n%s\n  %s" % (one["link"], one["say"]))
     if fine and at.startswith("first/"):
-        # a lighthouse goes in when all eight things work and it isn't a copy
+        # a lighthouse goes in when all eight tasks are done
         fine = subprocess.run([sys.executable, os.path.join(REPO, "tools", "steps.py"), "done", folder]).returncode == 0
     os.environ["BLHS_ONLY"] = at
     return runs(list(ALWAYS) + of_island(at) + ["test_lazy.EveryGame"]) and fine

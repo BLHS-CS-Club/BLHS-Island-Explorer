@@ -2,7 +2,7 @@
 
     python play.py                  plays your own island, or the starter if you don't have one yet
     python play.py show me          plays the finished lighthouse, so you see what yours has to do
-    python play.py list             says which of the eight things work in your lighthouse
+    python play.py list             says which of the tasks are done in your lighthouse
     python play.py atc              plays the island in that folder
     python play.py atc --year 2     plays it in that school year, 1 to 4
     python play.py --new            makes the folder for your island, when your idea for it has a yes in MAPVIS
@@ -40,7 +40,7 @@ REPO = os.path.dirname(os.path.abspath(__file__))
 if REPO not in sys.path:
     sys.path.insert(0, REPO)
 
-from tools import button, editor, errors, github, manifest, mapvis, names, review, steps  # noqa: E402  (needs the path line above)
+from tools import button, editor, errors, finished, github, manifest, mapvis, names, review, steps  # noqa: E402  (needs the path line above)
 from tools.errors import rel  # noqa: E402
 
 # where the game itself comes from (set BLHS_GAME_URL to point at a different copy)
@@ -80,7 +80,8 @@ def find_islands():
         for name in sorted(os.listdir(base)):
             folder = os.path.join(base, name)
             if os.path.isfile(os.path.join(folder, "island.json")) and name not in found:
-                found[name] = folder
+                # in template/ is only what everybody starts with
+                found[name] = finished.folder() if name == FINISHED else folder
     return dict(found, **review.here)
 
 
@@ -147,7 +148,7 @@ def school_year(asked):
 
 
 def playing(island, year=None):
-    return "  playing   %s%s" % (rel(find_islands()[island]), " in year %s" % year if year else "")
+    return "  playing   %s%s" % ("the finished lighthouse" if island == FINISHED else rel(find_islands()[island]), " in year %s" % year if year else "")
 
 
 def next_up(island):
@@ -158,7 +159,7 @@ def next_up(island):
         return "  this is the finished one, so type  first  here to build your own, or  stop  to end it"
     at = rel(find_islands()[island])
     if at.startswith("first/") and github.my_first() == island:
-        return "  type  show me  here for the finished one,  list  for what works in yours, or  stop  to end it"
+        return "  type  list  here to see your tasks,  show me  to play the finished one, or  stop  to end it"
     if at.startswith("islands/") and github.is_own(island) and (github.mine() == island or not github.untouched(island)):
         return "  when it's good, type  hand in  here, or  stop  to end it"
     own = "first" if github.my_first() else github.mine()
@@ -211,7 +212,7 @@ class Show:
             isle.boxes = self.came.gray
         self.checked = check(self.folder, isle)
         # nobody has to paint the lighthouse, it's the same pictures for everybody
-        gray = "" if rel(self.folder).startswith(("first/", "template/")) else errors.still_gray(self.folder, isle)
+        gray = "" if self.island == FINISHED or rel(self.folder).startswith(("first/", "template/")) else errors.still_gray(self.folder, isle)
         if gray != (self.said_gray or ""):
             say("  " + (gray or "Everything in your game is painted now."))
         self.said_gray = gray
@@ -647,7 +648,7 @@ def draw(name):
 
 
 def show_list(now=None, one=None):
-    """All eight things in the terminal with what's missing, or everything about one of them."""
+    """All the tasks in the terminal with what's missing, or the page of one of them."""
     if one:
         return github.say("\n" + steps.told(max(1, min(one, len(steps.THINGS))) - 1))
     islands = find_islands()
@@ -777,7 +778,9 @@ def up_to_date():
 def open_code(island):
     """Opens VS Code with the island in it. start.cmd does that, because nobody has it open yet when they start there."""
     at = rel(find_islands()[island])
-    if github.opens and not editor.show("README.md", at + "/island.py"):
+    # the first task is next to the code of somebody who starts
+    page = steps.TASKS + "/1.md" if at.startswith("first/") and not any(github.kept_first().get("works") or ()) else "README.md"
+    if github.opens and not editor.show(page, at + "/island.py"):
         say("  There's no VS Code on this computer. Open %s/island.py in another editor, it's in %s" % (at, REPO))
 
 

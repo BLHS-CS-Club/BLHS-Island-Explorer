@@ -18,7 +18,7 @@ sys.path.insert(0, REPO)
 from tools import button, github  # noqa: E402  (needs the path line above)
 
 WHAT = ("play.py", "play.cmd", "grape.py", "vine.py", "minigame.py", "pictures.json", "places.json", "this-year.json", "README.md",
-        "first", "template", "games", "examples", "islands", "tools", "tests", "docs", ".vscode")
+        "first", "tasks", "template", "games", "examples", "islands", "tools", "tests", "docs", ".vscode")
 
 
 SETTINGS = ".vscode/settings.json"

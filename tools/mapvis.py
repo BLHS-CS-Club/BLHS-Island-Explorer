@@ -131,7 +131,7 @@ def mine():
 
 
 def lighthouse():
-    """Tells MAPVIS how many of the eight things work, because whoever says yes to somebody's idea sees that next to it. Nobody waits for this."""
+    """Tells MAPVIS how many of the eight tasks are done, because whoever says yes to somebody's idea sees that next to it. Nobody waits for this."""
     works, has = github.kept_first().get("works") or [], key()
     now = sum(map(bool, works)), len(works)
     if not has or not now[0] or now == _was.lit:

@@ -275,6 +275,14 @@ class WhatACrashSays(InAnIsland):
         self.assertEqual(got["say"], "island.py line 7 says hots, and there's no spot called that on this map. Did you mean host?")
         self.assertEqual(got["code"], '@on_talk("hots")')
 
+    def test_a_notice_board_that_is_not_on_the_map(self):
+        self.write("game.py", GAME % "    pass")
+        self.write("island.py", ISLAND % 'yield say("Hi.")' + '\nisland(\n    host="host",\n    board=["Thursdays in room 405."],\n)\n')
+        got = errors.no_spot(self.folder, "the_board", ["host"])
+        self.assertRegex(got["say"], r"^island\.py line \d+ has board=")
+        self.assertEqual(got["code"], 'board=["Thursdays in room 405."],')
+        self.assertIn('has board= in it, and there\'s no spot called the_board on this map. Make one in MAPVIS and call it "the board".', got["say"])
+
     def test_what_the_game_turns_down(self):
         for code, error, said in (
                 ('yield guide_to("trophy")', 'no anchor named "trophy" on atc-1',
