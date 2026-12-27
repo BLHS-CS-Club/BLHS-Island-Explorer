@@ -21,7 +21,7 @@ EXTRA = "tools/first_island/"
 # the islands somebody can look into, and these four have the code that's the easiest to read
 ISLANDS = ("atc", "spanish", "robotics", "band")
 FILES = re.compile(r"play\.(py|cmd)|(grape|vine|minigame)\.py|(pictures|places|this-year)\.json|\.gitignore|"
-                   r"examples/.+|template/.+|islands/(%s)/.+|docs/(VOCABULARY\.md|(lighthouse[a-z-]*|pictures)\.png)|"
+                   r"examples/.+|template/lighthouse/.+|islands/(%s)/.+|docs/(VOCABULARY\.md|(lighthouse[a-z-]*|pictures)\.png)|"
                    r"tests/(__init__|pump|test_first_steps)\.py|"
                    r"tools/(?!first_island/|make_first|sync|vocabulary).+|\.vscode/(extensions|launch|tasks)\.json" % "|".join(ISLANDS))
 # what's different there, as {where it goes: where it is here}
