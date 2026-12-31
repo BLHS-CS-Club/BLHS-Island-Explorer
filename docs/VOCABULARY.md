@@ -161,6 +161,7 @@ And these are the ones it can look up, or change:
 | `self.mouse_moved` | True in the steps in which he moves it, so you know if he uses the mouse or the keys |
 | `self.stars` | How many stars the finished game got, 0 to 3 |
 | `self.records` | His best at everything best() was told about, by name |
+| `self.lost_rounds` | How many rounds he already lost here this year, so the next one can be easier on him |
 | `self.instruments` | The instruments and drums it plays, like "trumpet tuba snare", so they are ready when it starts. Only for islands where you play the music yourself |
 
 The last ones don't need anything in front, but they have to be behind the import in your first
@@ -455,7 +456,7 @@ yield say(until("2027-04-18", "The play is this Friday.", "Ask me about the next
 |---|---|---|
 | `get` | `get(path)` | Gives back one fact about the player's game so far, like which school year they are in. |
 | `set_flag` | `set_flag(flag)` | Writes down a flag, which is a note about the player that your island can read back later. |
-| `award` | `award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=None, stars=None, percent=None, missed=None)` | Puts your island's grade on the player's transcript, and shows a card telling them. |
+| `award` | `award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=None, stars=None, percent=None, missed=None, move_on=False)` | Puts your island's grade on the player's transcript, and shows a card telling them. |
 | `log` | `log(event, data=None)` | Writes one line to the game's records for the people who run it, and the player sees nothing. |
 
 ## commands with a list of choices

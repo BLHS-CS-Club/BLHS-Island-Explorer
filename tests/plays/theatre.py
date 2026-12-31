@@ -15,7 +15,7 @@ def walk(me, game, x, near=20):
         me.hold("right" if far > 0 else "left", "walk", till=abs(far) / 140)
 
 
-# ---- the mirror: he sees what the count is about to do, and the second time he knows it
+# ---- the mirror: he sees his key a moment before the count does it
 
 def stands(me, game, x, near=12, into=None, what="walk"):
     """Thor goes to that spot, with the keys or by pointing there."""
@@ -53,6 +53,12 @@ def mirror(me, game):
         stands(me, game, count.x, 14, what=("home", len(game.kinds)))
         return
     if game.mode == "nose":
+        return
+    if game.mode == "dark":
+        # the line on top says that he has to press the arrows
+        left = [k for k in ("left", "right", "up", "down") if k not in game.looks]
+        if left and game.time > game.opens:
+            me.press(left[0], ("looks", len(game.looks)))
         return
     if game.mode == "lead":
         ready = [t for t in game.things if t.ready]

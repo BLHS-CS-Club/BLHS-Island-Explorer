@@ -39,7 +39,7 @@ def make(to):
     files.update({f[len("first/"):]: here(f).replace(b"](../../", b"](../") for f in tracked if f.startswith("first/tasks/")})
     files["docs/VOCABULARY.md"] = here("docs/VOCABULARY.md").replace(b"`games/` has nine whole games you can copy, and [Making a minigame](MINIGAMES.md) is about those.\n\n", b"").replace(b"](ISLAND-JSON.md", b"](%s/docs/ISLAND-JSON.md" % GAMES)
     # an empty folder isn't in Git, and everybody's lighthouse goes in here
-    files["first/README.md"] = b"Your island gets a folder in here, and its name is your nickname.\n"
+    files["first/README.md"] = b"You don't have to make anything in here. When you open `start.cmd` and pick a nickname, it makes your folder with all the files in it.\n"
     os.makedirs(to, exist_ok=True)
     for name in os.listdir(to):
         if name != ".git":
@@ -54,5 +54,9 @@ def make(to):
 
 
 if __name__ == "__main__":
-    made = make(os.path.abspath(sys.argv[1]))
+    to = os.path.abspath(sys.argv[1])
+    made = make(to)
     print("%d files, %.1f MB" % (len(made), sum(map(len, made.values())) / 1e6))
+    # the same thing GitHub looks at after a push, so nothing goes up that gets a red cross there
+    if subprocess.call([sys.executable, os.path.join("tools", "steps.py"), "finished"], cwd=to):
+        raise SystemExit("Don't push this one. The finished lighthouse doesn't get through its own tasks in there.")

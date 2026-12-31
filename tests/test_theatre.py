@@ -12,12 +12,29 @@ ISLE = next(os.path.join(r, "theatre") for r in pump.ROOTS if os.path.isdir(os.p
 HANDS = {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1}
 
 
-def begin(year):
+def begin(year, lost=0, part=None):
+    """A game of that year. lost is how many rounds he lost before, and part is the only thing that happens in it."""
     random.seed(1)
     pump.load("theatre")
     game = __import__("island").lesson(year)
+    game.lost_rounds = lost
+    if part:
+        game.play = lambda: part(game)
     pump.begin(game)
     return game
+
+
+def keys(game):
+    """The keys on the screen that he can see."""
+    return [key for a in game._all if isinstance(a, minigame.Words) and a.alpha > 0.4 for key in re.findall(r"\[(\w+)\]", a.text)]
+
+
+def moves(what, x=0):
+    """The count only does this one thing."""
+    def play(game):
+        game.mode = "waltz"
+        yield from game.does(what, x, 0.35)
+    return play
 
 
 def wait(game, seconds, *keys):
@@ -28,6 +45,11 @@ def wait(game, seconds, *keys):
 
 def tap(game, key):
     minigame._step(game, dict(HANDS, h=(key,), e=[["press", key]]))
+
+
+def walk(game, key):
+    """One step with this arrow held down."""
+    minigame._step(game, dict(HANDS, h=(key,), m=(-1 if key == "left" else 1, 0), e=[] if game.held(key) else [["press", key]]))
 
 
 def wait_for(game, what, most=60):
@@ -50,9 +72,158 @@ class Theatre(unittest.TestCase):
     # ---- the mirror
 
     def test_a_reflection_that_only_stands_there_gets_no_star(self):
+        """also not after two lost rounds, when the first star only costs 60 percent"""
+        for lost in (0, 2):
+            game = begin(1, lost)
+            wait(game, 190)
+            self.assertLess(game.score, game.goals[0] * 0.6)
+
+    def test_pressing_everything_gets_no_star(self):
+        for lost in (0, 2):
+            game = begin(1, lost)
+            for step in range(170 * 15):
+                key = random.choice(("up", "down", "left", "right", "space"))
+                tap(game, key)
+                wait(game, 0.05, key)
+            self.assertLess(game.score, game.goals[0] * 0.6)
+
+    def test_the_key_he_needs_hangs_there_before_the_count_does_it(self):
+        """a teacher got stuck, because he only had a third of a second and nobody told him the key"""
+        for what, key in (("jump", "up"), ("duck", "down"), ("cape", "space")):
+            game = begin(1, part=moves(what))
+            self.assertTrue(wait_for(game, lambda: key in keys(game), 3), what)
+            seen, pale = game.time, not game.lit
+            self.assertTrue(wait_for(game, lambda: game.due[0][2], 3))
+            self.assertGreater(game.time - seen, 0.5)
+            self.assertTrue(pale and game.lit)         # and it lights up just before it's time
+            tap(game, key)
+            wait(game, 0.1)
+            self.assertNotIn(key, keys(game))
+
+    def test_the_arrow_goes_to_where_the_count_goes(self):
+        for x, key in ((220, "left"), (420, "right")):
+            game = begin(1, part=moves("go", x))
+            self.assertTrue(wait_for(game, lambda: keys(game) == [key], 3))
+            wait_for(game, lambda: game.lit, 3)
+            for step in range(90):                     # he holds the arrow way too long and still doesn't run past it
+                walk(game, key)
+            self.assertEqual(x, game.thor.x)
+            self.assertEqual([], keys(game))
+            self.assertGreater(game.score, 0)
+            wait(game, 0.1)
+            for step in range(30):                     # and when he presses it again he goes on
+                walk(game, key)
+            self.assertNotEqual(x, game.thor.x)
+
+    def test_a_little_late_counts_half_and_way_too_late_does_not_count(self):
+        for late, points in ((0, 10), (0.35, 5), (1.2, 0)):
+            game = begin(1, part=moves("duck"))
+            wait_for(game, lambda: game.due and game.due[0][2])
+            wait(game, late)
+            before = game.score
+            tap(game, "down")
+            wait(game, 0.1, "down")
+            self.assertEqual(points, game.score - before, late)
+
+    def test_after_a_lost_round_it_is_slower_and_he_can_be_further_off(self):
+        games = [begin(1, lost) for lost in (0, 1, 2, 5)]
+        for easy, hard in zip(games[1:3], games):
+            self.assertLess(easy.tempo, hard.tempo)
+            self.assertGreater(easy.reach, hard.reach)
+            self.assertGreater(easy.patience, hard.patience)
+        self.assertEqual(games[2].tempo, games[3].tempo)
+
+    def test_the_dance_gets_faster_when_he_is_good_and_slower_when_he_is_not(self):
         game = begin(1)
-        wait(game, 190)
-        self.assertLess(game.score, game.goals[0])
+        was = game.tempo
+        game.judge(True, True)
+        self.assertGreater(game.tempo, was)
+        for i in range(9):
+            game.judge(False, False, "Too late")
+        self.assertEqual(game.slowest, game.tempo)
+
+    def test_a_phrase_he_got_wrong_comes_once_more(self):
+        for right, times in ((True, 2), (False, 3)):
+            game = begin(1, part=lambda game: game.phrase(4, 3))
+            shown = []
+
+            def does(what, x, lead, game=game):
+                shown.append(what)
+                game.got += right
+                yield 0.1
+            game.does = does
+            wait(game, 20)
+            self.assertEqual(4 * times, len(shown))
+
+    def test_the_arrows_bring_him_home_when_the_count_turns_round(self):
+        """every arrow was something silly there too, so whoever walked home got caught for it"""
+        game = begin(1, part=lambda game: game.brags(0))
+        wait_for(game, lambda: game.free)
+        tap(game, "up")
+        self.assertTrue(game.thor.silly)
+        wait_for(game, lambda: not game.free)
+        game.thor.x = game.count.x - 70
+        wait(game, 0.4)
+        self.assertEqual(["right"], keys(game))
+        for step in range(40):
+            walk(game, "right")
+        self.assertEqual([], keys(game))
+        self.assertFalse(game.thor.silly)
+        wait(game, 1.5)
+        self.assertEqual(0, game.cracks)
+        self.assertGreater(game.score, 0)
+
+    def test_one_press_keeps_him_down_until_the_hug_is_over(self):
+        game = begin(1, part=lambda game: game.hugs())
+        self.assertTrue(wait_for(game, lambda: "down" in keys(game), 3))
+        before = game.score
+        tap(game, "down")
+        wait(game, 2.2)
+        self.assertGreaterEqual(game.score, before + 30)
+
+    def test_wrong_keys_cost_more_and_more_when_somebody_only_tries_them_all(self):
+        game = begin(1)
+        game.mode, game.things = "lead", []
+        costs = []
+        for i in range(4):
+            game.score = 100
+            game.brings("cake", True)
+            game.misses(game.things[0])
+            costs.append(100 - game.score)
+        self.assertEqual([10, 20, 40, 40], costs)
+
+    def test_everything_he_walks_into_shows_its_key(self):
+        game = begin(1)
+        game.mode, game.things = "lead", []
+        for kind, key in (("cake", "down"), ("lamp", "up"), ("tower", "space"), ("cat", "space")):
+            game.brings(kind, False)
+            self.assertIn(key, game.things[-1].sign.text)
+
+    def test_a_mouse_that_gets_bumped_does_nothing_to_him(self):
+        """the pointer was still down there from the start button, so he lay on the floor and Space did nothing"""
+        game = begin(1)
+        tap(game, "space")
+        for x in (300, 306, 310):
+            minigame._step(game, dict(HANDS, p=(x, 280, False)))
+        self.assertFalse(game.mouse_drives or game.thor.low)
+        for x in range(200, 300, 10):
+            minigame._step(game, dict(HANDS, p=(x, 280, False)))
+        self.assertTrue(game.mouse_drives)
+
+    def test_his_cake_is_not_in_front_of_thors_face(self):
+        game = begin(1, part=lambda game: game.birthday())
+        wait(game, 1.2)
+        self.assertGreaterEqual(game.count.y, game.thor.y + 94)
+        self.assertTrue(wait_for(game, lambda: game.mode == "dark", 20))
+        wait(game, 0.1)
+        self.assertEqual(288, game.count.y)            # and nobody sees him come back
+
+    def test_the_line_on_top_is_short(self):
+        with open(os.path.join(ISLE, "mirror.py"), encoding="utf-8") as f:
+            lines = re.findall(r'self\.job\("([^"]+)"', f.read())
+        self.assertGreater(len(lines), 12)
+        for line in lines:
+            self.assertLessEqual(len(line.split()), 8, line)
 
     def test_the_cape_is_open_as_long_as_he_holds_it(self):
         game = begin(1)
@@ -136,11 +307,11 @@ class Theatre(unittest.TestCase):
         self.assertTrue(wait_for(game, lambda: game.mode == "cat", 120))
         while game.mode == "cat" and not game.asks:
             wait(game, 0.1, "down")
-        self.assertIn("space", [a.key for a in game._all if isinstance(a, minigame.Key)])
+        self.assertIn("space", keys(game))
         before = game.score
         wait(game, 0.3, "down", "space")
         self.assertGreaterEqual(game.score, before + 10)
-        self.assertNotIn("space", [a.key for a in game._all if isinstance(a, minigame.Key)])
+        self.assertNotIn("space", keys(game))
 
     def test_his_eyes_follow_the_keys_in_the_dark(self):
         pump.load("theatre")

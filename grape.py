@@ -258,7 +258,8 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
     `again` is what they say when the player comes back after finishing. The
     answers under it are "Play again" and "Not now".
     `lost` is what they say when the player got no stars. A class shows its
-    report card instead, because no stars is an F.
+    report card instead, because no stars is an F. After losing twice the player
+    can go on without a star, so nobody is stuck on your island.
     `visitor` is what they say to somebody who didn't pick this island this year.
     `board` is what the notice board says, so put when it meets and how to join
     in there.
@@ -308,9 +309,19 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
         if arrive:
             yield from arrive()
         year, best, rank = yield from this_year()
-        if rank["picked"] and not best:
+        if rank["picked"] and not best and not rank.get("done"):
             yield vine.objective(find)
             yield vine.guide_to(host)
+
+    def goes_on(a_class, ask, stay="Try again"):
+        # somebody who lost twice doesn't have to win here to finish the year
+        way = "Keep the F and move on" if a_class else "Move on without a medal"
+        if not (yield vine.choose([stay, way], prompt=ask, who=host)):
+            return False
+        yield vine.guide_to(None)
+        yield vine.objective(None)
+        yield vine.award(programme=_manifest["programme"], move_on=True)
+        return True
 
     def hosting():
         year, best, rank = yield from this_year()
@@ -321,19 +332,25 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
         # the page was closed on the last screen, so he gets the stars he won and doesn't play it all again
         flags = yield vine.get("flags")
         won, tried = _won(flags, year, best), "tried:y%d" % year
+        first, a_class = not best, "course" in rank
+        lost_rounds = len([f for f in flags if f.startswith(tried)]) if first else 0
         if won:
             pass
         elif best:
             if (yield vine.choose(["Play again", "Not now"], prompt=again, who=host)):
                 return
         else:
-            for line in _still(_lines(tips if tips and tried in flags else hello, level, year), "Are you ready?"):
+            lines = _still(_lines(tips if tips and lost_rounds else hello, level, year), "Are you ready?")
+            asks = lines.pop() if lost_rounds > 1 and lines and not rank.get("done") else None
+            for line in lines:
                 yield vine.say(line, who=host)
-        first, a_class = not best, "course" in rank
+            if asks and (yield from goes_on(a_class, asks)):
+                return
         while True:
             had = yield vine.get("records")
             playing = game(level)
             playing.records = dict(had)
+            playing._easier(lost_rounds)
             if won:
                 playing.stars, playing.score, playing._done = won
                 played, won = playing, None
@@ -343,12 +360,21 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
                 if had.get(name) != played.records[name]:
                     yield vine.set_flag("best:%s:%s" % (name, played.records[name]))
             if played.quit:
+                if lost_rounds > 1 and not best and not rank.get("done"):
+                    yield from goes_on(a_class, "Do you want to try this again later?", "Later")
                 return
-            if not played.stars:
-                yield vine.set_flag(tried)
+            if not played.stars and first:
+                # he may have played it again right on the sign with his points, and those count too
+                for n in range(lost_rounds + 1, min(3, max(lost_rounds + 1, getattr(played, "_lost", 0))) + 1):
+                    yield vine.set_flag(tried if n == 1 else "%s:%d" % (tried, n))
+                    lost_rounds = n
             if not played.stars and not a_class:
-                yield vine.say(lost, who=host)
-                return
+                if lost_rounds < 2 or rank.get("done"):
+                    yield vine.say(lost, who=host)
+                    return
+                if (yield from goes_on(a_class, "This one is hard. Do you want to try it again?")):
+                    return
+                continue
             if first and played.stars:
                 # he has done it, so the arrow and the line don't send him back while his card comes up
                 yield vine.guide_to(None)
@@ -359,6 +385,9 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
                 asked = yield vine.award(
                     programme=_manifest["programme"], stars=played.stars or None, sticker=badge,
                     percent=_percent(played) if a_class else None, missed=_missed(played))
+            if asked == "kept":
+                yield vine.guide_to(None)
+                yield vine.objective(None)
             if played.stars > best:
                 best = played.stars
                 yield vine.set_flag("stars:y%d:%d" % (year, best))

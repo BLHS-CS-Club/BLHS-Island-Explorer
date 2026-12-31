@@ -35,6 +35,55 @@ class WhatTheGameDoesNotHave(unittest.TestCase):
                 self.assertEqual([e["say"] for e in list(errors.too_big(folder)) + errors.unheard(folder)], [])
 
 
+class SomebodyWhoKeepsLosing(unittest.TestCase):
+    """A teacher got stuck on one game and couldn't finish the year. Now nobody has to win to go on."""
+
+    def talks(self, island, engine):
+        pump.load(island)
+        return pump.run("talk:host", engine)
+
+    def test_the_first_star_gets_cheaper_and_the_others_do_not(self):
+        goals = []
+        for tried in ([], ["tried:y1"], ["tried:y1", "tried:y1:2"]):
+            seen = self.talks("theatre", answering(flags=tried))
+            game = only(seen, "minigame")[0]["game"]
+            self.assertEqual(game.lost_rounds, len(tried))
+            goals.append(game.goals)
+        self.assertGreater(goals[0][0], goals[1][0])
+        self.assertGreater(goals[1][0], goals[2][0])
+        self.assertEqual({tuple(g[1:]) for g in goals}, {tuple(goals[0][1:])})
+
+    def test_somebody_with_a_star_plays_the_same_game_as_everybody(self):
+        seen = self.talks("theatre", answering(flags=["tried:y1", "tried:y1:2", "stars:y1:1"]))
+        self.assertEqual(only(seen, "minigame")[0]["game"].lost_rounds, 0)
+
+    def test_a_class_asks_before_the_next_round_when_he_lost_twice(self):
+        run = {"flags": ["tried:y1", "tried:y1:2"], "rank": {"taken": 0, "picked": True, "course": "theatre"}}
+        seen = self.talks("theatre", answering(choices=[1], **run))
+        self.assertEqual(only(seen, "choose")[0]["options"], ["Try again", "Keep the F and move on"])
+        self.assertEqual(only(seen, "minigame"), [])
+        self.assertTrue(only(seen, "award")[0]["move_on"])
+        self.assertEqual(len(only(self.talks("theatre", answering(**run)), "minigame")), 1)
+
+    def test_whoever_walks_out_of_the_third_round_gets_asked_too(self):
+        run = {"stars": None, "flags": ["tried:y1", "tried:y1:2"], "rank": {"taken": 0, "picked": True, "course": "theatre"}}
+        seen = self.talks("theatre", answering(choices=[0, 1], **run))
+        self.assertEqual(only(seen, "choose")[-1]["options"], ["Later", "Keep the F and move on"])
+        self.assertTrue(only(seen, "award")[0]["move_on"])
+        self.assertEqual(only(self.talks("theatre", answering(choices=[0, 0], **run)), "award"), [])
+
+    def test_the_arrow_goes_away_when_he_keeps_the_f_on_his_report_card(self):
+        engine = answering(stars=0, rank={"taken": 0, "picked": True, "course": "theatre"})
+        seen = self.talks("theatre", lambda intent: "kept" if intent["kind"] == "award" else engine(intent))
+        self.assertEqual(len(only(seen, "minigame")), 1)
+        self.assertIsNone(only(seen, "guide_to")[-1]["anchor"])
+
+    def test_nobody_gets_asked_again_when_it_is_behind_him(self):
+        run = {"flags": ["tried:y1", "tried:y1:2"], "rank": {"taken": 0, "picked": True, "done": True}}
+        self.assertEqual(only(self.talks("key-club", answering(stars=0, **run)), "choose"), [])
+        self.assertEqual(only(pump.run("start", answering(**run)), "objective"), [])
+
+
 class EveryIsland(unittest.TestCase):
     def each(self):
         for name in made_with_island():
@@ -96,12 +145,25 @@ class EveryIsland(unittest.TestCase):
             if name == "atc":
                 continue  # those are the president's own words
             for year in (1, 2, 3, 4):
-                engine = answering(stars=0, year=year, rank={"taken": year - 1, "picked": True})
-                first, second = ([i["text"] for i in only(pump.run("talk:host", engine), "say")][:-1] for _ in range(2))
+                # after the second one he goes on without a star
+                engine = answering(stars=0, choices=[1], year=year, rank={"taken": year - 1, "picked": True})
+                # and the first time the last thing is that he can come back
+                first, second = [i["text"] for i in only(pump.run("talk:host", engine), "say")][:-1], [i["text"] for i in only(pump.run("talk:host", engine), "say")]
                 self.assertFalse(set(first) & set(second))
                 self.assertGreaterEqual(len(second), 1)
                 for line in second:
                     self.assertLessEqual(len(line), 130)
+
+    def test_whoever_loses_twice_can_go_on_without_a_star(self):
+        for name in self.each():
+            engine = answering(stars=0, choices=[1])
+            first, second = pump.run("talk:host", engine), pump.run("talk:host", engine)
+            self.assertEqual(only(first, "choose"), [])
+            self.assertEqual(only(second, "choose")[0]["options"], ["Try again", "Move on without a medal"])
+            self.assertEqual(only(second, "award"), [{"kind": "award", "programme": self.manifest["programme"], "move_on": True}])
+            # nothing points at the host any more
+            self.assertIsNone(only(second, "guide_to")[-1]["anchor"])
+            self.assertIsNone(only(second, "objective")[-1]["text"])
 
     def test_nobody_tells_a_senior_about_next_year(self):
         for _ in self.each():

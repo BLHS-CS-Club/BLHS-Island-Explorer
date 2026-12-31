@@ -81,7 +81,7 @@ _LEAN = 1.4
 # what a game keeps about itself, so no function in it can have one of these names
 _TAKEN = ("level", "settings", "score", "streak", "stars", "time", "dt", "arrows", "mouse", "mouse_down", "mouse_moved",
           "holding", "over", "quit", "me", "at", "clock", "lives", "theirs", "goals", "walls", "windows", "painted", "bounds",
-          "camera", "backs", "records", "instruments", "darkness", "sounds_like")
+          "camera", "backs", "records", "instruments", "darkness", "sounds_like", "lost_rounds")
 # what can be a dict with a row for each level
 _BY_LEVEL = ("title", "how", "controls", "scene", "clock", "lives", "goals", "school", "darkness", "sounds_like")
 # how many seconds early the notes of a song are asked for, so they come out in time
@@ -1409,6 +1409,7 @@ class Game:
     self.mouse_moved  True in the steps in which he moves it, so you know if he uses the mouse or the keys
     self.stars     how many stars the finished game got, 0 to 3
     self.records   his best at everything best() was told about, by name
+    self.lost_rounds  how many rounds he already lost here this year, so the next one can be easier on him
     self.instruments  the instruments and drums it plays, like "trumpet tuba snare", so
                    they are ready when it starts. Only for islands where you play the music yourself
 
@@ -1507,6 +1508,7 @@ class Game:
         self._end = None
         self._before = None
         self.records = {}
+        self.lost_rounds = 0
         self._queue = []
         self._going = None
         self._ready = 0
@@ -1960,6 +1962,14 @@ class Game:
         if actor._id in self._sent:
             del self._sent[actor._id]
             self._gone.append(actor._id)
+
+    def _easier(self, lost):
+        # after a lost round the first star costs less, so nobody stays stuck here. two and three stars cost what they always did
+        self.lost_rounds = lost
+        goals = self.goals
+        if lost and goals and not self._tasks and len(goals) == 3:
+            less = goals[0] * (0.8 if lost == 1 else 0.6)
+            self.goals = (max(1, int(less // 10 * 10 if less >= 100 else less)),) + tuple(goals[1:])
 
     def _reached(self):
         if self._tasks:
@@ -2681,7 +2691,14 @@ def _best(game):
     """The best go he finished, so playing again never costs him anything."""
     done = [g for g in (game, game._before) if g is not None and g.over]
     done.sort(key=lambda g: (g.stars, g.score))
-    return done[-1] if done else game
+    best = done[-1] if done else game
+    best._lost = _lost(game)
+    return best
+
+
+def _lost(game):
+    # the ones before this round, and this one when it's over
+    return game.lost_rounds + (1 if game.over and not game.stars else 0)
 
 
 def _answer(game, message):
@@ -2706,9 +2723,10 @@ def _answer(game, message):
         return game._game, _open(game._game)
     if do == "again":
         best = _best(game)
-        records = game.records
+        records, lost = game.records, 0 if best.stars else best._lost
         game = type(game)(game.level, **game.settings)
         game.records = records
+        game._easier(lost)
         game._before = best if best.over else None
         return game, _open(game)
     if do == "leave":

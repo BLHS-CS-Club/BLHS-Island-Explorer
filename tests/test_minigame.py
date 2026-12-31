@@ -21,6 +21,51 @@ def play(game, seconds, **keys):
     return [minigame._step(game, dict(IDLE, **keys)) for _ in range(round(seconds * 60))]
 
 
+class ARoundHeLost(unittest.TestCase):
+    """The next one is easier, also when he plays it again right on the sign with his points."""
+
+    class Points(Game):
+        goals = (100, 200, 300)
+
+    def after(self, game, score, do="again"):
+        game.score = score
+        game.finish()
+        return minigame._answer(game, {"do": do})[0]
+
+    def begin(self, **settings):
+        minigame._forget()
+        return minigame._answer(self.Points(**settings), {"do": "begin", "names": []})[0]
+
+    def test_the_first_star_gets_cheaper_and_the_others_do_not(self):
+        game = self.begin()
+        seen = [game.goals]
+        for n in range(3):
+            game = self.after(game, 10)
+            seen.append(game.goals)
+        self.assertEqual(seen, [(100, 200, 300), (80, 200, 300), (60, 200, 300), (60, 200, 300)])
+
+    def test_every_lost_round_counts_and_a_better_one_before_it_does_not_hide_it(self):
+        game = self.after(self.after(self.begin(), 50), 20)
+        game.score = 10
+        game.finish()
+        best = minigame._best(game)
+        self.assertEqual((best.score, best._lost), (50, 3))
+
+    def test_a_round_he_walks_out_of_is_not_a_lost_one(self):
+        game = self.after(self.begin(), 50)
+        self.assertEqual(minigame._best(game)._lost, 1)
+
+    def test_nothing_gets_easier_once_he_has_a_star(self):
+        game = self.after(self.begin(), 150)
+        self.assertEqual((game.lost_rounds, game.goals), (0, (100, 200, 300)))
+
+    def test_small_goals_stay_whole_numbers_and_things_to_do_stay_as_they_are(self):
+        game = self.after(self.begin(goals=(3, 5, 7)), 1)
+        self.assertEqual(game.goals, (2, 5, 7))
+        game = self.after(self.begin(goals=(1, 2, 3)), 0)
+        self.assertEqual(game.goals, (1, 2, 3))
+
+
 class HisName(unittest.TestCase):
     class Photo(Game):
         def start(self):

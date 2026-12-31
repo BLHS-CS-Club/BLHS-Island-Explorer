@@ -807,6 +807,7 @@ def get(path):
 
     "phase" is "yearbook" once everything this year is done. "rank" is a dict
     like {"taken": 1, "years": [1], "best": 3.5, "stars": 0, "rung": 0, "picked": True}.
+    "done" is True once the player finished it this year or went on without a star.
     "picked" is True when your island is on this year's schedule. "stars" is how
     many stars they finished it with this year, or 0. "taken" is how
     many earlier school years the player finished your island, so it is 0 the
@@ -847,7 +848,7 @@ def set_flag(flag):
 
 
 def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=None, stars=None,
-          percent=None, missed=None):
+          percent=None, missed=None, move_on=False):
     """Puts your island's grade on the player's transcript, and shows a card telling them.
 
     `programme` is your island's id. Read it with `manifest()["programme"]` so
@@ -863,7 +864,10 @@ def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=
     The school's scale turns it into the letter, and under 60 is an F.
     `missed` is one sentence about what they didn't get, for the report card.
     When they got under 79 the card lets them try again, like the school does,
-    and then award answers "again" so your island can start the game over.
+    and then award answers "again" so your island can start the game over. After
+    a second F they can keep it and go on, and then it answers "kept".
+    `move_on=True` is for somebody who lost more than once and wants to go on. A
+    class keeps its F, and a club or a team is done this year with no medal.
     `sticker` and `badge` are optional: the id of a sticker or badge to give.
     A sticker goes on the trophy wall in the year it was given, under the name
     your island.json gives it in "badges", like
@@ -887,7 +891,7 @@ def award(programme=None, grade=None, tags=None, fact=None, sticker=None, badge=
     intent = {"kind": "award"}
     for key, value in (("programme", programme), ("grade", grade), ("tags", tags),
                        ("fact", fact), ("sticker", sticker), ("badge", badge), ("stars", stars),
-                       ("percent", percent), ("missed", missed)):
+                       ("percent", percent), ("missed", missed), ("move_on", move_on or None)):
         if value is not None:
             intent[key] = value
     return intent

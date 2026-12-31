@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Game, Words, chance, clamp, people, pictures, shuffled
 
 LEAD = "boy-black-hoodie"                              # the main actor. he's the count tonight
 CLASS = people("boy-sweater boy-hoodie girl-braids boy-red-hair girl-headscarf boy-letterman girl-rain-jacket boy-backpack girl-curls boy-knit-hat "
@@ -13,16 +13,23 @@ pictures("eyes.png", 106, 44, "eyes_mid eyes_left eyes_right eyes_up eyes_down e
 
 GLASS = (147, 25, 346, 186)                            # the inside of the golden frame
 INSIDE, OUTSIDE = 206, 288                             # where their feet are, in the mirror and in front of it
-MEOW = 150                                             # where the key is that shows him how to meow, over the tip of his tail
 WEST, EAST = 196, 444
 FLAMES = [(28, 137), (50, 126), (72, 137), (558, 137), (580, 126), (602, 137)]      # the tops of the six candles
 HIGH, LOW = 104, 232                                   # where the pointer has to be so he jumps or ducks
 HEADS = {"up": (0, -56), "side": (-15, -56), "shout": (0, -58), "balance": (-2, -70), "tuck": (4, -34)}      # where the hat sits when he's silly
-REACH = 26                                             # as far as they can be apart and still look like one
-STEP = {"jump": "up", "duck": "down", "cape": "space"}
+STEP = {"jump": "up", "duck": "down", "cape": "space", "blow": "space"}
+DOES = {"jump": "Jump", "duck": "Duck", "cape": "Cape", "blow": "Blow"}
+# how fast they dance and how slow it gets, how far apart they still look like one, and how many seconds he doesn't notice.
+# the second row is for whoever lost a round, and the third one for whoever lost two
+EASIER = ((132, 112, 30, 1.6), (114, 98, 38, 2.1), (100, 88, 46, 2.7))
 SAYS = ((("I didn't know I had ears like that.", "And look at my no"), ("Whiskers. They suit me.", "I could stand here all ni")),
         (("Is that a tail? Very nice.", "Not many people ha"), ("I look so tall in this.", "It has to be the ha")),
         (("My teeth are so white.", "I brush them every ni"),))
+
+
+def plate(key, x, y, word="", **more):
+    """A key he can see from the last row, and what it does."""
+    return Words(("[%s] %s" % (key, word)).strip(), x, y, size=2, plate=True, layer="air", **more)
 
 
 class Doll:
@@ -143,9 +150,9 @@ class Waltz:
 
 class Mirror(Game):
     title = "The Vampire's Mirror"
-    how = "You're a vampire's reflection. Do what he does at the same time, and go crazy when he can't see you. Every laugh counts."
+    how = "You're a vampire's reflection, so do what he does. The key you need is always over your head. When he can't see you, go crazy!"
     controls = [("left right", "walk"), ("up", "jump"), ("down", "duck"), ("space", "open the cape"), ("mouse", "does it all")]
-    goals = (500, 950, 1700)
+    goals = (450, 1400, 2050)
     scene = "hall"
     sounds_like = "hall"
     school = "Beginning Acting is one semester, and there's nothing you have to take first."
@@ -154,6 +161,8 @@ class Mirror(Game):
 
     def start(self):
         self.starts_at = {}
+        self.lost = min(2, self.lost_rounds)
+        self.tempo, self.slowest, self.reach, self.patience = EASIER[self.lost]
         low = GLASS[1] + GLASS[3] + 12                 # the lowest rows of the room are under the edge of the frame
         self.sky = Actor("moonsky", 317, -9, z=-9 - low + 78, layer="behind", shadow=False)
         self.clouds = [Actor("night_cloud", 240 + 110 * i, -8 + i, z=-128 + 26 * i, layer="behind", shadow=False, flip=i == 1, alpha=0.85) for i in range(3)]
@@ -172,18 +181,19 @@ class Mirror(Game):
         self.broken, self.due, self.starts = [], [], {}
         self.on_time = self.moved = self.pot = self.next_laugh = 0
         self.kinds, self.quick, self.high, self.lowered = [], False, False, False
-        self.told = None
+        self.told = self.helps = None
+        self.pressed = []
         self.tail = Actor("tail", 320, INSIDE + 18, layer="behind", shadow=False, alpha=0, swings=9)
-        self.waltz = Waltz(self, 180)
+        self.waltz = Waltz(self, self.tempo)
 
     # ---- the story
 
     def play(self):
         """Fool him until the sun comes up, and the end is the other way round."""
         yield from self.first_look()
-        yield from self.phrase(4)
+        yield from self.phrase(4 if self.lost < 2 else 3, 3)
         yield from self.brags(0)
-        yield from self.phrase(5)
+        yield from self.phrase(4)
         yield from self.brags(1, feint=True)
         yield from self.cat_walks()
         yield from self.birthday()
@@ -197,71 +207,83 @@ class Mirror(Game):
         count, thor = self.count, self.thor
         self.point(thor.body)
         self.job("Do what he does, at the same time")
-        yield 0.5
+        yield 1
         for what, x in (("go", 250), ("go", 380), ("jump", 0), ("duck", 0), ("cape", 0)):
             self.shows(what, x)
             yield 0.35
-            self.begins(what, x, judged=False)
-            key = STEP.get(what) or ("left" if x < thor.x else "right")
-            sign = Key(key, layer="air")
+            self.begins(what, x)
+            self.point()                               # he knows who he is by now, and his first key hangs in the same place
             self.soon = what, x, None
             tries = self.starts.get(what, 0)
             end = self.time + 9
 
             def there():
-                sign.x, sign.y = thor.x + (58 if thor.x < 400 else -58), 150
                 count.until = max(count.until, self.time + 0.2)
-                return self.time > end or (abs(thor.x - count.goal) < REACH - 6 if what == "go" else self.starts.get(what, 0) > tries)
+                return self.time > end or (abs(thor.x - count.goal) < 20 if what == "go" else self.starts.get(what, 0) > tries)
             yield self.until(there)
-            self.point()
             self.soon = None
             count.until = self.time + 0.35
-            sign.remove()
-            self.good((thor.x, 150), 5)
-            self.laughs_at(2)
+            if self.time < end:
+                self.good((thor.x, 150), 5)
+                self.laughs_at(2)
             yield 0.55 if what != "go" else 0.25
-        count.body.say("At last. I'm beautiful.", 1.8)
+        count.body.say("I'll go slow today. My knees hurt." if self.lost else "At last. I'm beautiful.", 1.8)
         self.mode = "waltz"
         self.waltz.begins()
         yield 0.9
 
-    def phrase(self, many):
-        """He does it twice. The first time you read him, and the second time you know it."""
+    def phrase(self, many, times=2):
+        """He does it twice. The first time you read him, and the second time you know it. With times=3 he does it once more for whoever got it wrong."""
         self.mode = "waltz"
         steps, x, poses = [], self.count.x, shuffled(["jump", "duck", "cape"])
         for i in range(many):
             if i % 2 == 0:
-                x = random.choice([p for p in (220, 270, 320, 370, 420) if 50 <= abs(p - x) <= 160])
+                x = random.choice([p for p in (220, 270, 320, 370, 420) if 50 <= abs(p - x) <= 110])
                 steps.append(("go", x))
             else:
                 steps.append((poses[i // 2 % 3], 0))
         if many > 4:
             steps[3], steps[4] = (poses[1], 0), (poses[2], 0)
-        for again in range(2):
+        self.job("Press your key when it lights up!")
+        for again in range(times):
+            if again == 2 and self.got * 2 > len(steps):
+                break
             if again:
-                self.job("The same again. Be there with him!", 2.4)
+                self.job("The same again. Do it with him!" if again == 1 else "One more time. You've almost got it!", 2.4)
+            self.got = 0
             for what, x in steps:
-                yield from self.does(what, x, 0.35, again)
+                yield from self.does(what, x, 50 / self.tempo)
                 if self.cracks >= 3:
                     yield from self.nose()
+            yield self.until(lambda: not self.due, 1)
         self.soon = None
         yield 0.7
 
-    def does(self, what, x, lead, known=False, lies=None):
-        """One move. He shows it a moment before, and he does it on the one."""
+    def does(self, what, x, lead, lies=None):
+        """One move. His key hangs there first, then the count shows what it's going to be, and he does it on the one."""
+        yield self.until(lambda: not self.due)         # the last one comes first
+        if self.till_one() < min(0.55, 105 / self.waltz.speed):          # and nobody can do it in less than that
+            n = self.ones
+            yield self.until(lambda: self.ones > n)
         n = self.ones
         self.moves_shown += 1
-        if known:
-            self.soon = what, x, self.time + self.till_one()
+        self.soon, self.lit = (what, x, self.time + self.till_one()), False
+        self.due.append([what, x, None, self.time])
         yield self.until(lambda: self.ones > n or self.till_one() <= lead)
         self.shows(what, lies if lies is not None else x)
-        self.soon = what, x, self.time + self.till_one()
+        self.lights_up()
         yield self.until(lambda: self.ones > n)
         self.begins(what, x)
         yield 0.22
 
     def till_one(self):
         return (3 - self.waltz.beat % 3) * 60 / self.waltz.speed
+
+    def lights_up(self):
+        """Now is the time for his key."""
+        self.lit = True
+        if self.helps:
+            self.helps.scale = 1.3
 
     def shows(self, what, x):
         """What gives him away: he leans, he sinks, his hat tips or his elbows come up."""
@@ -279,7 +301,7 @@ class Mirror(Game):
             count.puff = 0.12
             self.sound("cloth")
 
-    def begins(self, what, x, judged=True):
+    def begins(self, what, x):
         count = self.count
         count.lean = count.tip = 0
         if what == "go":
@@ -288,10 +310,11 @@ class Mirror(Game):
             count.jump()
         else:
             count.low, count.open = what == "duck", what == "cape"
-            count.until = self.time + 0.55
+            count.until = self.time + max(0.55, 66 / self.waltz.speed)
             self.sound("sail" if what == "cape" else "cloth")
-        if judged:
-            self.due.append([what, x, self.time + (abs(x - count.x) / count.speed if what == "go" else 0)])
+        for one in self.due:                           # now it's sure when he has to be there
+            one[2] = self.time + (abs(x - count.x) / count.speed if what == "go" else 0)
+            self.soon = what, x, self.time
 
     # ---- he turns round and tells the class about himself, and you can do what you want
 
@@ -302,7 +325,7 @@ class Mirror(Game):
         self.turns(True)
         self.free = True
         self.mode, self.pot, self.kinds = "free", 0, []
-        self.job("He can't see you. Go crazy!")
+        self.job("He can't see you! Press every key")
         count.speed = 62
         count.goal = clamp(count.x + random.choice((-1, 1)) * random.randint(60, 90), WEST + 14, EAST - 14)
         self.mouth.say(first, None)
@@ -321,18 +344,19 @@ class Mirror(Game):
         self.free = False
         self.sound("hull")
         self.job("He's turning round! Stand where he is")
-        yield 0.75
+        thor.until = min(thor.until, self.time + 0.25)
+        yield 1.4 + 0.3 * self.lost
         count.lean, count.speed = 0, 200
         self.mouth.hush()
         self.turns(False)
         self.mode = "waltz"
-        self.job("Do what he does, at the same time")
+        self.job("Press your key when it lights up!")
         yield 0.1
-        if thor.silly or thor.shape != "closed" or abs(thor.x - count.x) > REACH + 4:
+        if thor.silly or thor.shape != "closed" or abs(thor.x - count.x) > self.reach + 4:
             self.sees_it()
             yield 1
         elif self.pot:
-            self.good((thor.x, 140), self.pot, "+%d" % self.pot)
+            self.good((thor.x, 140), self.pot)
             self.laughs_at(6)
             count.body.say("Hm.", 0.8)
             yield 0.8
@@ -465,7 +489,6 @@ class Mirror(Game):
         count.body.say("That's my cat.", 1.8)
         along, first = "Be her reflection. Hold down and walk along", True
         self.job(along)
-        self.sign = Key("down", thor.x + 58, 150, layer="air")
         for x, meows in ((262, False), (352, True), (432, False), (330, True), (560, False)):
             way = "right" if x > cat.x else "left"
             cat.picture = "cat-" + way
@@ -482,13 +505,7 @@ class Mirror(Game):
                 self.sound("meow")
                 self.soon = "cape", 0, None
                 self.job("Meow back!")
-                answer = Key("space", thor.x, MEOW, layer="air")
-
-                def meowed():
-                    answer.x, answer.y = thor.x, MEOW if self.tail.alpha else MEOW - 62          # over his tail, or over the lamp shade on his head
-                    return self.starts.get("cape", 0) > n and self.tail.alpha
-                yield self.until(meowed, 2.6 if first else 1.5)
-                answer.remove()
+                yield self.until(lambda: self.starts.get("cape", 0) > n and self.tail.alpha, 2.6 if first else 1.7 + 0.3 * self.lost)
                 self.job(along)
                 self.asks, self.soon, first = False, None, False
                 if self.starts.get("cape", 0) > n and self.tail.alpha:
@@ -498,7 +515,6 @@ class Mirror(Game):
                     self.burst("hearts", cat, 5)
                     self.laughs_at(5)
                     yield 0.5
-        self.sign.remove()
         cat.remove()
         self.cat, self.stands = None, False
         self.thor.sink = self.tail.alpha = 0
@@ -509,7 +525,7 @@ class Mirror(Game):
         count, thor = self.count, self.thor
         self.mode = "cake"
         count.body.say("I'm 400 today.", 1.6)
-        self.job("Do what he does, and keep your cake up there!")
+        self.job("Walk with him, and don't drop your cake!")
         self.sound("chest")
         self.cakes = []
         for doll in (count, thor):
@@ -518,7 +534,9 @@ class Mirror(Game):
             doll.cake = doll.top = Actor("cake", 0, 0, layer=doll.body.layer, shadow=False, scale=0.2)
             doll.was = None
             doll.dress()                               # whatever gets fixed to somebody stops growing, so it grows in balances()
-        yield 0.9
+        for i in range(54):                            # he steps back a little, or his cake is right in front of Thor's face
+            count.y = OUTSIDE + min(14, i * 0.5)
+            yield
         count.speed = 150
         for x in (380, 300, 400, 240, 320):
             if abs(x - count.x) < 30:
@@ -530,25 +548,27 @@ class Mirror(Game):
             yield self.until(lambda: abs(count.x - count.goal) < 2)
             self.soon = None
             yield 0.25
-            if thor.cake and abs(thor.x - count.x) < 34:
+            if thor.cake and abs(thor.x - count.x) < self.reach + 8:
                 self.good((thor.x, 130), 5)
         self.stands = True
         self.job("Blow out the candles with him!")
         began = self.time
         for i, word in enumerate(("Three", "Two", "One")):
-            self.heads[(3, 9, 6)[i]].say(word, 0.55, big=True)
-            self.soon = "blow", 0, self.time + 0.5 * (3 - i)
-            yield 0.5
+            self.heads[(3, 9, 6)[i]].say(word, 0.6, big=True)
+            if i == 2:                                 # his key comes with the last one, so nobody blows too early
+                self.soon = "blow", 0, self.time + 0.6
+            yield 0.6
         now = self.time
         count.puff = 0.2
         self.sound("whoosh")
         blew = self.starts_at.get("cape", 0)
-        if began < blew < now - 0.3:
+        if began < blew < now - 0.6:
             self.bad(thor.body, "Too early")
         else:
-            yield self.until(lambda: self.starts_at.get("cape", 0) > now - 0.3, 0.4)
-            if self.starts_at.get("cape", 0) > now - 0.3:
-                self.good((thor.x, 130), 20)
+            yield self.until(lambda: self.starts_at.get("cape", 0) > now - 0.6, 0.9)
+            blew = self.starts_at.get("cape", 0)
+            if blew > now - 0.6 and not self.hasty():
+                self.good((thor.x, 130), 20 if abs(blew - now) < 0.3 else 10)
         self.soon = None
         yield from self.lights_out()
         self.stands = False
@@ -559,13 +579,14 @@ class Mirror(Game):
         count, thor = self.count, self.thor
         self.mode = "dark"
         self.darkness = 0.97
+        count.y = OUTSIDE
         for doll in (count, thor):
             if doll.cake:
                 doll.cake.remove()
                 doll.cake = doll.top = None
         self.eyes, self.looks, self.cross = Actor("eyes_shut", thor.x, INSIDE - 30, layer="screen", shadow=False), [], 0
         self.opens = self.time + 0.7
-        self.job("Only your eyes shine. Look around!")
+        self.job("Only your eyes shine. Press the arrows!")
         yield 1.05
         count.speed, count.goal = 70, 236
         self.mouth.say("Who turned off my face?", 1.6)
@@ -612,26 +633,27 @@ class Mirror(Game):
     def doubts(self):
         """Every move comes only once, and he lies."""
         count = self.count
-        self.job("He wants to know now. Stay with him!")
+        self.job("He's testing you. Do what he does!")
         yield from self.nose()
         self.mode = "waltz"
-        self.waltz.goes(240)
         self.quick = True
-        last = ""
-        for i in range(15):
-            what = random.choice([w for w in ("go", "go", "jump", "duck", "cape", "dive") if w != last])
+        last, i, end = "", -1, self.time + 11.5
+        while self.time < end:
+            i += 1
+            what = random.choice([w for w in ("go", "jump", "duck", "cape", "dive") if w != last])
             last, lies = what, None
-            x = random.choice([p for p in (216, 268, 320, 372, 424) if 45 <= abs(p - count.x) <= 170])
+            x = random.choice([p for p in (216, 268, 320, 372, 424) if 45 <= abs(p - count.x) <= (110 if self.tempo < 150 else 170)])
             if what == "go" and i > 3 and chance(0.4):
                 lies = 2 * count.x - x
             if what == "dive":
                 # he ducks, and pops up somewhere else
-                yield from self.does("duck", 0, 0.22)
+                yield from self.does("duck", 0, 36 / self.tempo)
                 count.until = self.time + 0.5
                 count.goal = x
+                yield self.until(lambda: not self.due)
                 self.soon = "go", x, None
             else:
-                yield from self.does(what, x, 0.22, lies=lies)
+                yield from self.does(what, x, 36 / self.tempo, lies=lies)
             if self.cracks >= 3:
                 yield from self.nose()
         self.soon = None
@@ -645,13 +667,13 @@ class Mirror(Game):
         self.apart = 0
         self.waltz.goes(180)
         count.body.say("I'd like to hug myself.", 1.5)
-        yield 0.9
+        yield 0.6
+        self.job("Duck!")
+        self.soon = "duck", 0, None
+        yield 0.3 + 0.2 * self.lost
         count.goal = thor.x
         yield 0.35
         count.open, count.until = True, self.time + 3
-        self.job("Duck!")
-        sign = Key("down", thor.x + 62, 150, layer="air")
-        self.soon = "duck", 0, None
         for i in range(24):
             count.y = OUTSIDE + 0.5 * i
             count.goal = count.x = thor.x
@@ -674,8 +696,7 @@ class Mirror(Game):
                 self.burst("sparks", (x, 150), 12)
                 missed = not thor.low
             yield
-        sign.remove()
-        self.soon = None
+        self.soon, self.stays = None, False
         if missed:
             count.body.say("I'm so soft.", 1.2)
             thor.puff = -0.3
@@ -690,7 +711,7 @@ class Mirror(Game):
         count.x = count.goal = clamp(x + 70, WEST, EAST) if x < 330 else clamp(x - 70, WEST, EAST)
         yield 0.8
         # and he climbs out to us
-        self.job("Climb out!")
+        self.job("You're out! Now he has to copy you")
         thor.layers(None)
         for i in range(24):
             k = i / 24
@@ -714,10 +735,10 @@ class Mirror(Game):
         kinds = ["cake", "lamp", "tower", "bucket", "cat"]
         order = kinds + ["cake", "tower", "lamp", "bucket"] * 4
         seen, end = [], self.time + 24
-        self.job("Now he does what you do. Give him some cake!")
+        self.job("Walk him to the cake and press down!")
         while self.time < end:
             gone = 24 - (end - self.time)
-            most = 1 if self.hits < 1 and gone < 7 else 2 if gone < 11 else 3
+            most = 1 if self.hits < 1 and gone < 7 else 2 if gone < 11 or self.lost else 3
             if len(self.things) < most and order:
                 kind = order.pop(0)
                 if kind == "cat" and self.wears:
@@ -737,7 +758,8 @@ class Mirror(Game):
         if kind == "lamp":
             it.z = 190
             it.swings = 4
-        it.sign = Key({"cake": "down", "lamp": "up", "tower": "space", "bucket": "down", "cat": "space"}[kind], x, 0, layer="air", alpha=0) if new and kind != "bucket" else None
+        key, does = {"cake": ("down", "Duck"), "lamp": ("up", "Jump"), "tower": ("space", "Cape"), "cat": ("space", "Cape"), "bucket": (None, "")}[kind]
+        it.sign = plate(key, x, 0, does if new else "", alpha=0) if key else None
         self.things.append(it)
         self.sound("slide")
 
@@ -746,9 +768,11 @@ class Mirror(Game):
         self.things.remove(it)
         if it.sign:
             it.sign.remove()
-        self.score = max(0, self.score - 40)
+        self.wrongs += 1
+        minus = (10, 20, 40)[min(2, self.wrongs - 1)]      # one wrong key is nothing, but pressing all of them is
+        self.score = max(0, self.score - minus)
         self.row = 0
-        self.float("-40", (it.x, 130), "bad")
+        self.float("-%d" % minus, (it.x, 130), "bad")
         self.sound("knock")
         self.count.body.say("Close one.", 0.9)
         it.glide(it.x + (240 if it.x > 320 else -240), it.y, 0.6)
@@ -761,9 +785,10 @@ class Mirror(Game):
         if it.sign:
             it.sign.remove()
         self.hits += 1
+        self.wrongs = 0
         self.hit_at = self.time
         if self.hits == 1:
-            self.job("He does what you do. Walk him into all of it!")
+            self.job("Walk him to everything and press its key!")
         self.row += 1
         won = min(55, 15 + 4 * self.row)
         self.score += won
@@ -827,10 +852,8 @@ class Mirror(Game):
         yield 1.9
         n = self.starts.get("duck", 0)
         count.goal = thor.x
-        sign = Key("down", thor.x + 58, 230, layer="air")
         self.soon = "duck", 0, None
         yield self.until(lambda: self.starts.get("duck", 0) > n, 3)
-        sign.remove()
         self.soon = None
         for doll in (count, thor):
             doll.low, doll.until = True, self.time + 0.9
@@ -878,12 +901,20 @@ class Mirror(Game):
         """He started one of the three just now."""
         self.starts[what] = self.starts.get(what, 0) + 1
         self.starts_at[what] = self.time
+        self.pressed = [t for t in self.pressed if t > self.time - 1.5] + [self.time]
+
+    def hasty(self):
+        """Whoever presses everything all the time doesn't look like a reflection."""
+        return len([t for t in self.pressed if t > self.time - 1.5]) > 3
 
     def press(self, key):
         self.moved = True
+        self.mouse_drives, self.wandered = False, 0    # he's on the keys, so a mouse that gets bumped does nothing
         if self.mode == "free":
-            if key in ("up", "down", "left", "right", "space"):
+            if key in ("up", "down", "space") or key in ("left", "right") and self.free:
                 self.clowns(key)
+            elif key in ("left", "right"):
+                self.thor.calm()                       # he's on his way back, so that's a step and nothing silly
         elif key == "up":
             self.jumps()
 
@@ -931,9 +962,56 @@ class Mirror(Game):
         elif self.mode == "lead":
             self.gold.alpha = min(0.45, self.gold.alpha + dt * 0.02)
         self.lives_on()
+        self.hints(dt)
         self.line()
 
     quick_one = 0
+
+    def needs(self):
+        """The key he needs right now and what it does. When he has to walk it's the arrow that goes there."""
+        thor, mode, to = self.thor, self.mode, None
+        now = self.due[0] if self.due else self.soon if mode != "waltz" else None
+        if mode == "hug" and self.stays:
+            return None                                # he's down already
+        if mode == "cat" and self.cat and not thor.low:
+            return "down", "Hold"
+        if mode == "cat" and self.cat and not self.asks:
+            to = clamp(self.cat.x, WEST, EAST)
+        elif now and now[0] != "go":
+            return STEP[now[0]], {"cat": "Meow", "end": "Bow"}.get(mode, DOES[now[0]])
+        else:
+            to = self.belongs()
+        if to is not None and abs(to - thor.x) > {"first": 16, "lead": 20}.get(mode, self.reach - 4):
+            return "left" if to < thor.x else "right", "Walk"
+
+    def belongs(self):
+        """Where he has to stand now, or None when he can walk around."""
+        mode, now = self.mode, self.due[0] if self.due else self.soon
+        if mode in ("waltz", "first", "cake") and now and now[0] == "go":
+            return now[1]
+        if mode in ("waltz", "cake") or mode == "free" and not self.free:
+            return self.count.goal
+        if mode == "lead" and (self.hits < 2 or self.lost):
+            return min([it.x for it in self.things if it.ready] or [None], key=lambda x: abs(x - self.thor.x) if x else 0)
+
+    def hints(self, dt):
+        """That key hangs over his head, or next to him once he's on this side of the glass. It's pale until it's time."""
+        thor, need = self.thor, self.needs()
+        text = need and "[%s] %s" % need
+        if self.helps and self.helps.text != text:
+            self.helps.remove()
+            self.helps = None
+        if not need:
+            return
+        if not self.helps:
+            self.helps = plate(need[0], 0, 0, need[1])
+        sign = self.helps
+        if thor.y > INSIDE + 40:
+            sign.x, sign.y = thor.x + (-78 if need[0] == "left" or need[0] != "right" and thor.x > 400 else 78), 262
+        else:
+            sign.x, sign.y = clamp(thor.x, 200, 440), (82 if self.mode == "cake" and thor.cake else 108) - max(0, thor.z)
+        sign.alpha = 1 if self.lit or not self.due else 0.65
+        sign.scale = 1 if sign.scale < 1.02 else sign.scale + (1 - sign.scale) * min(1, dt * 6)
 
     def beats(self):
         """On every one you hear their shoes on the stage, and the whole class nods."""
@@ -963,8 +1041,11 @@ class Mirror(Game):
             if mode != "end":
                 return
         mouse = self.mouse if self.mouse_drives else None
-        if self.mouse_moved:
-            self.mouse_drives = True
+        if self.mouse_moved and self.mouse:
+            was, self.was_at = self.was_at or self.mouse, self.mouse
+            self.wandered += abs(self.mouse[0] - was[0]) + abs(self.mouse[1] - was[1])
+            if self.wandered > 24:
+                self.mouse_drives = True
         elif self.arrows[0] or self.arrows[1]:
             self.mouse_drives = False
         x = thor.x
@@ -972,10 +1053,21 @@ class Mirror(Game):
             body.x = x
             body.steer(230, (WEST - 10, thor.y, EAST + 10, thor.y))
             thor.x = body.x
+            # he stops where he has to be, so nobody runs past it who lets go too late. after that the arrow goes on as always
+            to, way = self.belongs(), self.arrows[0]
+            if way != self.halted or to is None or abs(x - to) > 3:
+                self.halted = 0
+            if way and to is not None and (self.halted or (x - to) * way < 0 <= (thor.x - to) * way):
+                self.halted, thor.x = way, to
             # close is good enough. the last few steps he slides there by himself, like a real reflection
             far = self.count.x - thor.x if mode != "lead" else min([it.x - thor.x for it in self.things if it.ready] or [99], key=abs)
-            if thor.x == x and mode in ("waltz", "first", "cake", "lead") and not mouse and abs(far) < 44:
-                thor.x += clamp(far, -110 * dt, 110 * dt)
+            if mode in ("waltz", "first", "cake", "lead") or mode == "free" and not self.free:
+                if thor.x != x:
+                    self.steps_at = self.time          # but only when he walked there himself
+                if thor.x == x and not mouse and abs(far) < 44 and self.time < self.steps_at + 1:
+                    thor.x += clamp(far, -110 * dt, 110 * dt)
+                elif mouse and abs(x + far - mouse[0]) < 44:          # and pointing next to him is close enough too
+                    thor.x = x + clamp(far, -230 * dt, 230 * dt)
         going = thor.x - x
         thor.lean = clamp(going * 2, -7, 7)
         if mode == "free":
@@ -986,6 +1078,8 @@ class Mirror(Game):
                     self.clowns("down")
             return
         low = self.held("down") or bool(mouse and mouse[1] > LOW)
+        if mode == "hug":                              # one press is enough, he stays down until it's over
+            low = self.stays = low or self.stays
         if mouse and mouse[1] < HIGH:
             if not self.high:
                 self.jumps()
@@ -1007,7 +1101,8 @@ class Mirror(Game):
         thor.low = low
         thor.open = wide and mode != "cat"
 
-    mouse_drives = wide = False
+    mouse_drives = wide = stays = False
+    was_at, wandered, wrongs, got, steps_at, lit, halted = None, 0, 0, 0, -9, False, 0
 
     def lives_on(self):
         """What moves by itself: the flames, a moth, the clouds, and the room, which is really behind the glass."""
@@ -1031,24 +1126,29 @@ class Mirror(Game):
         count, thor = self.count, self.thor
         if thor.shape == count.shape:
             self.alike = self.time
-        same = abs(thor.x - count.x) <= REACH and self.time - self.alike < 0.3
+        same = abs(thor.x - count.x) <= self.reach and self.time - self.alike < 0.3
         if self.mode == "first":
             return
         for one in list(self.due):
-            what, x, when = one
+            what, x, when, since = one
+            late = 82 / self.waltz.speed               # that's a bit less than half of the time until the next one
+            if when is None:                           # the dance gets faster and slower, so when it's time does too
+                self.soon = what, x, self.time + self.till_one()
             if what == "go":
-                if self.time >= when + 0.1:
-                    self.due.remove(one)
-                    self.judge(abs(thor.x - x) <= REACH, abs(thor.x - x) < 70)
-            else:
-                off = self.starts_at.get(what, -9) - when
-                if abs(off) <= 0.18:
-                    self.due.remove(one)
-                    self.judge(True, True)
-                elif self.time > when + 0.45:
-                    self.due.remove(one)
-                    self.judge(False, abs(off) < 0.45)
-        want = 240 if self.quick else 180
+                if when and self.time >= when - 0.15:
+                    there = abs(thor.x - x) <= self.reach
+                    if there or self.time > when + late:
+                        self.did(one)
+                        self.judge(there and self.time < when + 0.14, there, "late" if there else "Too late")
+            elif self.starts_at.get(what, -9) >= since:
+                # a little early or late counts too, only not as much
+                off = self.time - when if when else self.till_one()
+                self.did(one)
+                self.judge(off <= 0.14, True, "late" if when else "early")
+            elif when and self.time > when + late:
+                self.did(one)
+                self.judge(False, False, "Wrong key" if self.pressed and self.pressed[-1] > since else "Too late")
+        want = self.tempo * (1.32 if self.quick else 1)
         if same:
             self.pair += dt
             self.apart = max(0, self.apart - dt * 0.8)
@@ -1059,21 +1159,38 @@ class Mirror(Game):
             if self.pair > 0.5:
                 self.pair -= 0.5
                 self.score += 1
-        else:
+        elif not self.due:                             # as long as he can still make it nothing happens
             self.apart += dt
             self.whole = max(0, self.whole - 2 * dt)
-            want *= 0.8
-            if self.apart > 1.1:
+            want *= 0.9
+            if self.apart > self.patience:
                 self.apart = 0
                 self.crack()
         self.waltz.goes(self.waltz.speed + (want - self.waltz.speed) * min(1, dt * 4))
 
-    def judge(self, exact, close):
+    def did(self, one):
+        """That one is over, so its key goes away."""
+        self.due.remove(one)
+        self.soon = None
+
+    def judge(self, exact, close, says=""):
+        """Right on time is the best, close is all right, and the better he gets the faster they dance."""
+        if close and self.hasty():
+            exact, close, says = False, False, "One key at a time"
+        beside = self.thor.x + (52 if self.thor.x < 400 else -52), 140       # over his head is where the next key hangs
         if exact:
             self.on_time += 1
-            self.good((self.thor.x, 130), 10)
-        elif not close:
+            self.tempo = min(182, self.tempo + 8)
+            self.good(beside, 10)
+        elif close:
+            row = self.streak                          # it doesn't end his row, but only what's right on time makes it longer
+            self.good(beside, 5, "+%d %s" % (5 * self.times, says))
+            self.streak = row
+        else:
+            self.tempo = max(self.slowest, self.tempo - 10)
             self.bad(None)
+            self.float(says, beside, "bad")
+        self.got += close
 
     def like_a_cat(self, dt):
         """Only his tail looks over the edge."""
@@ -1084,8 +1201,6 @@ class Mirror(Game):
             thor.sink = 0
             self.tail.alpha = 0
             return
-        self.sign.alpha = 0 if thor.low else 1
-        self.sign.x = thor.x + 58
         if self.tail.alpha and abs(thor.x - cat.x) < 34:
             self.pair += dt
             if self.pair > 0.25:
@@ -1106,7 +1221,7 @@ class Mirror(Game):
             doll.tips += doll.spin * dt
             doll.cake.angle = doll.tips
             doll.cake.scale += (1 - doll.cake.scale) * min(1, dt * 11)
-            if abs(doll.tips) > 42 and doll is self.thor:
+            if abs(doll.tips) > 52 + 8 * self.lost and doll is self.thor:
                 self.falls()
                 return
 
@@ -1121,8 +1236,8 @@ class Mirror(Game):
             self.after(0.95, cake.remove)
         self.sound("splash")
         self.laughs_at(9)
-        if self.now.endswith("up there!"):
-            self.job("Do what he does, at the same time")
+        if self.now.endswith("cake!"):
+            self.job("Walk with him")
         count.body.say("Okay. No cake.", 1.4)
 
     def copies(self, dt):
@@ -1148,10 +1263,10 @@ class Mirror(Game):
                 it.x += clamp(it.goes - it.x, -4, 4)
                 it.ready = abs(it.x - it.goes) < 2
             if it.sign:
-                it.sign.x, it.sign.y, it.sign.alpha = it.x, INSIDE - 104 if it.kind != "lamp" else 74, 1 if it.ready else 0
-            if it.ready and abs(count.x - it.x) < (24 if self.hits else 36):       # the first one is easy
+                it.sign.x, it.sign.y, it.sign.alpha = it.x, INSIDE - 104, 1 if it.ready else 0
+            if it.ready and abs(count.x - it.x) < (24 + 6 * self.lost if self.hits else 36):       # the first one is easy
                 does = {"cake": count.low, "lamp": count.z > 14, "tower": count.open and not count.low, "bucket": count.z <= 0, "cat": count.open and not count.low}[it.kind]
-                if does:
+                if does and not self.hasty():
                     self.hit(it)
                 elif fresh:
                     self.misses(it)
@@ -1165,14 +1280,13 @@ class Mirror(Game):
     # ---- the game that plays itself with the start sign over it
 
     def demo(self):
-        for what, key in (("go", "left"), ("go", "right"), ("jump", "up"), ("duck", "down"), ("cape", "space")):
-            yield self.until(lambda: self.soon and self.soon[0] == what, 8)
-            if what == "go":
-                yield self.hold(key, abs(self.soon[1] - self.thor.x) / 230 if self.soon else 0.3)
-            else:
-                yield self.hold(key, 0.45)
-            yield 0.2
-        yield self.until(lambda: self.free, 12)
+        """He does what the key over his head says, and goes crazy when he can."""
+        while not self.free and self.time < 30:
+            need = self.needs()
+            if need and (self.lit or not self.due):
+                yield 0.2
+                yield self.hold(need[0], abs((self.belongs() or 0) - self.thor.x) / 230 if need[1] == "Walk" else 0.45)
+            yield 0.1
         for key in ("up", "space", "down"):
             yield 0.3
             yield self.tap(key)

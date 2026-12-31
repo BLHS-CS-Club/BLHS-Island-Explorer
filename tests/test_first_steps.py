@@ -80,6 +80,8 @@ class OneAfterTheOther(ALighthouse):
 
     def test_the_repo_for_new_members_can_count_them_too(self):
         # only a part of the files goes into First-Island, and everything steps.py needs has to be one of them
+        if not os.path.exists(os.path.join(make_first.REPO, ".git")):
+            self.skipTest("Git knows which files belong in there, and this copy came without it")
         to = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, to, True)
         make_first.make(to)

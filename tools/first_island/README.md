@@ -10,8 +10,8 @@ It's night, and ships are trying to get to the harbor. You move a light with you
 
 ## Setup
 
-1. Download [start.cmd](https://github.com/BLHS-CS-Club/First-Island/releases/download/download/start.cmd) and open it.
-2. Pick a nickname.
+1. Download [start.cmd](https://github.com/BLHS-CS-Club/First-Island/releases/download/download/start.cmd) and open it. It only works on Windows.
+2. Pick a nickname. Your folder gets made for you, with all the files in it.
 3. When VS Code opens, click "Yes, I trust the authors".
 4. Play the finished game that opens in your browser, so you know what you're making.
 
@@ -41,6 +41,6 @@ The game reloads when you save, and the corner shows how many tasks are done.
 - The examples are small games with short code. Type a name like `16-flashlight` in the terminal to play one, and `first` to get back to yours.
 - [List of commands](docs/VOCABULARY.md)
 - If you make a mistake, the game shows the line it's on.
-- Type `list` in the terminal to see what's left to do.
+- Type `list` in the terminal to see what's left to do, or `show me` to play the finished game again.
 
 When you're done, show an officer. After that you can make an island for the real game in [BLHS-Island-Explorer](https://github.com/BLHS-CS-Club/BLHS-Island-Explorer).
