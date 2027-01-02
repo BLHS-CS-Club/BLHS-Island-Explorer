@@ -5,7 +5,7 @@ The DNA is a ladder of 48 columns. self.col is the column under his feet, and it
 import math
 import random
 
-from minigame import Actor, Box, Key, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Box, KeyPlate, Words, clamp, people, pictures, shuffled
 from top import Top
 
 OPPOSITE = {"left": "right", "right": "left", "up": "down", "down": "up"}
@@ -23,8 +23,9 @@ KINDS = {1: "one", 2: "two", 4: "four"}                             # how big th
 STRIKES = ((20,), (8, 32), (8, 20, 44), (8, 20, 32, 44))            # in these columns there's lightning
 WIDE, HERE, STEP, BACK = 62.5, 252, 212, 0.27                       # a column, where he runs, how high his feet are, how tight the spiral is
 # the same ladder four times, a little faster every time, so he knows it by heart in the end. in the last one only the quick parts keep half of their blocks
-COPIES = ({"beat": 0.36, "holes": "bars"}, {"beat": 0.33, "holes": "even"}, {"beat": 0.31, "holes": "even", "cuts": (2, 8, 20, 26, 38, 44)},
-          {"beat": 0.3, "holes": "runs"})
+# late is how many seconds beside it still counts, and with helps the answer hangs in the first so many holes. whoever steps into one sees it again for the next three
+COPIES = ({"beat": 0.44, "late": 0.34, "helps": 99, "holes": "bars"}, {"beat": 0.37, "late": 0.3, "helps": 5, "holes": "even"},
+          {"beat": 0.33, "late": 0.25, "helps": 1, "holes": "even", "cuts": (2, 8, 20, 26, 38, 44)}, {"beat": 0.3, "late": 0.2, "helps": 0, "holes": "runs"})
 QUICK = (1, 3, 5, 7, 25, 27, 29, 31)
 LAG = 0.05                                                          # the picture and the keys are that late, so he gets it for free
 LANES = [116, 201, 280, 364, 447, 532]                              # the six open pockets in the painting, run_parts.py says where they are
@@ -71,10 +72,10 @@ def the_strand():
 class Run(Top):
     title = "Who Ate the Fish?"
     how = "Run on the DNA. One half is missing, so press the opposite arrow before you step in the hole."
-    controls = [("arrows", "the opposite block"), ("space", "snip")]
+    controls = [("arrows", "the opposite arrow, and the lamp"), ("space", "cut the gold ones")]
     sounds_like = "class"
     scene = "lab"
-    goals = (700, 1400, 2700)
+    goals = (650, 1500, 3300)
     darkness = 0.5
 
     def start(self):
@@ -107,6 +108,9 @@ class Run(Top):
         self.heat, self.power_, self.strip = 0, 0, None
         self.spots, self.light = [], None
         self.frame = Box(HERE, STEP + 84, 46, 88, None, line="#ffd778", alpha=0)
+        self.tip = KeyPlate(None, "", self.hero)
+        self.why, self.why_till = Words("", 150, 196, size=2, plate=True, color="#ffb49a", layer="air", alpha=0), 0
+        self.easy = 0
         self.lay(-7, 48, set())
 
     # ---- the room ----
@@ -168,7 +172,8 @@ class Run(Top):
         for i in list(self.columns):
             self.takes(i)
         self.first, self.last, self.holes, self.cuts = first, last, set(holes), set(cuts)
-        self.done = {}
+        self.last_hole = first - 9
+        self.done, self.shown = {}, set()                           # shown are the holes with the answer in them
 
     def spare(self):
         it = self.spares.pop() if self.spares else Actor(None, -99, 0, shadow=False)
@@ -184,6 +189,13 @@ class Run(Top):
     def puts(self, i):
         """The column comes into the picture."""
         low, top = self.spare(), None
+        if i in self.holes:
+            # whoever has just stepped into two of them gets more room between the next ones
+            if self.easy > 0 and self.long and (i - self.last_hole) * self.long < 0.95:
+                self.holes.discard(i)
+                self.cuts.discard(i)
+            else:
+                self.easy, self.last_hole = self.easy - 1, i
         if i in self.cuts:
             low.picture = "glass-clear"
             top = self.spare()
@@ -212,9 +224,16 @@ class Run(Top):
                 top.x, top.y = x, STEP + 41
             elif self.helps > 0 and i in self.holes and i not in self.done:
                 ghost = self.spare()
-                ghost.picture, ghost.alpha = "glass-" + self.way_of(i), 0.35
+                ghost.picture = "glass-" + self.way_of(i)
                 self.columns[i][1] = ghost
                 ghost.x, ghost.y = x, STEP + 41
+                self.shown.add(i)
+            if i in self.shown:
+                # the answer blinks and is the bright one of the two, until it sits
+                waits = i not in self.done
+                low.tint = "#77779a" if waits else None
+                if waits:
+                    self.columns[i][1].alpha = 0.75 + 0.2 * math.sin(self.time * 9)
         # behind him it's pushed together and winds itself up
         far = 0
         for n in range(14):
@@ -232,6 +251,21 @@ class Run(Top):
             way = OPPOSITE[self.way_of(i)] if i >= 0 and self.strand[i % 48] else WAYS[i % 4]
             it.picture = "rung-%s-%d" % (way, int(turn / 6.2832 * 12 + 0.5) % 12)
             it.alpha, it.x, it.y = 0.35 if bad else 1, x, STEP + 94
+
+    def next_key(self):
+        """The key of the next hole hangs over his head: pale when it's coming, bright as long as it counts."""
+        if self.mode == "learn" and self.wants is not None and self.wants not in self.done:
+            self.tip.show(self.way_of(self.wants), "Fill")
+            return
+        soon = [i for i in self.holes | self.cuts if i not in self.done and i > self.col - 2] if self.mode == "copy" and self.hangs <= 0 else []
+        i = min(soon) if soon else None
+        into = (i - self.col) * self.long if soon else 9
+        if into > 1.3 or i not in self.cuts and i not in self.shown:
+            self.tip.show()
+        elif i in self.cuts:
+            self.tip.show("space", "Cut", now=into < self.late)
+        else:
+            self.tip.show(self.way_of(i), "Fill", now=into < self.late)
 
     # ---- Thor on it ----
 
@@ -265,6 +299,9 @@ class Run(Top):
                 self.looks_down()
             self.moves_ladder()
             self.runs(dt)
+            self.next_key()
+            if self.time > self.why_till:
+                self.why.alpha = 0
         elif self.mode == "gel":
             self.runs_down(dt)
         elif self.mode == "who":
@@ -286,26 +323,34 @@ class Run(Top):
             if i in self.holes and i not in self.done and (self.col - i) * self.long > self.late + LAG:
                 self.done[i] = "missed"
                 if self.hangs <= 0:
+                    self.says_why("Too late" if i != self.too_soon else "Too early")
                     self.steps_in()
+
+    too_soon, slips = None, 0
+
+    def says_why(self, text):
+        """What was wrong, next to him on the dark wall where he can read it."""
+        self.why.text, self.why.alpha, self.why_till = text, 1, self.time + 0.9
 
     def steps_in(self):
         self.sinks, self.misses, self.all_right = 1, self.misses + 1, 0
         self.streak = 0
         self.sound("plop")
+        self.helps = max(self.helps, 3)
         if self.misses >= 2:
-            self.helps = 3
-        if self.misses >= 3:
+            self.easy = max(self.easy, 10)
+        if self.misses >= 4:
             self.misses = 0
             self.run(self.falls_through())
 
     def falls_through(self):
-        """Three in a row and he hangs there by his hands. The ladder goes on, and so does he."""
+        """Four in a row and he hangs there by his hands. The ladder goes on, and so does he."""
         self.hangs = 1
         self.sound("crate")
         self.shake(5)
         for who in self.crowd_[:1]:
             who.say("Hm.", 1.2)
-        yield 1
+        yield 0.7
         self.hangs = 0
         self.hero.hop(20)
 
@@ -318,21 +363,29 @@ class Run(Top):
         now = self.col - LAG / self.long
         near = [i for i in self.holes if i not in self.done and abs(i - now) * self.long < self.late]
         if not near:
+            soon = [i for i in self.holes if i not in self.done and 0 < (i - now) * self.long < self.late + 0.3]
+            if soon:
+                self.too_soon = min(soon)
             return
         i = min(near, key=lambda n: abs(n - now))
         wanted = "space" if i in self.cuts else self.way_of(i)
         if way != wanted:
             self.done[i] = "wrong"
             self.slams(i, "glass-broken")
+            self.says_why("Press Space" if wanted == "space" else "The opposite!" if way == OPPOSITE[wanted] else "Wrong key")
             self.steps_in()
+            self.slips += 1
+            self.bad(minus=10 if self.slips > 2 else 0)             # a row of wrong keys costs something, so nobody gets a star by hitting everything
             self.sound("wrong")
             if not self.mutated:
                 self.mutated = True
-                self.news("A mistake in a copy is called a mutation", 2.6)
+                self.news("A mistake in a copy is a mutation", 2.6)
             return
         off = abs(i - now) * self.long
         self.done[i] = "right"
-        self.misses, self.all_right = 0, self.all_right + 1
+        self.misses, self.slips, self.all_right = 0, 0, self.all_right + 1
+        if self.all_right >= 5:
+            self.easy = 0                                           # he's got it, so he gets every hole again
         if self.helps > 0:
             self.helps -= 1
         self.sound("block")
@@ -342,8 +395,18 @@ class Run(Top):
             self.snips(i, spot)
             return
         self.slams(i, "glass-" + way)
-        self.good(spot, 15 if off < 0.07 else 10)
+        if off < 0.19:
+            self.wins(spot, 15 if off < 0.07 else 10)
+        else:
+            self.wins(spot, 5)
+            self.says_why("A bit early" if i > now else "A bit late")
         self.burst("sparks", spot, 6 if off < 0.07 else 3)
+
+    def wins(self, spot, points):
+        """The stars are at the hole, and the number is in front of him, or it lies on him while he runs."""
+        won = self.good(None, points)
+        self.burst("stars", spot)
+        self.float("+%d" % won, (306, 190), "good")
 
     def slams(self, i, picture):
         """The missing half comes in from below and sits."""
@@ -360,7 +423,7 @@ class Run(Top):
         """The golden ones get cut: he jumps, and the piece behind him comes off."""
         self.jumps = 1
         self.sound("tape")
-        self.good(spot, 20)
+        self.wins(spot, 20)
         self.burst("stars", spot, 6)
         piece = Actor("four-0", spot[0] - 70, 280, shadow=False)
         self.run(self.floats_up(piece))
@@ -389,7 +452,7 @@ class Run(Top):
 
     def finds_the_hair(self):
         """One black hair next to the bones. It goes into the machine, and the ladder rolls out of it."""
-        self.job("Somebody ate the fish and left one hair")
+        self.job("Somebody ate the fish. One hair's left")
         hero = self.hero
         hero.picture, hero.x, hero.y = "thor-win-0", 150, 222
         self.col = -14                                              # the ladder only comes out of the machine when the hair is in it
@@ -420,20 +483,19 @@ class Run(Top):
         hero.x = HERE
 
     def learns_it(self):
-        """The first four holes wait for him, with the key next to them, and he sees which letters go together."""
-        self.frame.alpha = 0.9
+        """The first four holes wait for him, with the key over his head, and he sees which letters go together."""
+        self.frame.alpha, self.helps, patient = 0.9, 99, 20
         for i in LESSON:
             while self.col < i - 0.02:
                 self.col = min(i, self.col + self.dt / 0.36)
                 yield
             self.wants, way = i, self.way_of(i)
-            self.job("%s always goes with %s" % ((("A", "T") if way in ("left", "right") else ("C", "G"))), "press the opposite arrow")
-            key = Key(way, HERE + 34, STEP + 40)
-            yield self.until(lambda: i in self.done, 6)
+            self.job("Press the opposite arrow", "%s always goes with %s" % (("A", "T") if way in ("left", "right") else ("C", "G")))
+            yield self.until(lambda: i in self.done, patient)
             if i not in self.done:
                 self.teaches(i, self.way_of(i))
-            key.remove()
-            self.float("%s and %s" % (LETTERS[OPPOSITE[way]], LETTERS[way]), (HERE, STEP - 66), "good")
+                patient = 3
+            yield 0.25
         self.wants = None
         while self.col < 11:
             self.col += self.dt / 0.3
@@ -445,6 +507,7 @@ class Run(Top):
         if way != self.way_of(i):
             self.sound("wrong")
             self.hero.wiggle()
+            self.says_why("The opposite!" if way == OPPOSITE[self.way_of(i)] else "Wrong key")
             return
         self.done[i] = "right"
         self.slams(i, "glass-" + way)
@@ -456,13 +519,16 @@ class Run(Top):
         starts = [i for i, letter in enumerate(self.strand) if letter]
         holes = [i for i in starts if copy["holes"] == "runs" and i not in QUICK or i % 2 == 0 and copy["holes"] == "even" or i % 3 == 2 and copy["holes"] == "bars"]
         self.lay(-10, 49, holes, copy.get("cuts", ()))
-        self.late = 0.18 if number < 3 else 0.15
+        lost = min(2, self.lost_rounds)
+        self.late = copy["late"] + 0.03 * lost
         self.col, self.mode, self.frame.alpha = -4, "copy", 0.9
-        self.misses = self.helps = 0
-        self.job("Fill in the missing half", "%d cop%s" % (2 ** number, "ies" if number else "y"))
+        self.misses, self.helps = 0, 99 if number < lost + 1 else copy["helps"] + 3 * lost
+        if number:
+            self.easy = max(self.easy, 5 * lost)
+        self.job("Fill holes with the opposite arrow", "%d cop%s" % (2 ** number, "ies" if number else "y"))
         if copy.get("cuts"):
-            self.news("Gold ones get cut: Space!", 3)
-        self.long, self.began = copy["beat"], self.time
+            self.news("Press Space at the gold scissors", 4)
+        self.long, self.began = copy["beat"] * (1, 1.07, 1.14)[lost], self.time
         yield self.until(lambda: self.col >= 47.4, 40)
         yield from self.gets_hot(number)
 
@@ -473,7 +539,7 @@ class Run(Top):
         self.hero.picture, self.hero.y, self.hero.z = "thor-win-4", STEP + 4, 0
         self.hot.alpha = 1
         many = 2 ** (number + 1)
-        self.job("Heat opens the DNA, and it gets copied again", "%d copies" % many)
+        self.job("Heat opens the DNA and doubles it", "%d copies" % many)
         spots = self.places(many)
         halves = []
         for rung in self.rungs:
@@ -559,6 +625,7 @@ class Run(Top):
         self.mode, self.ran, self.heat, self.melted, self.lost, self.rest_, self.left = "gel", 0, 0, 0, False, 0, 13
         self.job("Hold Space, and the pieces run", "stop before the short one falls out")
         self.run(self.bubbles())
+        self.run(self.shows_hold())
         yield self.until(lambda: self.left <= 0 or self.lost or self.rest_ > 1.4 and self.ran > 0.72, 15)
         self.mode = None
         self.boils.alpha = 0
@@ -572,6 +639,15 @@ class Run(Top):
             self.draws_lines()
             yield
         yield 0.6
+
+    def shows_hold(self):
+        """The key hangs in the lane of the robot, which stays empty. It says when it's too hot and when it's far enough."""
+        sign, lets = KeyPlate("space", "Hold", x=LANES[4] - 4, y=216), False
+        while self.mode == "gel":
+            lets = self.close or self.heat > (0.3 if lets else 0.7)
+            sign.show("space", "Let go" if self.close else "Too hot, let go" if lets else "Hold")
+            yield
+        sign.remove()
 
     def bubbles(self):
         """The jelly is never still, and with the power on it bubbles a lot."""
@@ -638,10 +714,15 @@ class Run(Top):
             for line in lines:
                 line.picture = "band-3"
         self.strip = [Actor("gold-2", LANES[0], line.y, joint="middle", shadow=False, layer="air") for line in self.lines[0]]
-        self.strip_x, self.tried, self.mode = LANES[0], [], "who"
-        self.job("Pull the lines of the hair over the others", "whoever has all five ate the fish")
-        yield self.until(lambda: 5 in self.tried, 11)
+        self.strip_x, self.tried, self.mode, self.pulled_to = LANES[0], [], "who", None
+        self.job("Pull the lines of the hair to the right", "whoever has all five ate the fish")
+        self.arrows_by = "mouse"                                    # the arrows are only mixed up in his lessons, from here on the mouse can do it too
+        pull = KeyPlate("right", "Pull", x=LANES[0] + 20, y=250)
+        yield self.until(lambda: self.tried, 5)
+        pull.remove()
+        yield self.until(lambda: 5 in self.tried, 9)
         while 5 not in self.tried:
+            self.pulled_to = None                                   # a mouse that stands still doesn't hold the lines back
             self.strip_x = min(LANES[5], self.strip_x + 5)
             self.sees_whose()
             yield
@@ -656,10 +737,14 @@ class Run(Top):
 
     def pulls(self, dt):
         across = self.arrows[0]
+        if self.mouse and self.mouse_moved:
+            self.pulled_to = self.mouse[0]
         if across:
             self.strip_x += across * 260 * dt
-        elif self.mouse and self.mouse_moved:
-            self.strip_x += clamp(self.mouse[0] - self.strip_x, -420 * dt, 420 * dt)
+            self.pulled_to = None
+        elif self.pulled_to is not None:
+            # it keeps coming after the mouse stands still
+            self.strip_x += clamp(self.pulled_to - self.strip_x, -420 * dt, 420 * dt)
         self.strip_x = clamp(self.strip_x, LANES[0], LANES[5])
         self.sees_whose()
 
@@ -701,14 +786,18 @@ class Run(Top):
         self.darkness = 0.97
         self.light = Actor("lamp", 540, 90, shines=96, layer="front", shadow=False)
         self.spots, self.left, self.mode, self.found = list(SPOTS), 14, "lamp", 0
-        self.job("Black panthers have spots. Light them all up!", "0 of %d" % len(SPOTS))
+        self.lamp_job()
+        self.shows_how = Words("[left] [right] [up] [down] Move the lamp", 500, 186, size=2, plate=True, layer="screen")
+        self.last = self.time
         yield self.until(lambda: not self.spots or self.left <= 0, 17)
+        self.shows_how.alpha = 0
+        self.job("Black panthers have spots too")
         for spot in list(self.spots):                               # what he didn't get to lights up by itself, so everybody sees all of it
             if spot in self.spots:
                 self.lights_up(spot, False)
                 yield 0.05
         yield 0.5
-        self.job("And what's that in the corner of your mouth?")
+        self.job("What's that in your mouth?", "light it up")
         self.spots, self.left = [FISH], 5
         while self.spots and self.left > 0:
             self.burst("sparks", (FISH[0] + 6, FISH[1]), 3)
@@ -732,6 +821,9 @@ class Run(Top):
         self.gold = {spot: Actor("spot-%d" % i, spot[0], spot[1], joint="middle", shadow=False, layer="screen", alpha=0) for i, spot in enumerate(SPOTS)}
         self.stares = [Actor("eyes", who.x + dx, who.y - up, shadow=False, layer="screen", scale=much) for who, (dx, up, much) in zip(self.crowd_, ((0, 25, 0.7), (-6, 14, 0.4), (0, 45, 0.8)))]
 
+    def lamp_job(self):
+        self.job("Find your spots with the lamp", "%d of %d" % (self.found, len(SPOTS)))
+
     def lights_up(self, spot, his=True):
         """One of his spots gets golden."""
         self.spots.remove(spot)
@@ -742,19 +834,27 @@ class Run(Top):
         if his:
             self.score += 5
             self.burst("sparks", spot, 3)
-            self.job("Black panthers have spots. Light them all up!", "%d of %d" % (self.found, len(SPOTS)))
+            self.last = self.time
+            self.lamp_job()
 
     def shines_on(self, dt):
         self.left -= dt
         lamp = self.light
         across, down = self.arrows
+        if self.mouse and self.mouse_moved:
+            lamp.to = self.mouse
         if across or down:
             lamp.x, lamp.y = lamp.x + across * 300 * dt, lamp.y + down * 300 * dt
-        elif self.mouse and self.mouse_moved:
-            lamp.to = self.mouse
-        elif self.mouse and getattr(lamp, "to", None):
+            lamp.to = None
+        elif getattr(lamp, "to", None):
             lamp.toward(lamp.to[0], lamp.to[1] + 12, 420 * dt)
         lamp.x, lamp.y = clamp(lamp.x, 40, 620), clamp(lamp.y, 20, 305)
+        if self.found > 2:
+            self.shows_how.alpha = 0
+        if self.time - self.last > 1.2 and FISH not in self.spots and self.spots:
+            # he hasn't found one for a moment, so the nearest one sparkles in the dark
+            self.last = self.time - 0.6
+            self.burst("sparks", min(self.spots, key=lambda s: far_off(s[0] - lamp.x, s[1] - lamp.y)), 4)
         lamp.shines = 96 + 3 * math.sin(self.time * 13)
         for spot in list(self.spots):
             if far_off(spot[0] - lamp.x, spot[1] - lamp.y + 13) > (30 if spot == FISH else 34):

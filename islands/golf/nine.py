@@ -2,10 +2,10 @@
 import math
 import random
 
-from cedar import Cedar
+from cedar import EASIER, STARS, Cedar
 from clubs import Golf
 from flight import FALLS, GRASS, HARD, PUTT, Flight, mouth_open
-from minigame import Actor, Key, Line, Words, clamp, people, pictures
+from minigame import Actor, KeyPlate, Line, Words, clamp, people, pictures
 
 people("boy-teal-hat boy-red-hair girl-red-braids boy-green-hoodie girl-headscarf boy-backpack")
 pictures("n_host.png", 106, 70, " ".join("n_host%d" % i for i in range(13)))
@@ -14,9 +14,13 @@ pictures("n_thor.png", 128, 128, " ".join("n_swing%d" % i for i in range(9)), wh
 for one, wide, high in (("n_light", 128, 128), ("n_lamps0", 234, 60), ("n_lamps1", 234, 60), ("n_night", 688, 384)):
     pictures(one + ".png", wide, high, one, whole=True)
 
-PULL, FULL = 110, 0.95                                   # pixels to pull back, or seconds to hold Space, for the hardest hit
+PULL, FULL = 110, 1.45                                   # pixels to pull back, or seconds to hold Space, for the hardest hit
+SLOWER = 0.58                                            # once the ball comes down it takes its time, so he can press when it's over the hole
+TURNS = 32                                               # so many degrees a second while up or down is held
+REACH = 46                                               # this close to the hole a press still gets it in
 NEXT = 760                                               # one place is a screen wide, and the next one begins this far to the right
-LATE = 86                                                # after this second the next hole is the last one
+LATE = 86                                                # so many seconds until it gets dark, and then the next hole is the last one
+LEAST = 60                                               # but from hole 3 on he always has this long, no matter how slow the first two were
 LONG = 40                                                # how far behind the ball he stands with the long club
 REST = 22                                                # how the club hangs when nothing happens
 
@@ -28,14 +32,14 @@ GROUND = {"bay": [(-60, 175, 214), (425, 700, 196)],
           "cedars": [(-60, 190, 222), (450, 700, 222)]}
 # "good" is a hit that works from the start: how steep, and how hard
 HOLES = {
-    1: dict(place="bay", tee=120, cup=530, good=(45, 0.575), say="Pull back and let go"),
-    2: dict(place="bay", tee=470, cup=112, good=(45, 0.713), say="Press in the air and it drops"),
-    3: dict(place="gorge", tee=120, cup=545, good=(45, 0.812), say="Wake up the sheep"),
+    1: dict(place="bay", tee=120, cup=530, good=(45, 0.575), say="Pull back, or hold Space, and let go"),
+    2: dict(place="bay", tee=470, cup=112, good=(45, 0.713), say="Hit it back"),
+    3: dict(place="gorge", tee=120, cup=545, good=(45, 0.812), say="Wake up the sheep with the ball"),
     4: dict(place="gorge", tee=526, cup=262, good=(45, 0.775), falls=(346, 374), say="The hole is behind the waterfall"),
-    5: dict(place="temple", tee=120, cup=548, good=(21, 0.637), water=250, head=(320, 112, 92), say="Hit it low, under its chin"),
+    5: dict(place="temple", tee=120, cup=548, good=(21, 0.637), quick=360, water=250, head=(320, 112, 84), say="Hit it low, under its chin"),
     6: dict(place="temple", tee=526, cup=320, good=(57, 0.55), water=250, mouth=(320, 122, 186, 25), say="Drop it in its mouth"),
     7: dict(place="cedars", tee=120, cup=548, good=(42, 0.838), trunk=(254, 386, 320, 128, 36), say="Hit it through the tree"),
-    8: dict(place="cedars", tee=526, cup=92, good=(45, 0.688), trunk=(254, 386, 320, 128, 36), wind=90, say="Watch the wind"),
+    8: dict(place="cedars", tee=526, cup=92, good=(45, 0.688), trunk=(254, 386, 320, 128, 36), wind=90, say="The wind moves your ball"),
     9: dict(place="cedars", tee=150, cup=548, good=(40, 0.7), say="Get in the bucket"),
 }
 NAMES = {1: "Hole in one!", 2: "Birdie!", 3: "Par", 4: "Bogey", 5: "Double bogey"}
@@ -47,19 +51,22 @@ def slowly(t):
 
 class Nine(Cedar, Golf):
     title = "Nine Little Holes"
-    how = "You play nine holes for the golf team. Get the ball into every hole with as few hits as you can."
-    controls = [("mouse", "pull back and let go"), ("arrows", "or aim with up and down"),
+    how = "You play nine holes for the golf team before it gets dark. Get the ball into every hole with as few hits as you can."
+    controls = [("mouse", "pull back and let go"), ("up down", "aim higher or lower"),
                 ("space", "hold it to hit, press again to drop the ball")]
     scene = "n_bay"
     goals = None
+    first_star = tuple(["%d hits or less" % (STARS[0] + EASIER * lost) for lost in (1, 2, 3)])
     sounds_like = "garden"
     bounds = (0, 0, NEXT * 4 + 640, 300)
 
     def start(self):
-        self.card, self.count, self.known = [], 0, 0            # card is what every finished hole took, and count is this one
+        self.card, self.count = [], 0            # card is what every finished hole took, and count is this one
         self.state, self.since, self.hand, self.much, self.turn = "wait", 0, None, 0, 45
         self.filled = self.idle = self.held_for = 0
-        self.keys, self.early, self.showing, self.paw = False, None, None, None
+        self.keys, self.early, self.paw = False, None, None
+        self.pace, self.full = 1, FULL * (1 + 0.15 * self.lost_rounds)
+        self.tip = KeyPlate()                                   # the one key he needs now, hanging where he looks
         self.here, self.moving, self.swing_u = [], [], None
         self.fall = self.goal = self.stays = self.posed = None
         self.build(0)
@@ -128,7 +135,7 @@ class Nine(Cedar, Golf):
         """The next ball lies there, the flag is up, and he knows where he has to go."""
         self.n, self.tries, self.count, self.since, self.finished = n, 0, 0, 0, False
         h = self.hole = dict(HOLES[n])
-        h["ground"] = GROUND[h["place"]]
+        h["ground"], h["reach"] = GROUND[h["place"]], REACH + 12 * self.lost_rounds
         self.bx, self.side = h["tee"], 1 if h["cup"] > h["tee"] else -1
         self.high = self.top(h["tee"])
         self.by = self.high
@@ -142,7 +149,21 @@ class Nine(Cedar, Golf):
         self.state, self.goal = "aim", None
         self.seat()
         getattr(self, "hole_%d" % n, lambda: None)()
-        self.tell(h["say"], self.counted())
+        self.top_line()
+
+    def top_line(self):
+        """The line on top. In the first two holes it says what he has to do right now, with the key he plays with."""
+        say = self.hole["say"]
+        if self.n < 3 and self.state == "fly":
+            say = ("Press Space" if self.by_keys() else "Click") + " when it's over the hole"
+        elif self.n == 2:
+            say += ": hold Space, then let go" if self.by_keys() else ": pull the mouse, then let go"
+        elif "%s" in say:
+            say = say % ("Press Space" if self.by_keys() else "Click")
+        self.tell(say, self.counted())
+
+    def by_keys(self):
+        return self.keys or not self.count and not self.card
 
     def hits(self):
         """All of them so far. Water costs one more, and no hole costs more than five."""
@@ -150,7 +171,8 @@ class Nine(Cedar, Golf):
 
     def counted(self):
         n = self.hits()
-        return "Hole %d of 9, %d hit%s so far" % (self.n, n, "" if n == 1 else "s")
+        most = self.stars_cost()[0]
+        return "Hole %d of 9, %d hit%s%s" % (self.n, n, "" if n == 1 else "s", ", %d or less gets a star" % most if n <= most else "")
 
     def top(self, x):
         for a, b, high in self.hole["ground"]:
@@ -262,7 +284,7 @@ class Nine(Cedar, Golf):
     def helped(self):
         """The more often he has tried, the more his aim gets pulled toward a good one, so nobody gets stuck."""
         steep, much = (0 if self.putting() else self.turn), self.much
-        help = min(0.75, 0.25 * self.tries + (0.6 if self.n == 1 else 0))
+        help = min(0.85, 0.25 * self.tries + 0.1 * self.lost_rounds + {1: 0.6, 5: 0.2}.get(self.n, 0))          # under the chin there's hardly any room
         a, m = self.good_hit()
         return steep + (a - steep) * help, much + (m - much) * help
 
@@ -287,6 +309,8 @@ class Nine(Cedar, Golf):
     def aiming(self, dt):
         """The mouse pulls back and lets go. The arrows turn, and Space held down is how hard."""
         self.idle += dt
+        if self.hand or self.filled:
+            self.idle = min(self.idle, 12)                      # he's busy with it, so nobody picks his ball up
         if self.hand and not self.filled:
             if self.mouse:
                 dx, dy = abs(self.hand[0] - self.mouse[0]), abs(self.hand[1] - self.mouse[1])
@@ -301,7 +325,7 @@ class Nine(Cedar, Golf):
                 self.much = 0
         elif self.filled:
             self.filled += dt
-            t = self.filled / FULL
+            t = self.filled / self.full
             self.much = t if t < 1 else max(0.05, 2 - t) if t < 1.95 else 0.05
             if t >= 1.95:
                 self.filled = 0.05
@@ -313,12 +337,30 @@ class Nine(Cedar, Golf):
         # a tap turns it a little, and held down it keeps going
         self.held_for = self.held_for + dt if self.held("up") or self.held("down") else 0
         if self.held_for > 0.28:
-            self.turn, self.idle = clamp(self.turn + (55 if self.held("up") else -55) * dt, 4, 80), 0
+            self.turn, self.idle = clamp(self.turn + (TURNS if self.held("up") else -TURNS) * dt, 4, 80), 0
         self.show()
+        self.hangs()
+
+    def hangs(self):
+        """The key at the ball, or the mouse: hold it, and let go when the dots get to the flag."""
+        new, (a, m) = self.n < 3 or self.tries or self.idle > 3, self.good_hit()
+        mouse = self.hand or not self.by_keys()
+        off = 0 if self.putting() or self.where == "top" or mouse and not self.much else self.turn - a
+        if not (new or abs(off) > 14) or self.early:
+            return self.tip.show()
+        # the hand that shows how it's done pulls back behind the ball, so the key goes to the other side of it
+        self.tip.x, self.tip.y = self.ox + clamp(self.bx + (74 * self.side if self.paw else 0), 80, 560), self.by + 44
+        if abs(off) > 14 and not self.filled:
+            key = "mouse" if mouse else "down" if off > 0 else "up"
+            return self.tip.show(key, "Aim lower" if off > 0 else "Aim higher")
+        busy = self.much if mouse else self.filled
+        far = busy and self.helped()[1] > m * 0.95
+        more = ("Pull back", "Keep pulling") if mouse else ("Hold", "Keep holding")
+        self.tip.show("mouse" if mouse else "space", "Let go" if far else more[1] if busy else more[0], now=far or not busy)
 
     def explains(self, dt):
         """Whoever does nothing sees a hand that pulls back and lets go, or the keys do it."""
-        wait = 0.8 if self.n == 1 and not self.tries else 5
+        wait = 0.8 if not self.tries and (self.n == 1 or self.n == 2 and not self.by_keys()) else 5
         on = self.idle > wait and not self.much and not self.early and abs(self.tx - self.stands_at()) < 3
         if on and not self.paw:
             self.paw = Actor("pointer", 0, 0, shadow=False, layer="air")
@@ -365,7 +407,7 @@ class Nine(Cedar, Golf):
         else:
             low = self.hole.get("water", self.cup_y)
             long = (-vy + math.sqrt(max(0, vy * vy + 2 * FALLS * (low - self.by)))) / FALLS
-            part = 1 if self.tries > 1 or self.n == 1 else 0.6
+            part = 1 if self.tries or self.n < 3 or self.lost_rounds else 0.6
             wind = Flight(self.hole, 0, 0, 0, 0, self.since).wind()
             for i in range(1, 15):
                 t = long * part * i / 14
@@ -382,6 +424,7 @@ class Nine(Cedar, Golf):
         return dots
 
     def hit(self):
+        self.awake = True
         steep, much = self.early
         self.early = None
         vx, vy = self.way_of(steep, much)
@@ -391,12 +434,13 @@ class Nine(Cedar, Golf):
         self.state, self.after_hit, self.way, self.old = "fly", 0.5, [], (self.bx, self.by)
         self.posed = self.tx if abs(self.tx - self.bx) > 30 else None
         self.band.points = self.dots.points = []
+        self.tip.show()
         self.sound("putt" if vy == 0 else "tee")
         if vy:
             self.sound("whoosh")
             self.freeze(0.04)
             self.burst("dust", (self.ox + self.bx, self.by), 5)
-        self.tell(self.hole["say"], self.counted())
+        self.top_line()
 
     # ---- in the air
 
@@ -404,8 +448,10 @@ class Nine(Cedar, Golf):
         f = self.flight
         if f.heavy or f.rolls or f.held or f.over or self.after_hit > 0.36:
             return
+        off = (f.cup() - f.x) * (1 if f.vx > 0 else -1)
         f.drop()
-        self.known += 1
+        if not f.falls_in:
+            self.float("Too early" if off > 0 else "Too late", (self.ox + clamp(f.x, 50, 590), max(60, f.y - 24)))
         self.off_key()
         self.sound("drops")
         ring = Actor("n_ring", self.ox + f.x, 600, z=600 - f.y - 26, shadow=False, scale=0.9)
@@ -423,7 +469,7 @@ class Nine(Cedar, Golf):
 
     def flying(self, dt):
         f = self.flight
-        self.spare = getattr(self, "spare", 0) + dt
+        self.spare = getattr(self, "spare", 0) + dt * self.pace
         while self.spare >= 1 / 60:
             self.spare -= 1 / 60
             word = f.step(1 / 60)
@@ -432,22 +478,31 @@ class Nine(Cedar, Golf):
             if f.over:
                 break
         self.bx, self.by = f.x, f.y
-        if not self.known and self.tries and not f.rolls and not f.over and not f.held:
-            self.shows_when(f)
+        self.shows_when(f)
 
     def shows_when(self, f):
-        """The first few times a key blinks next to the ball right when it's over the hole."""
-        near = abs(f.x + f.vx * 0.12 - f.cup()) < 26 and f.y < self.cup_y - 26 and not f.heavy
-        if near and not self.showing and self.n > 1:
-            self.showing = Key("space" if self.keys else "click", self.ox + f.x, f.y - 18)
-            self.slow(0.4, speed=0.35)
-        elif self.showing and not near:
-            self.off_key()
+        """The key hangs over the hole while the ball comes, and a line down from the ball shows when it's time."""
+        if f.rolls or f.over or f.held or f.heavy or self.n == 1 and self.count < 2 and not f.calm:
+            return self.off_key()
+        now, low = f.over_it(), self.cup_y - 6
+        self.tip.x, self.tip.y = self.ox + f.cup(), 226 if "mouth" in self.hole else max(76, self.cup_y - 112)
+        if self.stays:                                          # the start sign is in the way over there
+            self.tip.x -= 130
+        self.tip.show("space" if self.keys or self.stays else "click", "Drop it", now=now)
+        self.plumb(f.x, f.y, low, now)
+
+    def plumb(self, x, y, low, now):
+        """A dotted line straight down from the ball. It's gold when that's where it should fall."""
+        self.band.color = "#ffd65a" if now else "#c9d3dd"
+        points = []
+        while y < low - 8:
+            y += 12
+            points += [(self.ox + x, y), (self.ox + x, y + 4), None]
+        self.band.points = points
 
     def off_key(self):
-        if self.showing:
-            self.showing.remove()
-        self.showing = None
+        self.tip.show()
+        self.band.points, self.band.color = [], "#ffd65a"
 
     def it_land(self, f):
         self.sound("lands")
@@ -538,11 +593,19 @@ class Nine(Cedar, Golf):
         self.burst("drops", (self.ox + f.x, f.y), 10)
         self.ripple(f.x, f.y - 4, 0.5)
         self.count += 1
-        self.float("+1", (self.ox + clamp(f.x, 20, 620), f.y - 30), "bad")
+        self.costs("Water, one extra hit", f.x, f.y - 46)
         self.state = "wait"
-        self.tell(self.hole["say"], self.counted())
+        self.top_line()
         self.off_key()
         self.run(self.comes_back())
+
+    def costs(self, text, x, y):
+        """Says on a dark plate why there's a hit more on his card."""
+        self.run(self.stays_a_bit(Words(text, self.ox + clamp(x, 110, 530), y, 2, "#ffb49a", plate=True, layer="air")))
+
+    def stays_a_bit(self, one):
+        yield 1.5
+        one.remove()
 
     def comes_back(self):
         self.ball.alpha = 0
@@ -569,6 +632,7 @@ class Nine(Cedar, Golf):
         self.side = 1 if cup > self.bx else -1
         self.state = "aim"
         self.idle, self.turn = 0, 45
+        self.top_line()
 
     def picks_up(self):
         yield self.ball.toss(self.ox + self.tx, self.ball.y, 0.4, 30)
@@ -578,7 +642,7 @@ class Nine(Cedar, Golf):
         self.off_key()
         self.state, self.shakes, self.posed = "wait", 1.2, None
         self.sound("sink")
-        self.float(NAMES[min(5, self.count)], (self.ox + clamp(f.cup(), 60, 570), max(124, self.cup_y - 98)), "good")
+        self.run(self.says_how_many(f.cup()))
         self.burst("sparks" if self.tries > 1 else "stars", (self.ox + f.cup(), self.cup_y - 4), 10)
         self.ball.alpha = 0
         self.tell("It's in", self.counted())
@@ -592,6 +656,22 @@ class Nine(Cedar, Golf):
         if self.n % 2 and self.n < 9 and not self.stays:
             self.goal = HOLES[self.n + 1]["tee"] + LONG          # the next start is on this side, so he's on his way already
         self.run(self.is_in())
+
+    def says_how_many(self, cup):
+        """Big and next to the flag: hole in one, birdie, par."""
+        name = NAMES[min(5, self.count)]
+        aside = 26 + len(name) * 7
+        if "mouth" in self.hole:
+            x = cup
+        else:
+            x = cup - aside if cup > 320 or "falls" in self.hole else cup + 54 + aside
+        big = Words(name, self.ox + x, max(84, self.cup_y - 84), 3, "#ffe08a", layer="air", plate=True)
+        big.pop(1.3)
+        yield 0.9
+        while big.alpha > 0:
+            big.alpha = max(0, big.alpha - self.dt * 4)
+            yield
+        big.remove()
 
     def is_in(self):
         yield 1.1 if self.n == 6 else 0.75
@@ -647,9 +727,10 @@ class Nine(Cedar, Golf):
         t.picture = "n_hangs"
         t.flip, t.x, t.y, t.z = not right, self.ox + x, 420, 420 - y
         t.angle = clamp((middle - x) * 0.16, -24, 24)
-        self.rope.points, self.rope.y = [(self.ox + middle, -20), (self.ox + x, y - 74)], 419          # nothing is in front of him
+        self.rope.points, self.rope.y = [(self.ox + middle, -20), (self.ox + x, y - 74)], 419
+        self.rope.z = 419                                     # y says who is in front, and z brings it back up
         if u >= 1:
-            self.rope.y = 0
+            self.rope.y = self.rope.z = 0
             self.swing_u, self.stand = None, to
             t.picture, t.angle, t.flip = "thor", 0, False
             self.rope.points = [(self.ox + 312, -20), (self.ox + 312, 96)]
@@ -686,13 +767,17 @@ class Nine(Cedar, Golf):
     # ---- every step
 
     def update(self, dt):
-        self.since += dt
+        # once the ball comes down everything takes its time, the wind and the stone mouth too
+        calm = self.state == "fly" and not self.fall and self.flight.calm and not self.flight.rolls and not self.flight.heavy
+        slow = SLOWER - 0.06 * self.lost_rounds if calm else 1
+        self.pace = max(slow, self.pace - dt * 2) if self.pace > slow else min(slow, self.pace + dt * 4)
+        self.since += dt * self.pace
         if self.fall:
             return self.falling(dt)
         if self.state == "aim":
             self.aiming(dt)
             self.explains(dt)
-            if self.idle > 13 and self.where != "top":
+            if self.idle > (20 if self.n < 3 else 13) and self.where != "top":
                 self.tries = 4                  # nobody is there, so it goes on without them
                 self.can_go_on()
         elif self.state == "fly":
@@ -700,6 +785,7 @@ class Nine(Cedar, Golf):
         self.walks(dt)
         self.holds_club()
         self.lives_here(dt)
+        self.gets_dark(dt)
         self.shows_ball()
 
     def shows_ball(self):
@@ -773,6 +859,31 @@ class Nine(Cedar, Golf):
 
     # ---- the whole round
 
+    # ---- the evening
+
+    night = warned = evening = awake = False
+    still = 0
+
+    def time_up(self):
+        """It's dark, and the hole he's on is the last one before the tree."""
+        self.night, self.clock = True, None
+
+    def gets_dark(self, dt):
+        """In the last 45 seconds the light goes a little at a time, and somebody says what that means."""
+        if self.where == "top" or self.n > 8 or self.clock is None and not self.night:
+            return
+        left = self.clock or 0
+        self.still = self.still + dt if self.state == "aim" and not self.finished else 0
+        # not while the next place is still coming, or nobody reads it
+        if left < 30 and not self.warned and self.n < 8 and not self.night and self.still > 0.6:
+            self.warned = True
+            self.watch[0].say("It gets dark in %d seconds. Every hole we skip counts 4 hits." % math.ceil(left), 4)
+        dim = int(clamp(1 - left / 45, 0, 1) * 12)
+        color = "#%02x%02x%02x" % (255 - 7 * dim, 255 - 10 * dim, 255 - 6 * dim)
+        for one in self.here + self.stuff:
+            if isinstance(one, Actor) and one.picture and one.tint != color and (dim or one.tint):
+                one.tint = color
+
     def turn_in(self):
         self.card.append(max(1, min(5, self.count)))
         self.count = 0
@@ -781,13 +892,21 @@ class Nine(Cedar, Golf):
         for n in range(1, 9):
             if n > 1:
                 yield from self.goes_on(n)
+            if n > 2 and self.awake and not self.evening:
+                # the first two holes, where he learns it, have all the time in the world
+                self.evening, self.clock = True, max(LEAST, LATE - self.time)
+                self.watch[0].say("When the clock is at zero, it's too dark to play.", 4)
             yield self.until(lambda: self.finished)
             self.turn_in()
-            if self.time > LATE and n < 8:
+            if self.night and n < 8:
                 for _ in range(8 - n):
                     self.card.append(4)
-                self.watch[0].say("It gets dark. On to the last one.", 2)
+                self.watch[0].say("It gets dark, so we skip hole 8. That counts 4 hits." if n == 7 else
+                                  "It gets dark, so we skip to hole 9. A skipped hole counts 4 hits.", 5)
+                self.tell("It's dark, so hole 9 is next", self.counted())
+                yield 3.5                       # so he can read it before the picture moves on
                 break
+        self.clock = None
         yield from self.up_the_tree()
 
     def goes_on(self, n):
@@ -826,9 +945,6 @@ class Nine(Cedar, Golf):
             self.here.remove(one)
         one.remove()
 
-    def time_up(self):
-        pass
-
     def demo(self):
         """On the start sign the flag stands closer, so the sign isn't in front of it. The second ball goes too far, so he drops it."""
         self.stays, self.camera = True, 16
@@ -847,7 +963,7 @@ class Nine(Cedar, Golf):
             x, y, far, a = self.ox + self.bx, self.by - 6, PULL * much, math.radians(steep)
             yield self.swipe((x, y), (x - far * math.cos(a), y + far * math.sin(a)), seconds=0.8)
             if drop:
-                self.tell("Press in the air and it drops", self.counted())
+                self.tell("Press Space when it's over the hole", self.counted())
                 yield self.until(lambda: self.bx > drop, 4)
                 yield self.tap("space")
             yield self.until(lambda: self.state == "wait", 5)

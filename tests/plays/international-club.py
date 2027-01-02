@@ -24,7 +24,7 @@ def table(me, game):
         if me.clicks:
             swing(me, game)
         elif abs(game.spin) < 215:
-            me.mash("left", "gull")
+            me.mash("left" if game.spin > 20 else "right", "gull")      # the plate beside his paw says which one
         me.goal = None
         return
     if game.part == "swap":
@@ -93,7 +93,7 @@ def drag(me, game, go):
         me.way, me.pull = 90 - max(-70, min(70, go / 2)), 0
         me.goes = go
     at = table_spot(me.way + me.pull)
-    near = math.sqrt((me.hand[0] - at[0]) ** 2 + (me.hand[1] - at[1]) ** 2) < 24
+    near = math.sqrt((me.hand[0] - at[0]) ** 2 + (me.hand[1] - at[1]) ** 2) < (24 if me.pull else 45)      # he can take it anywhere, so close is enough
     if not me.pull and not near:
         me.aim(*at)
         return
@@ -171,7 +171,7 @@ def spoon(me, game):
             me.held_for, me.feels = food, random.uniform(-1, 1) * {"slow": 0.62, "normal": 0.42, "good": 0.2}[me.name]
         want = low + (high - low) * (0.6 + me.feels) if high < 1 else 1.5
         # he knows it goes on closing until he has let go
-        soon = game.grip + (0.6 / 1.2 if game.holding and "space" in game.holding or game.mouse_down else -0.6 / 2) * me.sees
+        soon = game.grip + (0.6 / 1.2 * (0.55 if high < 1 else 1) if game.holding and "space" in game.holding or game.mouse_down else -0.6 / 2) * me.sees
         if soon < want:
             me.hold("mouse" if me.clicks else "space", "grip")
         if food.kind == "noodle_nest" and game.pull_x is not None:
@@ -293,14 +293,17 @@ def flies(me, game):
         return
     down = (game.vz + math.sqrt(max(0, game.vz ** 2 + 3266 * max(0, game.z)))) / 1633
     to = game.x + max(120, game.vx) * down
-    if not game.road(game.there, to) and game.road(1 - game.there, to):
+    s = game.there
+    if game.part == "bells" and 0 < game.strikes - game.time < down:
+        s = 1 - s                                      # the bell trades for him, and no key hangs there
+    if not game.road(s, to) and game.road(1 - s, to):
         trades(me, game, ("over", round(to / 200)))
 
 
 def runs(me, game, both=False):
     x, n, s = game.x, int(game.x // CELL), game.there
     ring = game.strikes - game.time
-    if game.part == "bells" and 0 < ring < 0.7:
+    if game.part == "bells" and 0 < ring < 0.9:          # the ring and the key light up
         return jumps(me, ("ring", round(game.strikes, 1)), ring - 0.3)
     edge = game.ground.x + game.ground.wide / 2 + 4 if hasattr(game.ground, "wide") else None
     if edge is None:
@@ -321,9 +324,9 @@ def runs(me, game, both=False):
     elif edge is not None and edge - x < 200:
         wide = next((k for k in range(1, 5) if game.road(s, edge + k * CELL + 5)), 9) if game.ground == "road" else 9
         if game.road(1 - s, edge + 30) and wide > 1:
-            trades(me, game, ("edge", round(edge)), (edge - x - 18) / RUN)
+            trades(me, game, ("edge", round(edge)), (edge - x - 18) / RUN if game.vx > 60 else None)
         else:
-            jumps(me, round(edge), (edge - x - 14) / RUN)
+            jumps(me, round(edge), (edge - x - 14) / RUN if game.vx > 60 or game.by == "mouse" else None)
     else:                                              # nothing in the way, so he looks where more stamps hang
         care = {"slow": 0.5, "normal": 0.8, "good": 1}[me.name]
         for k in range(n + 1, n + 3):
@@ -361,7 +364,11 @@ def plate(me, game):
     lean, slip, v = seen[0][1:]
     n = len(game.pile)
     goal = min((g for g in game.givers if g.food and g.spot > game.x - 130), key=lambda g: g.spot, default=None)
-    to = goal.spot if goal and me.knows(("takes", me._name(goal)), 0.92) else game.x + 90
+    if game.back_to and me.knows(("goes back", me._name(game.back_to)), 0.9):
+        goal = game.back_to                            # the key beside him says "Go back"
+        to = goal.spot
+    else:
+        to = goal.spot if goal and me.knows(("takes", me._name(goal)), 0.92) else game.x + 90
     if game.coming:
         to = min((g.spot for g in game.givers), key=lambda x: abs(x - game.x))
     # he walks to the light and stops there. When the pile leans too far he walks to where it leans until it stands again

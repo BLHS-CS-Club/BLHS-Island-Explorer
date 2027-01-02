@@ -2,14 +2,16 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Words, pictures
+from minigame import Actor, Game, KeyPlate, Words, clamp, pictures
 
 from springs import DIP, Gymnast, Springs
 
 STARS = (6.0, 8.8, 9.6)
-WORTH = 34                                             # how many flips make the number grow. ten is what nobody ever gets
+WORTH = 35                                             # how many flips make the number grow. ten is what nobody ever gets
 FLOOR = 262                                            # where his feet are
-WIDE = 40                                              # this far from the middle of the light still counts
+WIDE = 44                                              # this far from the middle of the light still counts
+EASY = (6.0, 5.0, 4.0, 4.0)                            # the first star after 0, 1, 2 and 3 lost rounds
+GOLD, PLAIN, ROSE = "#ffd23f", "#fff4dc", "#ffa08c"
 PINK, TEAL, WHITE = "#ff6cc0", "#4fe6dc", "#fff4dc"
 TEAM = ["team_braids", "team_curls", "team_red_braids", "team_blond_curls"]
 # who has a phone with them, and where they stand on the cubes
@@ -18,7 +20,7 @@ GULLS = [(148, 470), (505, 520)]                       # x, and how high over th
 # the floor throws him up for whole beats and one flip takes one, so he has to hear them
 BEAT = {"bass-drum": "x - x/2 x/2 -", "snare": "- x - x"}
 
-pictures("nine_floor.png", 64, 88, ["floor_%d" % i for i in range(11)], whole=True)
+pictures("nine_floor.png", 32, 88, ["floor_%d" % i for i in range(22)], whole=True)      # narrow pieces, so it bends and doesn't break
 for side in ("left", "right"):                           # cubes, lamps and people are one picture, so nobody cuts the empty edges off
     pictures("nine_fans_%s.png" % side, 236, 420, ["fans_%s_%d" % (side, i) for i in range(4)], whole=True)
     pictures("nine_cubes_%s.png" % side, 236, 470, ["cubes_" + side], whole=True)
@@ -101,8 +103,9 @@ def beside(x):
 class NinePointSix(Game):
     title = "Nine Point Six"
     how = "The floor throws you up. Land in the light, hold Space to flip, and let go in time to land on your feet."
-    controls = [("left right", "steer in the air"), ("space", "hold to flip")]
+    controls = [("left right", "steer in the air"), ("space", "hold to flip"), ("mouse", "move it to steer, hold the button to flip")]
     goals = ("Get a 6.0", "Get an 8.8", "Get a 9.6")
+    first_star = tuple(["Get a %.1f" % n for n in EASY[1:]])
     school = "In February 2016 a gymnast from here won silver on the floor at state, with a 9.6."
     scene = "floor"
     moves = []
@@ -111,6 +114,9 @@ class NinePointSix(Game):
     darkness = 0.22
 
     def start(self):
+        self.lost = min(3, self.lost_rounds)           # after a lost round it's slower, the light is wider and the first star costs less
+        self.needs = (EASY[self.lost],) + STARS[1:]
+        self.wide = WIDE + 5 * self.lost
         self.world, self.rise, self.part, self.calm = [], 0, "steer", False
         self.springs = Springs(320, self.landed, self.flip_done)
         self.sky = self.put("nine_sky", 320, 342, 1, 0.3)
@@ -125,7 +131,8 @@ class NinePointSix(Game):
         self.loud_till = 0
         self.old, self.you = self.put("nine_old", 118, 240, 15, 1, joint="bottom"), self.put("nine_you", 522, 240, 15, 1)
         self.digits = [self.put("digit_0", x, 216, 15.1, 1) for x in (506, 538)]
-        self.carpet = [self.put("floor_%d" % i, 64 * i, 316, 20, 1) for i in range(11)]
+        self.carpet = [self.put("floor_%d" % i, 32 * i - 16, 316, 20, 1) for i in range(22)]
+        self.world = [thing for thing in self.world if thing not in self.carpet]      # show_floor() moves those, and only once
         self.board = self.put("nine_board", 320, 312, 21, 1)
         self.near = [self.add(Actor("nine_near_" + side, x, 300, layer="air", shadow=False), 1.4, -44) for side, x in (("left", 14), ("right", 626))]
         self.speaker = self.put("floor_speaker", 588, 250, 32, 1, joint="bottom")
@@ -135,12 +142,16 @@ class NinePointSix(Game):
         self.dark_twin = Actor("nine_tuck", 320, 3, layer="floor", tint="#000000", alpha=0, joint="middle", shadow=False)
         self.ghosts = [Actor("nine_tuck", 320, 250 - i, joint="middle", alpha=0, shadow=False) for i in range(2)]
         self.thor = Gymnast(320, FLOOR, FLOOR)
-        self.key = Key("space", 0, 0, alpha=0)
-        self.tip = Words("", 0, 0, color="#ffd23f", plate=True, alpha=0)
-        self.part, self.opened, self.size, self.flips, self.number, self.counted, self.power, self.tries = "steer", -1, 1, 0, 0, -1, True, 0
+        self.points_right = False
+        self.steers, self.tip = KeyPlate(), KeyPlate()                    # where to go is next to him, and when to hold on is over his head
+        self.verdict, self.note_till = Words("", 320, 296, size=2, plate=True, alpha=0), 0      # what the last landing was worth, and why
+        self.taps, self.held_on = 0, False                                 # how often he pressed Space in this jump
+        self.made, self.in_row, self.flip_row, self.sat = 0, 0, 0, False   # how often he got it right without a miss. then the keys go away
+        self.part, self.opened, self.size, self.flips, self.number, self.counted, self.power, self.tries = "steer", -1, 2, 0, 0, -1, True, 0
         self.trail, self.team, self.beams, self.drums, self.sits, self.in_light = [], [], [], None, 0, 0
         self.by_mouse, self.ripple, self.jolt, self.two, self.top, self.white = False, 9, 0, False, 0, False
-        self.light.to = self.light.x = 320
+        self.springs.long = 3
+        self.light.to = self.light.x = 320 + 72
         self.view(0)
         self.show_all(0.3)
 
@@ -157,12 +168,12 @@ class NinePointSix(Game):
 
     def view(self, high):
         """Down here he goes up on the screen, and the higher he is the more the world goes down instead."""
-        self.rise = high - 132 * (1 - math.exp(-high / 132))
+        self.rise = high - 112 * (1 - math.exp(-high / 112))
         for thing in self.world:
             thing.z = thing.up - self.rise * thing.much
         s = self.springs
         if self.part == "end" or self.part == "last" and s.since > 4.6:
-            self.moon.z = 2 - 268 + 72 * min(1, max(0, (s.since - 4.6) / 4)) if self.part == "last" else 2 - 196
+            self.moon.z = 2 - 274 + 78 * min(1, max(0, (s.since - 4.6) / 4)) if self.part == "last" else 2 - 196
 
     # ---- what happens when
 
@@ -172,12 +183,12 @@ class NinePointSix(Game):
         yield self.until(lambda: self.part == "flip")
         self.call("Hold Space to flip", "Let go and he comes down on his feet.")
         yield self.until(lambda: self.part == "small")
-        self.say_it("Land in the light, on your feet")
+        self.say_it("Flip, then land in the light")
         yield self.until(lambda: self.time > 21)
         self.team_comes()
         yield 5
         if self.part == "small":
-            self.say_it("Land in the light, on your feet")
+            self.say_it("Flip, then land in the light")
         yield self.until(lambda: self.part == "dark")
         yield 1.1
         self.say_it("Land where the phones shine")
@@ -186,9 +197,16 @@ class NinePointSix(Game):
         yield self.until(lambda: self.part == "two")
         self.say_it("Flips in the pink light count twice")
         yield self.until(lambda: self.part == "gather")
-        self.call("One more! Hold Space!", "It counts twice if you land in the light.")
-        yield self.until(lambda: self.part == "last" and self.springs.since > 6.2)
+        self.call("One more, and it's a big one!", "It counts twice if you land in the light.")
+        yield self.until(lambda: self.part == "last")
+        self.call("Hold Space and steer to the light!", "It counts twice if you land in there.")
+        yield self.until(lambda: self.springs.since > 6.2 and not self.tip.text.endswith("holding"))     # never while the key says to keep holding
         self.call("Let go before you're down!")
+
+    def plus(self, flips):
+        """Counts them, and says what they were worth. Close to a ten that's so little that one digit would say +0.0."""
+        before, more = self.flips, self.count(flips)
+        return "  +%.1f" % more if more > 0.05 else "  +%.2f" % max(0.01, 10 * (math.exp(-before / WORTH) - math.exp(-self.flips / WORTH)))
 
     def say_it(self, text):
         self.line = text
@@ -204,6 +222,7 @@ class NinePointSix(Game):
             self.sound("whoosh")
             return self.what_next(how, 0, None)        # the evening goes on for somebody who only sits down, too
         self.ripple, self.jolt = 0, 4 + s.long * 1.6
+        taps, self.taps = self.taps, 0
         self.sound("spring")
         if self.part == "last":
             self.part = "end"
@@ -213,15 +232,25 @@ class NinePointSix(Game):
         if how == "sits":
             self.sits_down()
             return 2
+        self.sat = False
+        self.flip_row = self.flip_row + 1 if flips else 0
+        self.in_row = self.in_row + 1 if lit else 0
+        where = "" if lit or self.part == "flip" else "Too far left" if s.x < self.nearest().to else "Too far right"
         if flips:
             many = flips * (2 if lit is self.far and self.two else 1)
-            self.count(many)
-            self.float("%d flips" % many if many > 1 else "1 flip", (s.x, 206), "good" if lit else "plain")
+            if taps > 2:                               # somebody who only hits the key over and over gets half
+                many, where = many // 2, "Hold Space, don't tap"
+            more = self.plus(many) if many else ""
+            self.tells((where or ("%d flips" % many if many > 1 else "1 flip")) + more, PLAIN if where else GOLD)
             if flips > 2:
                 self.cheer_all(0.7)
                 self.shake(flips, 0.15)
             if flips >= s.long:
                 self.shake(5, 0.2)
+        elif self.part == "steer":
+            self.tells(where or "In the light!", PLAIN if where else GOLD)
+        else:
+            self.tells("No flip, no points", ROSE)
         if lit:
             lit.bright, self.in_light = 1, self.in_light + 1
             self.burst("stars", (s.x, FLOOR - 6), 5 + 2 * flips)
@@ -234,19 +263,23 @@ class NinePointSix(Game):
         most, t = 3, self.time
         if self.part == "steer":
             self.tries += 1
-            if lit and self.tries > 1 or self.tries > 4:
+            self.made += 1 if lit else 0
+            if self.made > 1 or self.tries > 4:
                 self.part, self.tries = "flip", 0
-            most = 1
+            else:
+                self.new_light(3)
+                return 3
+            most = 2
         elif self.part == "flip":
             self.tries += 1
             if flips and self.tries > 1 or self.tries > 5:
                 self.part = "small"
-            most = 1
+            most = 2
         elif self.part == "small":
-            most = 2 if t < 20 else 3
+            most = 2 if t < 16 else 3
             if t > 39:
                 self.lights_out()
-                most = 1
+                most = 2
         elif self.part == "dark":
             most = 2
             if t > 55.5:
@@ -255,30 +288,40 @@ class NinePointSix(Game):
             most = 2
         elif self.part == "back":
             self.part, self.two, self.size = "two", True, 4
+            self.in_row = self.flip_row = 0            # the big jumps are new, so the keys come back
             most = 4
         elif self.part == "two":
             most = 4
             if t > 77:
                 return self.gather()
-        self.size = max(1, min(most, self.size))
+        self.size = max(2, min(most, self.size))       # less than three beats is too short for anybody to see it, steer and flip
         beats = self.size + 1
         self.top = max(self.top, beats)
         self.new_light(beats)
         return beats
 
+    def lights(self):
+        return [self.light, self.far] if self.two else [self.light]
+
+    def nearest(self):
+        x = self.springs.x
+        return min(self.lights(), key=lambda light: abs(light.to - x))
+
     def lit(self):
         """The light he's in, or None."""
-        x = self.springs.x
-        near = [light for light in ([self.light, self.far] if self.two else [self.light]) if abs(light.to - x) < WIDE]
-        return near[0] if near else None
+        light = self.nearest()
+        return light if abs(light.to - self.springs.x) < self.wide else None
 
     def new_light(self, beats):
         """It moves the moment he leaves the floor, so there's always time to steer."""
         x = self.springs.x
-        if self.part == "steer":
-            self.light.to = x + (72 if x < 420 else -72)
+        if self.part == "steer":                       # once to the right and once to the left
+            self.light.to = x + (-72 if self.light.to > 356 else 72)
             return
-        far = random.uniform(0.35, 1) * (40 + 70 * (beats - 1)) * (0.6 if self.part == "flip" else 1)
+        if self.part == "flip":                        # only one new thing at a time
+            self.light.to = clamp(x, 92, 548)
+            return
+        far = random.uniform(0.35, 1) * (40 + 70 * (beats - 1)) * (0.6 if self.time < 20 else 1) * (1 - 0.15 * self.lost)
         way = random.choice((-1, 1))
         if not 92 < x + way * far < 548:
             way = -way
@@ -291,17 +334,26 @@ class NinePointSix(Game):
         else:
             self.light.to = max(92, min(548, x + way * far))
 
+    def tells(self, text, color):
+        """What the landing was worth, down on the carpet where nobody's face is."""
+        self.verdict.text, self.verdict.color = text, color
+        half = 12 + 4.5 * len(text)
+        self.verdict.x, self.note_till = clamp(self.springs.x, half, 640 - half), self.time + 1.2
+
     def count(self, flips):
+        """Puts them on the board. Gives back how much the number grew."""
         self.flips += flips
+        was = self.number
         self.number = int(100 * (1 - math.exp(-self.flips / WORTH))) / 10
         for digit, n in zip(self.digits, (int(self.number), round(self.number * 10) % 10)):
             if digit.picture != "digit_%d" % n:
                 digit.picture = "digit_%d" % n
                 digit.pop(1.3)
         self.say_it(self.line)
-        for i, needs in enumerate(STARS):
+        for i, needs in enumerate(self.needs):
             if self.number >= needs:
                 self.earn(i + 1)
+        return self.number - was
 
     line = ""
 
@@ -309,15 +361,17 @@ class NinePointSix(Game):
         """One more flip."""
         self.sound("flip")
         if self.part == "last":
-            self.float(str(n), (self.springs.x + 46, self.thor.my - 20), "good")
+            self.tells("%d flips" % n if n > 1 else "1 flip", GOLD)
 
     def sits_down(self):
-        """Too late. He comes down on the seat of his pants, and only the drum goes on."""
+        """Too late. He comes down on the seat of his pants, and only the drum goes on. Half of the flips still count, but not twice in a row."""
         s = self.springs
         self.sits += 1
-        self.size = 1
+        self.size, self.flip_row = 2, 0
         self.thor.thump(4)
-        self.bad(self.thor, "Let go earlier!")
+        half = 0 if self.sat else s.did // 2
+        self.sat = True
+        self.tells("Let go earlier!" + (self.plus(half) if half else ""), ROSE)
         self.sound("mat")
         s.vx *= 0.7
 
@@ -347,10 +401,13 @@ class NinePointSix(Game):
     def tempo(self):
         t = self.time
         if self.part in ("gather", "last"):
-            return 110
+            return 110 - 6 * self.lost
+        return self.pace(t) * (1 - 0.05 * self.lost)
+
+    def pace(self, t):
         if not self.power:
-            return 98 + 26 * min(1, (t - self.out_at) / 17)
-        return 96 + 14 * min(1, t / 40) if t < 40 else 108 + 14 * min(1, max(0, (t - 58) / 20))
+            return 98 + 22 * min(1, (t - self.out_at) / 17)
+        return 86 + 20 * min(1, t / 40) if t < 40 else 108 + 14 * min(1, max(0, (t - 58) / 20))
 
     # ---- the team
 
@@ -542,6 +599,7 @@ class NinePointSix(Game):
         s = self.springs
         s.tempo = self.tempo()
         way, hold = self.hands()
+        self.taps, self.held_on = self.taps + (1 if hold and not self.held_on else 0), hold
         if self.part == "flip" and (s.turn >= 360 or self.opened == s.jumps):
             if s.rolled:
                 s.opens(s.turn)
@@ -608,7 +666,12 @@ class NinePointSix(Game):
         s = self.springs
         self.ripple += dt
         t, jolt = self.ripple, self.jolt * math.exp(-3.4 * self.ripple)
+        flat = self.carpet[0].up - self.rise
+        quiet = s.dip < 0.3 and jolt < 0.3
         for piece in self.carpet:
+            piece.z = flat
+            if quiet:
+                continue
             away = abs(piece.x - s.x)
             down = s.dip * math.exp(-(away / 70) ** 2)
             if jolt > 0.3 and away < 60 + 620 * t:
@@ -655,19 +718,40 @@ class NinePointSix(Game):
         self.dark_twin.z = 3 - (thor.my - 48) - (21 if rolled else 39)
 
     def show_help(self):
-        """The first times the keys themselves show him what to do and when."""
-        s, key = self.springs, self.key
-        key.alpha = self.tip.alpha = 0
-        if self.part == "steer" and abs(self.light.to - s.x) > 24 and s.since > DIP:
-            key.key = "right" if self.light.to > s.x else "left"
-            key.alpha = 1 if self.time % 0.4 < 0.28 else 0.35
-            key.x, key.y = self.thor.mx + (52 if key.key == "right" else -52), self.thor.my + 8
-        elif self.part == "flip" and s.since > DIP:
-            key.key, key.x, key.y = "space", self.thor.mx, self.thor.my - 44
-            key.alpha = 1 if s.turn < 330 else 0
-            if self.held("space") or s.turn:
-                self.tip.alpha, self.tip.text = 1, "hold" if s.turn < 330 else "let go!"
-                self.tip.x, self.tip.y = self.thor.mx, self.thor.my - 58
+        """The keys he needs right now. When he gets it right a few times in a row they go away, and after a miss they come back."""
+        s, part, mx, my = self.springs, self.part, self.thor.mx, self.thor.my
+        self.verdict.alpha = clamp((self.note_till - self.time) * 5, 0, 1) if part != "end" else 0
+        flies = s.state == "air" and s.since > DIP and part not in ("gather", "end")
+        light = self.nearest()
+        away = light.to - s.x
+        if flies and abs(away) > self.wide - 16 and (self.in_row < 3 or part in ("steer", "last")):
+            way, word = "right" if away > 0 else "left", "To the light" if part == "steer" else ""
+            if (away > 0) != self.points_right:
+                # the other side gets a new key, because the old one would still hang on the wrong side for a moment
+                self.steers.remove()
+                self.steers, self.points_right = KeyPlate(), away > 0
+            self.steers.show("mouse" if self.by_mouse else way, word or ("Move " + way if self.by_mouse else ""))
+            side = 52 + (48 if self.steers.text[-1] != "]" else 0)
+            self.steers.x, self.steers.y = clamp(mx + (side if away > 0 else -side), 80, 560), my + 12
+        else:
+            self.steers.show()
+        word, now = self.holds() if flies and part != "steer" and (self.flip_row < 4 or part == "last") else ("", True)
+        if word:
+            self.tip.show("mouse" if self.by_mouse else "space", word, now)
+            self.tip.x, self.tip.y = clamp(mx, 84, 556), my - 46
+        else:
+            self.tip.show()
+
+    def holds(self):
+        """What to do with Space right now, and if it's time for it."""
+        s = self.springs
+        if s.rolled:
+            if s.done + 1 > s.long - (1.05 if self.part == "last" else 0.5) and (s.done - s.since) * s.fast < 75 or self.part == "flip" and s.turn > 285:
+                return "Let go!", True
+            return "Keep holding", False
+        if self.part == "flip" and self.opened == s.jumps:
+            return ("Let go!", True) if self.held("space") or self.mouse_down else ("", True)
+        return ("Hold to flip", True) if not s.turn and s.long - s.since > 1 else ("", True)
 
     def demo(self):
         yield 0.35

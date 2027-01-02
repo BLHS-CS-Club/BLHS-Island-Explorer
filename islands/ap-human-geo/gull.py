@@ -34,7 +34,10 @@ def steal(game, *cards):
         # nobody can guess while the pictures fly about, so it doesn't count
         game.quick = quick
         yield
+    # back to what he had to do before
     game.call()
+    if game.pin and not game.dropped:
+        game.ask(*game.asked)
 
 
 def rob(game, card, wait):
@@ -69,9 +72,7 @@ def rob(game, card, wait):
     if gull in game.gulls:
         game.gulls.remove(gull)
     else:
-        game.score += 10
-        game.float("+10", gull, "good")
-        game.sound("right")
+        game.got_back()
         gull.flash()
     game.burst("smoke", gull, 8)
     game.run(fly_off(game, gull))
@@ -98,6 +99,9 @@ def eat_stamps(game, card):
         yield 0.3
     gull.flip = False
     game.run(fly_off(game, gull))
+    yield game.until(lambda: game.dropped, 1.8)
+    if game.pin and not game.dropped:
+        game.ask(*game.asked)
 
 
 def fly_off(game, gull):

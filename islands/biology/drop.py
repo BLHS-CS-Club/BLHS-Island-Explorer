@@ -5,7 +5,7 @@ He eats, gets full and splits in two, and a minute later he's a whole swarm. At 
 import math
 import random
 
-from minigame import Actor, Line, Words, clamp, pictures
+from minigame import Actor, KeyPlate, Line, Words, clamp, pictures
 from top import Top
 
 # the hairs around the mouth of the rotifer, and they go around like a wheel
@@ -21,6 +21,7 @@ LEFT, TOP, RIGHT, BOTTOM = 24, 30, 616, 280
 PLACES = [(16 * i ** 0.5 * math.cos(i * 2.4), 14.5 * i ** 0.5 * math.sin(i * 2.4)) for i in range(180)]
 SIX = [(math.cos(i * 1.05) * 25, math.sin(i * 1.05) * 20) for i in range(6)]
 LOOKS = "cell_1", "cell_2", "cell_3", "cell_3", "cell_4"
+EAT, AWAY = "#a8f078", "#ff9d8c"       # what's food gets a green word, and what eats him a red one
 EDGE = [(math.cos(i * math.pi / 18), math.sin(i * math.pi / 18)) for i in range(37)]
 
 
@@ -45,10 +46,12 @@ class Slipper(Actor):
 class Drop(Top):
     title = "One Drop of Water"
     how = "You're one cell in a drop of water. Eat the green balls, split in two, and don't get eaten."
-    controls = [("arrows", "swim"), ("mouse", "swim"), ("space", "split in two")]
+    controls = [("arrows", "swim"), ("mouse", "he swims to it, click to split in two"), ("space", "split in two")]
+    arrows_by = "mouse"
     scene = "drop"
     backs = [("drop_dark", -42, 0), ("drop_soft", -42, 0)]
-    goals = (160, 230, 275)
+    goals = (150, 260, 295)
+    first_star = (130, 120, 120)               # doing nothing stays under 120 in 19 of 20 rounds
     darkness = 1
     own_start = True
     sounds_like = "class"
@@ -68,6 +71,10 @@ class Drop(Top):
         # behind the start sign there's light from the beginning
         self.showing = self._acting
         self.told = 1
+        self.presses = self.meals = 0
+        self.eaten = self.dried = self.knocked = self.waited = self.parted = 0      # what cost him the most, for the card
+        self.empty, self.empty_at, self.tired = 0, 0, 0
+        self.tip = KeyPlate(layer="screen")
         # it's all very close in the beginning, and what's too close to the lens isn't sharp
         self.close, self.slid = 2, 0
         self.soft = [Actor("soft_%d" % (i + 1), x, y, joint="middle", shadow=False, alpha=0, layer=layer, vx=vx, seen=seen)
@@ -104,6 +111,7 @@ class Drop(Top):
             if i == 12:
                 me.picture, me.shines = "big_1", 0
                 me.pop()
+                self.awake = True                      # as soon as his eyes are open he can swim
             yield
         self.above("Why does it have ears?", 2)
         self.fade("drop_soft", 0, 1.4)
@@ -111,20 +119,19 @@ class Drop(Top):
             self.darkness = 1 - i / 40
             yield
         self.darkness = 0
-        self.awake = True
-        first = self.ball(350, 160)
+        first = self.ball(350 if self.aimer.x < 290 else self.aimer.x - 100, 160)
         self.job("Swim to the green ball and eat it")
         self.point(first)
-        yield self.until(lambda: first.gone, 9)
+        yield self.until(lambda: first.gone, 20)
         self.point()
         for x, y in (400, 138), (436, 158), (470, 184):
             self.ball(x, y)
-        self.tells()
-        yield self.until(lambda: self.cells[0].food >= FULL, 9)
+        self.job("Eat all the green balls")
+        yield self.until(lambda: self.cells[0].food >= FULL, 20)
         if self.cells[0].food >= FULL:
-            self.job("Now you're full. Press Space to split in two")
-            self.show_key("space", self.cells[0])
-        yield self.until(lambda: len(self.cells) > 1, 5)
+            self.job("You're full. Press Space to split!")
+            # nobody has to hurry here, the clock doesn't run yet
+            yield self.until(lambda: len(self.cells) > 1, 14)
         self.clock = LONG
         self.tells()
         self.run(self.brings_food())
@@ -134,8 +141,10 @@ class Drop(Top):
         yield self.until(lambda: self.clock < SLIPPERS)
         for x, y in (690, 70), (-50, 230), (690, 240):
             self.slippers.append(Slipper(x, y))
-        self.finds(self.slippers[0], "a paramecium", "Ew, what is that?")
-        self.news("They push you around. Four of you can eat one", 4)
+        self.finds(self.slippers[0], "a paramecium, good food", "Ew, what is that?", EAT)
+        for one in self.slippers[1:]:
+            self.run(self.name_of(one, "food", 9, color=EAT, size=2))
+        self.news("Swim into the pink ones and eat them" if len(self.cells) > 3 else "Get four cells, then eat the pink ones", 5)
         yield self.until(lambda: self.clock < DARK)
         yield from self.other_light()
         yield self.until(lambda: self.clock < BEAR)
@@ -145,7 +154,31 @@ class Drop(Top):
         yield from self.dries_up()
 
     def tells(self):
-        self.job("The drop dries up. Stay in the water!" if self.ring else "Eat, get full and split", "%d cell%s" % (self.many, "" if self.many == 1 else "s"))
+        """The one thing to do right now."""
+        if self.ring:
+            now = "Stay in the light, then you double"
+        elif self.bear:
+            now = "Eat behind the bear, not in front"
+        elif self.mouths:
+            now = "Eat, but stay away from the blue hair"
+        elif self.presses > 2:
+            now = "Eat, then press Space to split"
+        else:
+            now = "You're full. Press Space to split!" if any([c.food >= FULL for c in self.cells]) else "Eat the green balls"
+        self.job(now, "%d cell%s" % (self.many, "" if self.many == 1 else "s"))
+
+    def shows_space(self):
+        """The key hangs over all of them as soon as one is full. When he knows it, it only comes when he forgets it."""
+        full = [c.full for c in self.cells if c.food >= FULL]
+        if not full or not self.awake or self.presses > 3 and self.time - min(full) < 1.6:
+            self.tip.show()
+            return
+        self.tip.show("space", "Split")
+        up = min([c.y for c in self.cells])
+        high = up - (52 if self.close > 1 else 34 if self.close else 24)
+        if high < 92:
+            high = min(296, max([c.y for c in self.cells]) + (86 if self.close > 1 else 52 if self.close else 44))
+        self.tip.x, self.tip.y = clamp(self.aimer.x, 60, 580), high
 
     @property
     def many(self):
@@ -163,21 +196,25 @@ class Drop(Top):
         said.remove()
 
     def class_talks(self):
-        yield 3
-        for text in "That's from the lake? I swim in there.", "It split! Now there are two.", "Which one's the first one?":
+        yield 0.6
+        for text in "It split! Now there are two.", "That's from the lake? I swim in there.", "Which one's the first one?":
             self.above(text)
             yield 5.4
 
-    def finds(self, animal, name, text):
+    def finds(self, animal, name, text, color="#ffffff"):
         """That's what they do in this class. They look, they find something, and they write down what it is."""
         self.above(text, 2)
-        self.run(self.name_of(animal, name))
+        self.run(self.name_of(animal, name, 5, color=color))
 
-    def name_of(self, animal, name):
-        sign = Words(name, animal.x, animal.y, color="#ffffff", plate=True)
-        till = self.time + 4
-        while self.time < till and not animal.gone:
-            sign.x, sign.y = clamp(animal.x, 60, 580), clamp(animal.y - 34, 66, 290)
+    def name_of(self, animal, name, seconds, right=0, up=34, color="#ffffff", lasts=None, size=1):
+        """A small sign that goes where the animal goes. It says what that is, or if he can eat it."""
+        sign = Words(name, animal.x, animal.y, color=color, plate=True, layer="air", size=size)
+        half = len(name) * (4.4 if size > 1 else 3.1) + 8
+        till = self.time + seconds
+        while self.time < till and not animal.gone and (lasts is None or lasts()):
+            sign.x, sign.y = clamp(animal.x + right, half, 640 - half), clamp(animal.y - up, 84, 290)
+            # when it's out of the picture, its sign would hang on somebody else
+            sign.alpha = 1 if -half < animal.x + right < 640 + half and -20 < animal.y < 320 else 0
             yield
         sign.remove()
 
@@ -238,8 +275,8 @@ class Drop(Top):
         side = random.randint(0, 3)
         x, y = ((-26, random.randint(60, 250)), (666, random.randint(60, 250)), (random.randint(90, 550), 26), (random.randint(90, 550), 322))[side]
         to_x, to_y = random.randint(200, 440), random.randint(100, 210)
-        if self.clock > LONG - 16:
-            # in the beginning they always come close to him
+        if self.clock > LONG - 16 or self.many < 14:
+            # in the beginning they always come close to him, and as long as there are only a few
             to_x, to_y = self.aimer.x, self.aimer.y
         a = math.atan2(to_y - y, to_x - x)
         bends = random.choice((-1, 1)) * random.uniform(0.05, 0.4)
@@ -274,6 +311,9 @@ class Drop(Top):
                 it.vy *= 1 - 3 * twice
             elif it.bends:
                 it.vx, it.vy = it.vx - it.vy * it.bends * twice, it.vy + it.vx * it.bends * twice
+            if it.y < 84:
+                # nothing to eat hides behind the line on top, where nobody can swim
+                it.vy += 260 * twice
             it.x += (it.vx + push) * twice
             it.y += it.vy * twice
             if it.till is not None and self.time > it.till or not (-30 < it.x < 670 and -30 < it.y < 330):
@@ -297,8 +337,9 @@ class Drop(Top):
         # what's close to the glass goes the other way, and that makes it deep
         self.slid += ((320 - self.aimer.x) * 0.06 - self.slid) * min(1, slow * 3)
         left, right = self.near
-        left.x, left.y = self.slid - 22 + 85 * left.scale, 324 - 171 * left.scale
-        right.x, right.y = self.slid + 662 - 23 * right.scale, 324 - 171 * right.scale
+        # both only go outwards from here, or you'd see where the leaves are cut off
+        left.x, left.y = min(self.slid, 0) - 26 + 85 * left.scale, 324 - 171 * left.scale
+        right.x, right.y = max(self.slid, 0) + 668 - 23 * right.scale, 324 - 171 * right.scale
         for s in self.soft:
             s.x += s.vx * slow
             s.alpha += ((0 if self.neon else s.seen) - s.alpha) * min(1, slow * 2)
@@ -326,6 +367,7 @@ class Drop(Top):
         """Two shells of glass drift by, hard as stone, and everybody has to swim around them."""
         for x, y, vx, turns in (-70, 90, 34, 14), (710, 216, -30, -11):
             self.rocks.append(Actor("glass_shell", x, y, joint="middle", shadow=False, vx=vx, vy=0, turns=turns))
+            self.run(self.name_of(self.rocks[-1], "only glass, not food", 9, up=0))
         self.above("Is that gold?")
 
     # ---- him
@@ -335,7 +377,8 @@ class Drop(Top):
             was = self.aimer.x, self.aimer.y
             # the bigger they are together, the earlier they stop at the edge
             room = 30 if self.close else min(62, 9 * len(self.cells) ** 0.5)
-            self.aimer.steer(235, (LEFT + room, TOP + room * 0.8, RIGHT - room, BOTTOM - room * 0.6))
+            # nobody hides behind the line on top
+            self.aimer.steer(235, (LEFT + room, 88 if self.close else 76 + room * 1.3, RIGHT - room, BOTTOM - room * 0.6))
             dx, dy = self.aimer.x - was[0], self.aimer.y - was[1]
             far = (dx * dx + dy * dy) ** 0.5
             if far > 0.4:
@@ -350,6 +393,10 @@ class Drop(Top):
         if self.ring:
             self.in_the_circle(dt)
         self.score = self.many
+        if self.turn == 0:
+            self.shows_space()
+            if self.clock:
+                self.tells()
 
     def swims(self, dt):
         """Every one of them hangs on a spring that pulls it to its place. The outer ones have a softer one, so they move like jelly."""
@@ -396,7 +443,7 @@ class Drop(Top):
             leans = int(vx / 60) * 5
             if c.angle != leans:
                 c.angle = leans
-            if c.food >= FULL and self.time - c.full > 4:
+            if self.clock and c.food >= FULL and self.time - c.full > 4 - 0.7 * self.lost_rounds:
                 self.goes_apart(c, 0)
                 self.sound("plop")
                 break
@@ -407,6 +454,8 @@ class Drop(Top):
         """A quarter of the balls in every step. That's enough for the eye, and a lot less work."""
         self.quarter = (self.quarter + 1) % 4
         self.turn = (self.turn + 1) % 3
+        if self.time < self.tired:
+            return
         ax, ay = self.aimer.x, self.aimer.y
         reach = 16 * len(self.cells) ** 0.5 + 110
         bite, hungry = (21, 27, 36)[self.close], None
@@ -446,12 +495,13 @@ class Drop(Top):
             return
         full = [c for c in self.cells if c.food >= FULL]
         if not full:
-            for c in self.cells[:6]:
-                c.pop(0.85)
+            self.nobody_is_full()
             return
+        self.presses += 1
         self.sound("pop")
         for n, c in enumerate(full):
-            self.goes_apart(c, 96)
+            # one alone only hops, because further ahead it would miss the food
+            self.goes_apart(c, min(96, 24 * len(full)))
             if n < 6:
                 self.burst("drops", c, 3)
         if len(full) > 2:
@@ -459,7 +509,20 @@ class Drop(Top):
         if len(full) > 3:
             self.shake(min(6, len(full) / 3), 0.2)
 
+    def nobody_is_full(self):
+        """A press too early costs nothing. Somebody who only hammers on the key has cells that can't eat for a moment."""
+        for c in self.cells[:6]:
+            c.pop(0.85)
+        self.empty = self.empty + 1 if self.time - self.empty_at < 0.5 else 1
+        self.empty_at = self.time
+        if self.empty > 3 and self.clock:
+            self.tired = self.time + 1
+            if self.time >= self.news_till:
+                self.news("Too early! Eat first, then press Space", 2)
+
     def goes_apart(self, c, shot):
+        self.waited += self.time - c.full
+        self.parted += 1
         c.food, c.shines = 0, 0
         c.picture = self.looks(0)
         dx, dy = self.ways
@@ -493,13 +556,16 @@ class Drop(Top):
 
     def gets_eaten(self, c, mouth):
         self.takes_out(c)
+        self.eaten += 1
         c.fly_into(mouth.who, 0.12, 0)
         mouth.has += 1
-        mouth.busy = self.time + (0.26 if mouth.has % 8 else 2.4)
+        mouth.busy = self.time + (0.4 if mouth.has % 5 else 3.4 + self.lost_rounds)
         mouth.who.pop(1.12)
         self.sound("gulp")
-        self.float("-1", (mouth.at_x, mouth.at_y - 22), "bad")
+        self.float("-1", (mouth.at_x, mouth.at_y + 24), "bad")
         self.tells()
+        if self.time >= self.news_till:
+            self.news("The %s eats your cells. Swim away!" % ("bear" if mouth.who is self.bear else "rotifer"), 2.2)
 
     # ---- the others in the drop
 
@@ -544,12 +610,15 @@ class Drop(Top):
         """He's got a few seconds to pick it up again."""
         self.sound("plop")
         self.shake(3, 0.15)
-        if self.many < 3:
+        if self.many < 6:
+            # somebody who's only got a few keeps them
             return
         self.takes_out(c)
         c.vx, c.vy, c.till, c.shines = x * 260, y * 260, self.time + 5, 0
         self.loose.append(c)
         self.float("-1", c, "bad")
+        if self.meals < 1:
+            self.run(self.name_of(c, "Get it back!", 5, up=20, lasts=lambda: c in self.loose))
         self.tells()
 
     def picks_up(self, dt):
@@ -569,12 +638,14 @@ class Drop(Top):
                 self.sound("pick")
                 self.tells()
             elif left < 0:
+                self.knocked += 1
                 self.loose.remove(c)
                 c.remove()
 
     def swallows(self, one):
         """Four of them together can eat a paramecium. It's as good as eight balls."""
         self.slippers.remove(one)
+        self.meals += 1
         self.freeze(0.06)
         self.shake(4)
         self.sound("splash")
@@ -620,8 +691,9 @@ class Drop(Top):
         self.beast, self.perch = beast, shell
         self.mouths.append(Mouth(beast, 566, 142, 172, 5200))
         yield 1
-        self.finds(beast, "a rotifer", "Look, its hair is spinning!")
-        self.news("It pulls in everything. Take its food, but don't get too close", 4.5)
+        self.above("Look, its hair is spinning!", 2)
+        self.run(self.name_of(beast, "a rotifer", 6, up=-32))
+        self.run(self.name_of(beast, "Stay away!", 30, up=106, color=AWAY, size=2, lasts=lambda: self.mouths))
 
     def first_light(self):
         self.above("Sorry!", 1.6)
@@ -648,8 +720,11 @@ class Drop(Top):
             legs.append(leg)
         mouth = Mouth(bear, 650, 176, 120, 5600)
         self.mouths.append(mouth)
-        self.finds(bear, "a water bear", "It's a bear! A tiny one!")
-        self.news("He's too big to eat. Follow him, he digs up food", 4.5)
+        self.above("It's a bear! A tiny one!", 2)
+        self.run(self.name_of(bear, "a water bear", 6, up=-22))
+        self.run(self.name_of(bear, "Stay away!", 40, right=-108, up=94, color=AWAY, size=2, lasts=lambda: self.mouths))
+        # the second sign waits until there's room for both
+        self.after(5.4, lambda: self.run(self.name_of(bear, "Food here", 40, right=132, up=100, color=EAT, size=2, lasts=lambda: self.mouths)))
         n = 0
         while bear.x > 60 and not self.ring:
             bear.x -= 40 * self.dt
@@ -667,6 +742,9 @@ class Drop(Top):
                 self.sneezes(mouth)
             yield
         self.mouths = []
+        # from now on he's behind everybody, so nobody gets lost behind him
+        for it in [bear] + legs:
+            it.layer = "floor"
         while not self.ring or (bear.x - self.ring.x) ** 2 + (bear.y - 50 - self.ring.y) ** 2 < (self.wide + 60) ** 2:
             yield
         bear.angle = bear.z = 0
@@ -685,7 +763,7 @@ class Drop(Top):
         self.sound("blow")
         self.shake(5)
         self.burst("drops", (mouth.at_x, mouth.at_y), 14)
-        self.float("Achoo!", (mouth.at_x, mouth.at_y - 40))
+        self.float("Achoo!", (mouth.at_x - 20, mouth.at_y + 34))
         for i in range(min(mouth.has, 4)):
             self.cells.append(Cell(mouth.at_x, mouth.at_y))
             self.cells[-1].picture = self.looks(0)
@@ -698,6 +776,7 @@ class Drop(Top):
 
     def dries_up(self):
         self.above("Who left the lamp on?", 2)
+        self.news("The drop dries up. Stay in the light!", 5)
         self.sound("burner")
         self.wide = 400
         self.heads = 0
@@ -708,7 +787,7 @@ class Drop(Top):
         till = self.clock
         while self.clock:
             k = clamp((till - self.clock) / 15, 0, 1)
-            self.wide = 360 - 226 * k ** 0.75
+            self.wide = 360 - 204 * k ** 0.75
             self.darkness = clamp(k * 1.6, 0, 0.84)
             yield
 
@@ -718,8 +797,8 @@ class Drop(Top):
         if not (150 < ring.x < 490 and 110 < ring.y < 190):
             to = math.atan2(150 - ring.y, 320 - ring.x)
             self.heads += ((to - self.heads + math.pi) % (2 * math.pi) - math.pi) * dt * 2
-        ring.x += math.cos(self.heads) * 40 * dt
-        ring.y += math.sin(self.heads) * 26 * dt
+        ring.x += math.cos(self.heads) * 30 * dt
+        ring.y += math.sin(self.heads) * 20 * dt
         ring.shines = self.wide * 1.12
         if self.turn == 0:
             wobble = self.time * 3
@@ -728,7 +807,7 @@ class Drop(Top):
         for c in self.cells[self.turn::3]:
             if (c.x - ring.x) ** 2 + (c.y - ring.y) ** 2 > out:
                 c.dry += dt * 3
-                if c.dry > 1 and len(self.cells) > 1:
+                if c.dry > 1.6 + 0.5 * self.lost_rounds and len(self.cells) > 1:
                     self.dries_out(c)
                     break
             else:
@@ -737,8 +816,9 @@ class Drop(Top):
     def dries_out(self, c):
         """Outside the water a cell makes a hard shell and waits. It still counts, but it can't eat any more."""
         self.takes_out(c)
+        self.dried += 1
         self.browns.append(c)
-        c.picture, c.shines, c.angle = "cell_brown", 0, 0
+        c.picture, c.shines, c.angle, c.layer = "cell_brown", 0, 0, "floor"
         c.pop()
         self.sound("stick")
 
@@ -749,7 +829,7 @@ class Drop(Top):
     def new_water(self):
         """One big drop comes down, and everybody in a shell wakes up."""
         self.above("Quick, some water!", 1.6)
-        self.job("Here comes the water!")
+        self.job("Water! Everybody in the light doubles")
         yield 1.1
         self.sound("splash_big")
         self.shake(14, 0.7)
@@ -765,11 +845,12 @@ class Drop(Top):
         self.browns = []
         for c in woken:
             c.picture = self.looks(0)
-            c.dry = 0
+            c.dry, c.layer = 0, None
             self.cells.append(c)
         self.aimer.x, self.aimer.y = 320, 158
         yield 0.5
         self.more *= 2
+        self.float("x2", (320, 96), "good")
         for n, c in enumerate(them):
             c.food = c.shines = 0
             c.picture = self.looks(0)
@@ -786,7 +867,20 @@ class Drop(Top):
         self.score = self.many
         self.job("%d cells, and you started as one" % self.many)
         yield 1.6
-        self.finish("%d cells!" % self.many, "You started as one. Everybody who's alive did, you too.")
+        self.finish("%d cells!" % self.many, self.what_helps() if self.many < self.goals[2] else "You started as one. Everybody who's alive did, you too.")
+
+    def what_helps(self):
+        """What would have made the most difference in this round."""
+        knocked = self.knocked + len(self.loose)       # only who never came back, and whoever still drifts around now doesn't either
+        if max(self.eaten, self.dried, knocked) > 9:
+            if knocked > max(self.eaten, self.dried):
+                return "The pink ones knocked %d of you out for good. Swim over a lost cell within 5 seconds to get it back." % knocked
+            if self.eaten > self.dried:
+                return "%d of you got eaten. Stay away from the blue hair and the front of the bear." % self.eaten
+            return "%d of you were outside the light. Everybody in the light at the end doubles." % self.dried
+        if self.waited > 1.1 * self.parted:
+            return "Press Space as soon as one of you is full, because a full one can't eat any more."
+        return "Eat as much as you can right at the start. Every early split doubles all the ones after it."
 
     def demo(self):
         """He eats four, splits, and does it again, all on the left, because the sign covers the right side."""

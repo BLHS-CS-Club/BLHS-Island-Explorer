@@ -8,10 +8,13 @@ FAST = 470        # how far he flies in a second
 REACH = 40        # a cell catches him this far from its middle
 MIDDLE = 11       # and this close is right in the middle
 BACK = 0.4        # seconds until he's back when he missed
-HELP = 3          # after so many misses on one cell his arm stays where it should be
+HELP = 2          # after so many misses on one cell his arm stays where it should be
 HASTY = 6         # and that many misses are somebody who only taps
 SEEN = 0.055      # what he sees on the screen is this old, so that's where the arm was when he pressed
-HIT = 0.13        # in a lane he may press this much too early or too late
+HIT = 0.13        # in a lane he may press this much too early or too late, and more as long as it's slow
+PATIENT = 1.8     # whoever hasn't pressed for so long gets an arm that stops at the next cell
+SOON = 0.25       # so long before the right moment the key over the next cell gets bright
+KNOWS = 4         # after so many right ones in a row he knows the key, and it only comes back when he needs it
 TAIL = 25, 27            # and his tail round this one
 ARM, PAW, TIP = (-7, 15), 66, 100      # his arm turns round this spot in its picture. so far away his paw ends, and so far the light in it reaches
 
@@ -69,24 +72,29 @@ class Arm:
 class Way:
     """A row of cells. He sits on one, its arm goes round, and he flies wherever it points when he presses."""
 
-    def __init__(self, place, cells, skips=True, ahead=5, ring=False):
+    def __init__(self, place, cells, skips=True, ahead=5, rests=()):
         self.place, self.game = place, place.game
         self.cells = cells
         self.ahead = ahead      # so many trees stand there at once
         self.skips = skips      # he may jump over a cell and land on the one after it
+        self.rests = rests      # so many seconds the arm stays at the next cell, for the first few of them
+        self.rested = 0
+        self.waits = False      # his arm has stopped for him
         self.on = 0
         self.age = 0            # how long the arm has been going
         self.flies = None       # the way he flies, while he's in the air
         self.out = 0            # seconds until he's back
         self.tries = 0
         self.fair = 0           # how often he missed this one although he took his time
+        self.sure = False       # he flies right at the next one
         self.late = False       # if he pressed too late the last time, or too early
         self.reach = REACH
         self.charge = 0
         self.done = False
         self.stuck = False      # True while he has to wait for something
         self.arm = Arm(place)
-        self.ring = place.add(Actor("gap_ring", joint="middle", shadow=False)) if ring else None
+        self.ring = place.add(Actor("gap_ring", joint="middle", shadow=False))
+        self.dark = False       # True while nobody can see where the next one is
         self.line = place.add(Line([], "#ffd97a", 2, layer="floor"))
         self.number = place.add(Words("", 0, 0, size=2, color="#fff6d8", plate=True, alpha=0))
         self.game.thor.x, self.game.thor.y = cells[0].x, cells[0].y
@@ -107,9 +115,12 @@ class Way:
         """Where the arm points when it's that old. After lead seconds it's right at the next cell."""
         c, to = self.cell, self.next
         goal = math.degrees(math.atan2(to.y - c.y, to.x - c.x))
+        # it slows down where it has to go, so there's time to see it and press
+        part, slow = (age - c.lead) / c.turn, self.game.lingers
+        side = math.sin(part * 2 * math.pi)
         if c.kind == "sway":
-            return goal + c.swing * math.sin((age - c.lead) * 2 * math.pi / c.turn)
-        return goal + 360 * (age - c.lead) / c.turn
+            return goal + c.swing * side * (slow + (1 - slow) * side * side)
+        return goal + 360 * part - (1 - slow) * side * 57.3
 
     def into(self):
         """In how many seconds it points at the next cell. Right after that it's a little under 0."""
@@ -125,9 +136,11 @@ class Way:
         c = self.cell
         if c.kind == "big":
             return self.push(c)
-        self.late = self.into() < 0
+        self.late = (c.lead - self.age) % self.again() > self.again() / 2
         way = math.radians(self.points(self.age - SEEN * self.game.easy))
         self.flies = math.cos(way), math.sin(way)
+        x, y = self.next.x - c.x, self.next.y - c.y
+        self.sure = self.flies[0] * x + self.flies[1] * y > 0 and abs(x * self.flies[1] - y * self.flies[0]) < self.reach
         self.went = 0
         self.arm.hide()
         self.game.light.leaps(*self.flies)
@@ -161,10 +174,24 @@ class Way:
             self.game.light.leaps(*self.flies)
 
     def aims(self):
-        """In the first place a ring hangs where he has to go."""
-        if self.ring:
-            self.ring.x, self.ring.y, self.ring.alpha = self.next.x, self.next.y, 0 if self.done else 1
-            self.ring.pop(1.5)
+        """A ring hangs where he has to go."""
+        self.ring.x, self.ring.y = self.next.x, self.next.y
+        self.ring.alpha = 0 if self.done or self.dark or self.cell.kind == "big" else 1
+        self.ring.pop(1.5)
+
+    def hints(self):
+        """The key hangs at the next cell, because that's where he looks. It's pale until it's time."""
+        tip, c, to = self.game.tip, self.cell, self.next
+        if self.done:
+            tip.show()
+        elif c.kind == "big":
+            tip.x, tip.y = c.x, c.y + 82
+            tip.show("space", "Press fast")
+        elif self.flies or self.out > 0 or self.stuck or self.dark or self.game.knows >= KNOWS and self.game.light.sat < 3:
+            tip.show()
+        else:
+            tip.x, tip.y = to.x, to.y + (-46 if to.y > 200 else 72)
+            tip.show("space", "Jump", now=self.age == c.lead or -0.2 < self.into() < SOON)
 
     def told(self, c):
         self.number.text = "-%d mV" % round(70 - 15 * self.charge / c.swing)
@@ -189,6 +216,8 @@ class Way:
             self.game.light.lands()
             thor.pop(1.3)
             self.age = c.lead - (0 if self.fair >= HELP else max(0.7, c.lead * 0.8))
+            self.rested = 0
+            self.waits = False
         self.age += dt * self.game.easy
         thor.x += (c.x - thor.x) * min(1, dt * 20)
         thor.y += (c.y - thor.y) * min(1, dt * 20)
@@ -200,8 +229,16 @@ class Way:
                 self.charge -= 1
                 self.told(c)
             return
-        if (self.fair >= HELP or self.tries >= HASTY) and self.age > c.lead:
-            self.age = c.lead       # he really tried three times, and now his arm waits for him. whoever only taps never gets this far
+        rest = self.rests[self.on] if self.on < len(self.rests) else 0
+        # the first time it only goes by. after that it has to come from the front again, and then it stays
+        part = (self.age - c.lead) % self.again()
+        if self.game.light.sat > PATIENT - 0.4 * min(2, self.game.lost_rounds) and self.age > c.lead and part < 0.1:
+            self.age, self.waits = c.lead, True
+        if self.waits or rest > self.rested and self.age > c.lead:
+            self.age = c.lead
+            self.rested += dt
+        if (self.fair >= HELP - min(1, self.game.lost_rounds) or self.tries >= HASTY) and self.age > c.lead:
+            self.age = c.lead       # he really tried twice, and now his arm waits for him. whoever only taps never gets this far
         self.arm.points(c.x, c.y, self.points(self.age))
 
     def fly(self, dt):
@@ -226,7 +263,9 @@ class Way:
         if self.tries == 0:
             game.easy = min(1.35, game.easy * 1.02)
         self.on, self.flies, self.tries, self.reach = n, None, 0, REACH
-        self.age = self.idle = self.fair = 0
+        self.age = self.idle = self.fair = self.rested = 0
+        self.waits = False
+        game.knows += 1
         game.light.lands()
         game.light.glad = middle
         self.light(c, middle)
@@ -260,10 +299,11 @@ class Way:
         game.easy = max(0.65, game.easy * 0.9)
         game.burst("sparks", (thor.x, thor.y), 8)
         game.missed()
+        game.knows = 0
         if lost == BACK:
             # over his head. short words are twice as big
             game.float("Late!" if self.late else "Early!", (self.cell.x, self.cell.y - 56))
-            if game.pause > 0.55:
+            if game.pause > 1:          # he took his time. somebody who taps along never does
                 self.fair += 1
         self.flies, self.out, self.fell = None, lost, (lost, thor.x, thor.y)
         self.tries += 1
@@ -283,6 +323,7 @@ class Way:
             last.tree = None
         last.grow()
         last.tree.pop(1.4)
+        self.aims()
 
 
 class Lane:
@@ -303,6 +344,18 @@ class Lane:
         self.gap = place.add(Actor("gap_ring", x + apart, y, joint="middle", shadow=False))
         self.move()
 
+    def near(self):
+        """So many seconds he may be off. While it's slow that's a lot more."""
+        return max(HIT, self.long * (0.36 + 0.05 * min(2, self.game.lost_rounds)))
+
+    def hints(self):
+        """The key goes along with the ring."""
+        tip = self.game.tip
+        if self.done or self.game.knows >= KNOWS + 2:
+            return tip.show()
+        tip.x, tip.y = (self.x + 64, self.gap.y + 12) if self.down else (self.gap.x, self.y + 58)
+        tip.show("space", "", now=self.into() < self.near() and not self.right[self.n + 1])
+
     def into(self):
         """In how many seconds he's at the next gap."""
         return (1 - self.part) * self.long
@@ -314,17 +367,19 @@ class Lane:
     def press(self):
         if self.done:
             return
-        if self.open and self.ago() < HIT and not self.right[self.n]:
+        if self.open and self.ago() < self.near() and not self.right[self.n]:
             self.hit(self.n)
-        elif self.into() < HIT and not self.right[self.n + 1]:
+        elif self.into() < self.near() and not self.right[self.n + 1]:
             self.hit(self.n + 1)
         else:
+            self.game.missed()
             self.trip()
 
     def hit(self, n):
         self.right[n] = True
         self.good += 1
-        self.long = max(self.best, self.long * 0.92)
+        self.game.knows += 1
+        self.long = max(self.best, self.long * 0.88)
         self.game.sound("bead")
         self.gap.pop(1.6)
         self.place.gap(self, n)
@@ -332,7 +387,7 @@ class Lane:
     def trip(self):
         """Too early or not at all. He rolls over the next sleeve, and that's slow."""
         self.long = min(self.slow, self.long * 1.22)
-        self.game.missed()
+        self.game.knows = 0
         self.game.thor.wiggle()
 
     def update(self, dt):
@@ -347,7 +402,7 @@ class Lane:
                 self.game.petals.puff(self.game.thor.x, self.game.thor.y, 2, 80)
             if self.n >= self.many:
                 self.done = True
-        if self.open and self.ago() > HIT:
+        if self.open and self.ago() > self.near():
             self.open = False
             if not self.right[self.n]:
                 self.trip()

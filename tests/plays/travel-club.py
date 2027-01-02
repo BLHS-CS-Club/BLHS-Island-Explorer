@@ -51,6 +51,8 @@ def packs(me, game):
 
 def dogs(me, game):
     from dogs import LEAD, LOW, SLED, TOP
+    if game.over_there and game.tip.text:               # the key hangs over the next heap of snow
+        return me.mash("space")
     if not game.steers:
         return
     if game.dragged is not None:
@@ -121,13 +123,9 @@ def finds(me, game):
         me.began = me.now
     at = game.c2, game.r2
     side = me.target.c - at[0], me.target.r - at[1]
-    if clock and side in WAYS.values():
-        # he's right next to it. he turns to it and kicks
-        if game.faces == side:
-            return me.press("space", ("clock", int(me.now * 1.5)))
-        if me.clicks:
-            return me.aim(32 + 36 * clock.c, 98 + 36 * clock.r)
-        return me.hold(next(k for k, v in WAYS.items() if v == side), ("clock", at))
+    if clock and max(abs(side[0]), abs(side[1])) < 2:
+        # he's right next to it, and there the key over him says Space
+        return me.press("space", ("clock", int(me.now * 1.5)))
     if not getattr(me, "route", None) or me.route[0] != at or me.now > me.route[2]:
         me.route = at, way_to(game, at, (me.target.c, me.target.r)), me.now + 0.4
     ways = me.route[1]
@@ -202,14 +200,14 @@ def runs(me, game):
             if (abs(land - x) - 24) / RUN <= t:
                 air.append((t, land, len(row.who)))
     air.sort()
-    down = sorted((abs(r.x - x), r.x) for r in game.rows if not r.up and not r.safe and not r.sits)
+    down = sorted((abs(r.x - x), r.x, id(r)) for r in game.rows if not r.up and not r.safe and not r.sits)
     goal = air[0][1] if air else None
     if down and me.thinks("toss", 2):
-        far, there = down[0]
+        far, there = down[0][:2]
         if not air or air[0][0] > far / RUN + 0.3 + abs(air[0][1] - there) / RUN:
             goal = there
             if far < 46:
-                return me.press("space", ("up", int(game.time * 2)))
+                return me.press("space", ("up", down[0][2], game.tossed))
     if goal is None:
         if game.thor.x > RIGHT - 60 and not me.clicks:
             me.hold('left')

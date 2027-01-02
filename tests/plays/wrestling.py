@@ -158,8 +158,10 @@ def hill(me, game):
             turn(("under", ball.to))
     elif game.things and game.speed:
         t = game.things[0]
-        if t.row > 1:
-            me.hold("mouse" if me.clicks else "space", ("row", t.X - t.row))
+        if t.row:
+            # the key on the ball says hold, until the last one is past
+            if (t.X - game.X) / game.speed < 1.2:
+                me.hold("mouse" if me.clicks else "space", ("row", len(game.things) + t.row))
         elif (t.X - game.X) / game.speed < 1.25 and top == t.high:
             turn((t, ball.to))
 
@@ -232,7 +234,8 @@ def kids(me, game):
         return spaces(me, t, "up")
     beat, fast = t.beat(), 2 * math.pi / t.beat()
     if game.frozen:
-        if abs(t.sway) > 9 or abs(t.speed) > 55:
+        # the line on top says hands off, and only a good one finds out that pushing back is quicker
+        if me.name == "good" and (abs(t.sway) > 9 or abs(t.speed) > 55):
             leans(me, t, -1 if t.speed > 0 else 1, ("still", t.speed > 0))
         elif me.clicks:
             me.aim(t.x, 200)
@@ -250,6 +253,9 @@ def kids(me, game):
         ready = ready and len(game.ropes[0 if side < 0 else 1].them) + t.many() <= 8
         if me.name == "good" and game.night_side and side != game.night_side:
             ready = False
+    # the sign beside the tower says Space, and only a good one waits for more kids
+    if any("Let go" in tip.text for tip in game.tips.values()) and (me.name != "good" or not game.began):
+        ready = True
     if far < big or last and far < 60:
         then = math.atan2(-t.speed / fast, t.sway) + fast * (me.sees * 0.5)
         leans(me, t, 1 if math.sin(then) < 0 else -1 if far > 4 else 1, ("rock", math.sin(then) < 0))
@@ -308,8 +314,9 @@ def to_the_mat(me, game, r):
     thor = game.thor
     for one in r.things:
         far = (one.x - thor.x) * r.way
-        if not one.hit and not one.done and 20 < far < 230 and thor.z < 1 and r.fell <= 0:
-            taps(me, thor.x, id(one), (far - 62) / 400)
+        if not one.hit and not one.done and 20 < far < 420 and thor.z < 1 and r.fell <= 0:
+            # the key over his head is bright from 250 on
+            jumps(me, r, id(one), (far - 150) / 400)
     pushes_to(me, thor.x, r.way, ("run", r.to))
 
 
@@ -344,8 +351,7 @@ def heads(me, game, t):
 
 def on_his_back(me, game, r):
     if r.act == "holds":
-        way = 1 if r.speed >= 0 else -1
-        pushes_to(me, r.home, way, ("swing", way, r.left))
+        pushes_to(me, r.home, r.wants, ("swing", r.wants, r.left))
 
 
 def over_again(me, game, r):

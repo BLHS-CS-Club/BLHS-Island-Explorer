@@ -5,9 +5,11 @@ import random
 from minigame import Actor, Game, clamp, people, pictures, shuffled
 
 TOP, HOME, WIDE = 256, 205, 900                        # where he runs on the table, how far from the left, and how long the wall is before it comes again
-ROOMS = 20                                             # so many rooms the castle has, and everything he does right wins one of them
+ROOMS = 24                                             # so many rooms the castle has, and everything he does right wins one of them
 EDGES = (0, 97, 255, 411, 488, 645, 803, 900)          # between two windows the wall can get cut, so the sun comes in one window after the other
-CALLS = {"up": "saute", "down": "baisse-toi", "left": "arrÃªte-toi", "right": "cours"}
+CALLS = {"up": "saute", "down": "baisse-toi", "left": "arrête-toi", "right": "cours"}
+MEANS = {"up": "Saute means jump.", "down": "Baisse-toi means duck.", "left": "Arrête-toi means stop.", "right": "Cours means run."}
+DOES = {"up": "Jump", "down": "Duck", "left": "Stop", "right": "Run"}
 pictures("dawn.png", 160, 281, " ".join("dawn_%d" % n for n in range(7)), whole=True)
 pictures("page_calls.png", 256, 80, "call_up call_down call_left call_right call_hat call_mouse", whole=True)
 SCENERY = "goblet candle pie plates jug candles chicken ogre_cheese".split()
@@ -50,7 +52,7 @@ class Feast(Game):
         for a in self.in_hall + [c for c in self.candles + self.fires if not c.gone]:
             a.remove()
         self.table, self.long, self.props, self.next_prop, self.far = True, [], [], -40, 0
-        self.fast, self.hurry, self.gap, self.rights, self.trouble, self.calls, self.flying_now = 0, 190, 290, 0, [], 0, []
+        self.low_at, self.helped, self.fast, self.hurry, self.gap, self.rights, self.trouble, self.calls, self.flying_now = -1, False, 0, 190, 290, 0, [], 0, []
         self.wall = self.lays("feast_wall", 10, 238, 0.2)
         self.lays("feast_chairs", 12, 237, 0.45)
         self.lays("feast_table", 13, 318, 1)
@@ -143,9 +145,19 @@ class Feast(Game):
             w.x, w.y, w.scale = 560 + (330 - 560) * k, 250 + (128 - 250) * k, 0.3 + 0.7 * k
             if self.time > w.off_at + w.lasts:
                 w.alpha = 0
-        self.hint.x, self.hint.y = c.x, TOP - c.z - 104
+        self.shows_key()
         if self.top and self.top[0]:
             self.call(self.top[0], self.counts())
+
+    def shows_key(self):
+        """The first time for every word, and again after a mistake, the key hangs over his head. It gets bright when it's time."""
+        if self.hunting:
+            return self.tip.show("space", "Throw your hat", self.stands)
+        what = self.said and self.said[1]
+        if not what or not self.helped or self.stun > 0:
+            return self.tip.show()
+        now = what != "up" or any(0 < it.x - self.cat.x < 290 for it in self.flying_now)
+        self.tip.show(what, DOES[what], now)
 
     def shows(self, page, lasts=1.5):
         """She holds up the next page."""
@@ -162,12 +174,13 @@ class Feast(Game):
         yield 0.8
         first, quick = shuffled(["up", "down"]) + ["left", "right"], shuffled(["up", "down", "up", "down", "left", "right"])
         for n, what in enumerate(first + quick):
-            self.calls, self.hurry = n + 1, 190 + n * 15
+            self.calls, self.hurry = n + 1, (165 if n < 4 else 190) + n * (15 - 3 * self.easy)
             self.said, self.said_at, self.did = (n, what), self.time, set()
-            self.shows(what)
-            self.hint.key, self.hint.alpha = what, 1 if what in self.trouble else 0
+            self.shows(what, 9)                            # the word hangs there until it's over
+            self.helped = n < 4 or what in self.trouble or self.easy > 0
             yield from {"up": self.comes, "down": self.comes, "left": self.lamp, "right": self.wheel}[what](what)
-            self.hint.alpha = 0
+            self.word_page.alpha = 0
+            self.said = None
             yield max(0, 0.45 - n * 0.05)
         self.said = None
         yield from self.the_end_of_the_table()
@@ -179,7 +192,7 @@ class Feast(Game):
             self.float("Only what she shouts!", (self.cat.x, TOP - 100), "bad")
             return
         if right:
-            self.wins((self.cat.x, TOP - 110 - self.cat.z))
+            self.wins((self.cat.x - 62, TOP - 70))         # beside him, the next word already hangs over him
             self.rights += 1
             self.gap = max(105, self.gap - 19)
             self.learns(CALLS[what])
@@ -188,6 +201,7 @@ class Feast(Game):
             self.burst("stars", (self.cat.x, TOP - 60 - self.cat.z), 4)
         else:
             self.trouble.append(what)
+            self.girl.say(MEANS[what], 2, big=True)
             self.hit(-1)
             self.flubs += others > 0
             if others and self.flubs > 1:
@@ -204,7 +218,7 @@ class Feast(Game):
         self.sound("knock")
         self.burst("dust", (it.x, TOP), 5)
         self.flying_now.append(it)
-        self.run(self.flies_by(it, what == "down", 150 + 12 * self.calls))
+        self.run(self.flies_by(it, what == "down", (150 + 12 * self.calls) * (1 - 0.12 * self.easy)))
         yield self.until(lambda: getattr(it, "judged", False))
         self.flying_now.remove(it)
 
@@ -218,9 +232,11 @@ class Feast(Game):
                 it.angle = 14 * math.sin(t * 8) - 12
             else:
                 it.z, it.angle = 14 * abs(math.sin(t * 9)), -min(90, t * 420) if it.picture != "pie" else 5 * math.sin(t * 12)
+            if self.down:
+                self.low_at = self.time
             if not getattr(it, "judged", False) and it.x < self.cat.x + 34:
                 it.judged = True
-                safe = self.down if high else self.cat.z > 34
+                safe = self.time < self.low_at + 0.2 if high else self.cat.z > 24
                 self.judge("down" if high else "up", safe)
                 if not safe:
                     self.sound("glass" if high else "crate")
@@ -241,7 +257,7 @@ class Feast(Game):
 
     def lamp(self, what):
         """The chandelier comes down right in front of him, so he has to stop."""
-        yield max(0.2, 0.75 - 0.06 * self.calls)
+        yield max(0.4, 0.95 - 0.06 * self.calls) + 0.2 * self.easy + (0.5 if self.helped else 0)
         it = Actor("chandelier", 318, TOP + 1, z=330, shines=110)
         self.sound("rope")
         v = 0
@@ -254,14 +270,14 @@ class Feast(Game):
         self.sound("glass")
         self.burst("sparks", (it.x, TOP - 30), 14)
         self.burst("dust", (it.x, TOP), 10)
-        self.judge(what, self.cat.x < 178)
+        self.judge(what, self.cat.x < 188)
         self.run(self.off_the_table(it))
 
     def wheel(self, what):
         """The big cheese from the first year is back, and it rolls faster than he runs."""
         it, shade = Actor("cheese", -130, TOP + 4, joint="middle"), Actor("cheese_shade", -130, TOP + 5, shadow=False)
         self.sound("hull")
-        t, long = 0, max(0.95, 1.45 - 0.06 * self.calls)
+        t, long = 0, max(1.15, 1.65 - 0.06 * self.calls) + 0.2 * self.easy + (0.5 if self.helped else 0)
         judged = False
         while t < long + 0.75:
             t += self.dt
@@ -271,7 +287,7 @@ class Feast(Game):
             if t > long and not judged:
                 judged = True
                 self.shake(4, 0.2)
-                self.judge(what, self.cat.x > 236)
+                self.judge(what, self.cat.x > 228)
             if judged and self.calls > 4 and t > long + 0.1:
                 break
             yield
@@ -299,7 +315,7 @@ class Feast(Game):
                 it.at_ += 400
         self.top = ("Throw your hat when it stops!", None)
         self.shows("hat", 30)
-        self.hunting, self.stands, self.caught, end = True, False, 0, self.time + 9
+        self.hunting, self.stands, self.caught, end = True, False, 0, self.time + 9 + 2 * self.easy
         yield from self.scurries(500, 420)
         while self.caught < 2:
             yield from self.scurries(random.choice([x for x in (300, 370, 440, 500) if 60 < abs(x - m.x) < 180]), 360)
@@ -307,8 +323,8 @@ class Feast(Game):
             m.stop()
             self.sound("tap")
             m.say("!", 0.6)
-            before, till = self.caught, self.time + (3 if last else 1.5 if self.caught == 0 else 1.25)
-            yield self.until(lambda: self.caught > before or self.time > till)
+            before, till = self.caught, self.time + (3 if last else 1.8 if self.caught == 0 else 1.35) + 0.3 * self.easy
+            yield self.until(lambda: self.caught > before or self.time > till and (not self.hat.alpha or self.hat.under))      # a hat that's in the air already still counts
             self.stands = False
             if self.caught == 1 and before == 0 and not last:
                 yield from self.under_the_hat()
@@ -381,6 +397,7 @@ class Feast(Game):
     def quiet(self):
         """Then it's quiet, and the crown is too big for a mouse."""
         self.rests = True
+        self.tip.show()
         h, c = self.hat, self.cat
         self.word_page.alpha = 0
         self.top = None
@@ -473,6 +490,7 @@ class Feast(Game):
             return
         self.sound("tap")
         self.flat += 1
+        self.float("Wait until it stops!", (h.x, 190), "bad")
         if self.flat > 2:                                  # two are free, and then it isn't worth it to just throw and throw
             self.loses(1, (h.x, 190))
         yield 0.1

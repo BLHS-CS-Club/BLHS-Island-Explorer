@@ -53,7 +53,7 @@ def tower(me, game):
     if game.ready:
         if me.thinks(("up here", game.n), 0.4):
             me.hold(key, ("dive", game.n), till=5)
-        me.twisted = 0
+        me.twisted, me.again = 0, ()
         return
     if not game.falling:
         return
@@ -69,8 +69,11 @@ def tower(me, game):
         halves = 5
     more = halves * 180 - 72 - game.turned
     held = me.down.get(key, 0) > me.now
+    if not held and game.tip.text == "[space] Hold" and getattr(me, "let_go", None) == game.n:
+        me.let_go, me.again = None, (me.now,)              # the key beside him says it wasn't enough
     if getattr(me, "let_go", None) != game.n and (more > 0 or held):
-        me.hold(key, ("dive", game.n), till=more / max(300, game.spin))
+        slow = 0.3 if game.slow_left > 0 and game.halves == (wanted or (99 if game.n else 1)) else 1     # it gets slow when he's there, and the key says let go
+        me.hold(key, ("dive", game.n) + getattr(me, "again", ()), till=more / max(300, game.spin) / slow)
         if held and me.down.get(key, 0) <= me.now:
             me.let_go = game.n
     elif game.twists < twists and not held and time > 0.6 and game.twisting <= 0.05:
@@ -89,14 +92,15 @@ def medley(me, game):
     if game.state != "swim":
         return
     n, name, last = game.n, game.kind["name"], game.wall if game.wall is not None else 9999
+    again = int(game.stands / 1.5)                                      # the hand waits for him and the key is right over it, so he tries again
     if game.length % 2 == 0 and n <= last < 9999:                       # he sees the wall come from the flags on
         me.hold(key, ("wall", game.length), into=game.until_it(last), till=9)
     if name == "breast" and n < last:
         k = n // 2
-        return me.hold(key, ("pull", game.leg, k), into=game.until_it(2 * k), till=game.until_it(2 * k + 1))
+        return me.hold(key, ("pull", game.leg, k, again if k == n // 2 else 0), into=game.until_it(2 * k), till=game.until_it(2 * k + 1))
     for k in (n, n + 1, n + 2):                                         # whoever has the song in his head knows the next ones too
         if k < last + game.length // 7 and game.until_it(k) < 0.9:
-            me.press(key, ("arm", game.leg, k), into=game.until_it(k))
+            me.press(key, ("arm", game.leg, k, again if k == n else 0), into=game.until_it(k))
 
 
 def bounce(me, game, key, s, most=7):
@@ -105,7 +109,7 @@ def bounce(me, game, key, s, most=7):
 
     def tap(n, into):
         if key == "mouse":
-            me.click((s.x + 30, 150), ("bounce", s.turn, n), into=into)
+            me.click(me.hand, ("bounce", s.turn, n), into=into)
         else:
             me.press(key, ("bounce", s.turn, n), into=into)
     if not s.used:
@@ -126,7 +130,7 @@ def seniors(me, game):
         for c in game.row:
             if not c.used and -0.1 < c.beat - game.time < 1.5:
                 if key == "mouse":
-                    me.click((400, 150), ("row", c.n), into=c.beat - game.time)
+                    me.click(me.hand, ("row", c.n), into=c.beat - game.time)
                 else:
                     me.press(key, ("row", c.n), into=c.beat - game.time)
         return
@@ -140,6 +144,11 @@ def seniors(me, game):
         till, brave = s.beat - game.time, 5 if me.name == "good" else 4 if me.name == "normal" else 3
         if game.time - s.began > 8.5:
             brave = 0
+        if s.stops:                                                     # the board stays down and waits, and the key under it says what to do
+            n = ("waits", s.bounces, int(s.stood / 1.5))
+            if s.level >= brave - 1 or s.level > 1 and me.name == "slow":
+                return me.hold(key, n, till=0.9)
+            return me.click(me.hand, n) if key == "mouse" else me.press(key, n)
         if s.level >= brave - 1:
             return me.hold(key, ("jump", s.turn), into=till if not s.used else None, till=till + 9)
         return bounce(me, game, key, s, brave - 1)

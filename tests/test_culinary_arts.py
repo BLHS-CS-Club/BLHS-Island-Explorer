@@ -137,6 +137,106 @@ class CulinaryArts(unittest.TestCase):
         nobody(game, 1.2)
         self.assertEqual([], [one for one in [who.wants for who in game.guests] if "toast" in one])
 
+    def test_the_key_hangs_at_the_pan_with_what_it_does(self):
+        for year, words in ((1, ["Chop", "Chop", "Take it"]), (2, ["Cook", "Take it", "Take it"]), (4, ["Send a cook", "Take it", "Take it"])):
+            game = kitchen(year)
+            pump.begin(game)
+            nobody(game, 3)
+            pan = game.arrow
+            self.assertIn(pan, game.stoves)
+            game.thor.x = pan.x
+            nobody(game, 0.3)
+            self.assertIsNone(game.arrow)
+            seen = [(game.tip.text.split("] ")[-1], game.tip.now)]
+            game.use(pan)
+            nobody(game, 0.1 if pan.by_hand else 0.8)
+            seen.append((game.tip.text.split("] ")[-1], game.tip.now))
+            if pan.by_hand:
+                game.use(pan)
+                game.use(pan)
+            nobody(game, 8)
+            seen.append((game.tip.text.split("] ")[-1], game.tip.now))
+            with self.subTest(year=year):
+                self.assertEqual(words, [word for word, now in seen])
+                self.assertEqual([True, year == 1, True], [now for word, now in seen])
+
+    def test_the_first_hints_all_say_the_same(self):
+        """The judge wants fish, and Thor starts next to the ribs."""
+        game = kitchen(3)
+        pump.begin(game)
+        nobody(game, 3)
+        fish, ribs = game.stoves[:2]
+        self.assertEqual(["sablefish"], game.guests[0].wants[:1])
+        game.thor.x = ribs.x
+        nobody(game, 0.3)
+        self.assertEqual(("", fish), (game.tip.text, game.arrow))
+        game.fill(ribs, ribs.dish)                     # he makes the ribs anyway
+        nobody(game, 0.3)
+        self.assertEqual("Make what's in the bubble", game.job[0])
+        game.take(ribs)
+        nobody(game, 0.3)
+        self.assertEqual(("Make what's in the bubble", fish), (game.job[0], game.arrow))
+        game.fill(fish, fish.dish)
+        game.thor.x = fish.x
+        nobody(game, 0.3)
+        self.assertEqual("Take it now", game.job[0])
+        self.assertIn("Take it", game.tip.text)
+        game.take(fish)
+        nobody(game, 0.3)
+        self.assertEqual(("Now bring it to the window", "", game.guests[0]), (game.job[0], game.tip.text, game.arrow))
+
+    def test_the_card_says_how_much_the_chef_got(self):
+        for year in (1, 2, 3, 4):
+            for plates in (0, 1, 9):
+                game = kitchen(year)
+                pump.begin(game)
+                nobody(game, 2)
+                game.served = 1
+                nobody(game, 0.1)
+                game.clock = {1: 24, 2: 24, 3: 28, 4: 28}[year] - 0.01
+                while not (game.last_guest and game.last_guest.bubble):
+                    nobody(game, 0.1)
+                chef, ends = game.last_guest, []
+                dishes = list(chef.wants)
+                game.finish = lambda title, text, tip: ends.append(text)
+                for dish in dishes[:plates]:
+                    game.carry([minigame.Actor(dish, 320, 302, since=game.time, says=None)])
+                    game.thor.x = 320
+                    nobody(game, 0.3)
+                if game.clock:
+                    game.clock = 0.2
+                nobody(game, 1)
+                self.assertFalse(chef.wants and chef.bubble, "the big words are there now")
+                nobody(game, 5)
+                want = ("and {host}." if plates == 9 else "{host} got %d of %d dishes." % (plates, len(dishes)) if plates else
+                        "{host} didn't get anything.")
+                with self.subTest(year=year, plates=plates):
+                    self.assertIn(want, ends[0])
+
+    def test_every_plate_pays_right_away_and_nothing_burns_that_nobody_wants_yet(self):
+        game = kitchen(3)
+        pump.begin(game)
+        nobody(game, 3)
+        fish, ribs = game.stoves[:2]
+        game.fill(ribs, ribs.dish)
+        game.fill(fish, fish.dish)
+        nobody(game, 5)
+        self.assertEqual(0, ribs.cooked)
+        self.assertGreater(fish.cooked, 0)
+        game.take(fish)
+        game.thor.x = game.guests[0].x
+        nobody(game, 0.2)
+        self.assertGreater(game.score, 0)
+
+    def test_he_never_carries_more_of_something_than_anybody_wants(self):
+        game = kitchen(3)
+        pump.begin(game)
+        nobody(game, 3)
+        for i in range(4):
+            game.fill(game.stoves[1], "ribs")
+            game.take(game.stoves[1])
+        self.assertEqual(["ribs"] * 3, [plate.picture for plate in game.thor.carrying])
+
     def test_everything_it_shows_is_in_paint_txt_and_nothing_else(self):
         pump.load("culinary-arts")
         used = {"mess"}

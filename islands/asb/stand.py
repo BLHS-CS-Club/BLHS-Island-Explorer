@@ -9,7 +9,10 @@ STUDENTS = ("boy-backpack boy-black-hoodie boy-blond-letterman boy-green-hoodie 
             "girl-rain-jacket girl-red-braids track-captain").split()
 people(STUDENTS)
 ROWS, SEATS = 5, 15
-QUIET = "#5f6778"
+FRONT, STEP = 244, 28                   # where the feet of the first row are, and how much higher the next row is
+FLOOR = 300                             # and where Thor walks
+# the evening sun is on everybody who is up. The ones who sit are in the shade
+WARM, QUIET = "#fff1de", "#87808f"
 # who gets a shirt, counted in rows and seats from the one he points at. The longer he holds it, the more shirts come out
 ONE = ((0, 0),)
 FIVE = ((0, 0), (0, -1), (0, 1), (-1, 0), (1, 0))
@@ -18,16 +21,17 @@ NINE = FIVE + ((-1, -1), (-1, 1), (1, -1), (1, 1))
 
 def place(row, seat):
     """Where the feet of somebody are. Row 0 is the one at the front."""
-    return 26 + 42 * seat, 232 - 30 * row
+    return 26 + 42 * seat, FRONT - STEP * row
 
 
 class Stand(Game):
-    controls = [("arrows", "aim"), ("space", "hold it for more shirts"), ("mouse", "does both")]
+    controls = [("arrows", "aim"), ("space", "hold it for more shirts"), ("mouse", "point to aim, click, or hold it for more shirts")]
+    arrows_by = "mouse"
     scene = "stage"
     sounds_like = "gym"
-    painted = [("", 0, 228 - 30 * row, 640, 6) for row in range(ROWS)]
+    painted = [("", 0, FRONT - 4 - STEP * row, 640, 6) for row in range(ROWS)]
     says = ()
-    moves = []
+    moves = [("dust", 30, 40, 180, 170), ("dust", 230, 40, 180, 190), ("dust", 430, 30, 190, 190)]
     five, nine, burst_at = 0.3, 0.65, 1.5       # how many seconds he holds it for five shirts, for nine, and until it's too long
     rest = 0.45                                 # and how long the next shirt takes
     row, seat = 1, 5                            # who he points at
@@ -40,6 +44,7 @@ class Stand(Game):
     aimed = ()
     walks = 30, 610                             # how far he walks to the left and to the right
     put_away = False                            # nobody shoots anymore
+    bright = 0.75                               # how much of the sun comes in
     told = 0                                    # until when something else stands at the top
     job = None                                  # and what stands there the rest of the time
 
@@ -98,8 +103,10 @@ class Stand(Game):
     # ---- the cannon
 
     def bring(self):
-        self.thor = Actor("thor", 320, 294, face="north")
-        self.cannon = Actor("cannon", 320, 294.5, z=40, shadow=False)
+        self.thor = Actor("thor", 320, FLOOR, face="north", tint=WARM)
+        self.cannon = Actor("cannon", 320, FLOOR + 0.5, z=40, shadow=False)
+        # the sun comes through the windows and falls over the crowd
+        self.sun = Actor("sunlight", 320, 262, shadow=False)
 
     def put_down(self):
         """He's done shooting, and nobody has a line around them anymore."""
@@ -109,6 +116,7 @@ class Stand(Game):
         self.aimed = ()
 
     def update(self, dt):
+        self.sun.alpha = round(self.bright + 0.08 * math.sin(self.time * 1.7), 2)
         if self.put_away:
             return
         self.steer(dt)
@@ -124,10 +132,10 @@ class Stand(Game):
             self.fire()
         self.show_aim()
         x = place(self.row, self.seat)[0]
-        self.thor.face = "north" if self.thor.toward(clamp(x, *self.walks), 294, 420 * dt) else None
+        self.thor.face = "north" if self.thor.toward(clamp(x, *self.walks), FLOOR, 420 * dt) else None
         self.cannon.x = self.thor.x + (random.randint(-2, 2) if (self.push or 0) > self.nine + 0.35 else 0)
         self.cannon.scale = 1 + 0.35 * min(1, (self.push or 0) / max(self.nine, 0.1))
-        self.cannon.angle = math.degrees(math.atan2(place(self.row, 0)[1] - 260, x - self.thor.x))
+        self.cannon.angle = math.degrees(math.atan2(place(self.row, 0)[1] - FRONT - 28, x - self.thor.x))
 
     def steer(self, dt):
         """Every press goes one seat further, and it keeps going while the key is down. Or he points with the mouse."""
@@ -148,7 +156,7 @@ class Stand(Game):
 
     def point_at(self, x, y):
         across = (x - 26) / 42
-        row, seat = int(clamp((232 - 34 - y) / 30, 0, ROWS - 1)), int(clamp(across + 0.5, 0, SEATS - 1))
+        row, seat = int(clamp((FRONT - 36 - y) / STEP, 0, ROWS - 1)), int(clamp(across + 0.5, 0, SEATS - 1))
         # nobody sits in the gaps between the blocks, so it's whoever is next to it
         self.look_at(row, seat if (row, seat) in self.sits else seat + (1 if across > seat else -1))
 
@@ -207,8 +215,8 @@ class Stand(Game):
         """He held it too long, and all the shirts come down on him."""
         self.push, self.ready = None, self.time + 1.4
         self.bad(self.thor, "Too long!")
-        self.burst("smoke", (self.thor.x, 230), 10)
+        self.burst("smoke", (self.thor.x, FLOOR - 64), 10)
         for i in range(6):
-            shirt = Actor(self.shirt, self.thor.x, 294, z=70, layer="air", shadow=False, tint=self.color)
-            shirt.toss(self.thor.x + random.randint(-60, 60), 296, 0.6, 50)
+            shirt = Actor(self.shirt, self.thor.x, FLOOR, z=70, layer="air", shadow=False, tint=self.color)
+            shirt.toss(self.thor.x + random.randint(-60, 60), FLOOR + 2, 0.6, 50)
             self.after(1.2, shirt.remove)

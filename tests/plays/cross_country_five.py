@@ -17,7 +17,7 @@ def run_to(me, game, x, ledge):
     if me.clicks:
         return me.aim(x, FEET[ledge] - 34)
     if ledge != game.ledge:
-        me.press("up" if ledge > game.ledge else "down", ("leap", game.ledge, int(game.time * 2)))
+        me.press("up" if ledge > game.ledge else "down", ("leap", game.ledge, ledge))
     if abs(x - him.x) > 12:
         me.hold("right" if way > 0 else "left", "run", till=abs(x - him.x) / 380)
 
@@ -29,7 +29,7 @@ def seen(one):
 def five(me, game):
     if game.heat == 2:
         return dark(me, game)
-    if not game.going:
+    if not game.going and not game.warm:
         return
     him, early = game.thor, {"slow": 0.05, "normal": 0.15, "good": 0.3}[me.name]
     if game.heat == 1 and cow(me, game):
@@ -47,8 +47,10 @@ def cow(me, game):
     """He gets in front of a few of theirs and rings."""
     if not game.cow or not me.knows("the cow", 0.85) or not me.thinks("the cow", 1.5):
         return False
+    if game.told and "blue hand" in game.told:         # the line on top says what helps more right now
+        return False
     cow = game.cow
-    if cow.stays > 0.5 or cow.to or cow.leap or game.time - getattr(me, "rang_at", -9) < {"slow": 7, "normal": 4, "good": 2.5}[me.name]:
+    if cow.stays > 0.5 or cow.full > 0.3 or cow.to or cow.leap or game.time - getattr(me, "rang_at", -9) < {"slow": 7, "normal": 4, "good": 2.5}[me.name]:
         return False
     best = None
     for ledge in range(3):
@@ -77,7 +79,7 @@ def cow(me, game):
 
 def dark(me, game):
     """The next lantern first, then a high five when his tongue hangs out, and in between he runs ahead."""
-    if not game.going:
+    if not game.going and not game.warm:
         return
     boy, him = game.boy, game.thor
     off = [lamp for lamp in game.lamps if lamp.far > boy.far + 6 and not lamp.burns]

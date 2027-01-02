@@ -188,10 +188,11 @@ def cartoon(me, game):
     way, up, down = game.head_for(it, x, y)
     if way:
         me.hold("right" if way > 0 else "left")
+    # the key with its word hangs over him for as long as he needs it, so it's one and the same thing to him
     if up:
-        me.press("up", (it.floor, int(now * 2)))
+        me.press("up", it.floor)
     if down:
-        me.press("down", (it.floor, int(now * 2)))
+        me.press("down", it.floor)
 
 
 def fixes_red(me, game):

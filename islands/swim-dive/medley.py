@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Key, Line, Words, clamp, crowd
+from minigame import Actor, Box, KeyPlate, Line, Words, clamp, crowd
 
 from pool import Pool
 from practice import SWIMMERS                  # the small ones with the red and the white cap are from the first practice
@@ -12,19 +12,19 @@ LEFT, RIGHT = WALL - 250, FAR + 150            # the view goes on behind the wal
 FLAGS = 480                                    # the flags hang that far from a wall, and from there on the rope is red
 FOOT = (FAR - WALL) / 75                       # the pool is 25 yards long
 ALL = 8 * (FAR - WALL)                         # eight lengths, and then the race is over
-LAST = 238                                     # how fast the light swims on the last one
+LAST = 247                                     # how fast the light swims on the last one
 BEFORE, BEHIND = 160, 200                      # nobody in the other lanes is closer to him than that, or you'd mix them up
-RIVALS = [("a", 0.984, 190), ("c", 0.964, 176)]  # their caps are red and white, and they swim that fast next to the light
+RIVALS = [("a", 0.99, 190), ("c", 0.964, 176)]  # their caps are red and white, and they swim that fast next to the light
 STAND, HIGH = WALL - 26, 110                   # where he crouches on the block, and how high over the water
 REACH, TOUCH = 66, 42                          # from the middle of a swimmer to his hands, and the same for the small ones in the other lanes
 FLOOR, BENCH = 152, 191                        # how high up in the picture somebody stands in front of the bench, and how high up on it
 AMBER, MINT = "#ffd98a", "#b8fff0"
 
 # In every round of the arms there are two things to press. bar is how many seconds a round takes, and second is when the other one is
-BACK = dict(name="back", title="Backstroke", how="Left, right, left, right", bar=1.2, second=0.5, push=(36, 36), room=0.12, most=1.2, both=False, skin="#8d5a3c")
-BREAST = dict(name="breast", title="Breaststroke", how="Both at once, hold it, and let go", bar=1.36, second=0.333, push=(30, 56), room=0.14, most=1.15, both=True, skin="#dca077")
-FLY = dict(name="fly", title="Butterfly", how="Both at once, two times", bar=1.0, second=0.3, push=(30, 34), room=0.12, most=1.2, both=True, skin="#b87a52")
-FREE = dict(name="free", title="Freestyle", how="Left, right, faster and faster!", bar=0.68, second=0.5, push=(24, 24), room=0.1, most=1.4, both=False, skin="#5a5a68")
+BACK = dict(name="back", title="Backstroke", how="press when the ring closes", bar=1.2, second=0.5, push=(36, 36), room=0.12, most=1.2, both=False, skin="#8d5a3c")
+BREAST = dict(name="breast", title="Breaststroke", how="hold Space, let go to kick", bar=1.36, second=0.333, push=(30, 56), room=0.14, most=1.15, both=True, skin="#dca077")
+FLY = dict(name="fly", title="Butterfly", how="Space for arms, Space to kick", bar=1.0, second=0.3, push=(30, 34), room=0.12, most=1.2, both=True, skin="#b87a52")
+FREE = dict(name="free", title="Freestyle", how="left, right, faster and faster!", bar=0.68, second=0.5, push=(24, 24), room=0.1, most=1.4, both=False, skin="#5a5a68")
 STROKES = [BACK, BREAST, FLY, FREE]
 
 # where the parts of each one belong: what he turns around, his shoulder and his hip (counted from there), and how deep he lies
@@ -96,10 +96,13 @@ class Swimmer:
 
 class FourStrokes(Pool):
     title = "Four Strokes"
-    how = ("You swim the whole relay. Left and right are your arms. Press when a hand goes into the water. "
+    how = ("You swim the whole relay. Left and right are your arms. Press when the ring around a hand is closed. "
            "The light in the water is our school record. Get to the wall before it does.")
-    controls = [("left", "one arm"), ("right", "the other arm"), ("space", "does it too")]
+    controls = [("left", "one arm"), ("right", "the other arm"), ("space", "hold it at the wall"),
+                ("mouse", "click for every arm, hold it at the wall")]
+    arrows_by = "click"
     goals = ("60 good strokes", "First at the wall", "Faster than the light")
+    first_star = ("50 good strokes", "40 good strokes")
     school = "In February 2025 four boys broke the school record in the medley relay. It was six years old."
     backs = [("hall", -42, 0.35), ("under", 192, 1)]
     bounds = (LEFT, 0, RIGHT, 300)
@@ -107,6 +110,9 @@ class FourStrokes(Pool):
     sounds_like = "pool"
 
     def start(self):
+        self.easy = min(3, self.lost_rounds)                                       # after a lost round the arms are slower, and a star needs fewer of them
+        self.enough = (60, 50, 40, 40)[self.easy]
+        self.taught, self.stands, self.spoke = 0, 0, -9                            # how often he got the new stroke right, how long the hand waits for him, and when he last read what was off
         self.leg = self.length = self.good_ones = self.missed = self.n = self.streaking = 0
         self.speed, self.quick, self.turned, self.charge, self.gone_at = 0, 1, 0, 0, None
         self.state, self.wall, self.last, self.was_down, self.one, self.gone_by, self.waits = "ready", None, None, False, None, None, 0
@@ -136,8 +142,8 @@ class FourStrokes(Pool):
         # a friend who runs along on the other side, always a little behind
         self.runner = Actor("boy-teal-hat", WALL + 160, 170, z=20, layer="floor", shadow=False, tint="#a8b2d0", speed=230)
         self.light = Box(WALL, 300, 3, 104, MINT, layer="air", alpha=0.85)
-        self.record = Words("OUR RECORD", WALL, 262, color=MINT, align="left")
-        self.apart = Words("", WALL, 276, color="#f7ead0", align="left")
+        self.record = Words("OUR RECORD", WALL, 265, color=MINT, align="left", plate=True)
+        self.apart = Words("", WALL, 282, color="#f7ead0", align="left", plate=True)
         self.place_is, self.place_since = 0, 0
         self.rank = Words("", 0, 0, size=2, plate=True, alpha=0)
         self.lanes = [Actor("crawl1-" + who, WALL - 40, 203 - 2 * i, z=203 - 2 * i - up, tint=("#a4b4d4", "#8ca0c8")[i], shadow=False, layer="floor")
@@ -151,7 +157,8 @@ class FourStrokes(Pool):
         self.shown, self.sides_of, self.runner.running = [0.0, 0.0], [-1, -1], False
         self.now, self.next = Swimmer(0, WALL + 72), None
         self.ring = Line([], AMBER, 2)
-        self.keys = [Key("left", 0, 0, alpha=0), Key("right", 0, 0, alpha=0)]
+        self.tip = KeyPlate()
+        self.off_word = Words("", 0, 0, color="#ffc2a8", size=2, plate=True, layer="air", alpha=0)
         self.darkness, self.awake, self.evening = 0.96, False, 0.17
         self.now.place(0)
         self.look(9)
@@ -164,12 +171,12 @@ class FourStrokes(Pool):
 
     @property
     def bar(self):
-        return self.kind["bar"] / self.quick
+        return self.kind["bar"] * (1 + 0.08 * self.easy) / self.quick
 
     @property
     def room(self):
         """That much too early or too late is fine. Whoever misses a lot gets a little more."""
-        return self.kind["room"] + 0.02 * min(3, self.missed)
+        return self.kind["room"] + 0.02 * min(3, self.missed) + 0.02 * self.easy
 
     def moment(self, n):
         """On which beat stroke number n is."""
@@ -178,6 +185,15 @@ class FourStrokes(Pool):
     def until_it(self, n=None):
         """In how many seconds it is."""
         return (self.moment(self.n if n is None else n) - self.now.turn) * self.bar
+
+    def teaches(self):
+        """The first two times of every new stroke nothing goes on until he has pressed, and nothing can go wrong."""
+        return self.leg < 3 and self.length == 2 * self.leg and self.taught < 2 and self.n < 8
+
+    def was_off(self, text):
+        """A word about what was off, in the water in front of him."""
+        self.spoke, self.off_word.text = self.time, text
+        self.off_word.pop(1.2)
 
     # ---- his hands
 
@@ -205,9 +221,13 @@ class FourStrokes(Pool):
         early = self.off_by(self.until_it())
         if early > 0.36:
             return
-        self.learns(-self.until_it())
-        if early > self.room or (which and which == self.last and not self.kind["both"]):
-            return self.wrong()
+        again = which and which == self.last and not self.kind["both"]
+        if self.teaches() and (again or early > self.room):
+            return self.was_off("Now the other arm" if again else "Too early")
+        if not self.stands:
+            self.learns(-self.until_it())
+        if early > self.room or again:
+            return self.wrong("The other arm" if again else "Too early")
         self.last = which or {"left": "right"}.get(self.last, "left")
         self.right_on(abs(early) < self.room / 2, which if self.kind["both"] else None)
 
@@ -215,6 +235,7 @@ class FourStrokes(Pool):
         """The hand goes in at the right moment, and he shoots forward."""
         n, s = self.n, self.now
         self.n, self.missed = n + 1, 0
+        self.taught, self.stands = self.taught + 1, 0
         self.good_ones += 1
         push = self.kind["push"][n % 2] * (1.5 if perfect else 1)
         if alone:                                                                  # half of it comes with the other hand
@@ -225,7 +246,7 @@ class FourStrokes(Pool):
         self.streaking = min(8, self.streaking + 1)
         s.leap = min(50, s.leap + 5)
         self.sound("stroke")
-        if self.good_ones == 60:
+        if self.good_ones == self.enough:
             self.earn(1)
         x, y = self.where(n)
         self.burst("sparks" if perfect else "drops", (x, y), 7 if perfect else 4)
@@ -237,7 +258,7 @@ class FourStrokes(Pool):
         if self.good_ones % 12 == 0:
             self.runner.hop(16)
         if self.wall is not None and s.name == "back" and n < self.wall:
-            self.float(("Three!", "Two!", "One!")[self.wall - n - 1], (x, TOP - 60), "good")
+            self.float(("Three!", "Two!", "One!")[self.wall - n - 1], (x + 95 * s.way, TOP + 44), "good")
         if n == self.wall:
             self.turned, self.state = 0, "roll" if self.length < 7 else "reach"
             self.sound("whoosh")
@@ -262,7 +283,7 @@ class FourStrokes(Pool):
         """Nobody has to swim for five minutes, so after a while it gets easier. On the last length it doesn't, or somebody who only taps would win."""
         return 150 if self.length > 6 else 150 + clamp((self.time - 100) * 8, 0, 240)
 
-    def wrong(self):
+    def wrong(self, text):
         """Too early, or the arm that was just there. He gets a mouthful of water, and that stroke is gone."""
         self.n += 1
         self.missed, self.streaking = self.missed + 1, 0
@@ -274,19 +295,21 @@ class FourStrokes(Pool):
         self.quick = max(1, self.quick - 0.04)
         self.now.leap *= 0.5
         self.bad(self.now.body)
+        self.was_off(text)
         self.burst("drops", (self.now.x + 56 * self.now.way, TOP - 6), 9)
         self.sound("plop")
 
     def still_counts(self, which):
         """That one was for the arm that just went by. It's late, but it isn't wrong, and it doesn't take the next one away."""
         self.learns(self.time - self.gone_by[0])
+        self.was_off("A bit late")
         self.speed = min(300, self.speed + self.gone_by[1] / 2)
         self.gone_by, self.last, self.missed = None, which, max(0, self.missed - 1)
 
     def missed_it(self):
         if not self.kind["both"]:
             self.gone_by, self.last = (self.time + self.until_it(), self.kind["push"][0]), None
-        n, self.n = self.n, self.n + 1
+        n, self.n, self.stands = self.n, self.n + 1, 0
         self.missed, self.streaking = self.missed + 1, 0
         self.quick = max(1, self.quick - 0.02)
         self.now.leap *= 0.7
@@ -353,9 +376,12 @@ class FourStrokes(Pool):
                 self.up(s, 230)
         elif not self.is_down():
             good = abs(far - FLAGS) < 60
+            if not good and self.turned > 0.2:
+                self.was_off("Too early" if far < FLAGS else "A bit late")
             self.up(s, 290 if good else 170 + 60 * clamp(far / FLAGS, 0, 1), good)
-        elif far > FLAGS + 90:
-            self.up(s, 160)
+        elif far > FLAGS + 120:
+            self.was_off("Too late")
+            self.up(s, 180)
 
     def up(self, s, speed, good=False):
         """He's back at the top, and the beat goes on where it was."""
@@ -371,15 +397,25 @@ class FourStrokes(Pool):
     def swim(self, s, dt):
         s.stiff = max(0, s.stiff - 5 * dt)
         s.turn += dt / self.bar
+        if self.teaches() and self.until_it() <= 0 and (s.name != "breast" or self.n % 2 == 0 or self.was_down):
+            s.turn = self.moment(self.n)                                           # the hand waits over the water until he presses
+            self.stands += dt
+            if self.stands >= 5:                                                   # nobody is there, so it goes on
+                self.taught = 9
+            s.x -= 0.75 * s.way * self.speed * dt
         if s.name == "breast" and self.n % 2 and self.was_down and not self.is_down():
             early = self.off_by(self.until_it())
-            self.learns(-self.until_it())
+            if not self.stands:
+                self.learns(-self.until_it())
             if abs(early) <= self.room:
                 self.right_on(abs(early) < self.room / 2)
             elif early > 0:                                                        # that kick was too early
                 self.n += 1
                 self.speed += 12
-        if self.until_it() < -self.room - self.lag:
+                self.was_off("Hold it longer")
+        # at a wall he can be later, and at the first one he waits there for a moment
+        late = (0 if self.n != self.wall or self.length == 7 else 0.3 if self.length else 1.2)
+        if self.until_it() < -self.room - self.lag - late:
             self.missed_it()
         if self.wall is None:
             self.speed -= 0.9 * (self.speed - self.slowest()) * dt
@@ -488,7 +524,7 @@ class FourStrokes(Pool):
         self.timers[0].hop(8)
         self.leg, self.length = self.leg + 1, self.length + 1
         self.old, self.now, self.next = self.now, self.next, None
-        self.n, self.quick, self.missed, self.turned = 0, 1, 0, 0
+        self.n, self.quick, self.missed, self.turned, self.taught, self.stands = 0, 1, 0, 0, 0, 0
         self.now.wind = None
         self.state, self.speed = "air", speed
         if self.leg == 3:
@@ -560,18 +596,46 @@ class FourStrokes(Pool):
             near, spot = self.until_it(), self.where(self.n)
         elif self.state == "home" and self.charge > 0.3 and not self.gone_at:
             near, spot = self.for_that - self.turned, (WALL + 4, TOP + 4)
-        help = self.state == "swim" and near < 0.62 and (self.n < 6 or self.missed > 1)
-        if spot is None or near > 0.62:
+        if spot is None or near > 0.62 or self.kicks_alone():
             self.ring.points = []
         else:
             x, y = spot
             r = 7 + 30 * clamp(near / 0.55, 0, 1)
             self.ring.points = [(x + r * math.cos(a * math.pi / 8), y + r * math.sin(a * math.pi / 8)) for a in range(17)]
-        for i, key in enumerate(self.keys):
-            mine = self.kind["both"] or (i == 0) == (self.last != "left")
-            key.alpha = 1 if help and mine else 0
-            if spot:
-                key.x, key.y = spot[0] + (9 * (2 * i - 1) if self.kind["both"] else 0), spot[1] - 40
+        self.tip.show(*self.which_key(near))
+        word, s = self.off_word, self.now
+        word.alpha = clamp(4 * (self.spoke + 1 - self.time), 0, 1) if word.text and self.state in ("swim", "under", "roll", "ouch") else 0
+        word.x, word.y = s.x + 120 * s.way, TOP + 42
+
+    def kicks_alone(self):
+        """In breaststroke you kick when you let go, so there's nothing to do for somebody who doesn't hold it."""
+        return self.state == "swim" and self.now.name == "breast" and self.n % 2 == 1 and not self.is_down()
+
+    def which_key(self, near):
+        """The key he needs next, what it does, and if it's time. It's there for every new stroke and at every wall, and it comes back when he misses one."""
+        s, n, tip = self.now, self.n, self.tip
+        if self.state == "ready" and self.awake:
+            tip.x, tip.y = s.x + 84, TOP - 46
+            return ("space", "Let go!") if self.beep else ("space", "Keep holding", False) if self.charge else ("space", "Hold")
+        if self.state == "home" and not self.gone_at:
+            tip.x, tip.y = WALL + 104, TOP - 60
+            return ("space", "Hold") if self.charge <= 0.3 else ("space", "Let go!") if near < 0.16 else ("space", "Keep holding", False)
+        if self.state == "under" and not self.auto and self.is_down():
+            tip.x, tip.y = s.x + 20 * s.way, TOP - 36
+            return ("space", "Let go!") if self.behind() > FLAGS - 70 else ("space", "Keep holding", False)
+        if self.state != "swim" or self.wall is not None and n > self.wall:
+            return ()
+        x = self.where(0)[0]
+        tip.x, tip.y = x + 22 * s.way, TOP - 48
+        if n == self.wall and self.length < 7:
+            return "space", "Hold", near < 0.16
+        if self.taught > 5 and not self.missed:
+            return ()
+        if s.name == "breast":
+            return ("space", "Let go", near < self.room) if n % 2 and self.is_down() else ("space", "Hold", n % 2 == 0 and near < self.room)
+        if s.name == "fly":
+            return "space", "Kick" if n % 2 else "Arms", near < self.room
+        return ("right", "Right", near < self.room) if self.last == "left" else ("left", "Left", near < self.room)
 
     def rises(self, bubble):
         yield bubble.glide(bubble.x + random.uniform(-10, 10), TOP + 6, random.uniform(0.4, 0.9))
@@ -604,7 +668,7 @@ class FourStrokes(Pool):
         if you:
             self.place_is, self.place_since = 0, 0
             self.rank.text, self.rank.color = "You", "#ffffff"
-            self.rank.x, self.rank.y = (you.x + 92, you.y + 4) if self.next else (you.x - 34, TOP - 78 if self.state == "ready" else you.y - 56)
+            self.rank.x, self.rank.y = (you.x + 92, you.y + 4) if self.next else (you.x - (80 if self.leg == 3 and self.state == "air" else 34), TOP - 78 if self.state == "ready" else you.y - 56)
         if cam < 60:                                                               # farther away nobody sees the bench
             self.on_deck(dt)
 
@@ -644,11 +708,13 @@ class FourStrokes(Pool):
         """The light swims too. It's never far away, and on the last length it hardly waits for anybody. After eight lengths it stays at the wall."""
         if not self.going:
             return
+        if self.stands:                                                            # while his hand waits, nobody swims away from him
+            dt *= 0.25
         lead = self.how_far() - self.beaten
         if self.length < 7:
             pace = 212 + clamp(lead / 2, -140, 80)
         else:                                                                      # whoever is far ahead still hears it coming, and nobody loses sight of it
-            pace = LAST + (0 if self.home_at else clamp((abs(lead) - 70) / 7, 0, 24) * (1 if lead > 0 else -1))
+            pace = LAST * (1 - 0.03 * self.easy) + (0 if self.home_at else clamp((abs(lead) - 70) / 7, 0, 24) * (1 if lead > 0 else -1))
         self.beaten = min(ALL, self.beaten + dt * pace)
         n, far = divmod(self.beaten, FAR - WALL)
         self.light.x = clamp(WALL + far if n % 2 == 0 else FAR - far, WALL, FAR)
@@ -686,6 +752,8 @@ class FourStrokes(Pool):
         place, words, who = self.first, self.places[i], RIVALS[i][0]
         if i not in place:
             place.append(i)
+            if "you" not in place:
+                self.out_of_reach(2)
             one.x, one.flip, one.alpha = WALL + TOUCH, True, 1
             words.text, words.color = self.place_of(i)
             words.alpha = 1
@@ -706,11 +774,12 @@ class FourStrokes(Pool):
     def light_is_there(self):
         """The light is at the wall, and it stays there. When nobody was faster the whole wall lights up."""
         if self.home_at is None:
+            self.out_of_reach(3)
             self.lights_up(MINT)
         self.light.shines = 120
         self.burst("sparks", (WALL + 4, TOP), 10)
         self.record.align = self.apart.align = "right"
-        self.record.y, self.apart.y, self.apart.size = 238, 264, 2
+        self.record.y, self.apart.y, self.apart.size = 232, 264, 2
         self.apart.pop(1.3)
 
     def lights_up(self, color):
@@ -727,7 +796,7 @@ class FourStrokes(Pool):
             self.rank.x, self.rank.y = max(s.x + (46 if self.record_is_his else 8), WALL + 146), TOP - 78 + 12 * (s.x > WALL + 100)
             return self.light_says()
         place = 1 + len([i for i, one in enumerate(self.rivals) if one > mine or i in self.first])
-        if place != self.place_is and self.time - self.place_since > 0.8:
+        if place != self.place_is and (self.place_is == 0 or self.time - self.place_since > (2.5 if self.length < 7 else 0.8)):
             self.place_is, self.place_since = place, self.time
             self.rank.text, self.rank.color = ("1st", "2nd", "3rd")[place - 1], AMBER if place == 1 else "#ffffff"
             self.rank.pop(1.3)
@@ -752,19 +821,23 @@ class FourStrokes(Pool):
     def what_now(self):
         """What his hands do right now."""
         if self.state == "ready":
-            return ("Hold Space, and let go when you hear the whistle",) if self.awake else None
+            return ("Let go!" if self.beep else "Hold Space until he says Go!",) if self.awake else None
         if self.state == "home":
-            return ("You're next! Hold it", "Let go when he touches the wall.")
+            return ("You're next! Hold Space", "Let go when he touches the wall.")
         if self.state == "under" and not self.auto:
-            return ("Keep it down, and let go at the flags",)
+            return ("Hold it until you're under the flags",)
         if self.length == 7 and self.light_at is not None:
-            return ("The light is already there! Get to the wall!",)
+            return ("The light's there. Swim to the wall!",)
         if self.length == 7 and self.wall is not None:
             return ("There's the wall! Don't stop now!",)
         if self.state == "swim" and self.wall is not None:
-            return ("On your back you can't see the wall, so count!",) if self.now.name == "back" else ("Here comes the wall! Press it and keep it down",)
+            left = self.wall - self.n
+            if self.now.name == "back" and left > 0:
+                return ("%d more stroke%s, then hold Space" % (left, "" if left == 1 else "s"), "On your back you can't see the wall, so count.")
+            now = ("The wall! Hold Space now!",)
+            return now if left < 1 and (self.until_it() < 0.3 or self.said == now) else ("Here comes the wall! Hold Space there",)
         if self.state in ("under", "air", "swim"):
-            return (self.kind["title"] + ": " + self.kind["how"][0].lower() + self.kind["how"][1:], ("%d good strokes" if self.good_ones >= 60 else "%d of 60 good strokes") % self.good_ones if self.good_ones else None)
+            return (self.kind["title"] + ": " + self.kind["how"], ("%d good strokes" if self.good_ones >= self.enough else "%%d of %d good strokes" % self.enough) % self.good_ones if self.good_ones else None)
 
     def on_top(self):
         now = self.what_now()

@@ -56,6 +56,8 @@ def catcher(me, game):
     if game.part == "sky":
         if game.dot.scale > 0.12:
             glove(me, game, *game.spot)
+    elif game.shown and not game.held:                 # the ring says where the glove should be
+        glove(me, game, *game.shown)
     elif game.part == "choose":
         # he shows where he swings, and now and then somebody mixes it up
         high = (game.zone == "high") == me.knows(("side", game.strikes, game.outs, game.zone), {"slow": 0.95, "normal": 0.94, "good": 0.98}[me.name])
@@ -120,7 +122,17 @@ def final(me, game):
         me.mash("space")
         return
     p = game.pitch
-    if not p or p.over or p.swung:
+    if p and p.swung or game.leave.alpha:              # "Let it go"
+        return
+    plate = game.tip.text[1:].split("]")[0]            # the key over his head is there before the ball
+    if plate and not game.first:
+        into = p.left if p and not p.over else 9
+        if me.clicks:
+            me.click((402, 128 if plate == "up" else 170), game.count.text, into=into)
+        else:
+            me.press(plate, game.count.text, into=into)
+        return
+    if not p or p.over:
         if me.clicks:
             me.aim(402, game.mitt.y - 15)              # the glove is there before the ball
         return
@@ -128,10 +140,9 @@ def final(me, game):
         return
     high = p.high
     if game.first:
-        # the first one stays there until somebody swings at it, so whoever was too early swings again
+        # the first two stay there until somebody swings at them, so whoever was too early swings again
         if p.left < 0:
-            what = "first", int(game.time * 1.5)
-            me.click((402, 128), what, into=None) if me.clicks else me.press("up", what, into=None)
+            me.click((402, 128 if high else 170), "first", into=None) if me.clicks else me.press("up" if high else "down", "first", into=None)
         return
     if p.kind == "curve" and not me.knows(("curve", p.n), {"slow": 0.65, "normal": 0.8, "good": 0.95}[me.name]):
         high = True

@@ -26,7 +26,7 @@ def next_jump(me, game):
             return pots[min(RECIPES[part.color], key=lambda c: far(pots[c][0] - game.x, pots[c][1] - game.y))]
         if game.paint in RECIPES[part.color]:
             return pots[[c for c in RECIPES[part.color] if c != game.paint][0]]
-        return clamped(game.x, 180, 460), 268      # the wrong color on him, so into the water
+        return pots[RECIPES[part.color][0]]        # the wrong color on him, so he starts over where the arrow is
     # everything comes alive now: a color that isn't there yet, and the corners of the sail are free
     left = [c for c in ALL if c not in game.alive]
     corner = game.sail_at(*random.choice([(52, 40), (322, 36), (40, 168), (334, 168), (186, 60)]))
@@ -192,8 +192,8 @@ def draws(me, finger, line, what, done, shift=0):
     if me.clicks:
         if me.began is None:
             me.aim(me.dots[0][0] + shift, me.dots[0][1])
-            # first the button, and then he pulls
-            if between(me.hand[0] - shift, me.hand[1], *me.dots[0]) < 12 and me.hold("mouse", what):
+            # first the button, and then he pulls. somebody whose hand isn't steady starts a bit beside it, and never notices
+            if between(me.hand[0] - shift, me.hand[1], *me.dots[0]) < 26 and me.hold("mouse", what):
                 me.began = me.now
             return
         at = int((me.now - me.began) * HANDS[me.name][2] / 6)
@@ -205,23 +205,17 @@ def draws(me, finger, line, what, done, shift=0):
     raise AssertionError("with the keys he slides")
 
 
-def slides(me, finger, kid, what):
-    """With the keys the finger sticks to the outline, and he only has to press where it goes."""
-    if finger.down and finger.rail:
-        dx, dy = finger.along(finger.rail[3] or 1)
-        where = what, finger.rail[1]
-    else:
-        x, y = kid.pieces[0][0]
-        dx, dy = x + kid.x - kid.home - finger.tip[0], y - finger.tip[1]
-        if abs(dx) < 40 and abs(dy) < 40:
-            return None if finger.down else me.press("space", (what, "on", int(me.now)))
-        where, much = what, max(abs(dx), abs(dy))
-        dx, dy = dx / much, dy / much
-    keys = [key for key, much in (("right", dx), ("left", -dx), ("down", dy), ("up", -dy)) if much > 0.38]
-    if keys != getattr(me, "keys", None):
-        me.keys, me.turns = keys, getattr(me, "turns", 0) + 1
-    for key in keys:
-        me.hold(key, (where, key, me.turns))
+def reads_keys(me, game, what):
+    """The plate on the back of his hand says which key it is. Space once, and an arrow stays down until another one stands there."""
+    text = game.tip.text
+    if not text or not game.tip.alpha:
+        return
+    key = text[1:text.index("]")]
+    if key == "space":
+        return me.press("space", (what, "on", int(me.now)))
+    if key != getattr(me, "keys", None):
+        me.keys, me.turns = key, getattr(me, "turns", 0) + 1
+    me.hold(key, (what, key, me.turns))
 
 
 def winter(me, game):
@@ -236,11 +230,7 @@ def winter(me, game):
         if me.clicks:
             me.hold("mouse", "rubs")
             return me.aim(x, game.splat.y - 60)
-        if not finger.down:
-            return me.press("space", "rubs")
-        dy = game.splat.y - 60 - finger.tip[1]
-        me.hold("right" if x > finger.tip[0] else "left", ("rub", x > finger.tip[0]))
-        return me.hold("down" if dy > 0 else "up", ("rubs", dy > 0)) if abs(dy) > 30 else None
+        return reads_keys(me, game, "rubs")
     if game.sky is not None:
         if me.clicks:
             me.hold("mouse", "lamps")
@@ -253,8 +243,6 @@ def winter(me, game):
     if not kid or kid.happy or kid.gone:
         waiting = [k for k in game.kids if k.here and not k.happy]
         if not waiting:
-            if finger.down and not me.clicks:
-                me.press("space", ("lifts", kid.wish))
             return
         kid = min(waiting, key=lambda k: k.since)
         if not me.thinks((kid.wish, "wants something"), 0.7):
@@ -271,8 +259,13 @@ def winter(me, game):
         me.stroke += 1
 
     if not me.clicks:
-        return slides(me, finger, kid, (kid.wish, me.tries))
+        return reads_keys(me, game, kid.wish)
     draws(me, finger, me.lines[me.stroke], (kid.wish, me.tries, me.stroke), done, kid.x - kid.home if kid.walks else 0)
+
+
+def on_the_plate(game):
+    """The key that stands beside the ring."""
+    return game.hint.text[1:].split("]")[0] or "space"
 
 
 def ceiling(me, game):
@@ -291,8 +284,7 @@ def ceiling(me, game):
         return me.hold(("right", "up", "right", "down")[int(me.now * 4) % 4], ("his name", int(me.now * 4)))
     if not game.track:
         return
-    from ceiling import SPEEDS
-    second = 60 / SPEEDS[game.panel]
+    second = game.second()
     beat = game.track.beat
     # somebody slow presses into nothing about three times on every tile, and then it drips and the umbrella comes out
     if me.name == "slow" and me.now - getattr(me, "oops", 0) > 7:
@@ -305,7 +297,10 @@ def ceiling(me, game):
     if now and now.long:
         left = (now.beat + now.long - beat) * second
         if game.track.speed < 1:
-            return me.hold("mouse" if me.clicks else "space", "now")
+            # everything waits for him, and the plate says for which key
+            if me.clicks:
+                me.aim(*now.spot(now.done))
+            return me.hold("mouse" if me.clicks else on_the_plate(game), "now")
         if me.clicks:
             x, y = now.spot(clamped((beat - now.beat) / now.long - late * 0.4 / second / now.long, 0, 1))
             me.aim(x, y)
@@ -326,7 +321,9 @@ def ceiling(me, game):
         into = (stroke.beat - beat) * second
         if game.track.speed < 1:
             # everything waits for him
-            return me.hold("mouse" if me.clicks else "space", "now") if me.thinks("everything waits", 0.6) else None
+            if me.clicks:
+                me.aim(*stroke.spot(0))
+            return me.hold("mouse" if me.clicks else on_the_plate(game), "now") if me.thinks(("waits", stroke), 0.6) else None
         if into < 1.1:
             if me.clicks:
                 me.aim(*stroke.spot(0))

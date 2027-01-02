@@ -14,8 +14,10 @@ class Handle:
 
     # how much faster it gets while he holds the arrow
     grows = 5
+    # good() is True when he could stop here. then the sign tells him to let go as soon as he leaves the arrows alone
+    good = None
 
-    def __init__(self, value, low, high, axis, spot, put, text, tap=4, fast=240, px=1, flips=False, needed=None, right=None, can=None):
+    def __init__(self, value, low, high, axis, spot, put, text, tap=4, fast=240, px=1, flips=False, needed=None, right=None, can=None, sticks=None):
         self.value = value
         self.first = value
         self.low = low
@@ -34,6 +36,8 @@ class Handle:
         self.right = right or (lambda: value)
         # can() is False when pulling on it wouldn't help him any more
         self.can = can or (lambda: True)
+        # sticks() is True as soon as it's good, and then it stops there and the sign says he can let go
+        self.sticks = sticks or (lambda: False)
 
     def move(self, by):
         now = clamp(self.value + by, self.low, self.high)
@@ -57,13 +61,23 @@ class Stop:
         self.long = 0
         self.held = 0
         self.ticks = 0
+        # how long he has left the arrows alone
+        self.quiet = 0
         self.pulls = 0
         # how long he can hold it, None is as long as he wants
         self.limit = None
         # how fast the world may still go when he stops it. somebody who falls stops before it's too late
         self.brakes = lambda: 1
         self.tired = False
+        self.stuck = False
+        # the arrows he was still pulling with when the yellow bar was empty. they don't make him run before he lets go of them
+        self.late = set()
+        self.stood = 0
+        self.told = False
+        # what the line on top says again when he lets go, after it was about the yellow bar
+        self.line = None
         self.rest = Line([], GOLD, 3)
+        self.rest_says = Words("time left", -60, -60, size=1, color=GOLD, plate=True, alpha=0)
         self.moved = False
         self.left = None
         self.sign = Words("", 320, -60, size=2, plate=True, alpha=0)
@@ -75,7 +89,7 @@ class Stop:
         if self.on and key in ("left", "right", "up", "down"):
             self.stale.discard(key)
             self._pull(key, self.handle.tap)
-            self.long = 0
+            self.long = self.quiet = 0
             return True
         return self.on
 
@@ -101,6 +115,10 @@ class Stop:
         game, h = self.game, self.handle
         if not game.mouse_down:
             self.mouse = None
+        if self.late:
+            # only as long as he's in the air and until he has looked where he is, or whoever keeps holding it would stand there forever
+            self.stood = self.stood + dt if game.legs.on else 0
+            self.late = {key for key in self.late if game.held(key) and self.stood < 0.5}
         wants = bool(h) and (game.held("e") or self.mouse is not None) and (self.on or game.can_stop()) and not self.tired
         if not (game.held("e") or self.mouse):
             self.tired = False
@@ -118,6 +136,8 @@ class Stop:
             self.held += dt
             if self.limit and self.held > self.limit:
                 self.tired = True
+                self.late = {key for key in ("left", "right", "up", "down") if game.held(key)}
+                game.float("Time's up", game.thor, "bad")
             self.ticks += dt
             if self.ticks > 0.5:
                 self.ticks = 0
@@ -126,7 +146,14 @@ class Stop:
             self.stale = {key for key in self.stale if game.held(key)} if self.held < 0.7 else set()
             down = [key for key in ("left", "right", "up", "down") if game.held(key) and key not in self.stale]
             self.long = self.long + dt if down else 0
-            if self.long > 0.16:
+            self.quiet = 0 if down or self.mouse else self.quiet + dt
+            if not h.sticks():
+                # he has to let go of the arrow once before it goes on
+                self.stuck = self.stuck and bool(down)
+            elif not self.stuck and self.moved:
+                self.stuck = True
+                game.sound("pop")
+            if self.long > 0.16 and not self.stuck:
                 for key in down:
                     self._pull(key, min(self.handle.fast, self.handle.tap * 10 * (1 + self.handle.grows * self.long)) * dt)
             if self.mouse and game.mouse:
@@ -143,9 +170,13 @@ class Stop:
     def begin(self):
         self.on = True
         self.moved = False
-        self.held = self.long = self.ticks = 0
+        self.held = self.long = self.ticks = self.quiet = 0
+        self.stuck = False
         self.stale = {key for key in ("left", "right", "up", "down") if self.game.held(key)}
         self.game.sound("tap")
+        if self.limit and not self.told:
+            self.told = True
+            self.game.call("Pull it before the yellow bar is empty.")
         self.game.stopped(True)
 
     def end(self):
@@ -153,6 +184,9 @@ class Stop:
         self.mouse = None
         if self.moved:
             self.pulls += 1
+        if self.told and self.line:
+            self.game.call(self.line)
+            self.line = None
         self.game.stopped(False)
 
     def signs(self):
@@ -165,13 +199,17 @@ class Stop:
                 less, more = more, less
             ends = ("[left]", "[right]") if h.axis == "x" else ("[down]", "[up]")
             sign.text = "%s  %s  %s" % (ends[0], h.text(h.value), ends[1])
-            sign.alpha = 1
+            sign.alpha = sign.scale = 1
+            if self.stuck and h.sticks() or h.good and h.good() and self.moved and self.quiet > 1.1:
+                sign.text = "Good! Let go of [e]"
         elif h and h.needed():
             x, y = h.spot()
             sign.text = "Hold [e]"
-            sign.alpha = 1 if self.game.time % 0.5 < 0.36 else 0.35
+            # it's the one key he needs now, so it's always bright and beats a little
+            sign.alpha = 1
+            sign.scale = 1.1 if self.game.time % 0.6 < 0.16 else 1
         else:
-            sign.alpha = 0
+            sign.alpha = self.rest_says.alpha = 0
             self.rest.points = []
             return
         half = 9 * len(sign.text.replace("[left]", "xx").replace("[right]", "xx").replace("[up]", "xx").replace("[down]", "xx").replace("[e]", "xx")) / 2 + 12
@@ -179,6 +217,9 @@ class Stop:
         sign.y = clamp(y, 46, 292)
         left = 1 - self.held / self.limit if self.on and self.limit else 0
         self.rest.points = [(round(sign.x - half * left), round(sign.y + 5)), (round(sign.x + half * left), round(sign.y + 5))] if left > 0 else []
+        # what the yellow bar is
+        self.rest_says.alpha = 1 if left > 0 else 0
+        self.rest_says.x, self.rest_says.y = sign.x, sign.y - 36
 
     def light(self, spots):
         """Where it stays bright while everything stands still."""

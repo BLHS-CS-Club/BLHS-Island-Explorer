@@ -1214,7 +1214,8 @@ def silent(folder):
         for word, why in (("start", "It"), ("update", "It runs 60 times a second and")):
             if word in mine and yields(mine[word]):
                 yield problem(folder, name, mine[word].lineno, "has a yield in %s, so %s never does anything. %s can't wait, so put whatever waits into play." % (word, word, why))
-        waited = [n.value for n in ast.walk(home) if isinstance(n, ast.Yield)]
+        # a helper can hand it on with return, and then the yield is where the helper gets called
+        waited = [n.value for n in ast.walk(home) if isinstance(n, (ast.Yield, ast.Return))]
         for call in ast.walk(home):
             if isinstance(call, ast.Call) and on_self(call.func) in ("clicked", "until") and call not in waited:
                 yield problem(folder, name, call.lineno, "has self.%s() without yield in front, so it never waits. Write yield self.%s()." % (
@@ -1292,6 +1293,8 @@ def nearly(folder):
     actors = {"Actor"} | {n.name for n in parts if isinstance(n, ast.ClassDef) and "Actor" in [getattr(b, "id", "") for b in n.bases]}
     # what they look at somewhere is a word of their own
     own = {n.attr for n in parts if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load)}
+    # and the little key over somebody has a few words that no other picture has
+    own |= {word for n in our_tree("minigame").body if isinstance(n, ast.ClassDef) and n.name == "KeyPlate" for word in attributes(n)}
     for name, tree in found.items():
         for n in ast.walk(tree):
             for t in n.targets if isinstance(n, ast.Assign) else ():

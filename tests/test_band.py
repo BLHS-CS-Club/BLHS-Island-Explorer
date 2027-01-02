@@ -17,10 +17,10 @@ class Horn:
     def __call__(self, game):
         from concert import staff
         if not game.song:
-            self.mouse = (150, staff(2), True)
+            self.mouse = (150, staff(game.notes[0].step if game.notes else 6), True)
             return
         beat = game.song.beat
-        coming = [n for n in game.notes + game.gold if n.end - 0.12 > beat]
+        coming = [n for n in sorted(game.notes + game.gold, key=lambda n: n.start) if n.end - 0.12 > beat]
         if coming:
             note = coming[0]
             self.mouse = (150, staff(note.step + self.off), beat > note.start - 0.02 and not self.silent)
@@ -122,7 +122,7 @@ class TheConcert(unittest.TestCase):
         for n in range(90):
             # the paper starts to move, so the same spot of the screen is further along it
             pump.minigame._step(game, {"h": (), "m": (0, 0), "p": (300 + n, 120, False), "e": [press("up")] if n == 60 else [], "n": 1})
-        self.assertEqual(game.goal, game.places[3])
+        self.assertEqual(game.goal, game.notes[0].step)
 
     def test_a_drum_hit_early_sounds_on_the_beat(self):
         game = pump.begin(self.concerts[2](2))
@@ -157,7 +157,7 @@ class TheConcert(unittest.TestCase):
             said = set()
 
             def bot(game, quiet=Quiet() if year in (1, 3) else Still()):
-                said.update(one.bubble[0] for one in game.crowd if one.bubble)
+                said.update(one.bubble[0] for one in game.crowd + game.players.get("tuba", []) if one.bubble)
                 bot.mouse = getattr(quiet, "mouse", None)
                 events = quiet(game)
                 return events
@@ -171,13 +171,105 @@ class TheConcert(unittest.TestCase):
         def hammering(game):
             n = int(game.time * 60)
             return [press(("left", "down", "right", "up")[n // 6 % 4])] if n % 6 == 0 else None
-        for year in (2, 4):
+        for year in (2, 3, 4):
             with self.subTest(year=year):
-                self.assertEqual(self.play(year, hammering).stars, 1)
+                self.assertEqual(self.play(year, hammering).stars, 0)
 
     def test_one_step_too_high_is_a_wrong_note(self):
         game = self.play(1, Horn(off=1.2))
-        self.assertEqual((game.stars, game.lit), (1, 0))
+        self.assertEqual((game.stars, game.lit), (0, 0))
+
+    def test_the_first_drums_wait_on_the_line(self):
+        game = pump.begin(self.concerts[2](2))
+        for _ in range(240):
+            self.step(game)
+        self.assertEqual((game.tip.text, game.tip.now), ("[left] Snare", True))
+        self.step(game, [press("right")])
+        self.assertEqual((game.word.text, len(game.notes)), ("Wrong drum", 1))
+        self.step(game, [press("left")])
+        self.assertEqual((game.word.text, game.tried), ("On time", ["left"]))
+
+    def test_a_drum_hit_late_counts_half_and_says_so(self):
+        said = set()
+
+        def late(game, hands=Hands(late=0.2)):
+            said.add(game.word.text)
+            return hands(game)
+        late_one, good = self.play(2, late), self.play(2)
+        self.assertIn("Too late", said)
+        self.assertLess(late_one.stars, good.stars)
+        self.assertGreaterEqual(late_one.stars, 1)
+
+    def test_after_a_lost_round_the_drums_are_slower_and_never_two_at_once(self):
+        first, again = (self.concerts[2](2) for _ in range(2))
+        again._easier(2)
+        for game in (first, again):
+            pump.begin(game)
+            game.begun = 0
+        import songs
+        both = [note.start for note in again.drum_part(songs.TELL)]
+        self.assertEqual(len(both), len(set(both)))
+        self.assertLess(len(both), len(first.drum_part(songs.TELL)))
+        self.assertLess(again.tempo, first.tempo)
+        self.assertEqual((first.need, again.need), (3, 2))
+
+    def test_nobody_gets_stuck_tuning_up(self):
+        game = self.play(1, lambda game: None)
+        self.assertEqual(game.stars, 0)
+        self.assertLess(game.time, 170)
+
+    def test_one_press_takes_the_trombone_all_the_way_to_the_next_note(self):
+        game = pump.begin(self.concerts[1](1))
+        self.step(game)
+        self.assertEqual((game.goal, game.notes[0].step), (2, 4))
+        self.step(game, [press("up")])
+        self.assertEqual(game.goal, 4)
+
+    def test_the_sign_over_the_slide_says_the_next_key(self):
+        game = pump.begin(self.concerts[1](1))
+        self.step(game)
+        self.assertEqual(game.tip.text, "[up] Up")
+        self.step(game, [press("up")])
+        self.step(game)
+        self.assertEqual(game.tip.text, "[space] Hold")
+
+    def test_a_lost_concert_makes_the_first_star_cheaper(self):
+        game = self.concerts[1](1)
+        game._easier(1)
+        pump.begin(game)
+        self.assertEqual((game.need, game.goals[0]), (2, "Light 2 lamps"))
+
+    def test_while_the_clarinet_plays_the_sign_says_listen_and_no_key(self):
+        game = pump.begin(self.concerts[3](3))
+        horn, seen = Horn(), {"gray": 0, "his": 0}
+        for _ in range(60 * 70):
+            horn(game)
+            pump.minigame._step(game, {"h": (), "m": (0, 0), "p": horn.mouse, "e": [], "n": 1})
+            if not game.song:
+                continue
+            beat = game.song.beat
+            hers = 48 <= beat < 144 and 0.2 < (beat - 48) % 16 < 4
+            self.assertFalse(game.listen.text and game.tip.text)
+            if hers:
+                seen["gray"] += 1
+                self.assertEqual(game.listen.text, "Listen")
+            elif 48 <= beat < 144 and 8 < (beat - 48) % 16 < 13:
+                seen["his"] += 1
+                self.assertEqual(game.listen.text, "")
+        self.assertGreater(min(seen.values()), 300)
+
+    def test_the_trumpet_gets_slower_and_cheaper_after_a_lost_round(self):
+        first, again = self.concerts[3](3), self.concerts[3](3)
+        again._easier(1)
+        speeds = []
+        for game in (first, again):
+            pump.begin(game)
+            while not game.song:
+                pump.minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1})
+            speeds.append(game.song.speed)
+        self.assertGreater(speeds[0], speeds[1])
+        self.assertEqual((first.need, again.need), (3, 2))
+        self.assertEqual([min(note.end - note.start for note in game.my_notes()) > 0.5 for game in (first, again)], [False, True])
 
     def test_the_band_waits_for_the_conductor(self):
         game = pump.begin(self.concerts[4](4))
@@ -197,6 +289,37 @@ class TheConcert(unittest.TestCase):
         slow, fast = self.play(4), self.play(4, Hands(late=-0.06))
         self.assertGreater(slow.time, fast.time + 3)
 
+    def test_the_first_arrows_wait_longer_and_cost_nothing(self):
+        game = pump.begin(self.concerts[4](4))
+        bot = Hands()
+        while not game.song or game.behind(game.notes[0]) < -0.1:
+            self.step(game, bot(game) if not game.song else None)
+        game.holding = ()
+        many = len(game.notes)
+        for _ in range(60 * 8):
+            self.step(game)
+        self.assertEqual((len(game.notes), game.tip.text, game.tip.now), (many, "[down] Press", True))
+        self.step(game, [press("left")])
+        self.assertEqual((game.word.text, game.mood), ("Wrong arrow", 0))
+        self.step(game, [press("down")])
+        self.assertEqual((game.word.text, len(game.notes)), ("Too late", many - 1))
+        self.assertGreater(game.mood, 0)
+        self.step(game, [press("left")])
+        self.assertEqual((game.word.text, len(game.notes)), ("Too early", many - 1))
+
+    def test_the_conductor_has_it_easier_after_a_lost_round(self):
+        first, again = self.concerts[4](4), self.concerts[4](4)
+        again._easier(2)
+        speeds = []
+        for game in (first, again):
+            pump.begin(game)
+            bot = Hands()
+            while not game.song:
+                self.step(game, bot(game))
+            speeds.append(game.speed)
+        self.assertGreater(speeds[0], speeds[1] + 10)
+        self.assertEqual((first.need, again.need, again.goals[0]), (3, 2, "Light 2 lamps"))
+
     def test_the_mountain_king_gets_twice_as_fast(self):
         speeds = []
         hands = Hands()
@@ -205,8 +328,8 @@ class TheConcert(unittest.TestCase):
             if game.song and not game.song.over:
                 speeds.append(game.song.speed)
             return hands(game)
-        self.play(2, bot)
-        self.assertGreater(max(speeds), 200)
+        game = self.play(2, bot)
+        self.assertGreater(max(speeds), 1.9 * 104 * game.tempo)
 
     def test_a_sign_at_the_top_comes_down_again(self):
         for year in (1, 2, 3, 4):

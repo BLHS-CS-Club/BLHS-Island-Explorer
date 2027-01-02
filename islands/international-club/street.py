@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, chance, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, chance, clamp, people, pictures
 
 from course import BLOCKS, CELL, COURSE, MORE
 
@@ -11,7 +11,15 @@ GROUND, SEEN = 244, 216                                # where his feet are, and
 RUN, HIGH, AIR = 240, 100, 0.7                         # how fast he runs, how high he jumps and how long that takes
 GRAVITY, LEAP = 8 * HIGH / AIR ** 2, 4 * HIGH / AIR
 FAR = 0.34, 0.3                                        # how much of the other street he can see: ours from hers, and hers from ours
+BRIGHT = 0.74                                          # the same for what he could stand on over there while there's water in his own street
 DYE = "#8fc4ff", "#ffc890"
+# what the line on top says about the next thing in his way, and what it says the rest of the time in every part
+LINES = {"start": "Press Space to trade streets.", "wall": "Your street is blocked. Trade streets!", "hole": "Your street ends here. Trade streets!",
+         "jump": "Jump over the water!", "air": "Trade streets before you land!", "stand": "Jump on the fruit stand!", "stamps": "Jump for the stamps!",
+         "snow": "Snow on the road! Trade streets!", "bridge": "A low bridge! Trade streets!", "ring": "Jump when the ring lights up!"}
+RING, LIT = 1.4, 0.9                                   # how long a ring takes, and how long before the bell it lights up
+LEARNS = None, "start", "learn"                        # in these he stops at the water and loses nothing
+PARTS = {"ride": "Trade before snow and bridges!", "bells": "Jump when the ring lights up!", "both": "One street now. Jump for the stamps!", "table": "Dinner's right there. Run to the table!"}
 FRIEND = people("girl-red-braids")[0]
 HELLO = [("baker", "Salut!"), ("sister", "Merhaba!"), ("boy-teal-shirt", "Hola!"), ("fisherman", "Hej!"), ("girl-curls", "Kumusta!"), ("cook", "Ciao!"), ("cousin", "Annyeong!"),
          ("boy-red-hair", "Hallo!"), ("girl-headscarf", "Sain uu!"), ("neighbor", "Namaste!"), ("brother", "Pryvit!"), ("girl-braids", "Hello!")]
@@ -19,6 +27,8 @@ KIDS = people("boy-letterman girl-rain-jacket boy-knit-hat boy-green-hoodie")
 FOLKS = people(" ".join(who for who, _ in HELLO))
 pictures("stamps_small.png", 24, 30, "stamp_fish stamp_boat stamp_sun stamp_gull stamp_flower stamp_mountain stamp_palm stamp_anchor")
 STAMPS = "stamp_fish stamp_boat stamp_sun stamp_gull stamp_flower stamp_mountain stamp_palm stamp_anchor".split()
+
+MOUSE = {LINES["ring"]: "Point high when the ring lights up!", LINES["stamps"]: "Point high to jump!", PARTS["both"]: "One street now. Point high to jump!"}
 
 # picture, how wide it is for him, how high, and what it does
 THINGS = {
@@ -44,11 +54,14 @@ for end in ("snow_left", "snow_right", "stone_left", "stone_right"):
 class Street(Game):
     title = "Trading Places"
     how = "Press Space to trade your street for hers, also in the middle of a jump. Run to dinner, and pick up stamps so you two can write letters."
-    controls = [("left right", "run"), ("up", "jump"), ("space", "trade streets")]
+    controls = [("left right", "run"), ("up", "jump"), ("space", "trade streets"),
+                ("mouse", "he runs to it, far up to jump, click to trade streets")]
+    arrows_by = "mouse"
     backs = [("dawn_sky", -80, 0.0005), ("there_sky", -42, 0.015)]
-    goals = (70, 105, 155)
+    goals = (100, 170, 202)
     rode = False                                       # True once he sat in the bus
     bounds = (0, 200, 99999, 300)
+    need = None                                        # what he has to do next: the key, the word for it, what it is, how far away, and if it's time
     moves = []
     sounds_like = "plaza"
 
@@ -73,6 +86,7 @@ class Street(Game):
         self.part, self.riding, self.fast, self.along, self.line, self.guests, self.aims, self.strikes = None, False, 0.0, [], [], [], None, 0.0
         self.bus = self.ferry = self.supper = None
         self.trail = [(self.x, 0.0)] * 90
+        self.top, self.jumped = "", 0.0
         self.left, self.jumps, self.trades, self.fell, self.taken, self.hellos = 9.0, -9.0, 0, 0, 0, []
         self.way, self.by, self.up, self.point_at = 0, "keys", False, None
         self.busy, self.held_up, self.wobble = False, 0.0, 0.0
@@ -80,6 +94,10 @@ class Street(Game):
         self.smoke = [Actor("puff", 0, 0, layer="floor", shadow=False, alpha=0, age=n / 6) for n in range(6)]
         self.branch = [Actor(name, 0, 0, layer="air", shadow=False, alpha=0, at_x=500 + 900 * n, joint="top", swings=2) for n, name in enumerate(("bent_fir", "blossoms"))]
         self.gull = Actor("gull", -100, 60, layer="floor", shadow=False, alpha=0)
+        self.calm = (1, 0.92, 0.86, 0.8)[min(3, self.lost_rounds)]                        # after a lost round all of it goes slower
+        self.told, self.slowed, self.still, self.line_till, self.dry, self.far_jump = {}, {}, 0.0, 0.0, -9.0, False
+        self.tip = KeyPlate(None, "", self.thor, 52, 7)
+        self.ready = False
         self.looks(1)
         self.shows()
 
@@ -93,15 +111,121 @@ class Street(Game):
 
     def play(self):
         self.lights(0)
-        self.call("Trade streets", "Hers is the one you can see through.")
         self.friend.say("Dinner's ready! Are you coming?", 2.6)
-        key = Key("space", 430, 90)
-        yield self.until(lambda: self.trades, 12)
-        key.remove()
-        self.counts()
+        self.ready = True
+        self.tells_him(LINES["start"], 0.5, "The pale one is hers.")
+        yield 1
+
+    def tells_him(self, text, seconds=1.6, sub=None):
+        """The line on top. It stays long enough to read it, and only then the next one comes."""
+        self.top, self.line_till = text, self.time + seconds
+        self.call(MOUSE.get(text, text) if self.by == "mouse" else text, sub or ("%d stamps" % self.taken if self.taken != 1 else "1 stamp"))
 
     def counts(self):
-        self.call("Run to dinner!", "%d stamps" % self.taken if self.taken != 1 else "1 stamp")
+        if self.top != LINES["start"]:
+            self.tells_him(self.top, max(0, self.line_till - self.time))
+
+    # ---- what he needs next, over his head and in the line on top
+
+    def coming(self):
+        """The next thing he has to do: the key, the word, what it is and how many steps away. None when he can just run."""
+        x, s = self.x, self.there
+        if self.riding:
+            far = [(it.x - x - (106 if s else 170), it) for it in self.near if it.does == "stops" and not it.done and it.street == s]
+            far = min(far, key=lambda f: f[0]) if far else (999, None)
+            return ("space", "Trade", "snow" if far[1].kind == "W" else "bridge", far[0] - 20, far[0] < 250) if far[0] < 420 else None
+        n = int(x // CELL)
+        if self.both:
+            for k in range(n, n + 3):
+                if k < len(self.rows) and self.rows[k][2 + k % 2] in "wm" and k * CELL + 8 > x - 20 and self.part == "both" and self.ground:
+                    return "up", "Jump", "stamps", k * CELL + 8 - x, k * CELL - x < 50
+            return None
+        if self.ground is None and (self.ball.alpha or self.z > 8 or self.z < -2):
+            return self.falls()
+        wall = min([it.x - it.wide / 2 - 10 - x for it in self.near if it.does == "wall" and it.street == s and it.x > x] or [999])
+        stand = min([it.x - it.wide / 2 - 62 - x for it in self.near if it.kind == "S" and it.street == s and it.x - it.wide / 2 - 8 > x] or [999])
+        if hasattr(self.ground, "wide"):
+            edge, jump = self.ground.x + self.ground.wide / 2 - x, True
+        else:
+            k = next((k for k in range(n, n + 4) if not self.road(s, k * CELL + 5)), None)
+            edge = 999 if k is None else k * CELL - x
+            jump = k is not None and (self.road(s, (k + 1) * CELL + 5) or not self.road(1 - s, k * CELL + 30))
+        ring = self.strikes - self.time if self.part == "bells" else 0
+        if 0 < ring < LIT or LIT <= ring < RING and min(wall, edge) > 230:      # a jump is also right at a hole, the bell trades in the air
+            return "up", "Jump", "ring", 999, ring < LIT
+        if wall < min(edge, 230):
+            return "space", "Trade", "wall", wall, self.free(1 - s, x) and wall < 130
+        if stand < min(edge, 230):
+            return "up", "Jump", "stand", stand, stand < 50
+        if edge < 260:
+            if jump:
+                return "up", "Jump", "jump", edge, edge < 74
+            return "space", "Trade", "hole", edge, self.free(1 - s, x) and edge < 130
+        if self.told.get("stamps", 0) < 4 or self.lost_rounds:
+            for k in range(n, n + 3):
+                if k < len(self.rows) and self.rows[k][2 + s] in ("n", "/"):
+                    far = (k + (1 if self.rows[k][2 + s] == "/" else 0.5)) * CELL - 84 - x
+                    if -24 < far < 200:
+                        return "up", "Jump", "stamps", far, far < 50
+
+    def falls(self):
+        """In the air it's about where he comes down. When that's in the other street he has to trade before."""
+        s = self.there
+        spots = [it for it in self.near if it.high and it.does in ("throws", "floats") and 20 < it.x - self.x < 330 and it.kind != "S"]
+        if spots and (self.ball.alpha or self.part == "boats"):
+            it = min(spots, key=lambda i: i.x)
+            if it.street != s and not self.road(s, it.x):
+                return "space", "Trade", "air", 0, self.vz < 330
+        down = (self.vz + math.sqrt(max(0, self.vz ** 2 + 2 * GRAVITY * max(0, self.z)))) / GRAVITY
+        to = self.x + max(0, self.vx) * down
+        if self.part == "bells" and 0 < self.strikes - self.time < down:
+            s = 1 - s                                  # the bell trades before he's down
+        if not self.road(s, to) and self.road(1 - s, to) and not self.ball.alpha:
+            return "space", "Trade", "air", 0, self.vz < 330
+
+    def helps(self, dt):
+        """Shows the key, says it on top, and gives him more time as long as it's new for him. It returns how fast everything goes."""
+        need = self.need = self.coming()
+        if not self.ready or self._acting:
+            return 1
+        self.still = self.still + dt if abs(self.vx) < 20 and not self.riding else 0.0
+        space = "click" if self.by == "mouse" else "space"
+        if not self.trades and not need:
+            self.tip.show(space, "Trade")
+            return 1
+        text = usual = PARTS.get(self.part, "Run right and pick up stamps.")
+        if not need:
+            if self.still > 1 and self.by == "keys" and self.ground:
+                self.tip.show("right", "Run")
+            else:
+                self.tip.show()
+            if self.time > self.line_till and text != self.top:
+                self.tells_him(text)
+            return 1
+        key, word, what, far, now = need
+        new = self.told.get(what, 0) < 3 or self.lost_rounds > 0
+        if key == "up" and self.by == "mouse":
+            self.tip.show(None)
+        elif now or new:
+            self.tip.show(space if key == "space" else key, word, now)
+        else:
+            self.tip.show()
+        first = new and self.told.get(what, 0) < 2 and self.part != "bells"
+        bright = now and (key == "space" or self.by == "keys") and (what != "stamps" or self.still > 0.4)
+        if (first or bright) and self.part != "both":  # the line never says something else than a bright key
+            text = "Jump, then trade in the air!" if self.part == "boats" and what in ("jump", "air") else LINES[what]
+        if text != self.top and (self.time > self.line_till or now and (self.top == usual or what == "ring" and self.top in LINES.values())):
+            self.tells_him(text, 1.6 if new else 0.9)
+        if not new or not now or what in ("ring", "stamps", "wall") or far > 60:
+            return 1
+        spot = what, self.fell, self.trades, int(self.jumped * 10)
+        self.slowed[spot] = self.slowed.get(spot, 0) + dt
+        return 0.35 if self.slowed[spot] < 1.1 else 1
+
+    def does_it(self, key):
+        """He pressed the key that was asked for, so he knows that one a little better."""
+        if self.need and self.need[0] == key and self.need[4]:
+            self.told[self.need[2]] = self.told.get(self.need[2], 0) + 1
 
     def at_learn(self):
         self.friend.say("It's summer at home right now.", 2.2)
@@ -127,29 +251,37 @@ class Street(Game):
 
     def at_bells(self):
         """Our school bell and her clock tower ring, and with every stroke the streets trade by themselves."""
-        self.friend.say("The bells! Jump when the ring closes.", 2.4)
+        self.friend.say("The bells! Jump when the ring lights up.", 2.4)
         yield 0.6
         while self.part == "bells":
-            self.strikes = self.time + 1
-            ring = Line([], ("#bfe4ff", "#ffd48a")[1 - self.there], 2)
-            for n in range(60):
-                far = 92 - 72 * n / 60
+            self.strikes = self.time + RING
+            ring = Line([], ("#bfe4ff", "#ffd48a")[1 - self.there], 2, alpha=0.45)
+            while self.time < self.strikes:
+                left = self.strikes - self.time
+                far = 20 + 72 * left / RING
+                if left < LIT and ring.wide == 2:      # from here on a jump is right
+                    ring.wide, ring.alpha, ring.color = 5, 1, "#fff6c8"
                 x, y = self.x, self.thor.y - self.z - 34
                 ring.points = [(x + far * math.cos(k * math.pi / 12), y + far * math.sin(k * math.pi / 12)) for k in range(25)]
                 yield
             ring.remove()
             self.sound("bell")
-            jumped = self.z > 0
+            jumped = 2 if self.z > 0 else 1 if self.ground and self.jumped > self.strikes - LIT - 0.1 else 0
             self.trade(True)
-            if jumped:                                 # up in the air when it rang, so two more stamps fly over
-                self.taken += 2
+            if jumped == 2:                            # when the bell drops him over water that's not his fault, so it costs nothing
+                self.dry = max(self.dry, self.time - 2.8)
+            if jumped:                                 # up in the air when it rang, so two more stamps fly over. Down again a bit too soon is one
+                self.taken += jumped
                 self.score = self.taken
+                self.told["ring"] = self.told.get("ring", 0) + 1
                 self.counts()
+                if jumped == 1:
+                    self.tells_him("A bit too early, so only 1 stamp.")
                 self.burst("stars", (self.x, self.thor.y - self.z - 30), 10)
-            elif not self.busy and self.time > 14:     # he was still standing, so the stroke throws him up and he loses some
+            elif not self.busy:                        # he was still standing, so the stroke throws him up and he loses one
                 self.vz, self.z, self.ground, self.left = LEAP * 0.8, 1, None, 0
-                self.loses(2)
-            yield 1.1
+                self.loses(1, "Too late. Jump before the bell rings!")
+            yield 0.8
 
     def at_both(self):
         """The streets don't trade any more, they're one street now. Everybody who got taken along comes, too."""
@@ -171,6 +303,7 @@ class Street(Game):
     def sits(self):
         """One long table, and it stands in both streets."""
         self.busy = True
+        self.tip.show()
         self.spins(False)
         middle = self.supper.x
         for n, who in enumerate([self.friend] + self.line):
@@ -234,6 +367,8 @@ class Street(Game):
         """His street for hers. When there's something in the way he slips past it, or it knocks."""
         if self.busy:
             return
+        if not by_itself:
+            self.does_it("space")
         other = 1 - self.there
         wall = self.inside(other)
         if wall:
@@ -244,6 +379,8 @@ class Street(Game):
                 self.sound("knock")
                 return
             self.x += out
+        if not self.riding and -58 < self.z < 0 and self.road(other, self.x):
+            self.z = self.vz = 0                       # he was falling in already, and she still catches him
         self.there = other
         self.trades += 1
         self.takes_along()
@@ -273,18 +410,25 @@ class Street(Game):
         self.shake(6)
         self.sound("crate")
         self.burst("smoke" if it.kind == "W" else "dust", (it.x - 30, GROUND - 50), 12)
-        self.loses(3)
+        self.told["snow" if it.kind == "W" else "bridge"] = 0
+        self.loses(3 if not self.lost_rounds else 2, "The snow stopped your bus." if it.kind == "W" else "That bridge was too low.")
         self.fast *= 0.55
         self.trade(True)
 
-    def loses(self, most):
-        for n in range(min(most, self.taken)):
+    def loses(self, most, why):
+        """Some stamps fly away, and he can read how many and why."""
+        most = min(most, self.taken)
+        if most:
+            lost = Words("-%d stamp%s" % (most, "s" if most > 1 else ""), 104, 108, size=2, plate=True, layer="screen")
+            lost.glide(104, 74, 1.3)
+            self.after(1.5, lost.remove)
+        for n in range(most):
             it = Actor(random.choice(STAMPS), self.x, GROUND, z=40, layer="air", shadow=False)
             it.toss(self.x + random.randint(-90, 90), GROUND + 60, 0.7, 90)
             self.after(0.7, it.remove)
             self.taken -= 1
         self.score = self.taken
-        self.counts()
+        self.tells_him(why, 2.2)
 
     def inside(self, street):
         for it in self.near:
@@ -303,10 +447,11 @@ class Street(Game):
             if hasattr(self, "at_" + name):
                 self.run(getattr(self, "at_" + name)())
         self.steers()
+        slow = self.helps(dt) * self.calm
         if self.riding:
-            self.rolls(dt)
+            self.rolls(dt * slow)
         else:
-            self.runs(dt * (0.5 if self.held_up > 0 else 1))
+            self.runs(dt * min(slow, 0.5 if self.held_up > 0 else 1))
         self.held_up -= dt
         self.takes()
         self.looks(dt)
@@ -336,19 +481,23 @@ class Street(Game):
                 if abs(x - it.x) < reach:
                     x = it.x + (reach if self.x > it.x else -reach)
                     self.vx = 0
+        if self.part in LEARNS and self.ground and not self.road(self.there, x + 16) and x > self.x:
+            x, self.vx = self.x, 0                     # as long as he's learning it he stops at the water
         self.x = max(self.camera + 24, x)
         self.left += dt
-        if self.by == "mouse" and self.way and self.left < 0.1 and self.edge(self.x + 26 * self.way):
+        if self.by == "mouse" and self.way and self.left < 0.1 and self.part not in LEARNS and self.edge(self.x + 26 * self.way):
             self.jumps, self.up = self.time, True
         if self.time - self.jumps < 0.12 and self.left < 0.1 and self.vz <= 0:
-            self.vz, self.left, self.jumps, self.ground = LEAP, 9, -9, None
+            self.does_it("up")
+            self.far_jump = not self.road(self.there, self.x + 110) or hasattr(self.ground, "wide") or self.strikes > self.time     # over water and in a ring a short press is enough
+            self.vz, self.left, self.jumps, self.ground, self.jumped = LEAP, 9, -9, None, self.time
             self.sound("cloth")
-        self.vz -= GRAVITY * dt * (2.0 if self.vz > 0 and not self.up and self.ball.alpha == 0 else 1)
+        self.vz -= GRAVITY * dt * (2.0 if self.vz > 0 and not self.up and not self.far_jump and self.ball.alpha == 0 else 1)
         was, self.z = self.z, self.z + self.vz * dt
         self.ground = None
         if self.vz <= 0:
             for it in self.near:
-                if (it.street == self.there or self.both) and it.high and abs(it.x - self.x) < it.wide / 2 + 6 and was >= it.high - it.reach and self.z <= it.high:
+                if (it.street == self.there or self.both) and it.high and abs(it.x - self.x) < it.wide / 2 + (22 if it.does == "floats" else 6) and was >= it.high - it.reach and self.z <= it.high:
                     self.lands(it)
                     break
             else:
@@ -446,7 +595,7 @@ class Street(Game):
                 self.counts()
                 return
         for who in self.near:
-            if who.kind == "hello" and self.there == THERE and not who.said and abs(who.x - self.x) < 120:
+            if who.kind == "hello" and self.there == THERE and not who.said and (-120 < who.x - self.x < -30 or abs(who.x - self.x) < 120 and not self.tip.text):
                 who.said = True
                 who.say(who.word, 1.5)
                 who.hop(12)
@@ -455,14 +604,17 @@ class Street(Game):
     def pulled(self):
         """He's in the water, and his friend pulls him out on her side."""
         self.busy = True
+        self.tip.show()
         self.fell += 1
         self.spins(False)
         self.burst("drops", (self.x, GROUND + 26), 14)
         self.sound("splash")
         self.shake(3)
         self.thor.alpha = 0
-        if self.time > 14:
-            self.loses(5)
+        for what in ("air", "hole", "jump"):
+            self.told[what] = min(1, self.told.get(what, 0))
+        if self.part not in LEARNS and self.time - self.dry > 4:          # twice right after each other only costs once
+            self.loses(3 if not self.lost_rounds else 2, "You fell into the water.")
         yield 0.45
         x, street, over = self.x, 1 - self.there, None  # always a bit further on, so nobody falls into the same hole twice
         while True:
@@ -490,7 +642,7 @@ class Street(Game):
             self.thor.x, self.thor.z = self.x, self.z
             yield
         self.z, self.vz, self.vx, self.left, self.ground = over.high if over else 0, 0, 0, 0, over or "road"
-        self.busy = False
+        self.busy, self.dry = False, self.time
 
     # ---- the two streets
 
@@ -551,13 +703,14 @@ class Street(Game):
             self.show(it)
         for n, f in enumerate(self.flakes):
             f.picture = "petal" if self.there and (n % 2 or not self.both) else "flake"
+            f.scale = 0.55 if f.picture == "petal" else 1                                  # small, or they look like something to catch
         if not self.both:
             self.friend.tint = DYE[1 - self.there]
 
     def show(self, it):
         mine = it.street in (self.there, None) or self.both
         it.tint = None if mine else DYE[it.street]
-        it.alpha = 1 if mine else 0.5 if it.kind == "stamp" else FAR[it.street]
+        it.alpha = 1 if mine else 0.55 if it.kind == "stamp" else BRIGHT if it.kind == "road" or it.does == "floats" else 0.5 if it.does in ("wall", "throws") else FAR[it.street]
         if it.kind == "water":
             it.alpha = 1 if mine else 0
         elif it.kind in ("bus", "ferry", "seats") and not mine and self.riding:
@@ -688,7 +841,7 @@ class Street(Game):
         else:
             back = self.x - 52
             self.friend.x, self.friend.y = back, GROUND - 2 + self.lift
-            self.friend.z = (SEAT if self.there else DECK) if self.riding else self.leaps(1 - self.there, back)
+            self.friend.z = (SEAT if self.there else DECK) if self.riding else self.leaps(1 - self.there, back) * (0.8 if self.friend.bubble else 1)
         for f in self.flakes:
             f.high += f.sinks * dt
             f.x -= f.goes * dt

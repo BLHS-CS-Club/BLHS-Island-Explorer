@@ -18,7 +18,7 @@ def match(year):
 island(
     host="host",
     game=match,
-    find="Talk to the girl with the white visor.",
+    find="Talk to the girl from the golf team. She has a white visor.",
     hello={
         1: ["Hi, I'm on the golf team. You hit a small ball into a hole, and whoever needs the fewest hits wins.",
             "We have a match today. It's nine holes, and here they go over cliffs and water.",
@@ -32,7 +32,7 @@ island(
     },
     after={
         1: ["The last hole goes down the tallest tree we have. I can't believe we really play that one.",
-            "The girls play in the fall and the boys in the spring. You need a physical. Next year we go to the range."],
+            "Girls play in the fall, boys in the spring. See a doctor first, for a physical. Next year we go to the range."],
         2: ["Everybody on a range tries to hit that cart. I've never seen it roll all the way into the lake.",
             "You don't need any practice days before your first match, only a physical. Next year we play Sumner."],
         3: ["We lost so many balls out there, and you can still see them glow in the water.",
@@ -46,14 +46,14 @@ island(
     tips={
         1: ["Press again while the ball is in the air, and it drops right there."],
         2: ["The ball needs a second to get there. Put the ring on the light in front of the cart, not on the cart."],
-        3: ["Lean to the side that's going down, and the boat rocks more."],
+        3: ["Always hold the bright key under the boat, and change when the other one lights up."],
         4: ["When your ball hangs on the edge, lean to the other side every time they count a number."],
     },
     visitor="Only people on the golf team can play today. You can still look around.",
     board=["Home is High Cedars in Orting, with Mount Rainier behind it.",
            "Best round we ever had: 186, on Senior Night 2025.",
            until("2027-03-01", "Boys golf starts Monday, March 1, 2027. Girls golf is in the fall.", "The boys play in the spring and the girls in the fall."),
-           "You need a physical before the first practice. It's good for 24 months.",
+           "You need a physical before the first practice. That's a checkup at the doctor, and it counts for two years.",
            "You don't need any practice days before your first match. Only golf and bowling are like that."],
     badges=["golf-nine", "golf-cart", "golf-green", "golf-spokane"],
 )

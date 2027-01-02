@@ -22,7 +22,7 @@ island(
             "I drew a graph on the board for today, but somebody wiped the line off. Only the dots are left.",
             "Draw the line again, right through the dots. You ride on it in a chair. Can you hit them all?"],
         2: ["Today we practice in teams of four, like they do at the Math is Cool contest. My team still needs somebody.",
-            "Jump on the numbers and they break in two. What can't break is a prime, so run into it. Can you get 40 points?"],
+            "Jump on the numbers and they break in two. What can't break is a prime, so run into it. Can you get 45 points?"],
         3: ["In the state math contest, teams work on one real problem for months. I'm practicing with this ship, and it tips over.",
             "Load it so both sides count the same. A crate counts more when it's far from the mast. Can you keep it level?"],
         4: ["The Knowdown is like a spelling bee with math. The state math contest ends with one, and we do our own here.",
@@ -43,7 +43,7 @@ island(
     lost="We get things wrong in here all the time. Talk to me when you want to try again.",
     tips={
         1: ["Look at the next dot, and move the chalk up or down until it's as high as the dot.",
-            "The chalk can't draw where it rains. Go up right before it, and you fly over it."],
+            "The chalk can't draw where it rains. Go up before it, and you fly over. Then go down again to the next dots."],
         2: ["Come down on a number from above. When you run into one that still breaks, it knocks you over.",
             "When a number can't break, it's a prime. Run into it and it's yours."],
         3: ["Look which side of the ship hangs down, and put the next crate on the other side.",

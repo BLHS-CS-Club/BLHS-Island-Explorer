@@ -47,7 +47,7 @@ island(
             "Stay out of the middle until all eight of you have a partner, or everybody bumps heads."],
         2: ["Count with the lamps in the grass. Leap on 7, and you're at the very top on 8.",
             "Hold Space longer and you leap higher. The top row only gets up for a big leap."],
-        3: ["Count with them. They catch you on 1, and you let go on 3.",
+        3: ["Watch the gold line on the floor. Hold on until it lights up, and then let go.",
             "When I yell about face, hold on until they've turned around."],
         4: ["Kick when the light is right at your foot. Teal is your left leg, and gold is your right leg.",
             "When the drums stop, keep kicking left and right, just as fast as before."],

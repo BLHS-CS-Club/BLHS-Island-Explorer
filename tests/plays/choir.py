@@ -31,10 +31,17 @@ def street(me, game):
                 me.hold("down" if dy > 0 else "up", "tree up", till=abs(dy) / 300)
         return
     here = game.tip.y if game.wanted is None else game.wanted
+    if not game.lights and game.stuck > 1.5 and game.hint.text and not me.clicks:
+        # the street stands still, and the key at the end of his voice says where he has to go
+        return me.press(game.hint.text[1:].split("]")[0], "the key")
     howls = [h for h in game.standing if hasattr(h, "at") and h.x - 20 < x + 26 < h.right]
     if howls:
         # he goes along the dog's line, and he looks a little ahead
         y = howls[0].at(x + 26 * me.slow)
+        if game.hint.text and me.fast < 4 and not me.clicks:
+            # somebody slow doesn't read the line, he keeps the key down that hangs at the end of his voice
+            key = game.hint.text[1:].split("]")[0]
+            return me.hold(key, "dog " + key)
         return me.aim(x, y) if me.clicks else notes_to(me, game, here, y, round(x / 14), -1)
     rows = [w for w in game.ahead if w.mine and x - 60 < w.x - w.half + 16 < x + 330]
     good = [w for w in rows if w.kind != "baby" and not w.lit and not w.past]
@@ -97,23 +104,32 @@ UPSTAIRS = (283, 250, 225, 204, 184, 166, 151, 136, 119)
 
 
 def stairs(me, game):
-    """The next lights tell him where to go. He reads three of them ahead, and on the beat he presses the key."""
+    """The next lights tell him where to go. He sees them as soon as they run, up to three ahead, and on the beat he presses the key."""
     if game.falls:
         return
     if game.free:
-        beat = int(game.beat) + 1
-        if not hasattr(me, "up") or game.thor.stair in (1, 8):
-            me.up = game.thor.stair < 5
-        if me.knows(("solo", beat), 0.85):
-            step = game.thor.stair + (1 if me.up else -1)
+        # three pairs of lights run along his step, so he sees three beats ahead, and the key over him says which way
+        at, up = game.thor.stair, game.climbs
+        for beat in range(int(game.beat) + 1, int(game.beat) + 4):
+            up = at < 2 or up and at < 8
+            if not me.knows(("solo", beat), 0.85):
+                continue
+            at += 1 if up else -1
             if me.clicks:
-                return me.click((420, UPSTAIRS[step]), ("solo", beat), into=game.seconds_to(beat))
-            return me.press("up" if me.up else "down", ("solo", beat), into=game.seconds_to(beat))
+                me.click((420, UPSTAIRS[at]), ("solo", beat), into=game.seconds_to(beat))
+            else:
+                me.press("up" if up else "down", ("solo", beat), into=game.seconds_to(beat))
+        return
     at = game.thor.stair
     for n in game.notes[:3]:
         left = game.seconds_to(n.beat)
-        if left > 1.1 and not game.patient:
+        if left > 3.2 * 60 / game.tempo and not game.patient:
             break
+        if game.patient:
+            # the first three lights wait for him, and the key over him is bright until he has done it
+            if n is not game.notes[0]:
+                break
+            left = None if left < 0.05 else left
         way = n.step - at
         if me.clicks:
             me.click((420, UPSTAIRS[n.step]), id(n), into=left)

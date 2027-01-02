@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Key, Line, Words, clamp, crowd, people, pictures
+from minigame import Actor, Box, KeyPlate, Line, Words, clamp, crowd, people, pictures
 
 from plate import Field, mix, whole
 
@@ -30,7 +30,8 @@ CAPS = {"boy-teal-shirt": -53, "boy-letterman": -53}      # their eyes are highe
 ACE = 112, 300
 HAND = 172, 140                                        # where the ball leaves his hand
 HIGH, LOW, FAR = (402, 128), (402, 170), (346, 150)    # the two spots a bat gets to, and the one that's too far away
-REACH, LATE, RIGHT = 0.17, 0.06, 0.06                  # that far from the right moment still counts, and that close is perfect
+REACH, LATE, RIGHT = 0.17, 0.06, 0.06                  # that far from the right moment is a clean hit, and that close is perfect
+EARLIER, LATER = 0.36, 0.27                            # so much too early or too late still touches the ball, and that's half the points
 # everything happens on the beat: he stands there, he lifts his knee, he throws, and one or two beats later the ball is there
 BEATS = {"fast": 1, "hide": 1, "shake": 1, "slow": 2, "curve": 2, "last": 3}
 # what the camera sees behind his back, and what the TV puts next to it
@@ -58,7 +59,7 @@ class Throw:
     def __init__(self, n, kind, high, seconds, lob=8, out=False):
         self.n, self.kind, self.high, self.seconds, self.lob, self.out = n, kind, high, seconds, lob, out
         self.time = 0
-        self.over = self.swung = self.hit = self.perfect = False
+        self.over = self.swung = self.hit = self.perfect = self.clean = False
         self.off = 0
         self.ball = Actor("baseball", HAND[0], HAND[1], scale=0.75, shadow=False, layer="air")
 
@@ -87,8 +88,9 @@ class Throw:
 class Final(Field):
     title = "One Hundred and Five"
     how = "You're batting in the state final. Hit every good ball until their pitcher has thrown 105. After that he has to stop."
-    controls = [("up", "swing high"), ("down", "swing low"), ("click", "swing there")]
-    goals = (13, 18, 22)
+    controls = [("up", "swing high"), ("down", "swing low"), ("click", "high or low, he swings there")]
+    arrows_by = {"up": "[click] [up]", "down": "[click] [down]", "right": "[mouse] [right]"}
+    goals = (18, 34, 44)
     scene = "final"
     darkness = 0.42
     sounds_like = "stadium"
@@ -118,13 +120,19 @@ class Final(Field):
         self.grip = Actor("grip_slow", 262, 294, shadow=False)
         self.icon = Actor("sign_slow", 314, 226, shadow=False)
         self.on_tv()
-        self.keys = [Key("up", 436, 122, layer="air", alpha=0), Key("down", 436, 196, layer="air", alpha=0)]
+        self.tip = KeyPlate("up", "High", self.thor, y=34)
+        self.tip.show()
+        self.leave = Words("Let it go", 470, 92, size=2, color=RED, plate=True, layer="air", alpha=0)
+        self.reason, self.reads = Words("", 424, 262, size=2, plate=True, layer="air", alpha=0), 0
+        self.coming = None                             # the key for the next ball, or "no" for one that's too far away
+        self.least = 0.5 * min(2, self.lost_rounds)
+        self.aid = 2 * self.least                      # goes up when he misses. With more of it the balls are slower, and he sees the key
         self.pitch, self.why, self.flying, self.moving = None, "", None, None
         self.pops = self.busy = self.hits = self.chances = self.misses = self.streaks = self.lucky = self.broken = self.signs = self.cars = self.bad_ones = 0
         self.lunch = self.hat = self.crack = self.fallen = self.jumps = None
         self.jokes, self.sinks, self.side = [], [], 0
         self.reach = REACH
-        self.first, self.last = True, True             # the first ball waits for him, and space swings where he swung before
+        self.first, self.last = True, True             # the first two balls wait for him, and space swings where he swung before
         self.early, self.late, self.dead_on = list(EARLY), list(TOO_LATE), list(ON_TIME)
         self.when = 0                                  # the next beat
         self.drift = 0
@@ -169,8 +177,9 @@ class Final(Field):
                 self.job("Press down for a low one")
             elif n == 82:
                 self.job("Hit the good ones until pitch 105")
+                self.tell("Two fingers! This one's fast", None, 2.4)
             elif n == 83:
-                self.tell("Early goes right, late goes left", None, 3)
+                self.tell("Swing when the ring is small", None, 3)
             elif n == 85:
                 self.tell("It looks high, but it drops!", None, 3.2)
             elif n == 88:
@@ -182,7 +191,8 @@ class Final(Field):
             elif n == 98:
                 yield from self.lights_out()
             elif n == 100:
-                self.tell("That's 100. Five more!", None, 2)
+                short = self.goals[0] - self.score
+                self.tell("Five more! You need %d points" % short if short > 1 else "That's 100. Five more!", None, 2.4)
             elif n == 101:
                 self.tell("22! The big league record is 21", None, 3)
             yield from self.throw(n, what[:-1], what[-1])
@@ -190,6 +200,9 @@ class Final(Field):
         self.count.pop(2)
         yield 0.9
         yield from self.throw(LAST, "fast", "+")
+        if self.score < self.goals[0]:
+            yield from self.not_enough()
+            return
         yield from self.he_goes()
         yield from self.somebody_else()
 
@@ -204,9 +217,9 @@ class Final(Field):
             self.ace.attach(self.his, -10 + {"ace_throw": 8, "ace_done": -12}.get(name, 0), -152)
 
     def pace(self, n):
-        """How long one beat is. He gets faster, and waits a little for somebody who misses a lot."""
+        """How long one beat is. He gets faster, and waits a little for somebody who misses a lot or lost before."""
         beat = 0.64 if n < 85 else 0.57 if n < 92 else 0.53 if n < 98 else 0.5
-        return 0.8 if n == LAST else beat * (1.18 if self.misses >= 2 else 1)
+        return 0.8 if n == LAST else beat * (1 + 0.13 * self.aid)
 
     def stomp(self, loud=0.5):
         """Everybody in the stands, with both feet, and louder when he's almost at 105."""
@@ -219,7 +232,7 @@ class Final(Field):
         self.grip.picture = grip
         self.grip.pop(1.12)
         # from number 95 on nobody says what's coming, so he has to look at the hand
-        told = icon and (self.hat is None or self.reach > REACH)
+        told = icon and (self.hat is None or self.reach > REACH or self.aid > 0)
         self.icon.alpha = 1 if told else 0
         if told:
             self.icon.picture = icon
@@ -247,6 +260,8 @@ class Final(Field):
         self.shows(kind)
         self.stomp(loud)
         self.glove({HIGH: LOW, LOW: HIGH}[spot] if kind == "shake" else spot)
+        key = "no" if out else "up" if high else "down"
+        self.coming = key if kind != "shake" else None
         yield from self.till(t + beat)
         if kind == "shake":
             self.ace.wiggle()
@@ -255,6 +270,7 @@ class Final(Field):
             t += beat
             yield from self.till(t + beat * 0.5)
             self.glove(spot)
+            self.coming = key
             self.sound("cloth")
             yield from self.till(t + beat)
         if self.out and n != LAST:                     # in the dark he hurries and leaves out the knee
@@ -276,6 +292,7 @@ class Final(Field):
             self.chances += 1
         yield self.until(lambda: p.over)
         self.ring.alpha = 0
+        self.coming = None
         self.when = t + (3 + BEATS[kind]) * beat
         if p.hit:
             self.foul(p)
@@ -324,13 +341,31 @@ class Final(Field):
         if not p or p.over or p.swung:
             return
         off = p.time - p.seconds - LATE                # less than 0 is early
-        if not p.out and high == p.high and abs(off) < self.reach:
+        good = not p.out and high == p.high
+        if good and (abs(off) < self.reach or -min(EARLIER, p.seconds / 2) < off < LATER):
             p.over = p.hit = p.swung = True
-            p.off, p.perfect = off, abs(off) < RIGHT
-            self.first = False
-        elif not self.first:
+            p.off, p.perfect, p.clean = off, abs(off) < RIGHT, abs(off) < self.reach
+        elif self.first:                               # nothing counts yet, and the ball stays there
+            self.how_it_was("Too early. Wait for the ring" if good else "That one's high. Press up" if p.high else "That one's low. Press down", RED, 1.6)
+        else:
             p.swung = True
-            self.why = "Way too far!" if p.out else "Too low!" if p.high and not high else "Too high!" if high and not p.high else "Too early!" if off < 0 else "Too late!"
+            self.why = "Too far away" if p.out else "That one was high" if p.high and not high else "That one was low" if high and not p.high else "Too early" if off < 0 else "Too late"
+
+    def how_it_was(self, text, color=CREAM, seconds=1.1):
+        """How his swing was. It's on the ground between him and the ball, where he's looking anyway."""
+        self.reason.text, self.reason.color, self.reason.alpha = text, color, 1
+        self.reads = self.time + seconds
+
+    def hints(self):
+        """The key for the next ball is over his head: for the first ones, and again after a miss. It's pale until it's time."""
+        p = self.pitch if self.pitch and not self.pitch.over else None
+        key = self.coming if not (p and p.swung) else None
+        self.leave.alpha = 1 if key == "no" and (self.aid > 0 or self.bad_ones == 0) else 0
+        if key in ("up", "down") and (self.hits < 3 or self.aid > 0):
+            self.tip.show(key, "High" if key == "up" else "Low", self.out or bool(p) and p.left < 0.4)   # pale is too dark without the lamps
+            self.tip.alpha = max(0.9, self.tip.alpha)  # and a whole crowd sits right behind it
+        else:
+            self.tip.show()
 
     def poses(self, *those):
         self.cancel(self.moving)
@@ -346,8 +381,11 @@ class Final(Field):
         self.follow_tails()
         if self.part == "wave":
             self.waving(dt)
+        if self.reason.alpha and self.time > self.reads:
+            self.reason.alpha = 0
         if self.part != "bat":
             return
+        self.hints()
         self.busy = max(0, self.busy - dt)
         self.cut.alpha = max(0, self.cut.alpha - dt * 6)
         if self.out and len(self.phones) > 1:
@@ -361,17 +399,13 @@ class Final(Field):
             p.time = p.seconds + 0.05
             if self.time > self.pops:
                 self.pops = self.time + 0.8
-                self.keys[0].alpha = 1
-                self.keys[0].pop(1.4)
+                self.tip.pop(1.3)
         x, y = p.spot
         self.ring.scale = clamp(0.5 + p.left * 1.6, 0.5, 2.4)
         self.ring.tint = RED if p.out else None
         self.ring.x, self.ring.y = x, y + 22 * self.ring.scale
         self.ring.alpha = 0.95 if p.left > -0.06 else 0
-        if self.hits < 3 and not self.first:
-            for n, key in enumerate(self.keys):
-                key.alpha = 1 if p.high == (n == 0) and -0.1 < p.left < 0.3 else 0
-        if p.left < -self.reach - LATE:
+        if p.left < -max(self.reach, LATER) - LATE:
             p.over = True
 
     # ---- what a ball leaves behind it
@@ -425,13 +459,14 @@ class Final(Field):
 
     def missed(self, p):
         self.misses += 1
+        self.aid = min(3, self.aid + 1)
         self.streaks = 0
         self.sound("glove")
         p.ball.remove()
         self.mitt.pop(1.2)
-        text = self.why if p.swung else "Swing!"
+        self.how_it_was(self.why if p.swung else "You didn't swing", RED)
         self.why = ""
-        self.bad(self.thor, text)
+        self.bad(self.thor)
         if self.strike():
             self.judge.say("Strike!", 0.9)
             yield 0.7
@@ -484,8 +519,10 @@ class Final(Field):
     def foul(self, p):
         """He's too good for a real hit, so all of them go somewhere else, and something gets broken. The next throw doesn't wait for it."""
         self.hits += 1
-        self.score += 1
+        self.score += 2 if p.clean else 1
         self.misses = 0
+        self.aid = max(self.least, self.aid - 0.5)
+        self.first = self.first and self.hits < 2
         self.streaks += 1
         self.strike()
         b = p.ball
@@ -494,14 +531,9 @@ class Final(Field):
         self.freeze(0.07 if p.perfect else 0.04)
         self.shake(5 if p.perfect else 3, 0.2)
         self.burst("sparks", (b.x, b.y - 8), 12 if p.perfect else 6)
-        self.good((300, 156), 0, "PERFECT!" if p.perfect else "A bit early" if p.off < 0 else "A bit late")
+        self.how_it_was("Perfect! +2" if p.perfect else "Good hit! +2" if p.clean else "A bit early +1" if p.off < 0 else "A bit late +1", GOLD if p.clean else CREAM)
+        self.good(None, 0)
         self.streak = 0                                # every one counts the same, so there's no x2 on top
-        for key in self.keys:
-            key.alpha = 0
-        if self.hits == 3:
-            for key in self.keys:
-                key.remove()
-            self.keys = []
         self.run(self.they_cheer())
         self.judge.picture = "judge_foul"
         self.after(0.5, self.calm)
@@ -887,6 +919,18 @@ class Final(Field):
             one.remove()
         self.phones, self.glows = [], []
 
+    def not_enough(self):
+        """Without a star they never get to the next pitcher, so he can't win and lose at once."""
+        self.job()
+        if self.out:
+            yield from self.lights_on()
+        self.judge.picture = "judge_stop"
+        self.judge.say("Three outs. That's the game.", 1.6)
+        self.sound("groan")
+        yield 1.8
+        yield self.banner("3 to 0", "Sumner wins, and you're second in the whole state.", 2.4)
+        self.finish("Second in the state", "You hit %d of %d good balls." % (self.hits, GOOD), "Hit a few more, and you bat against the next pitcher.")
+
     def he_goes(self):
         """That's the rule, and he knows it. He was so good that both sides clap for him."""
         self.job()
@@ -912,7 +956,7 @@ class Final(Field):
         yield cap.toss(172, 158, 0.35, 20)
         self.part = "clap"
         self.job("He was that good. Clap for him!")
-        self.show_key("space", self.thor)
+        self.tip.show("space", "Clap")
         self.clap()
         for k in range(8):
             cap.hop(9, 0.28)
@@ -921,6 +965,7 @@ class Final(Field):
                     one.hop(4, 0.2)
             yield 0.3
         self.part = "bat"
+        self.tip.show()
         self.job("This one's slow. Wait for it")
         self.judge.picture = "judge"
         self.ace.picture = "ace_set"
@@ -964,6 +1009,7 @@ class Final(Field):
             self.shows("last")
             self.grip.alpha = 1
             self.glove(HIGH)
+            self.coming, self.aid = "up", 1              # so he sees the key
             yield 0.6
             self.new.picture = "rookie_throw"
             self.sound("whoosh")
@@ -980,8 +1026,10 @@ class Final(Field):
                 return
             p.ball.remove()
             self.sound("glove")
-            self.bad(self.thor, self.why if p.swung else "Swing!")
+            self.coming = None
+            self.how_it_was(self.why if p.swung else "You didn't swing", RED)
             self.why = ""
+            self.bad(self.thor)
             self.judge.say(("Strike one!", "Strike two!", "Strike three!")[n - 1], 1)
             yield 1
         self.sound("groan")
@@ -991,6 +1039,7 @@ class Final(Field):
 
     def goes_out(self, b):
         """Everybody hears right away that this one's different."""
+        self.coming = None
         self.job()
         self.sound("crack")
         self.freeze(0.22)
@@ -1045,7 +1094,7 @@ class Final(Field):
             self.bits.append(bit)
         self.lean, self.t_wave, self.t_gust, self.held_for, self.was_at = [0, 0], 0, 0, 0, None
         self.off_by, self.seen_at, self.pull, self.blowing, self.dongs = 60, 60, 1, False, None
-        self.key = Key("right", 436, 172, layer="air")
+        self.key = KeyPlate("right", "Wave", self.sky, y=94)
         self.job("Wave it to the right of the pole!")
         self.cheer([])                                 # both teams move by themselves here
         yield 0.5
@@ -1246,8 +1295,9 @@ class Final(Field):
         self.hat.toss(452, 290, 0.9, 120)
         self.hat.turn(720, 0.9)
         self.sinks.append(self.hat)
-        self.show_key("space", self.thor)
+        tip = KeyPlate("space", "Jump", self.thor)
         yield self.until(lambda: self.jumped, 3)
+        tip.remove()
         yield from self.the_jump(296 if self.jumped else 200)
 
     def leaps(self):

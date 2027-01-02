@@ -8,7 +8,7 @@ from room import LEAD, Room
 
 people("neighbor")
 READ, FIRST, BLIND = 2, 1, 0                                         # all of it to read, only the first letters, or nothing but the picture
-PLAIN, SAD, MAD, FAST, ROBOT = "plain", "sad", "mad", "fast", "robot"
+PLAIN, SAD, MAD, MEMORY, ROBOT = "plain", "sad", "mad", "memory", "robot"
 ARROW = {"w": "up", "a": "left", "s": "down", "d": "right"}          # these four get to a game as arrows
 # what he says, its picture, how it feels in the show, and the last word with the part in the middle that gets long
 SPEECH = [("O parking spot, you were so close", "spot", SAD, ("CL", "O", "SE")),
@@ -19,36 +19,41 @@ SPEECH = [("O parking spot, you were so close", "spot", SAD, ("CL", "O", "SE")),
           ("My lunch got cold", "pizza_plate", SAD, ("C", "O", "LD")),
           ("The bell rang and I was driving", "gold_bell", MAD, ("DR", "I", "VING")),
           ("Tomorrow I take the bus", "bus", PLAIN, ("B", "U", "S"))]
-COLOR = {PLAIN: "#fff0cf", SAD: "#a9d4ff", MAD: "#ff9a72", FAST: "#ffe184", ROBOT: "#a6ffb4"}
-HALL = {PLAIN: None, SAD: "#8fa6ff", MAD: "#ff9a86", FAST: None, ROBOT: None}     # the whole house in his mood
+COLOR = {PLAIN: "#fff0cf", SAD: "#a9d4ff", MAD: "#ff9a72", MEMORY: "#ffe184", ROBOT: "#a6ffb4"}
+HALL = {PLAIN: None, SAD: "#8fa6ff", MAD: "#ff9a86", MEMORY: None, ROBOT: None}     # the whole house in his mood
 # a word that's wrong is still a word
 WRONG = dict((word[0], word) for word in ("avocado banana cheese dentist elephant fish grandma hamster iguana jello kangaroo lasagna mustache noodle onion "
                                           "pickle quesadilla raccoon sausage turnip umbrella volcano waffle xylophone yogurt zebra").split())
 BOXES = ((43, 218), (43, 132), (103, 132), (103, 218), (505, 218), (505, 132), (559, 132), (559, 218))    # every line has its own box in the house
 JUDGES = ((205, "judge-woman"), (262, "judge-man"), (376, "judge-woman-green"))
-LINE, MOUTH = 219, 184                                               # where the words stand he has to say, and where a big one starts
+LINE, MOUTH, OVER = 219, 184, 186                                    # where the words stand he has to say, where a big one starts, and how far down it may land
 GOLD, CREAM, SAID, HELPED = "#ffd75e", "#efe6d2", "#a79fb8", "#ffa06a"
 LAST = len(SPEECH) - 1
 WASH = 33                                                            # how high the picture of the water on the boards is
+WORDS = (50, 40, 30), 100                                            # how many right words the first star costs, also after a lost round, and the second
 HOLD, TAIL = 0.8, 56                                                 # how long a sad word has to be held at least, and how long its tail is
 DUCK = (0, 5, 10, 14)                                                # how far the judges go down, and any lower their legs would come out under the cloth
 pictures("tears.png", 28, 20, "tears_1 tears_2 tears_3", whole=True)
 # what stands on the main actor's paper. the words are pictures, because the game's own letters have a dark line round them, and on paper that's a smudge
 pictures("signs.png", 100, 46, " ".join("w_" + w for w in (
     "o parking spot you were so close then they brought a portable it stands on i drove around for an hour saw sumner twice my lunch got cold the bell "
-    "rang and was driving tomorrow take bus").split()) + " s_read s_sad s_mad s_fast s_robot s_more s_go s_longer s_three", whole=True)
+    "rang and was driving tomorrow take bus").split()) + " s_read s_sad s_mad s_memory s_robot s_more s_go s_longer s_three", whole=True)
 
 
 class Heart(Room):
     title = "By Heart"
-    how = "Learn a speech and say it for three judges. Hold the last word when it's sad. Say it three times when it's mad."
+    how = "Press the first letter of every word. When the main actor is sad, hold the last letter. When he's mad, press it 3 times."
     controls = [("o p s", "the first letter of every word"), ("mouse", "click the letters")]
     scene = "opera"
-    darkness = 0.68
-    goals = ("Say 30 words without looking", "Say 60 words without looking", "Make all three judges cry")
+    darkness = 0.5
+    goals = ("Say 50 words right", "Say 100 words right", "Make all three judges cry")
+    first_star = tuple(["Say %d words right" % n for n in WORDS[0][1:]])
     school = "The Thespys are a contest where you can do a speech, all alone in front of judges."
 
     def start(self):
+        self.lost = min(2, self.lost_rounds)           # after a lost round the letter comes sooner, and the first star costs less
+        self.need = WORDS[0][self.lost], WORDS[1]
+        self.part, self.label = 1, None
         self.house = Actor("opera", 320, 1, z=-341, layer="floor", shadow=False)
         self.rows = [Actor("seats_%d" % n, 312, y, shadow=False) for n, y in ((4, 171), (3, 182), (2, 194), (1, 205))]
         self.doors = Actor("doors", 320, 10, z=-155, shadow=False)
@@ -83,17 +88,21 @@ class Heart(Room):
         self.tells()
         self.letters(0)
         yield from self.practice("read", PLAIN, ((0, READ),), 16)
+        self.part = 2
         yield from self.practice("sad", SAD, ((0, FIRST), (1, READ), (2, READ)), 36)
+        self.part = 3
         yield from self.practice("mad", MAD, ((1, FIRST), (2, FIRST), (3, READ), (4, READ)), 54)
         self.bulb.shines = 0
         self.sound("glass")
         self.sweeping = False
-        yield from self.practice("fast", FAST, ((0, BLIND), (1, BLIND), (2, BLIND), (3, FIRST), (4, FIRST), (5, READ), (6, READ)), 62)
+        self.part = 4
+        yield from self.practice("memory", MEMORY, ((0, BLIND), (1, BLIND), (2, BLIND), (3, FIRST), (4, FIRST), (5, READ), (6, READ)), 62)
         if self.time < 48:
             # whoever is that quick knows it well enough to say it like a robot
             yield from self.practice("robot", ROBOT, [(i, BLIND) for i in range(LAST)], 72)
             self.thor.angle = 0
         yield from self.lights_on()
+        self.part = 5
         yield from self.practice("more", PLAIN, ((7, READ),), 88)
         yield from self.phone()
         yield from self.practice("more", PLAIN, ((7, FIRST),), 98)
@@ -102,7 +111,9 @@ class Heart(Room):
     def practice(self, sign, mood, lines, stop):
         """Once from the top. Whoever is late starts further back, and at stop it's over wherever he is, so everybody gets to the show."""
         self.mood = mood
-        yield from self.holds_up(sign)
+        self.wipes()
+        self.tells()                                   # the line on top says the same as his paper, from the first moment on
+        yield from self.holds_up(sign, 1.2 if mood == MEMORY else 0.75)
         self.stop_at = stop + self.began
         if len(lines) > 6 and self.time > self.stop_at - 13:
             lines = lines[3:]
@@ -112,7 +123,16 @@ class Heart(Room):
         self.finds_boxes(max(i for i, how in lines) + 1)
         yield 0.15
 
+    def wipes(self):
+        """The old line goes, so there's only his paper to read."""
+        for word in self.line + self.extra:
+            word.remove()
+        self.line, self.extra = [], []
+
     def the_show(self):
+        self.part = 6
+        self.wipes()
+        self.job("Now all of it, for the judges", self.count())
         yield from self.holds_up("go", 1)
         self.poster.alpha = 0
         self.paper.glide(590, 380, 0.4)
@@ -145,7 +165,15 @@ class Heart(Room):
                 break
             self.at_word = n
             self.line[n].color, self.line[n].z = GOLD, 5
-            self.line[n].pop(1.25)
+            if how != BLIND:
+                self.shows_key(n, word if how == READ else word[0])
+            if how != READ:
+                # a letter alone is small, so the one it's about stays bigger than the rest. in front of the judges only a bit
+                self.line[n].scale = 1.12 if self.judges else 1.3
+            self.line[n].pop(1.1 if self.judges else 1.25)
+            if last and self.label in self.extra:
+                self.label.color = COLOR[MAD if mood == MAD else SAD]
+                self.label.pop(1.5)
             sure = yield from self.hears(word, n)
             if self.show and i == LAST and last:
                 break
@@ -154,18 +182,18 @@ class Heart(Room):
             else:
                 self.plays(i, n, mood)
                 self.flies(word.upper(), COLOR[mood])
-            self.line[n].text, self.line[n].color, self.line[n].z = SPEECH[i][0].split()[n], SAID, 0
+            self.line[n].text, self.line[n].color, self.line[n].z, self.line[n].scale = SPEECH[i][0].split()[n], SAID, 0, 1
             self.spoken += 1
-            if sure and how != READ:
+            if sure:
                 self.score += 1
                 self.line[n].color = "#9fe8d2"
-                for star, many in ((1, 30), (2, 60)):
+                for star, many in enumerate(self.need):
                     if self.score >= many:
-                        self.earn(star)
+                        self.earn(star + 1)
             self.tells()
             self.acts(i, n, last)
         self.wanted = None
-        yield 0.1 if mood in (FAST, ROBOT) else 0.2
+        yield 0.1 if mood in (MEMORY, ROBOT) else 0.2
 
     def with_feeling(self, i, n, mood):
         """The last word is the one that's sad or mad. When it was too short he asks for it once more, and in front of the judges it counts."""
@@ -180,6 +208,7 @@ class Heart(Room):
             yield from self.hears(SPEECH[i][0].split()[n], n)
             felt = yield from does(i, n)
         self.asking = False
+        self.label.alpha = 0
         self.turns_page()
         self.keys = [key for key in self.keys if key != self.wanted]        # one time too many isn't a wrong letter
         if felt and mood not in self.can:
@@ -202,26 +231,38 @@ class Heart(Room):
             self.burst("hearts", (judge.x, 150), 7)
             if many == 2:
                 self.earn(3)
+        elif many < 3:
+            # you see who is next, and that it does something to them
+            judge = self.judges[(0, 2, 1)[many]]
+            self.burst("hearts", (judge.x, 150), 3)
+            judge.wiggle()
+
+    def shows_key(self, n, word):
+        """The letter he needs is a key now, right in the word where he's looking, and on the floor it's the big one."""
+        self.line[n].text = "[%s]%s" % (word[0].lower(), word[1:])
+        for plate in self.plates:
+            right = plate.letter == word[0].lower()
+            plate.color, plate.scale = "#ffffff" if right else GOLD, 1.3 if right else 1
 
     def hears(self, word, n):
-        """Waits for the right letter. True when he knew it."""
+        """Waits for the right letter. True when he didn't say anything else before it."""
         letter, since, sure, first, tries = word[0].lower(), self.time, True, self.spoken == 0, 0
+        slow, shown = 1 - 0.25 * self.lost, self.line[n].text != "_"
         self.wanted, self.mode = ARROW.get(letter, letter), "say"
-        for plate in self.plates:
-            # in the very first line the right one lights up, so he knows how it works
-            right = plate.letter == letter and self.known == 0
-            plate.color, plate.scale = "#ffffff" if right else GOLD, 1.3 if right else 1
+        if not shown:
+            for plate in self.plates:
+                plate.color, plate.scale = GOLD, 1
         while tries < 5 and (first or self.time < self.stop_at):
-            yield self.until(lambda: self.keys, 6 if first else 1.2 if sure else 1.5)
+            yield self.until(lambda: self.keys, 6 if first else 1.5 if shown else 1.3 * slow)
             tries += not first or len(self.keys)
             if not self.keys:
                 # first he gets the letter, and then somebody has to help him
                 if not first:
-                    if sure and self.line[n].text == "_":
-                        self.line[n].text = word[0]
-                    else:
+                    if shown:
                         self.helps(word, n)
-                    sure = False
+                    else:
+                        shown = True
+                        self.shows_key(n, word[0])
                 self.flow = 0
                 self.sound("knock")
             elif self.keys[0] == self.wanted:
@@ -237,15 +278,18 @@ class Heart(Room):
                 sure, self.flow = False, 0
                 yield from self.nonsense(self.keys.pop(0))
                 self.keys = []
+                if not shown:
+                    shown = True
+                    self.shows_key(n, word[0])
         self.turns_page()
         return False                                   # nobody hangs on one word forever
 
     def nonsense(self, key):
         """He says something with that letter, and it doesn't belong there at all."""
         word = WRONG.get(next((k for k in ARROW if ARROW[k] == key), key), "um")
-        wrong = Words(word.upper(), 320, MOUTH, size=3, color="#d9a7ff", layer="air", angle=random.randint(-9, 9))
-        wrong.toss(320 + random.choice((-1, 1)) * random.randint(70, 150), 282, 0.6, 40)
-        self.after(1, wrong.remove)
+        wrong = Words(word.upper(), 320, 176, size=2, color="#d9a7ff", layer="air", angle=random.randint(-9, 9))
+        wrong.glide(320, 128, 0.5)                     # up and away, so it never lies on what he has to read
+        self.after(0.8, wrong.remove)
         self.sound("wrong")
         self.thor.wiggle()
         who = random.choice(self.judges) if self.judges else self.lady
@@ -254,7 +298,8 @@ class Heart(Room):
 
     def helps(self, word, n):
         """The main actor has no voice, but he knows every word, so he writes it on his paper."""
-        self.line[n].text, self.line[n].color = word, HELPED
+        self.shows_key(n, word)
+        self.line[n].color = HELPED
         if not self.helped:
             self.helped = True
             self.sound("page")
@@ -283,15 +328,16 @@ class Heart(Room):
         self.run(self.out(word, 0.85 + 0.45 * loud))
 
     def out(self, word, big):
+        """It lands over the row of words, so the next key is always free, and between the judges and not on their faces."""
         far = self.flow
         if far < 4:
-            seat = random.choice(self.seats)
-            x, y, hit = seat.x, 214, lambda: (seat.hop(7, 0.2), self.sound("seat"))
+            seat = random.choice(self.seats[3:5] if self.judges else self.seats)
+            x, y, hit = 320 if self.judges else seat.x, OVER, lambda: (seat.hop(7, 0.2), self.sound("seat"))
         elif far % 3 == 1:
             x, y, hit = self.hang[0], 122, lambda: self.shoves(5)
         elif far < 9:
             row = random.choice(self.rows)
-            x, y, hit = 320 + random.choice((-1, 1)) * random.randint(30, 110), row.y - 8, lambda: (row.hop(5, 0.22), self.sound("seat"))
+            x, y, hit = 320 + random.choice((-1, 1)) * (8 if self.judges else random.randint(30, 110)), min(row.y - 8, OVER), lambda: (row.hop(5, 0.22), self.sound("seat"))
         elif far % 3 == 2:
             x, y, hit = 320, 90, lambda: self.rings(4)
         else:
@@ -351,8 +397,8 @@ class Heart(Room):
                 self.next_hop = t + 0.55
                 lead.hop(9, 0.24)
                 self.burst("smoke", (lead.x, 230), 2)
-        elif self.mood == FAST:
-            lead.angle, paper.angle = 4 * math.sin(t * 13), 8 * math.sin(t * 10)
+        elif self.mood == MEMORY:
+            lead.angle, paper.angle = 4 * math.sin(t * 2.6), 2 * math.sin(t * 2.6)
         elif self.mood == ROBOT:
             lead.angle = 8 if int(t * 2.6) % 2 else -8
             paper.angle = -lead.angle
@@ -370,21 +416,21 @@ class Heart(Room):
         """He holds it, and it grows over the whole house. The tail behind the word fills up, and True is when it got full."""
         head, middle, tail = SPEECH[i][3]
         word, began = Words(head + middle + tail, 320, MOUTH, size=3, color=COLOR[SAD], layer="air"), self.time
-        self.mode, much, wave, full = "hold", 0, 0, False
+        self.mode, much, wave, full, enough = "hold", 0, 0, False, HOLD - 0.1 * self.lost
         self.tells()
         lit = self.extra[1]
         x, y = self.extra[0].points[0]
         while self.pushes() and much < 1.9:
             much = self.time - began
-            self.enough = HOLD + 0.3 - much
-            lit.points = [(x, y), (x + TAIL * min(1, much / HOLD), y)]
+            self.enough = enough + 0.3 - much
+            lit.points = [(x, y), (x + TAIL * min(1, much / enough), y)]
             word.text = head + middle * (1 + int(much * 13)) + tail
             word.scale, word.x, word.y = 1 + 0.16 * much, 320 + random.uniform(-1, 1) * much, MOUTH - 14 * much
             if int(much / 0.09) > wave:
                 wave = int(much / 0.09)
                 self.wave(wave)
-            if much >= HOLD and not full:
-                full, lit.color = True, GOLD
+            if much >= enough and not full:
+                full, lit.color, self.label.text = True, GOLD, "yes!"
                 self.sound("lustre")
                 self.burst("stars", (x + TAIL, y), 5)
             if much > 0.6:
@@ -405,11 +451,11 @@ class Heart(Room):
         self.mode = "hit"
         self.tells()
         self.keys.insert(0, self.wanted)
-        while hits < 3 and self.time - since < 1.2:
+        while hits < 3 and self.time - since < 1.4:
             if self.keys and self.keys.pop(0) == self.wanted:
                 hits, since = hits + 1, self.time
-                self.extra[hits - 1].color = "#ff7a4a"
-                self.extra[hits - 1].pop(1.7)
+                self.label.text = ("2 more", "1 more", "yes!")[hits - 1]
+                self.label.pop(1.5)
                 word = Words(text, 320 + (0, -64, 54, 0)[hits], MOUTH + 8 - 22 * hits, size=3, color=COLOR[MAD], layer="air",
                              scale=0.75 + 0.27 * hits, angle=(0, -8, 7, 0)[hits])
                 word.pop(1.4)
@@ -428,6 +474,7 @@ class Heart(Room):
             yield
         self.mode = "say"
         yield 0.1
+        self.label.text = "3 times"
         return hits == 3
 
     def pushes(self):
@@ -518,7 +565,7 @@ class Heart(Room):
             self.run(self.lands(one))
         self.known = max(self.known, many)
         if not self.show and not self.judges:
-            self.darkness = 0.68 - 0.04 * self.known
+            self.darkness = 0.5 - 0.03 * self.known
 
     def lands(self, one, high=0):
         speed = 0
@@ -577,20 +624,28 @@ class Heart(Room):
 
     def writes(self, i, how):
         """The line over his head. Every word stays in its own place, even when only a letter is left of it, or nothing.
-        At the last one stands how he has to say it: a sad one has a long line under it that fills up, and a mad one three marks."""
-        for word in self.line + self.extra:
-            word.remove()
+        Next to the last one stands how he has to say it, and a sad one has a long line under it that fills up."""
+        self.wipes()
         text = SPEECH[i][0]
-        x, y, self.line, self.extra = 320 - 5.5 * len(text), LINE + 3, [], []
+        x = 320 - 5.5 * len(text) - 3 * text.count(" ")
+        high = LINE + (4 if self.judges else 0)        # off their faces
+        y = high + 3
         for word in text.split():
             at = x
-            self.line.append(Words(word if how == READ else word[0] if how == FIRST else "_", x, LINE, size=2, align="left", color=CREAM, plate=True))
-            x += 9 * len(word) + 20
+            self.line.append(Words(word if how == READ else word[0] if how == FIRST else "_", x, high, size=2, align="left", color=CREAM, plate=True))
+            x += 9 * len(word) + 26
+        ends = self.show and i == LAST
+        if self.mood in (SAD, MAD) or ends:
+            self.label = Words("3 times" if self.mood == MAD else "hold", x + 14 if how == READ else at + 40, high, size=2, align="left",
+                               color="#8c87a0", plate=True)
+            self.extra = [self.label]
         if self.mood == SAD:
-            self.extra = [Line([(at - 3, y), (at - 3 + TAIL, y)], "#3d5f94", 5), Line([], "#cfe6ff", 5)]
-        elif self.mood == MAD:
-            x, y = (x + 1, LINE) if x < 445 else (at + 6, LINE - 29)
-            self.extra = [Words("!", x + 13 * k, y, size=2, color="#b8604c") for k in range(3)]
+            self.extra = [Line([(at - 3, y), (at - 3 + TAIL, y)], "#3d5f94", 5, z=6), Line([], "#cfe6ff", 5, z=7), self.label]
+        # a picture that stands in a box behind his words goes dark for that long
+        right = self.label.x + 10 * len(self.label.text) if self.extra else x - 14
+        for little in self.littles:
+            behind = little.y > high - 20 and 320 - 5.5 * len(text) - 3 * text.count(" ") - 36 < little.x < right + 30
+            little.alpha = 0.25 if behind else 1
 
     def letters(self, i):
         """For the mouse: every letter this line needs, from a to z, on the floor next to him."""
@@ -608,23 +663,27 @@ class Heart(Room):
 
     def tells(self):
         """What he does right now. How the line feels is up there from its first letter on, because that changes what his hands do."""
-        words = "%d word%s without looking" % (self.score, "s" * (self.score != 1)) if self.score else None
-        if self.show:
-            words = "%d words, %s" % (self.score, ("no judge cries yet", "one judge cries", "two judges cry", "all three judges cry")[len(self.weeping)])
+        words = self.count()
         if self.mode == "hold":
             self.job("Hold it!", words)
         elif self.mode == "hit":
             self.job("Three times!", words)
         elif self.mood == SAD:
-            self.job("Blue light, he's sad. Hold the last letter!" if self.show else "He's sad. Hold the last letter!", words)
+            self.job("Hold the last letter to make them cry" if self.show else "He's sad. Hold the last letter!", words)
         elif self.mood == MAD:
-            self.job("Red light, he's mad. Last letter three times!" if self.show else "He's mad. Press the last letter three times!", words)
-        elif self.mood == FAST:
-            self.job("Now as fast as you can. The pictures help you", words)
+            self.job("Last letter 3 times and they cry" if self.show else "He's mad. Press the last one 3 times!", words)
+        elif self.mood == MEMORY:
+            self.job("Now from memory. Wait if you're stuck", words)
         elif self.mood == ROBOT:
-            self.job("Now like a robot, and there's nothing to read", words)
+            self.job("Now from memory, like a robot", words)
         else:
-            self.job("Say the last line!" if self.show else "Press the first letter of every word", words)
+            self.job("The last line! Hold the last letter" if self.show else "Press the first letter of every word", words)
+
+    def count(self):
+        """How far the evening is, and how many words are still missing for the next star."""
+        left = [many for many in self.need if many > self.score]
+        words = "%d of %d words right" % (self.score, left[0]) if left else "%d words right" % self.score
+        return "Part %d of 6, %s" % (self.part, "%s, %d of 3 judges cry" % (words, len(self.weeping)) if self.show else words)
 
     def holds_up(self, sign, seconds=0.75):
         """The main actor lost his voice, so he writes it on a sign."""
@@ -667,6 +726,7 @@ class Heart(Room):
             judge.hop(20)
             self.judges.append(judge)
         self.lady.glide(319, 176, 1.2)
+        self.lady.tint = self.broom.tint = "#8f86a3"   # she only listens, so she isn't as bright as the three who count
         yield 0.9
 
     def flickers(self):
@@ -677,7 +737,7 @@ class Heart(Room):
     def phone(self):
         """Somebody's phone rings right in the middle of it, and nobody heard the line."""
         judge = self.judges[2]
-        self.job("Somebody's phone rings. Say it again!", "%d words without looking" % self.score)
+        self.job("Somebody's phone rings. Say it again!", self.count())
         for says, seconds in (("That's not mine.", 1), ("It's mine.", 0.8)):
             self.sound("phone_buzz")
             judge.wiggle()
@@ -712,17 +772,15 @@ class Heart(Room):
         yield word.glide(320, 90, 0.4)
         word.remove()
         self.cheer([])                                 # nobody jumps, you only hear them
-        self.job("You did it!")
-        for w in self.line:
-            w.remove()
+        self.job("Here comes the bus!")
+        self.wipes()
         for pic in self.pics:
             self.run(self.goes_up(pic))
-        self.line = []
         for judge in self.judges:
             judge.hop(20)
         self.rise = 1
         yield from self.bus_comes()
-        self.finish("You know it by heart!" if self.score >= 30 else "It's over!", "You said %s word%s without looking." % (self.score or "no", "s" * (self.score != 1)),
+        self.finish("You know it by heart!" if self.score >= self.need[0] else "It's over!", "You said %s word%s right." % (self.score or "no", "s" * (self.score != 1)),
                     ("The judges want to know if that parking spot is real.", "One of the judges cried.", "Two of the judges cried.",
                      "All three judges cried.")[len(self.weeping)])
 
@@ -757,9 +815,12 @@ class Heart(Room):
         self.sound("motor")
         lead.y, lead.face, lead.shines = 238.3, "east", 0
         self.sound("splash_big")
-        began, on = self.time, False
+        began, on, calls = self.time, False, True
         while bus.x < 760:
             gone = self.time - began
+            if calls and gone > 0.9:
+                calls = False
+                lead.say("Get on!", 0.9)
             bus.x = -110 + 175 * gone if gone < 2.1 else 257 + 10 * (gone - 2.1) if gone < 3 else 266 + 230 * (gone - 3)
             bus.z = self.high - 22 + 3 * math.sin(gone * 4)
             bus.angle = 2.5 * math.sin(gone * 3)
@@ -768,7 +829,6 @@ class Heart(Room):
                 on = True
                 thor.face = "east"
                 thor.toss(bus.x + 14, 238.4, 0.7, 60, bus.z + 104)
-                lead.say("Get on!", 1.2)
             if gone > 3:
                 thor.x, thor.z, thor.y = bus.x + 14, bus.z + 104, 238.4
             if random.random() < 0.2:

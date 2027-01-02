@@ -149,7 +149,7 @@ class Year1(unittest.TestCase):
             goes(game, 0.1, "left")
             game.flowers, kid = 1, game.kids[0]
             game.kids, game.busy = [kid], 3 if still else 0
-            kid.u, kid.v = game.u + 70, game.v
+            kid.u, kid.v = game.u + 60, game.v
             goes(game, 1.2)
             self.assertEqual(bool(kid.dancer), still)
 
@@ -167,11 +167,11 @@ class Year1(unittest.TestCase):
         def looks():
             start()
             there.extend([(k.x, k.y) for k in game.kids] + [(w.x, w.y) for w in game.eight])
-            there.append([w.sign.scale for w in game.eight])
+            there.append([w.sign for w in game.eight])
 
         game.start = looks
         pump.begin(game)
-        self.assertEqual(there.pop(), [1] * 8)
+        self.assertEqual(there.pop(), [None] * 8)          # only the last four show a bubble, or they'd cover the kids
         self.assertEqual(len(there), 16)
         for x, y in there:
             self.assertTrue(80 < x < 560 and 150 < y < 300, (x, y))
@@ -201,10 +201,48 @@ class Year1(unittest.TestCase):
         game.quiet = 0
         for game.colors, game.missing in ((False, 5), (True, 5), (False, 0)):
             game.on_top()
-        self.assertEqual(said, ["Everybody needs a dance partner", "Teal to teal, and gold to gold", "Everybody into the middle!"])
+        self.assertEqual(said, ["Get everybody next to a little kid", "Teal to teal, and gold to gold", "Now run to the middle together!"])
         for name in ("eight.py", "island.py"):
             with open(os.path.join(ISLE, name), encoding="utf-8") as f:
                 self.assertIsNone(re.search(r"(needs?|have|gets?) a (little )?kid\b", f.read()), name)
+
+    def test_whoever_only_follows_the_key_gets_to_the_end(self):
+        """He knows nothing and holds the key over Thor's head. When there is none he waits."""
+        for seed in range(3):
+            random.seed(seed)
+            game = pump.begin(dance(1))
+            for _ in range(180 * 15):
+                key = game.tip.text[1:].split("]")[0]
+                goes(game, 1 / 15, *([key] if key in ("left", "right", "up", "down") else []))
+                if game.last == "middle":
+                    break
+            self.assertEqual(game.last, "middle")
+            self.assertGreaterEqual(game.flowers, 6)
+
+    def test_a_mouse_a_bit_beside_the_middle_still_brings_them_together(self):
+        game = pump.begin(dance(1))
+        goes(game, 0.5, "left")
+        for _ in range(30):
+            step(game, 0.1, mouse=(345, 203, False))
+        self.assertEqual(game.flowers, 1)
+
+    def test_nobody_takes_a_pom_pom_from_somebody_who_hits_every_key(self):
+        game = pump.begin(dance(1))
+        game.wild = 8
+        goes(game, 0.4, "left")
+        self.assertEqual(8, game.missing)
+
+    def test_the_key_stays_at_first_and_comes_back_when_nothing_happens(self):
+        game = pump.begin(dance(1))
+        goes(game, 0.1)
+        self.assertTrue(game.tip.text)
+        goes(game, 0.5, "left")
+        self.assertEqual("[up] Middle", game.tip.text)
+        game.flowers, game.idle = 5, 0
+        goes(game, 0.1)
+        self.assertEqual("", game.tip.text)
+        goes(game, 3.2)
+        self.assertEqual("[up] Middle", game.tip.text)
 
     def test_the_last_card_is_right_for_never_once_and_many_times(self):
         game = pump.begin(dance(1))
@@ -221,7 +259,7 @@ class Year1(unittest.TestCase):
             goes(game, 1)
             if said:
                 break
-        self.assertEqual(said[0][0], "The little kids are running now!")
+        self.assertEqual(said[0][0], "Some kids run now. Get next to them!")
         self.assertGreaterEqual(said[0][1].count("runs"), 3)
 
     def test_something_new_waits_for_new_kids_but_not_forever(self):
@@ -262,6 +300,7 @@ class Year2(unittest.TestCase):
         game = pump.begin(dance(2))
         while not game.mine or game.last % 8:
             step(game)
+        game.counting = True
         return game
 
     def leap(self, game, seconds):
@@ -292,19 +331,78 @@ class Year2(unittest.TestCase):
             step(game)
         step(game, events=[["press", "space"]], held=("space",))
         step(game, 0.45, held=("space",))
-        while game.last % 8 != 1:
+        while game.last % 8 != 3:
             step(game)
         return game.score
+
+    def test_first_he_only_runs_and_then_he_only_leaps(self):
+        game = pump.begin(dance(2))
+        while not game.mine:
+            step(game)
+        step(game, 0.1)
+        self.assertEqual(("Run past the people!", False), (game.goal_line, game.counting))
+        self.assertIn(game.tip.text, ("[left] Run", "[right] Run"))
+        for b in game.blocks:
+            b.awake = True
+        while not game.number.alpha:
+            step(game)
+        self.assertEqual(("5", "[space] Leap", False), (game.number.text, game.tip.text, game.tip.now))
+        while game.number.text != "7":
+            step(game)
+        self.assertTrue(game.tip.now)
+        step(game, 1.2)
+        self.assertEqual("Leap on 8!", game.verdict.text)
+        self.assertTrue(all(b.awake for b in game.blocks))                  # they wait for him
+
+    def test_hopping_around_brings_nothing_but_the_leaps_at_the_moth_are_fine(self):
+        game = self.ready()
+        for b in game.blocks:
+            b.awake = True
+        game.hops = 9
+        while game.last % 8 != 7 or not game.cat.z:
+            step(game, events=[["press", "space"]] if game.last % 8 == 6 else [], held=("space",))
+        step(game, 0.6, held=("space",))
+        self.assertEqual((0, "Only leap on 8!"), (game.score, game.verdict.text))
+        game.counting, game.hops = False, 9
+        while game.last % 8 != 6:
+            step(game)
+        step(game, 1.2)
+        self.assertEqual(0, game.hops)
+
+    def test_after_a_lost_round_the_drums_are_slower(self):
+        first, later = pump.begin(dance(2)), dance(2)
+        later.lost_rounds = 2
+        later = pump.begin(later)
+        later.lost_rounds or self.skipTest("begin sets it back")
+        self.assertLess(later.tempo, first.tempo)
+        self.assertLess(later.half, first.half)
+
+    def test_slower_drums_make_the_third_star_cheaper(self):
+        for lost, goals in ((0, (16, 28, 41)), (1, (12, 28, 41)), (2, (11, 28, 36))):
+            game = dance(2)
+            game._easier(lost)
+            self.assertEqual(goals, tuple(pump.begin(game).goals))
+
+    def test_the_count_makes_room_for_what_the_last_8_brought(self):
+        game = self.ready()
+        while game.number.text != "6":
+            step(game)
+        self.assertEqual(1, game.number.alpha)
+        game.says_so("+1")
+        step(game, 0.1)
+        self.assertEqual((0, 1), (game.number.alpha, game.verdict.alpha))
 
     def test_a_leap_on_7_is_at_its_top_on_8(self):
         self.assertEqual(3, self.yells(6))
         self.assertEqual(3, self.yells(6.4))
 
     def test_right_on_the_8_still_counts(self):
-        self.assertEqual(2, self.yells(6.97))
+        self.assertEqual(3, self.yells(6.97))
+        self.assertEqual(3, self.yells(7.2))
 
     def test_too_early_or_with_nobody_up_brings_less(self):
-        self.assertEqual(1, self.yells(3))
+        self.assertEqual(0, self.yells(2))
+        self.assertEqual(1, self.yells(5))
         self.assertEqual(0, self.yells(6, everybody=False))
 
     def test_hopping_all_the_time_never_gets_high(self):
@@ -339,7 +437,7 @@ class Year3(unittest.TestCase):
         """Thor hangs on the first line, and the first two don't wait for him."""
         game = pump.begin(dance(3))
         game.lesson = lesson
-        step(game, .1, held=("space",), events=[["press", "space"]])
+        step(game, .3, held=("space",), events=[["press", "space"]])
         return game
 
     def test_nobody_gets_anywhere_by_only_holding_on(self):
@@ -404,12 +502,94 @@ class Year3(unittest.TestCase):
         step(game, 6)
         self.assertEqual((1, 0), (game.falls, game.score))
 
+    def test_a_bit_early_and_a_bit_late_is_fine(self):
+        """A quarter of a second before the gold line lights up, or after it went out, still gets him to the next line."""
+        for off in (-.25, .25):
+            with self.subTest(off=off):
+                game = self.rides()
+                while game.beat * game.length() < (2 if off < 0 else 3) * game.length() + off:
+                    step(game, held=("space",))
+                step(game, .3 if off < 0 else .1)
+                self.assertEqual("flies", game.state)
+                step(game, 1.5, held=("space",))
+                self.assertEqual((1, 0), (game.score, game.falls))
+
+    def test_whoever_holds_on_too_late_doesnt_fall(self):
+        """She has him by the tail. He gets no point for it, and the next line counts again."""
+        game = self.rides()
+        while not game.points():
+            step(game, held=("space",))
+        step(game, 4)
+        self.assertEqual(("tail", 0, 0), (game.state, game.score, game.falls))
+
+    def test_the_gold_line_is_there_before_he_has_to_let_go(self):
+        game = self.rides()
+        step(game, .2, held=("space",))
+        self.assertTrue(game.gold[0].points and game.soon)
+        self.assertIn("Hold", game.tip.text)
+        while not game.points():
+            step(game, held=("space",))
+        step(game, held=("space",))
+        self.assertEqual((0, True), (game.soon, "Let go" in game.tip.text))
+
+    def test_tapping_the_key_in_a_steady_beat_gets_no_star(self):
+        for pace in (.6, 1.1):
+            with self.subTest(pace=pace):
+                game = pump.begin(dance(3))
+                while game.state != "last" and game.time < 130:
+                    step(game, .05, held=("space",))
+                    step(game, pace - .05)
+                self.assertLess(game.score, 3)
+
+    def test_a_short_tap_holds_on_to_nobody_and_says_so(self):
+        game = pump.begin(dance(3))
+        game.lesson = 0
+        step(game, .1, held=("space",))
+        step(game)
+        self.assertEqual(("tail", 0, 1), (game.state, game.falls, game.why.alpha))
+        self.assertEqual("Keep holding", game.why.text)
+
+    def test_a_slower_clock_makes_every_star_cheaper(self):
+        last = None
+        for lost in range(4):
+            game = dance(3)
+            game._easier(lost)
+            goals = tuple(pump.begin(game).goals)
+            self.assertTrue(goals[0] < goals[1] < goals[2], goals)
+            if last:
+                self.assertTrue(all(a < b for a, b in zip(goals[1:], last[1:])), goals)
+            last = goals
+
+    def test_one_press_gets_him_up_and_then_it_says_hold(self):
+        game = self.rides()
+        step(game, 1)
+        self.assertEqual("sits", game.state)
+        self.assertEqual("Press Space to get up", game.said[0])
+        step(game, .05, held=("space",))
+        step(game, .2)
+        self.assertEqual("pulled", game.state)
+        self.assertEqual("Hold Space to hold on", game.said[0])
+
+    def test_he_never_slides_out_of_the_picture(self):
+        game = self.rides()
+        while game.last < 6:
+            step(game, held=("space",))
+        for _ in range(120):
+            step(game)
+            self.assertGreater(game.thor.x - game.camera, 40)
+        self.assertEqual(1, game.falls)
+
+    def test_the_first_two_lines_dont_let_him_fall(self):
+        game = self.rides(2)
+        step(game, .2)
+        self.assertEqual(("tail", 0, None), (game.state, game.falls, game.clock))
+
     def test_whoever_holds_on_when_she_yells_about_face_is_fine(self):
         game = self.rides()
         while game.last % 8:
             step(game, held=("space",))
         game.about, way = game.last + 3, game.way
-        step(game, 3.8, held=("space",))
+        step(game, 6.5 * game.length(), held=("space",))
         self.assertEqual((-way, "holds", 1), (game.way, game.state, game.points()))
 
     def test_there_are_always_bells_over_an_empty_gear(self):
@@ -456,6 +636,53 @@ class Year4(unittest.TestCase):
         self.assertEqual(0, game.score)
         step(game, 4)
         self.assertEqual("l", game.first_one.side)
+
+    def rolling(self, gap):
+        """The dance has begun, and one light for the left leg is so many seconds away from his foot."""
+        game = pump.begin(dance(4))
+        for k in range(400):
+            step(game, 0.05, events=[["press", "left" if game.first_one.side == "l" else "right"]] if game.first_one and game.first_one.gap < 0.02 else [])
+            if game.plan and not game.first_one:
+                break
+        for k in range(400):
+            light = [one for one in game.lights if one.side == "l"]
+            if light and light[0].gap * 60 / game.song.speed <= gap:
+                return game, light[0]
+            step(game, 0.02)
+        self.fail("no light came")
+
+    def test_close_counts(self):
+        """Right on time is worth two, a bit early one, and a light that rolls by costs nothing."""
+        for gap, worth in ((0.02, 2), (0.25, 1)):
+            game, light = self.rolling(gap)
+            before = game.score
+            step(game, 0.02, events=[["press", "left"]])
+            self.assertEqual(before + worth, game.score)
+        game, light = self.rolling(0.02)
+        before = game.score
+        step(game, 0.5)
+        self.assertNotIn(light, game.lights)
+        self.assertEqual(before, game.score)
+
+    def test_one_wrong_leg_is_free(self):
+        """The first wrong leg only gets a word and the light stays there for him. Going on like that costs light."""
+        game, light = self.rolling(0.2)
+        before = game.score
+        step(game, 0.02, events=[["press", "right"]])
+        self.assertEqual(before, game.score)
+        self.assertIn(light, game.lights)
+        step(game, 0.02, events=[["press", "right"]])
+        self.assertEqual(before - 1, game.score)
+
+    def test_his_key_lights_up_when_its_time(self):
+        """Pale while the light is still on its way, and bright when he has to kick."""
+        game, light = self.rolling(0.9)
+        step(game, 0.02)
+        self.assertEqual(("[left] Kick", False), (game.tips["l"].text, game.tips["l"].now))
+        game, light = self.rolling(0.1)
+        step(game, 0.02)
+        self.assertTrue(game.tips["l"].now)
+        self.assertFalse(game.tips["r"].now)
 
     def test_the_drums_come_back_on_his_kick(self):
         """Without the drums everybody goes by him. After enough steady kicks they're back, as fast as he was, and the stands are full of lights."""

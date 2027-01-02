@@ -80,7 +80,8 @@ def fits(mine, way, x, y, across, up, tilt):
             off = math.sqrt(off * off + (abs(beside) - 7) ** 2)
         off *= k
         u, v = (dx * c + dy * s) / across, (dy * c - dx * s) / up
-        away = off + TURN * (1 - abs(r * u + d * v) / math.sqrt(u * u + v * v))
+        # a click that only makes a dot goes no way at all
+        away = off + TURN * (1 - abs(r * u + d * v) / (math.sqrt(u * u + v * v) or 1))
         much = clamp((REACH - away) / (REACH - SHARP), 0, 1)
         if much:
             for n in (i - 1, i, i + 1):
@@ -167,6 +168,90 @@ def path(name, x, y, size=1, tilt=0):
     return out + out[:1]
 
 
+class Rail:
+    """The way his finger goes round one kid with the keys: the lines of the outline one after the other, and how far he is."""
+
+    def __init__(self, pieces):
+        self.pieces = pieces
+        self.n = 0                             # which line of it
+        self.at = 0                            # how many points of that line he has
+        self.way = 1                           # a line that closes can go round the other way
+        self.key = None                        # the arrow key that pushes it on right now
+        self.slips = 0
+        self.whole = False                     # he went all the way
+
+    def closes(self):
+        """Does the line end where it starts?"""
+        piece = self.pieces[self.n]
+        return far(*piece[0], *piece[-1]) < 20
+
+    def dot(self, at):
+        piece = self.pieces[self.n]
+        return piece[int(at * self.way) % len(piece) if self.closes() else int(clamp(at, 0, len(piece) - 1))]
+
+    def ahead(self, more=0):
+        """Which way the line goes from here, or from a bit further on."""
+        a = self.dot(self.at + more)
+        # where a line closes two points lie on top of each other, so he looks a bit further there
+        for further in (2, 3, 4, 5):
+            b = self.dot(self.at + more + further)
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            if abs(dx) + abs(dy) > 4:
+                break
+        much = math.sqrt(dx * dx + dy * dy)
+        if not much:
+            # the end of an open line
+            a, b = self.dot(self.at - 2), self.dot(self.at)
+            dx, dy = b[0] - a[0], b[1] - a[1]
+            much = math.sqrt(dx * dx + dy * dy) or 1
+        return dx / much, dy / much
+
+    def best_key(self):
+        """The arrow key that goes along the line. It stays the same one as long as it still pushes well, so nobody has to change all the time."""
+        dx, dy = self.ahead()
+        much = {"right": dx, "left": -dx, "down": dy, "up": -dy}
+        if not self.key or much[self.key] < 0.4:
+            self.key = max(("right", "left", "down", "up"), key=lambda k: much[k])
+        return self.key
+
+    def pushed(self, ax, ay, steps):
+        """An arrow key is down. True when that moves it on."""
+        if self.whole or not (ax or ay):
+            return False
+        dx, dy = self.ahead()
+        if not self.at and self.closes() and ax * dx + ay * dy < 0.2:
+            # at the start he can go round either way
+            self.way = -self.way
+            dx, dy = self.ahead()
+            if ax * dx + ay * dy < 0.5:
+                self.way = -self.way
+            self.key = None
+            dx, dy = self.ahead()
+        if ax * dx + ay * dy < 0.2:
+            return False
+        a, b = self.dot(self.at), self.dot(self.at + 1)
+        self.at += steps / max(3, far(*a, *b))
+        piece = self.pieces[self.n]
+        if self.at >= len(piece) - (not self.closes()):
+            self.at, self.way, self.key = 0, 1, None
+            self.n += 1
+            if self.n == len(self.pieces):
+                self.n, self.whole = 0, True
+        return True
+
+    def slip(self, ax, ay):
+        """An arrow key that doesn't fit. His finger slides back a bit."""
+        for more in (0, 1, 2):
+            dx, dy = self.ahead(more)
+            if ax * dx + ay * dy > 0.1:
+                return False
+        if not self.at:
+            return False
+        self.at = max(0, self.at - 2)
+        self.slips += 1
+        return True
+
+
 class Finger(Actor):
     """His finger on the window. It follows the mouse, or the arrow keys when he used those last.
 
@@ -177,83 +262,60 @@ class Finger(Actor):
         Actor.__init__(self, picture, layer="front", shadow=False, **settings)
         self.off, self.area, self.still = tip, area, mouse
         self.keys, self.pressed = False, None
+        self.known = False                     # he touched the mouse or the keys once, so the game knows which one he uses
         self.down = False                      # Space or a short click left it on the glass
         self.goes = [0, 0]
-        self.rail = None                       # which outline it sticks to, which line of it, where on it and which way it goes
-        self.touch(320, 150)
+        self.flies = False
+        self.rail = None                       # which outline it sticks to
+        self.touch(440, 214)
 
     def touch(self, x, y):
         """Its tip goes to this spot."""
         self.tip = x, y
         self.x, self.y = x + self.off[0], y + self.off[1]
 
-    def follow(self, game, dt, pieces=(), shift=0):
-        """Moves it. True while it touches the glass. pieces is the outline it sticks to when he uses the keys."""
+    def follow(self, game, dt, rail=None, shift=0, rest=None):
+        """Moves it. True while it touches the glass. rail is the outline it sticks to when he uses the keys, and rest is where it waits then."""
         ax, ay = game.arrows
         mouse = game.mouse
         self.flies = False                     # with the keys it's still on its way to the snowflakes
+        self.rail = None
         if ax or ay:
-            self.keys, self.still = True, mouse
+            self.keys, self.known, self.still = True, True, mouse
         elif mouse and mouse != self.still:
-            self.keys, self.still = False, mouse
+            self.keys, self.known, self.still = False, True, mouse
         left, top, right, bottom = self.area
-        if not self.keys and mouse:
+        if not self.keys and mouse and self.known:
             self.goes = [0, 0]
             self.touch(clamp(mouse[0], left, right), clamp(mouse[1], top, bottom))
             return self.down or game.mouse_down
-        if self.down and pieces:
-            self.slides(ax, ay, dt, pieces, shift)
+        if self.down and rail:
+            self.rail = rail
+            self.slides(ax, ay, dt, rail, shift)
             return True
-        self.rail = None
+        if rest and not self.down:
+            # it waits next to them, so nobody's face is behind his hand
+            k = min(1, dt * 7)
+            self.goes = [0, 0]
+            self.touch(self.tip[0] + (rest[0] - self.tip[0]) * k, self.tip[1] + (rest[1] - self.tip[1]) * k)
+            return False
         slow = 0.71 if ax and ay else 1
         for i, way in enumerate((ax, ay)):
             self.goes[i] += (way * slow * self.speed - self.goes[i]) * min(1, dt * 14)
         self.touch(clamp(self.tip[0] + self.goes[0] * dt, left, right), clamp(self.tip[1] + self.goes[1] * dt, top, bottom))
         return self.down
 
-    def slides(self, ax, ay, dt, pieces, shift):
+    def slides(self, ax, ay, dt, rail, shift):
         """The keys can't draw a curve. So his finger stays on the snowflakes, and a key that points along them pushes it on."""
-        if not self.rail or self.rail[0] is not pieces:
-            x, y = self.tip[0] - shift, self.tip[1]
-            _, n, at = min([(far(x, y, a, b), n, i) for n, piece in enumerate(pieces) for i, (a, b) in enumerate(piece)])
-            self.rail = [pieces, n, at, 0]
-        _, n, at, way = self.rail
-        ahead, back = self.along(way or 1), self.along(-(way or 1))
-        on, off = ax * ahead[0] + ay * ahead[1], ax * back[0] + ay * back[1]
-        if not way and off > on or on < 0.25 and off > 0.45:
-            way, on = -(way or 1), off
-        piece = pieces[n]
-        if on > 0.25:
-            self.rail[3] = way = way or 1
-            a, b = piece[int(at)], piece[self.around(piece, int(at) + way)]
-            at += way * self.speed * dt / max(3, far(a[0], a[1], b[0], b[1]))
-            self.rail[2] = at = at % len(piece) if self.whole(piece) else clamp(at, 0, len(piece) - 1)
-        x, y = piece[int(at)]
+        x, y = rail.dot(rail.at)
+        if far(self.tip[0] - shift, self.tip[1], x, y) < 20:
+            rail.pushed(ax, ay, self.speed * dt)
+            x, y = rail.dot(rail.at)
         # his hand shakes a little, so it's still a drawing
-        x, y = x + shift + 2.5 * math.sin(at * 0.9), y + 2.5 * math.cos(at * 0.7)
+        x, y = x + shift + 2.5 * math.sin(rail.at * 0.9), y + 2.5 * math.cos(rail.at * 0.7)
         k = min(1, dt * 20)
         self.flies = far(self.tip[0], self.tip[1], x, y) > 14
         self.touch(self.tip[0] + (x - self.tip[0]) * k, self.tip[1] + (y - self.tip[1]) * k)
-
-    def whole(self, piece):
-        """Does the line end where it starts?"""
-        return far(piece[0][0], piece[0][1], piece[-1][0], piece[-1][1]) < 20
-
-    def around(self, piece, i):
-        return i % len(piece) if self.whole(piece) else int(clamp(i, 0, len(piece) - 1))
-
-    def along(self, way):
-        """Where the snowflakes go from here, one way or the other."""
-        pieces, n, at, _ = self.rail
-        a = pieces[n][int(at)]
-        # where a line closes two points lie on top of each other, so he looks a bit further there
-        for further in (2, 3, 4, 5):
-            b = pieces[n][self.around(pieces[n], int(at) + further * way)]
-            dx, dy = b[0] - a[0], b[1] - a[1]
-            if abs(dx) + abs(dy) > 4:
-                break
-        much = math.sqrt(dx * dx + dy * dy)
-        return (dx / much, dy / much) if much else (0, 0)
 
 
 class Drawing(Line):

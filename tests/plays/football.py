@@ -37,9 +37,9 @@ def move(me, game, who, x, y=None):
 
 
 def shape(me, game, who):
-    """The corners of the line he wants to draw. The coach says that a sharp turn helps, but not everybody read that. After a miss it's on the screen."""
+    """The corners of the line he wants to draw. The coach says that a sharp turn helps, but not everybody read that. After a miss it's on the screen, and in the first year after the first touchdown too."""
     up, x, y = -1 if who.y > MIDDLE else 1, who.x, who.y
-    if game.wrong.get("straight", 0) > 1:
+    if game.wrong.get("straight", 0) > 1 or game.level == 1 and game.touchdowns:
         me.learns("turn")
     if game.wrong.get("slip", 0) > 1:
         me.learns("round turns")
@@ -75,7 +75,7 @@ def draw(me, game, who):
             me.press("space", ("done", id(who.line)))
         return
     x, y = me.corners[0]
-    x, y = min(620, max(20, x)), min(288, max(176, y))
+    x, y = min(606, max(20, x)), min(288, max(176, y))
     if me.clicks:
         if not me.hold("mouse", ("line", id(who.line))):
             me.hand = me.pen
@@ -101,7 +101,7 @@ def throw(me, game):
     """He throws when somebody says he's open."""
     if game.ball._trip:
         return
-    who = next((r for r in game.receivers if r.bubble), None)
+    who = next((r for r in game.receivers if r.bubble), None) or game.coming and game.hint.text and game.hint.who
     if who:
         me.click(who, "throw") if me.clicks else me.press("space", ("throw", who._id))
     elif all(r.went > r.line.long + 90 for r in game.receivers):

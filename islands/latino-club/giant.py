@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Words, clamp, crowd, people, pictures, shuffled
+from minigame import Actor, Game, Key, KeyPlate, clamp, crowd, people, pictures, shuffled
 
 from giants import GROUND, Puppet, fade
 
@@ -22,20 +22,23 @@ pictures("rail.png", 754, 74, "rail", whole=True)
 KIDS = ("sister", "cousin", "friend", "brother")
 SPOTS = (67, 183, 311, 435, 568, 694)                  # the balconies in one piece of the street
 LEAN = 8                                               # how much two giants lean on each other
-EARLY, LATE = 0.2, 0.26                                # how many seconds before and after the beat still hit it. A key always gets here a bit late,
+# a paw is up that many beats before its beat, and that many seconds after it still hit it. From the moment its key is bright it counts
+EARLY, LATE = 1.5, 0.36
+# a key always gets here a bit late,
 RIGHT_ON = 0.06, 0.075                                 # so right on the beat is 0.06 after it, and that close to it a paw counts double
 # who dances on his left and on his right, and which paw goes up when. l and r are paws, b is both, - is a rest
-SETS = [("frog", "axolotl", "l r l r l l r r"), ("toucan", "capybara", "r l r r l r l l"),
-        ("frog", "sloth", "l r l r l r l r"), ("toucan", "axolotl", "r r l l r l r l"), ("capybara", "frog", "b b b b b b b b")]
+# it starts slow with a rest after every paw, and the sloth needs one too because it's always half a beat late
+SETS = [("frog", "axolotl", "l - r - l - r - l r l r"), ("toucan", "capybara", "r - l - r - l - r r l l"),
+        ("frog", "sloth", "l r - l r - l r - l r"), ("toucan", "axolotl", "r r l l r l r l"), ("capybara", "frog", "b b b b b b b b")]
 
 
 class Giant(Game):
     title = "Don't Let It Fall"
-    how = "Run where the giant leans so it doesn't fall. Space swings its arms. Touch as many hands as you can."
-    controls = [("arrows", "run"), ("space", "arms up"), ("mouse", "does both")]
+    how = "Run where the giant leans so it doesn't fall. Hold Space for the high hands and let go for the low ones."
+    controls = [("arrows", "run"), ("space", "arms up"), ("mouse", "he runs to it, hold the button for arms up")]
     backs = [("harbor", -42, 0), ("street", -42, 1, True)]
     bounds = (0, 250, 640, 290)
-    goals = (45, 92, 135)
+    goals = (58, 135, 165)
     instruments = "bass-drum"
     sounds_like = "fair"
     moves = ["petals"]
@@ -58,8 +61,12 @@ class Giant(Game):
         self.long = Actor("long-shadow", 320, 0, layer="floor", joint=(170, 29), shadow=False)
         self.fans = crowd("hall", 1, "mixed", 320, 436, 700, layer="screen")
         self.pals, self.beats, self.song = [], [], None
-        self.arrow_keys, self.space, self.learned = [Key(way, 0, 0, alpha=0, scale=2, layer="air") for way in ("left", "right")], Key("space", 0, 0, alpha=0, scale=1.5, layer="air"), 0
-        self.tell = Words("hold it", 0, 0, plate=True, alpha=0, layer="air")
+        self.tip, self.learned, self.sure, self.touched_at = KeyPlate(), 0, 0, 0
+        self.runs_to, self.next_one, self.duck, self.warned, self.lesson = 0, None, False, 0, None
+        self.pressed, self.in_a_row = -9, 0
+        self.busy = 0                                  # when he did something the last time
+        self.steady, self.props = 1, False             # how much it helps him to keep it up, and if the two friends hold it
+        self.early, self.late = EARLY + 0.1 * self.lost_rounds, LATE + 0.03 * self.lost_rounds
         self.gull, self.sits = Actor("gull", -90, 60, shadow=False, layer="air"), 0
         self.stumble, self.hit, self.met, self.spin, self.girl = 0, [9, 9], [-9, -9], 9, None
         self.now, self.first, self.helps, self.missed, self.gone_past, self.landed_at, self.praised = 0, None, 0, 0, (-9, 0), -9, False
@@ -97,6 +104,7 @@ class Giant(Game):
         one.arm = Actor("wave-%s-%s" % (who, side), x + way * one.out, 201 if high else STREET - 0.1, shadow=False,
                         joint=(3, 32) if way > 0 else (40, 32), angle=way * (34 if high else -48), swings=9)
         one.arm.z = one.arm.y - one.y + up
+        one.gap = 99
         one.high, one.way, one.reach_x, one.reach_y = high, way, x + way * (41 if high else 18), HIGH if high else LOW
         self.todo.append(one)
 
@@ -120,25 +128,32 @@ class Giant(Game):
             one.turn(0, 0.8)
         one.hop(10 if one.high else 18, 0.4)
         one.arm.hop(10 if one.high else 18, 0.4)
+        self.sure, self.touched_at, self.next_one = self.sure + 1, self.time, None
+        if self.lesson == ("high" if one.high else "low"):
+            self.lesson = None
         self.touched((one.reach_x, one.reach_y), n)
+        if n > 1 + bool(self.pal):
+            self.burst("stars", (one.reach_x, one.reach_y), 4)
 
-    def touched(self, at, n=1):
+    def touched(self, at, n=1, word=""):
         self.hands += n
         self.score = self.hands
         self.streak += 1
         self.sound("smack")
         self.sound("right")
         self.burst("confetti", at, 8)
-        self.float("+%d" % n, at, "good")
+        self.float("+%d%s" % (n, word), at, "good")
         self.cheer(self.fans, 0.5)
         self.shake(2, 0.12)
         self.freeze(0.04)
-        self.told()
 
     def told(self):
         if self.lying > 0:                             # until it stands again the line says something else
             return
-        self.call(self.says, "1 hand" if self.hands == 1 else "%d hands" % self.hands)
+        says = self.says
+        if self.warned and self.mode == "street":      # that comes first, whatever else there is to do
+            says = "It's falling! Run %s!" % ("right" if self.warned > 0 else "left")
+        self.call(says)
 
     says = "Touch as many hands as you can!"
 
@@ -167,12 +182,18 @@ class Giant(Game):
             way = clamp((self.mouse[0] - self.camera - self.feet) / 26, -1, 1)
             duck = self.mouse[1] > 262
         arms = (self.held("space") or self.mouse_down) and not duck
+        if way or arms or duck:
+            self.busy = self.time
         self.quick += clamp(way * RUN * (0.8 if arms else 1) - self.quick, -1200 * dt, 1200 * dt)
         lean = abs(self.leans())
         if lean > 4:
             self.tilted = 1
         elif lean < 3 and self.tilted:                 # that's one time he has caught it
             self.tilted, self.learned = 0, self.learned + 1
+        warned = (1 if self.top > self.feet else -1) if lean > (9 if self.warned else 17) else 0
+        if warned != self.warned:
+            self.warned = warned
+            self.told()
         # the view comes along when he runs to one side, so there's no wall, and whoever leans forward gets through the street faster
         along = PULL * (self.feet - 320) * dt
         self.camera += along
@@ -180,7 +201,7 @@ class Giant(Game):
         self.feet += self.quick * dt - along
         self.low = clamp(self.low + (260 if duck else -200) * dt, 0, 42)
         if arms != self.raised:
-            self.raised, self.strong, self.rested = arms, self.rested > 0.5, 0
+            self.raised, self.strong, self.rested = arms, self.rested > 0.5 and not self.low and not duck, 0      # ducking is no swing
             self.sound("whoosh")
         self.rested += dt
         self.up = clamp(self.up + (4.5 if arms else -3.5) * dt, 0, 1)
@@ -189,8 +210,15 @@ class Giant(Game):
         self.shove = max(0, self.shove - dt)
         # and whoever runs back the way he came has the wind against him, or the street would stand still
         pull = self.push - (120 if self.shove else 0) + (WIND * max(0, 325 - self.feet) if self.scroll else 0)
-        self.tipping += (self.fall * self.easy * (1 + 0.6 * self.up) * (self.top - self.feet) - 0.55 * self.tipping + pull) * dt
+        # nearly straight it stands by itself for a moment, and when he stops or runs too far it comes along with him
+        falls = self.fall * self.easy * (1 + 0.6 * self.up) * (1 - 1.2 * self.steady * max(0, 1 - lean / 12))
+        self.tipping += (falls * (self.top - self.feet) - 0.55 * self.tipping + pull) * dt
+        if not way and lean < 14 or self.quick * (self.feet - self.top) > 0:
+            self.tipping += (self.quick - self.tipping) * min(1, 5 * self.steady * dt)
         self.top += self.tipping * dt
+        most = TALL * math.tan(math.radians(22))
+        if self.props and abs(self.top - self.feet) > most:     # the two friends hold it until he knows how it goes
+            self.top, self.tipping = self.feet + (most if self.top > self.feet else -most), 0
         if abs(self.leans()) > 42:
             self.goes_down()
 
@@ -198,14 +226,24 @@ class Giant(Game):
         return math.degrees(math.atan2(self.top - self.feet, TALL))
 
     def reach(self):
-        """Hands only count while an arm swings, and only when it has hung there for a moment before."""
-        if self.lying > 0 or not self.strong or self.rested > 0.36 or (self.up < 0.5 if self.raised else self.up > 0.5):
+        """A paw that waits as high as the hand touches it when it goes by. Swinging it up or down right at the hand counts double.
+        But whoever fidgets with the arms or does nothing at all gets nothing."""
+        if self.lying > 0:
             return
+        swings = self.strong and self.rested <= 0.36 and (self.up >= 0.5 if self.raised else self.up <= 0.5)
         for side, who in ((0, self.giant), (1, self.pal or self.giant)):
             x, y = who.paw(side)
             for one in list(self.todo):
-                if one.high == self.raised and abs(one.reach_x - x) < 26 and abs(one.reach_y - y) < 26:
-                    self.smack(one, 2 if self.pal else 1)
+                if one.high != self.raised:
+                    one.gap = 99
+                    continue
+                gap = abs(one.reach_x - x)
+                if gap < 26 and abs(one.reach_y - y) < 26:
+                    if swings:
+                        self.smack(one, 4 if self.pal else 2)
+                    elif gap > one.gap + 1.5 and self.rested > 0.5 and self.time - self.busy < 4:
+                        self.smack(one, 2 if self.pal else 1)
+                    one.gap = min(one.gap, gap)
 
     def passes(self):
         """What the street brings, and what's behind him now."""
@@ -236,22 +274,21 @@ class Giant(Game):
             x = last = next((x for x in self.free if x > max(self.camera + 720, last + 200)), self.camera + 760)
             one = Actor("papers", x, 92, layer="air", shadow=False, caught=False)
             self.papers.append(one)
-            if n == 0:
-                self.run(self.says_duck(one))
+            self.run(self.says_duck(one, n == 0))
             yield seconds
 
-    def says_duck(self, one):
-        """When the first one gets close he sees what to do, until it's behind him."""
+    def says_duck(self, one, first):
+        """When the first one gets close he sees what to do, until it's behind him. And again whenever the last one got him."""
         ahead = lambda: one.x - self.camera - self.feet
-        key = Key("down", 0, 0, alpha=0, scale=2, layer="air")
-        yield self.until(lambda: one.gone or ahead() < 260)
+        yield self.until(lambda: one.gone or ahead() < 200)
+        if one.gone or self.pal or not (first or self.giant.hung):
+            return
         self.says = "Duck! Mouse to the bottom!" if self.by_mouse else "Duck! Hold the down key!"
         self.told()
-        while not one.gone and ahead() > -80 and not self.pal:
-            key.x, key.y = self.camera + self.feet, 258
-            key.alpha = 0 if self.by_mouse else 1 if self.time * 3 % 1 < 0.7 else 0.3
+        while not one.gone and ahead() > -70 and not self.pal:
+            self.duck = True
             yield
-        key.remove()
+        self.duck = False
         if not self.pal:
             self.says = Giant.says
             self.told()
@@ -285,8 +322,9 @@ class Giant(Game):
         pal.meets = 1
         self.sound("smack")
         self.burst("hearts", pal.spot(-40, 170), 4)
-        self.says = "Lean on each other!"
+        self.says = "Run where they lean!"
         self.told()
+        self.friends[0].say("Every hand counts double now!", 3)
         for n in range(5):
             yield 2.2
             pal.face.wiggle()
@@ -295,7 +333,7 @@ class Giant(Game):
             yield 0.45
             side = random.choice((-1, 1))
             for _ in range(27):
-                self.tipping += side * 180 * self.dt
+                self.tipping += side * (150 - 25 * self.lost_rounds) * self.dt
                 yield
         self.told()
 
@@ -343,7 +381,7 @@ class Giant(Game):
         self.says = "Smack the paw that goes up!"
         self.told()
         self.changes("frog", "axolotl")
-        self.keys = [Key(way, self.camera + x, 78, alpha=0, scale=1.5, layer="air") for way, x in (("left", 222), ("right", 418))]
+        self.keys = [KeyPlate(None, "", None, self.camera + x, 66) for x in (222, 418)]
         yield 0.7
         for side in (0, 1):
             self.first = side
@@ -373,16 +411,18 @@ class Giant(Game):
         self.now += dt / beat
         now = self.now
         if self.song:
-            self.song.speed = 96 + 42 * clamp(now / self.last_beat, 0, 1)
+            self.song.speed = 92 + (26 - 7 * self.lost_rounds) * clamp(now / self.last_beat, 0, 1)
             if self.sets and now > self.sets[0][0]:
                 self.changes(*self.sets.pop(0)[1:])
-            if self.beats and now > self.beats[0][0] + LATE / beat:
+            if self.beats and now > self.beats[0][0] + self.late / beat:
                 self.goes_past()
+        ups = [self.up_now(i) for i in (0, 1)]
         for i, pal in enumerate(self.pals):
-            up = 1 if self.first == i or self.time - self.met[i] < 0.18 else 0     # and it stays up there for the smack
-            for at, side, done in self.beats[:3]:
-                if side in (i, 2) and i not in done:
-                    up = max(up, clamp((now - at + 0.9) / 0.7, 0, 1))
+            up = ups[i][1]
+            if self.time - self.met[i] < 0.18:         # it stays up there for the smack, and then it goes down before it comes again
+                up = 1
+            elif self.time - self.met[i] < 0.34:
+                up = 0
             arm = pal.arm[1 - i]
             pal.arm[1 - i] = clamp(up, arm - 5 * dt, arm + 5 * dt)
             pal.arm[i] = 0.12 + 0.12 * math.sin(now * math.pi)
@@ -391,11 +431,23 @@ class Giant(Game):
             pal.lean = 5 * math.sin(now * math.pi) + (4, -4)[i] * pal.arm[1 - i]      # they lean over for it
             pal.low = 5 * abs(math.sin(now * math.pi))
             pal.settle()
+        keys = ("click", "click", "click") if self.by_mouse else ("left", "right", "space")
+        word = "Smack" if self.first is not None or self.helps > 0 else ""
+        beats = self.song and any(now - dt / beat < at <= now for at, side, done in self.beats[:2])
         for i, key in enumerate(self.keys):
-            wants = self.wants(i, 0.9)
-            key.alpha = 1 if wants and (self.first is not None or self.helps > 0) else 0
-            if wants:
-                key.key = "click" if self.by_mouse else "space" if wants == 2 else ("left", "right")[i]
+            wants = ups[i][0]
+            if wants and ups[i][2] != 2 and self.time - self.met[i] > 0.34:
+                key.show(keys[i], word, now=wants == 2)
+            else:
+                key.show()
+        self.tip.x, self.tip.y = self.camera + 320, 254
+        if 2 in (ups[0][2], ups[1][2]):
+            self.tip.show(keys[2], "Both paws" if self.helps > 0 else "", now=max(ups[0][0], ups[1][0]) == 2)
+        else:
+            self.tip.show()
+        for key in self.keys + [self.tip] if beats else []:
+            if key.now and key.scale <= 1:             # the key jumps when it's right on the beat
+                key.scale = 1.3
         g = self.giant
         for i in (0, 1):
             self.hit[i] += dt
@@ -408,22 +460,29 @@ class Giant(Game):
         if self.song and now > self.last_beat:
             self.lets_go()
 
-    def wants(self, i, before):
-        """If the one on this side holds a paw up right now. 1 is only this one, and 2 is both of them."""
+    def up_now(self, i):
+        """What the one on this side does. 2 is a paw that's up and counts, 1 is one that comes next and 0 is none. Then how high it is, and whose turn it is."""
         if self.first is not None:
-            return 1 if self.first == i else 0
-        if self.beats and self.beats[0][0] - self.now < before:
-            side, done = self.beats[0][1:]
-            return 2 if side == 2 and not done else 1 if side in (i, 2) and i not in done else 0
-        return 0
+            return (2, 1, i) if self.first == i else (0, 0, None)
+        now, beats = self.now, self.beats
+        if len(beats) > 1 and now - beats[0][0] > 0.3 and beats[1][0] - now < 1.2:
+            beats = beats[1:]                          # he let that one go, so he sees the next one already
+        for n, (at, side, done) in enumerate(beats[:2] if self.song else []):
+            if side in (i, 2) and i not in done:
+                left = at - now
+                if n == 0 and left < self.early:       # it goes up quickly, and the last bit right on the beat
+                    return 2, clamp((self.early - left) / 0.5, 0, 0.85) + 0.15 * clamp(1 - left / 0.3, 0, 1), side
+                if left < self.early + 0.4:
+                    return 1, 0.35 * clamp((self.early + 0.4 - left) / 0.4, 0, 1), side
+                return 0, 0, None
+        return 0, 0, None
 
     def goes_past(self):
         """Nobody smacked that one. After two in a row the keys are back."""
         at, side, done = self.beats.pop(0)
         self.gone_past, self.streak = (self.time, side), 0
-        self.missed, self.helps = self.missed + 1, self.helps - 1
-        if self.missed > 1 and self.helps < 3:
-            self.helps = 3
+        self.missed, self.helps = self.missed + 1, max(self.helps, 3)
+        if self.missed == 2:
             self.pals[side % 2].face.say("Up here!", 1)
 
     def changes(self, left, right, both=False):
@@ -454,31 +513,39 @@ class Giant(Game):
                 return self.misses("Other side!", self.first)
             self.first = None
             return self.lands([side], 1)
+        hurried, self.pressed = self.time - self.pressed < (0.4 if self.by_mouse else 0.25), self.time
         beat = 60 / self.song.speed
-        if not self.beats or self.beats[0][0] - self.now > 0.9:
+        if not self.beats or self.beats[0][0] - self.now > self.early:
             return                                     # nobody holds a paw up yet
+        fits = lambda it: side == it[1] or it[1] == 2
+        if len(self.beats) > 1 and not fits(self.beats[0]) and fits(self.beats[1]) and -0.9 < self.beats[0][0] - self.now < -0.1 and self.beats[1][0] - self.now < self.early:
+            self.goes_past()                           # he let that one go and is at the next one already
         at, wants, done = self.beats[0]
         early = (at - self.now) * beat
-        if early < EARLY and (side == wants or wants == 2):
+        if hurried and not (wants == 2 and side < 2):  # whoever hits all the keys gets nothing
+            self.beats.pop(0)
+            return self.misses("One at a time!", wants)
+        if side == wants or wants == 2:
             paws = [i for i in (0, 1) if side in (i, 2) and i not in done]
             done.update(paws)
             if wants != 2 or len(done) == 2:
                 self.beats.pop(0)
                 self.missed, self.helps = 0, self.helps - 1
-            return self.lands(paws, 2 if abs(early + RIGHT_ON[0]) < RIGHT_ON[1] else 1)
+            off = early + RIGHT_ON[0]
+            return self.lands(paws, 2 if abs(off) < RIGHT_ON[1] else 1, " Early" if off > 0 else " Late")
         when, last = self.gone_past
         if self.time - when < 0.25 and last in (side, 2):
             return self.misses("Late!", side)
         if self.time - self.landed_at > 0.15:          # and the paw goes down again, so hitting all the keys gets him nowhere
             self.beats.pop(0)
-            self.misses("Early!" if side in (wants, 2) or wants == 2 else "Other side!", wants)
+            self.misses("Other side!", wants)
 
-    def lands(self, paws, n):
+    def lands(self, paws, n, word=""):
         """SMACK, and every one of them turns him around once. Right on the beat it counts double."""
-        self.landed_at = self.time
+        self.landed_at, self.in_a_row = self.time, max(0, self.in_a_row - 1)      # so whoever hits everything doesn't get away with it
         for i in paws:
             self.spin, self.met[i] = 0, self.time
-            self.touched(self.giant.spot((-91, 91)[i], 178), n)
+            self.touched((self.giant.x + (-91, 91)[i], self.giant.y - 178), n, word if n == 1 else "")
             if n == 2:
                 self.burst("stars", self.giant.spot((-91, 91)[i], 178), 4)
         if n == 2 and not self.praised:                # so he knows where the two came from
@@ -486,8 +553,11 @@ class Giant(Game):
             self.pals[paws[0]].face.say("Right on the beat!", 1.6)
 
     def misses(self, why, side):
-        """It stumbles, and he sees what was wrong."""
-        self.stumble, self.streak = 0.35, 0
+        """It stumbles, and he sees what was wrong. From the third one on it costs a point, and every right one makes up for a wrong one, but never a star he has."""
+        self.stumble, self.streak, self.in_a_row = 0.35, 0, self.in_a_row + 1
+        if self.in_a_row > 2 and self.hands > 0 and self.hands not in self.goals:
+            self.hands -= 1
+            self.score, why = self.hands, why + " -1"
         self.sound("rustle")
         self.float(why, (self.camera + (218, 422)[side % 2], 100), "bad")      # between the two heads, so it's on nobody's face
 
@@ -506,7 +576,7 @@ class Giant(Game):
     def lets_go(self):
         """He has caught it all the time, and now there's somebody it has to fall for."""
         self.song.stop()
-        for key in self.keys:
+        for key in self.keys + [self.tip]:
             key.remove()
         for old in self.pals:
             self.run(self.walks_off(old))
@@ -558,7 +628,7 @@ class Giant(Game):
         self.burst("confetti", (self.camera + 320, 60), 30)
         self.sound("crowd")
         yield 1.4
-        self.finish("Still standing", "You touched %s." % ("1 hand" if self.hands == 1 else "%d hands" % self.hands))
+        self.finish("Still standing", "Your high fives were worth %s." % ("1 point" if self.hands == 1 else "%d points" % self.hands))
 
     # ---- when it's down
 
@@ -568,12 +638,8 @@ class Giant(Game):
         self.tilted = 0
         self.easy *= 0.9
         self.streak = 0
-        self.learned = min(self.learned, 1)            # and the arrow blinks again for a while
-        lost = min(2, self.hands - max([0] + [g for g in self.goals if g <= self.hands]))      # a star he has stays
-        if lost:
-            self.float("-%d" % lost, self.giant.spot(0, 150), "bad")
-        self.hands -= lost
-        self.score = self.hands
+        self.learned, self.warned = min(self.learned, 1), 0      # and the arrow is back right away for a while. It only costs him time
+        self.call("It fell over!", "Two of us push it up again")
         self.sound("gasp")
         self.landed = False
 
@@ -591,7 +657,6 @@ class Giant(Game):
                 self.shake(7, 0.35)
                 self.burst("confetti", (self.camera + self.feet + self.side * 120, 270), 18)
                 self.burst("dust", (self.camera + self.feet + self.side * 150, 284), 10)
-                self.call("Two of us push it up again!")
             lean = 84 + 3 * math.sin(t * 40) * max(0, 0.6 - t)
         else:
             k = (t - 1.1) / 0.8
@@ -628,20 +693,40 @@ class Giant(Game):
                 self.float("Hi!", (x, y - 20), "plain")
 
     def hints(self):
-        """In the first seconds the arrow blinks on the side it leans to, and so does Space over a hand that's close enough."""
-        lean, free, bright = self.leans(), self.lying <= 0 and self.mode == "street", 1 if self.time * 3 % 1 < 0.7 else 0.3
-        x = self.camera + self.feet
-        for i, key in enumerate(self.arrow_keys):
-            key.x, key.y = x + (-112, 112)[i], 205
-            key.alpha = bright if free and self.learned < 3 and abs(lean) > 3 and (lean > 0) == bool(i) else 0
-        near = None
-        if free and self.learned and self.hands < 5:
-            near = next((one for one in self.todo if one.high != self.raised and abs(abs(one.reach_x - x) - (84 if one.high else 52)) < 40), None)
-        self.space.alpha = self.tell.alpha = bright if near else 0
-        if near:
-            at = near.reach_x + (34 if near.reach_x > x else -34)     # next to the hand, so it's never on his face
-            self.space.x, self.space.y = at, near.reach_y - 14
-            self.tell.x, self.tell.y, self.tell.text = at, near.reach_y - 38, "hold it" if near.high else "let go"
+        """One key at a time. Where to run when it leans, and if it stands well, what the next hand needs."""
+        if self.mode != "street" or self.lying > 0:
+            if self.mode != "dance":
+                self.tip.show()
+            return
+        x, lean, tip = self.camera + self.feet, self.leans(), self.tip
+        apart = 78 * self.pal.meets if self.pal else 0
+        if abs(lean) > (17 if self.lesson else 4 if self.learned < 3 else 12):     # while he learns the hands the key says the same as the line on top
+            self.runs_to = 1 if lean > 0 else -1
+        elif abs(lean) < 3 or lean * self.runs_to < 0:
+            self.runs_to = 0
+        if self.duck:
+            return self.hangs("down", "Duck", x, 268)
+        if self.runs_to:
+            return self.hangs("right" if self.runs_to > 0 else "left", "Go here" if self.by_mouse else "Run", x + self.runs_to * (124 + apart), 186)
+        one = self.wanted(x, apart) if self.learned > 1 and (self.lesson or self.sure < 6 or self.time - self.touched_at > 3) else None
+        if one and (one.high or self.raised):
+            return self.hangs("space", "Hold" if one.high else "Let go", one.reach_x if one.high or abs(one.reach_x - x) > 92 else x + (92 if one.reach_x > x else -92), 150 if one.high else 190)
+        tip.show()
+
+    def hangs(self, key, word, x, y):
+        self.tip.x, self.tip.y = clamp(x, self.camera + 60, self.camera + 580), y
+        self.tip.show(key if not self.by_mouse else "click" if key == "space" else "mouse", word)
+
+    def wanted(self, x, apart):
+        """The hand that's next. He stays with it until a paw has been there."""
+        def far(one):
+            out = (84 if one.high else 49) + apart
+            return min((abs(d) for d in (one.reach_x - x + out, one.reach_x - x - out) if -16 < d < 100), default=999)
+        if self.next_one in self.todo and far(self.next_one) < 999:
+            return self.next_one
+        some = [one for one in self.todo if far(one) < 999 and self.lesson in (None, "high" if one.high else "low")]
+        self.next_one = min(some, key=far) if some else None
+        return self.next_one
 
     def show(self, dt):
         self.hints()
@@ -671,25 +756,39 @@ class Giant(Game):
                 x, y = g.spot((-18, 18)[i], 90 + 40 * i)
                 to, dy = clamp(x, self.camera + 20, self.camera + 620), GROUND - 2 + 4 * i
             else:
-                to, dy = g.x + (-104, 104)[i], 270
+                to, dy = g.x + (-104, 104)[i] * (0.75 if self.props and g.lean * (i - 0.5) > 8 else 1), 270
             one.x += clamp(to - one.x, -330 * dt, 330 * dt)
             one.y += clamp(dy - one.y, -90 * dt, 90 * dt)
 
     # ---- the round
 
     def play(self):
-        self.call("Run where it leans!")
+        self.call("Run right, under its head!")
         yield 0.8
-        self.mode, self.easy, self.gust = "street", 0.55, 99
-        self.top = self.feet + 30
-        yield self.until(lambda: self.quick > 30, 6)
-        yield self.until(lambda: abs(self.leans()) < 4, 4)
-        self.scroll, self.easy, self.gust = 60, 0.85, 0
+        self.mode, self.easy, self.gust, self.props = "street", 0.55, 99, True
+        for side in (1, -1):                           # first once to each side, and it can't fall yet
+            self.says = "Run %s, under its head!" % ("right" if side > 0 else "left")
+            self.told()
+            self.steady, self.tipping, self.learned = 0, 90 * side, 0
+            yield self.until(lambda: self.leans() * side > 9, 2)
+            yield self.until(lambda: self.quick * side > 30, 8)
+            self.steady = 1
+            yield self.until(lambda: abs(self.leans()) < 4, 4)
+            yield 0.5
+        self.learned = max(self.learned, 2)
+        self.scroll = 60
+        for self.lesson, says in (("high", "Hold %s for the high hands!"), ("low", "Let go of %s for the low hands!")):
+            self.says = says % ("the button" if self.by_mouse else "Space")
+            self.told()
+            yield self.until(lambda: not self.lesson, 9)
+        self.lesson, self.says = None, Giant.says
         self.told()
-        yield 6
-        self.clock, self.easy = 58, 1
+        self.clock, self.easy, self.gust, self.props = 58, 1 - 0.12 * self.lost_rounds, 0, False
+        self.after(9, self.friends[0].say, "Swing right at a hand, that counts double!", 3)
         while self.clock > 34:
-            self.fall = 1.2 + 1.0 * (58 - self.clock) / 40
+            k = (58 - self.clock) / 24
+            self.fall = 1.1 + 0.6 * k
+            self.steady = min(1, 0.8 - 0.35 * k + 0.15 * self.lost_rounds + 0.08 * min(3, self.falls))
             yield
         yield from self.strings()
         yield self.until(lambda: self.clock < 17.5 and self.lying <= 0)

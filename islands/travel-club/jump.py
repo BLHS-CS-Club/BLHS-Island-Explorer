@@ -6,8 +6,8 @@ up there takes their hand, and from then on they fly as one row. Five corners of
 import math
 import random
 
-from hints import Hint, tell
-from minigame import Actor, Box, Game, Line, Words, clamp, people, pictures
+from hints import tell
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, clamp, people, pictures
 
 LINE = people("boy-knit-hat girl-goggles boy-gray-jersey girl-red-braids boy-green-hoodie girl-rain-jacket boy-red-hair girl-curls")
 STARS_UP = ["star-%d" % i for i in range(8)]
@@ -26,6 +26,7 @@ SITS, DUCK = 0.8, 0.22
 BREATH = 0.34                                 # and how long until his knees bend again
 CAME, AROUND, HELP = 2, 140, 130            # whoever he has run towards comes to him a little, too
 BLIND = 0.55                                  # nobody was next to him, so the pillow slides over his eyes for a moment
+NEAR = 60                                     # whoever is this close to him can be tossed up, and that's when the key shows
 STEPS = 14                                    # two get tossed from the same spot, and then he has to go a little
 RUN = 300
 LEFT, RIGHT = 232, 610                        # the sloth and its camera stand on the left
@@ -72,27 +73,29 @@ class Row:
 
 class EverybodyJump(Game):
     title = "Everybody Jump"
-    how = "A sloth takes the group picture, and it's slow. Catch your friends with the pillow and keep them in the air until it clicks."
-    controls = [("arrows", "run"), ("space", "toss up")]
+    how = "A sloth takes five group pictures. Toss your friends up and catch them with the pillow. Only who is in the air when it clicks counts."
+    controls = [("arrows", "run"), ("space", "toss up"), ("mouse", "he runs to it, click to toss up")]
+    arrows_by = "mouse"
     scene = "place_iceland"
     clock = None
-    goals = (150, 300, 440)
+    goals = (170, 350, 460)
     sounds_like = "field"
     moves = []
 
     def start(self):
         self.told = None
-        self.stomp, self.first, self.pressed = -9.0, 0, -9.0
+        self.first, self.pressed, self.pressed_early = 0, -9.0, -9.0
         self.stage = "wait"
         self.rows = []
         self.place = 0
         self.wind = 0.0
         self.half_pillow = REACH
         self.duck = self.blind = self.rests = 0.0
-        self.easy = 1.0                       # a little less pulls on them when the last picture was nearly empty
+        self.lazy = 1.0 - 0.1 * min(3, self.lost_rounds)
+        self.easy = self.lazy                 # a little less pulls on them when the last picture was nearly empty
         self.arm_at = 0.0
         self.basket = self.deer = self.bridge = None
-        self.stood = 0.0
+        self.still = 0.0
         self.was_x = 320
         self.dust = 0
         self.here = here = PLACES[0]
@@ -103,11 +106,16 @@ class EverybodyJump(Game):
         self.sloth = Actor("sloth_back", 44, 345, layer="air", shadow=False)
         self.box = Actor("old_camera", 166, 346, layer="air", shadow=False)
         self.arm = Actor("sloth_arm", 10, 284, layer="air", joint=(16, 118), shadow=False, angle=REST)
-        self.sleeps = Words("", 74, 180, plate=True, alpha=0)
+        self.sleeps = Words("", 186, 400, z=236, size=2, plate=True, layer="air")     # 3, 2, 1 over the camera
         self.friends = [Actor(STARS_UP[i], -80, here.ground) for i in range(8)]
         self.marks = [Actor("lands_here", -80, here.ground + 5, layer="floor", alpha=0, shadow=False) for _ in range(8)]
         self.mirror = []
-        self.space = Hint("space")
+        self.by_mouse = False
+        self.tip = KeyPlate(None, "", self.friends[0], 0, 34)        # over whoever he can toss up
+        self.way = KeyPlate(None, "", self.thor, 0, 87)              # and at his feet, where he has to run
+        self.learning = False
+        self.good = 0                         # how many he has caught, and the plates go when it's enough
+        self.idle = 0.0                       # but they come back when nothing has happened for a while
         self.tossed = 0
         self.bounced = 0
         self.ran = -9.0
@@ -127,14 +135,20 @@ class EverybodyJump(Game):
                 yield from self.one_more()
             else:
                 yield from self.red_car(PLACES[n + 1])
-        self.finish("That's the one!" if self.score >= self.goals[1] else "Somebody blinked.", "%d friends were in the air." % self.were_up)
+        self.finish("Too many were on the ground." if self.score < self.goals[0] else "That's the one!" if self.score >= self.goals[1] else "Somebody blinked.",
+                    "%d of 30 friends were in the air." % self.were_up)
 
     def demo(self):
-        yield 0.4
-        yield self.hold("right", 1.0)
-        yield self.hold("left", 0.7)
-        yield self.hold("right", 0.8)
-        yield 1
+        yield 0.6
+        yield self.hold("right", 0.2)
+        yield 0.5
+        yield self.tap("space")
+        # and now under whoever comes down, a few times
+        for n in range(4):
+            yield 0.9
+            there = [self.comes_down(row)[1] for row in self.rows if row.up]
+            if there and abs(there[0] - self.thor.x) > 12:
+                yield self.hold("right" if there[0] > self.thor.x else "left", min(1, abs(there[0] - self.thor.x) / RUN))
 
     were_up = 0
 
@@ -160,14 +174,36 @@ class EverybodyJump(Game):
                 self.rows.append(row)
                 who.i = i
         self.thor.x, self.thor.y = max(LEFT - 12, first - 74), here.ground
-        tell(self, "Keep them in the air until it clicks!", "%s, picture %d of 5" % (here.name, n + 1))
+        self.counts(True)
         self.stage = "jump"
         yield 0.5
+        if n == 0:
+            yield from self.learns()
         # they all jump by themselves the first time, one after the other
-        for i, row in enumerate(list(self.rows)):
+        for i, row in enumerate([row for row in self.rows if not row.up]):
             self.throws(row, here.high)
+            self.counts()
             self.sound("whoosh")
             yield gap / RUN * 1.02
+
+    def learns(self):
+        """Nobody counts anything yet. He tosses one up and catches them, and then it starts. Whoever doesn't is only held up for a while."""
+        self.learning = True
+        since = self.time
+        while self.good < 1 and self.time - since < 16:
+            if any(row.up for row in self.rows):
+                tell(self, "Now run under your friend!", "The pillow throws them up again")
+            else:
+                tell(self, "Stand by a friend and toss them up!", "The sloth isn't ready yet")
+            yield 0
+        self.learning = False
+        self.counts(True)
+
+    def counts(self, new=False):
+        """How many are up right now, because that's what the picture is going to be worth."""
+        many = sum(len(row.who) for row in self.rows if row.up or row.safe)
+        if new or self.told and self.told[0].startswith("Keep"):
+            tell(self, "Keep everybody up until it clicks!", "Picture %d of 5, %d of %d are up" % (self.place + 1, many, self.here.friends))
 
     def special(self, n):
         """What there is only in this place."""
@@ -222,11 +258,12 @@ class EverybodyJump(Game):
             if n == 4 and not slept and t > slow - 1.2:
                 slept = True
                 self.sleeps.text = "z z z"
-                self.call("It fell asleep! Hold on!")
+                tell(self, "It fell asleep! Keep them up!", "The picture comes when it wakes up")
                 since = self.time
                 yield 4
                 self.sleeps.text = ""
                 stops += self.time - since
+                self.counts(True)
                 continue
             if n == 3 and not slept and t > 5.5:
                 slept = True
@@ -238,6 +275,8 @@ class EverybodyJump(Game):
                 continue
             if t >= slow:
                 break
+            left = math.ceil(slow - t)
+            self.sleeps.text = str(left) if left <= 3 else ""
             k = t / slow
             self.arm.angle = REST - REST * k + 1.5 * math.sin(self.time * 2)
             yield 0
@@ -247,13 +286,15 @@ class EverybodyJump(Game):
         """The white flash, and then everything stands still, so he sees what he did."""
         self.arm.angle = 0
         self.stage = "still"
-        self.space.at(0, 0, False)
+        self.sleeps.text = ""
+        self.tip.show()
+        self.way.show()
         self.sound("shutter")
         # a bit bigger than the screen, because on some laptops there's more to see on every side
         flash = Box(320, 390, 900, 480, "#ffffff", layer="screen")
         last = n is None
         side, roof = (50, 44) if last else (16, 14)     # when it's over the view moves in, so the last one needs more border to still have one
-        frame = [Box(320, roof, 900, 90 + roof, "#f4ead2", layer="screen"), Box(320, 380, 900, 108, "#f4ead2", layer="screen"),
+        frame = [Box(320, roof, 900, 90 + roof, "#f4ead2", layer="screen"), Box(320, 380, 900, 108 if last else 126, "#f4ead2", layer="screen"),
                  Box(side - 70, 380, 140, 470, "#f4ead2", layer="screen"), Box(710 - side, 380, 140, 470, "#f4ead2", layer="screen")]
         stamp = Words("%s   %s" % (self.here.name, date), 320, 392, z=101, size=1, color="#8a5630", layer="screen")
         up = [r for r in self.rows if (r.up and r.h > 8) or r.safe]
@@ -266,19 +307,22 @@ class EverybodyJump(Game):
         longest = max([len(r.who) for r in up] + [0])
         self.were_up += many
         if n is not None:
-            self.easy = max(0.7, self.easy - 0.15) if many * 3 < self.here.friends and self.bounced > 3 else min(1, self.easy + 0.15)
+            self.easy = max(0.6, self.easy - 0.15) if many * 2 < self.here.friends and self.bounced + self.tossed > 2 else min(self.lazy, self.easy + 0.15)
+            self.tossed = 0
             self.bounced = 0
         self.tells = getattr(self, 'tells', []) + [(many, longest)]
         self.call()
+        self.told = None
         if n is not None:
             points = 10 * many + 5 * (longest if longest > 1 else 0)
+            result = Words("%d of %d in the air%s   +%d" % (many, self.here.friends, ", %d hand in hand" % longest if longest > 1 else "", points) if many else "Nobody was in the air   +0",
+                           320, 393, z=116, size=2, color="#3f7a3a" if many * 2 >= self.here.friends else "#a8432f", layer="screen")
+            frame.append(result)
             for r in up:
                 for who in r.who:
-                    self.float("+10", (who.x, who.y - who.z - 40), "good")
+                    self.float("+10", (who.x, who.y - who.z + 16), "good")       # under his feet, so his face stays in the picture
                     self.sound("right")
                     yield 0.09
-            if longest > 1:
-                self.float("%d hand in hand  +%d" % (longest, 5 * longest), (130, 200), "good")
             self.score += points
         for i in (1, 2, 3):
             if self.score >= self.goals[i - 1] and self.stars < i:
@@ -294,7 +338,7 @@ class EverybodyJump(Game):
     def comes_closer(self, by=1.32, middle=None):
         """The print is what the camera saw, so the sloth isn't in it, and everybody is a bit bigger. Gives back how it was before."""
         hands = min([self.here.ground - 90] + [who.y - who.z - 92 for who in self.friends if 0 < who.x < 640])
-        left, top = 640 - 640 / by, clamp(hands - 22, 14, 300 - 300 / by)
+        left, top = 640 - 640 / by, clamp(hands - 22, 14, 314 - 300 / by)          # a bit lower, because the words are under it
         if middle:                             # the last one has him right in the middle
             left, top = middle - 320 / by, clamp(hands - 44, 0, 300 - 300 / by)
         was = []
@@ -354,8 +398,11 @@ class EverybodyJump(Game):
                 else:
                     self.duck = DUCK
             elif self.stage == "together":
-                self.stomp = self.time
-                self.first = self.first or self.time
+                if self.time > self.due - 0.35:
+                    self.first = self.first or self.time
+                elif self.time > self.pressed_early + 1:
+                    self.pressed_early = self.time
+                    self.float("Too early!", (self.thor.x, self.here.ground - 110), "bad")
 
     def click(self, x, y, thing):
         self.press("space")
@@ -379,8 +426,11 @@ class EverybodyJump(Game):
                 self.tosses()
         else:
             thor.steer(RUN, (LEFT - 12, self.here.ground, RIGHT, self.here.ground))
-        near = next((r for r in self.rows if not r.up and not r.safe and not r.sits and abs(r.x - thor.x) < 60), None) if self.stood < 2 else None
-        self.space.at(near.x if near else 0, self.here.ground - 74, near is not None and self.tossed < 4 and self.stage == "jump", not self.arrows[0] and self.mouse is not None)
+        if self.arrows[0]:
+            self.by_mouse = False
+        elif self.mouse_moved:
+            self.by_mouse = True
+        self.shows(dt)
         if abs(thor.x - self.pillow.x) > 1:
             self.ran = self.time
             self.walked += abs(thor.x - self.pillow.x)
@@ -391,23 +441,67 @@ class EverybodyJump(Game):
         self.pillow.z = PILLOW - 10 - (12 if self.duck > 0 else 26 if self.blind else 0)
         self.pillow.angle = 14 * math.sin(self.time * 18) if self.blind else 0
 
+    def reach(self):
+        """Whoever stands next to him, the closest one first."""
+        near = [r for r in self.rows if not r.up and not r.safe and not r.sits and abs(r.x - self.thor.x) < NEAR]
+        return sorted(near, key=lambda r: abs(r.x - self.thor.x))
+
+    def comes_down(self, row):
+        """In how many seconds somebody is on the pillow again, and where that is."""
+        pull = self.here.pull * self.easy
+        t = (row.vh + math.sqrt(max(0, row.vh * row.vh + 2 * pull * max(0, row.h - PILLOW)))) / pull
+        return t, clamp(row.x + (row.vx + self.wind) * t, LEFT, RIGHT)
+
+    def shows(self, dt):
+        """The key for what he can do now: Space over whoever he can toss up, or the arrow to where he's needed next."""
+        self.idle += dt
+        if self.stage != "jump" or self.duck > 0 or self.blind > 0:
+            self.tip.show()
+            self.way.show()
+            return
+        x, near = self.thor.x, self.reach() if self.stood < 2 else []
+        falls = sorted(self.comes_down(r) for r in self.rows if r.up and not r.safe and (r.h > PILLOW or r.vh > 0))
+        falls = [(t, there) for t, there in falls if (abs(there - x) - 24) / RUN <= t and t < 1.5]
+        if near:
+            self.tip.who = near[0].who[0]
+            self.tip.show("click" if self.by_mouse else "space", "Toss", now=self.time > self.rests)
+        else:
+            self.tip.show()
+        goal = None
+        if self.learning or self.good < 4 or self.idle > 3:
+            stands = sorted((abs(r.x - x), r.x) for r in self.rows if not r.up and not r.safe and not r.sits)
+            if falls:
+                goal = falls[0][1]
+            elif stands and not near:
+                goal = stands[0][1]
+        if goal is not None and (falls or not near) and abs(goal - x) > 26 and not self.by_mouse:
+            self.tip.show()                                # one sign at a time, and whoever comes down can't wait
+            self.way.show("right" if goal > x else "left", "Run")
+        else:
+            self.way.show()
+
     def tosses(self):
         """Up from a deep bend of the knees, and whoever is next to him goes up."""
-        near = [r for r in self.rows if not r.up and not r.safe and not r.sits and abs(r.x - self.thor.x) < 52] if self.stood < 2 else []
-        near.sort(key=lambda r: abs(r.x - self.thor.x))
+        near = self.reach() if self.stood < 2 else []
         up = False
-        for row in near[:1]:
+        # when most of them are down there he gets two at once, so it's never hopeless
+        few = sum(len(r.who) for r in self.rows if r.up or r.safe) * 2 < self.here.friends
+        for row in near[:2 if few and not self.learning else 1]:
             up = True
             self.throws(row, self.here.high * 0.86, random.choice((-1, 1)) * random.randint(34, 72))
             row.bounced = True
             row.sat = 0.0
             self.tossed += 1
+            self.idle = 0.0
             self.walked = 0.0
-            self.stood += 1
             self.sound("whoosh")
             self.burst("dust", (row.x, self.here.ground), 5)
         self.rests = self.time + BREATH
-        if not up:
+        if up:
+            self.stood += 1
+            self.counts()
+        else:
+            self.float("Too far away!" if self.stood < 2 else "Run to somebody else!", (self.thor.x, self.here.ground - 96), "bad")
             self.slips()
 
     def slips(self):
@@ -494,6 +588,8 @@ class EverybodyJump(Game):
             n = len(row.who)
         row.bounced = True
         self.bounced += 1
+        self.good += 1
+        self.idle = 0.0
         k = clamp(1 - abs(d) / (self.half_pillow + 9 * (n - 1)), 0, 1)
         self.throws(row, self.here.low + (self.here.high - self.here.low) * min(1, k * 1.25), clamp((d * 2.4 + random.uniform(-34, 34)) / (1 + 0.4 * (n - 1)), -100, 100))
         self.sound("ball")
@@ -520,6 +616,7 @@ class EverybodyJump(Game):
                 who.angle = 0
                 self.burst("dust", (x, self.here.ground), 4)
             self.rows.append(one)
+        self.counts()
 
     def take_hands(self):
         rows = self.rows
@@ -557,11 +654,10 @@ class EverybodyJump(Game):
                 if row.up and n == 1:
                     who.angle = clamp(row.vx * 0.22, -24, 24) + 6 * math.sin(self.time * 5 + who.i)
             if row.up and not row.safe and row.vh < 60:
-                a = max(0, row.h - PILLOW)
-                t = (row.vh + math.sqrt(row.vh * row.vh + 2 * self.here.pull * a)) / self.here.pull
+                t, there = self.comes_down(row)
                 mark = self.marks[j % 8]
-                mark.x = clamp(row.x + (row.vx + self.wind) * t, LEFT, RIGHT)
-                mark.alpha = clamp(0.75 - t * 0.45, 0, 0.5)
+                mark.x = there
+                mark.alpha = clamp(1.1 - t * 0.5, 0, 0.9)
                 mark.scale = 0.7 + 0.3 * n ** 0.5
 
     def moves_by_itself(self, dt):
@@ -625,7 +721,7 @@ class EverybodyJump(Game):
         deer, thor = self.deer, self.thor
         d = thor.x + (52 if deer.x > thor.x else -52) - deer.x
         deer.eats = max(0, deer.eats - dt)
-        self.stood = self.stood + dt if abs(thor.x - self.was_x) < 1 else 0
+        self.still = self.still + dt if abs(thor.x - self.was_x) < 1 else 0
         self.was_x = thor.x
         if deer.eats:
             return
@@ -633,16 +729,16 @@ class EverybodyJump(Game):
             deer.x += clamp(d * 2, -150, 150) * dt
             deer.flip = d > 0
             deer.z = 3 * abs(math.sin(self.time * 11))
-        elif self.stood > 1 and self.bites < 3:
+        elif self.still > 1.8 and self.bites < 2:
             self.bites += 1
             self.half_pillow -= 8
             self.pillow.scale = 1 - 0.16 * self.bites
             self.pillow.picture = "bitten_pillow"
             deer.jump(34, 0.5)
             deer.eats = 1.0
-            self.stood = 0
+            self.still = 0
             self.sound("crab")
-            self.float("Crunch!", deer, "bad")
+            self.float("Crunch! Keep moving!", (clamp(deer.x, 250, 540), self.here.ground - 120), "plain")
 
     def basket_goes_by(self, dt):
         """Whoever comes down into it rides along for a while, and that counts as up."""
@@ -674,7 +770,10 @@ class EverybodyJump(Game):
         """Nobody lets go any more. Nine in one row, three jumps, and Space at the moment their boots touch the mirror."""
         self.due = self.time + 9
         self.stage = "together"
-        self.call("One more!", "Everybody together this time")
+        self.tip.show()
+        self.way.show()
+        self.told = None
+        tell(self, "One more! Jump all together!", "Click when the sign lights up" if self.by_mouse else "Press Space when the key lights up")
         self.sound("cheer_kids")
         for row in self.rows:
             for who in row.who:
@@ -691,18 +790,23 @@ class EverybodyJump(Game):
         yield self.thor.glide(424, self.here.ground, 0.7)
         yield 0.3
         for j, high in enumerate((46, 78, 118)):
-            self.stomp, self.first = -9, 0
-            self.show_key("space", self.thor)
+            self.first = 0
             self.due = due = self.time + 0.9
-            yield 0.9
-            near = abs(self.first - due) < 0.3
-            if not self.first:
-                yield self.until(lambda: self.first, 0.3)
-                near = self.first > 0
-            if near:                          # everybody at once, and only the first time he presses counts
-                self.score += 15
-                self.float("+15", (424, self.here.ground - 110), "good")
+            jump = "click" if self.by_mouse else "space"
+            self.tip.who, self.tip.aside = self.thor, (0, 0)
+            # a bit early counts, and when he's late everybody waits for him
+            while self.time < due + 1.6 and not (self.first and self.time >= due - 0.1):
+                self.tip.show(jump, "Jump", now=self.time >= due)
+                yield 0
+            self.tip.show()
+            near = self.first > 0
+            if near:
+                points = 15 if abs(self.first - due) < 0.5 else 10
+                self.score += points
+                self.float("+%d" % points if points > 10 else "A bit late  +10", (424, self.here.ground - 110), "good")
                 self.burst("stars", (424, self.here.ground - 60), 6 + 4 * j)
+            else:
+                self.float("Press it when it lights up!", (424, self.here.ground - 110), "bad")
             tall = high if near else high * 0.5
             self.sound("ball")
             self.shake(3 + j * 2, 0.25)

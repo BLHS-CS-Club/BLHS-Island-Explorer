@@ -12,9 +12,9 @@ SPOTS = {"up": (384, 228), "down": (384, 284), "left": (352, 258), "right": (416
 def row(me, game):
     """Does what his neighbor does when it gets to him. Later on he knows it, and then he does what the light shows."""
     if game.alone and not game.answered or game.unled:
-        what = "the first" if game.alone else "the last"
+        what = "first %s" % game.teaches if game.alone else "the last"
         if (game.unled or getattr(game, "first_key", False)) and me.thinks(what, 0.4):
-            hit(me, "up", what)
+            hit(me, game.teaches or "up", what)
         return
     for m in game.waves:                               # he sees the next one come while he's still doing this one
         into = m.due - game.time
@@ -51,7 +51,7 @@ def poles(me, game):
         return steps(me, "up" if n % 2 == 0 and there and there.shut_ else "right", "run %d" % n)
     if not game.moves_on:
         what = "first %d %d" % (game.spot, game.turns)
-        if game.key and me.thinks(what, 0.4):
+        if game.tip.text and me.thinks(what, 0.4):
             steps(me, "space" if game.spot == 7 and not game.turns else "right", what)
         return
     pair, way = game.inside(), getattr(me, "way", 1)
@@ -84,7 +84,7 @@ def poles(me, game):
     dares = me.dared
     if trip not in dares:
         dares[trip] = random.random() < DARES[me.name] and game.teach and pair.jumps < 3 and game.time - game.clock_from < 82
-    if dares[trip]:
+    if dares[trip] and (getattr(me, "kind", "") != "beginner" or "Jump" in game.tip.text):   # he does what the key in front of him says
         return steps(me, "up", "jump " + trip, into=left - 0.2)
     if not 1 <= game.spot + way <= 13:
         way = me.way = -way
@@ -109,8 +109,12 @@ def steps(me, key, what, into=None):
 
 
 def waves(me, game):
-    """Leans forward down the wave and sits up before the bottom."""
+    """Leans forward down the wave and sits up before the bottom. A slow one goes by the key that says hold or let go."""
     key = "mouse" if me.clicks else "space"
+    if me.name == "slow" and game.part in ("sea", "hook", "morning", "last"):
+        if game.tip.text.endswith("Hold") and (game.tip.now or game.down):
+            me.hold(key, "down")
+        return
     if game.part == "calm":
         wait = game.stroke_at + 0.55 - game.time
         if me.clicks:
@@ -148,12 +152,15 @@ def drummer(me, game):
     elif game.funny:
         need, what = (0, -1, 0, 1)[int(game.time / 0.55) % 4], "funny %d" % (game.time / 0.55)
     else:
-        room = {"slow": 0.3, "normal": 0.24, "good": 0.2}[me.name]
+        # a slow one goes by the key over Thor's head, which gets bright a bit too soon and says when to let go
+        room, wide = {"slow": (0.45, game.far()), "normal": (0.24, 32), "good": (0.2, 32)}[me.name]
         for gate in game.gates:
-            begins, ends = [(gate.x + side * 32 - game.way - 432) / max(60, game.fast) for side in (-1, 1)]
-            if ends + room > 0:
-                if begins - room < 1.1:
-                    need, into, till, what = gate.need, begins - room, ends + room, "gate %d" % gate.x
+            begins, ends = [(gate.x + side * wide - game.way - 432) / max(120, game.fast) for side in (-1, 1)]
+            if game.waited:                             # the boat stands in front of it and the key is bright
+                begins = room - 1
+            if ends + (0.1 if me.name == "slow" else room) > 0:
+                if begins - room < (1.85 if me.name == "slow" else 1.1):
+                    need, into, till, what = gate.need, begins - room, ends + (0.1 if me.name == "slow" else room), "gate %d" % gate.x
                 break
     if me.clicks:
         # the hand is on its way before the bridge is there, because the dragon ducks first

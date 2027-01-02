@@ -29,6 +29,10 @@ def in_slow_motion(me, rate):
 
 def tryouts(me, game):
     in_slow_motion(me, game.rate)
+    # the arrow next to the ball says where to bend it
+    told = {"left": -1, "right": 1}.get(game.told[0]) if game.state == "flies" else None
+    if told and getattr(me, "told", None) != (game.kicks, told):
+        me.told, me.way = (game.kicks, told), told
     n = game.kicks if game.state == "ready" else game.kicks - 1
     if game.state == "ready":
         if getattr(me, "kick", None) != n:
@@ -245,11 +249,10 @@ def final(me, game):
     if game.view == "front":
         if game.state != "penalty" or game.jumped:
             return
-        left = game.kick_at - game.time
         if getattr(me, "guess", None) != game.kick_at:
             me.guess, me.fooled = game.kick_at, random.random() < {"slow": 0.3, "normal": 0.14, "good": 0.05}[me.name]
         # he waits until the body leans
-        if left < 0.42 and me.thinks(("leans", game.kick_at), 0):
+        if game.leans and me.thinks(("leans", game.kick_at), 0):
             way = -game.side if me.fooled else game.side
             if me.clicks:
                 me.click((320 + 100 * way, 170), ("dives", game.kick_at))
@@ -267,7 +270,7 @@ def final(me, game):
         run_to(me, game, t, b.x, max(226, b.y + 6), 240, 8)
         if abs(t.x - b.x) < 56 and abs(t.y - b.y) < 32 or b.y > 252:
             way = "left" if b.x < t.x else "right"
-            me.click((b.x + (30 if b.x > t.x else -30), 230), ("grab", game.stops, game.misses)) if me.clicks else me.press("space", ("grab", game.stops, game.misses))
+            me.click(b, ("grab", game.stops, game.misses)) if me.clicks else me.press("space", ("grab", game.stops, game.misses))
         return
     if game.state in ("flies", "high") and me.thinks(("see", n, game.state), 0.12):
         if me.lost and game.lands - game.time > 0.6:

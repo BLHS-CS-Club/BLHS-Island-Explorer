@@ -4,7 +4,7 @@ import math
 FLAT, EYE = 132, 116                                    # the row of the horizon, and how many rows under it the ball lies
 TEE, TOP, STOP = 3.4, 4.4, 0.75                         # how fast a hit makes it, how fast light grass lets it get, and under STOP it lies still
 FAST, SLOW = 0.6, 1.35                                  # how quickly light grass makes it faster, and what dark grass takes away in a second
-LEAN, HILL, CALM = 560, 330, 1.5                        # what leaning does, what a hill does, and how soon it calms down
+LEAN, HILL, CALM = 560, 300, 3.2                        # what leaning does, what a hill does, and how soon it calms down
 EDGE = 300                                              # here the short grass ends on both sides
 MOST, ROLLS = 5, 3.6                                    # after so many hits on one hole it doesn't stop any more, and never gets slower than that
 WAYS = {16: 74, 17: 58, 18: 58}                         # half as wide as the light way is

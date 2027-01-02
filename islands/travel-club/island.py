@@ -20,7 +20,7 @@ island(
     hello={
         1: ["Hi, I'm {host}. This is the Travel Club, for students who like to go on trips together.",
             "The seaplane to Canada leaves in two minutes, and everybody put their passport in the big suitcase.",
-            "Can you climb in, get all eight out, and hold on to them?"],
+            "Can you climb in, get all eight out, and still have them at the end?"],
         2: ["Everybody in the Travel Club wants to go somewhere else this year, so we're going everywhere.",
             "In every place we take one group picture. Can you keep them all in the air until it clicks?"],
         3: ["This time your friends picked the north of Finland. In December the sun doesn't come up there at all.",
@@ -62,7 +62,7 @@ island(
 )
 
 # he's been packing since lunch, she waits for the red car, and the grandma came after her grandson with his sandwich
-person("packer", "boy-green-hoodie", at=(312, 328), facing="west", label="A junior")
+person("packer", "boy-green-hoodie", at=(304, 348), facing="west", label="A junior")
 person("rider", "girl-rain-jacket", at=(222, 154), facing="east", label="A sophomore")
 person("grandma", "grandmother", at=(189, 288), facing="west", label="Somebody's grandma")
 

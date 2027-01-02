@@ -351,6 +351,7 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
             playing = game(level)
             playing.records = dict(had)
             playing._easier(lost_rounds)
+            playing._had = best
             if won:
                 playing.stars, playing.score, playing._done = won
                 played, won = playing, None
@@ -384,7 +385,7 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
                 badge = badges[level - 1] if len(badges) >= level and played.stars and not best else None
                 asked = yield vine.award(
                     programme=_manifest["programme"], stars=played.stars or None, sticker=badge,
-                    percent=_percent(played) if a_class else None, missed=_missed(played))
+                    percent=_percent(played) if a_class else None, missed=_missed(played, a_class))
             if asked == "kept":
                 yield vine.guide_to(None)
                 yield vine.objective(None)
@@ -398,8 +399,12 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
                 yield vine.say(line, who=host)
 
     def reading():
-        for line in _still(board, "There's nothing new up here."):
-            yield vine.say(line, who="the_board")
+        pages = _still(board, "There's nothing new up here.")
+        for n, line in enumerate(pages):
+            page = vine.say(line, who="the_board")
+            if len(pages) > 1:
+                page["page"] = "%d of %d" % (n + 1, len(pages))
+            yield page
 
     _meet.insert(0, host)
     _register("start", arriving, "the island's start")
@@ -428,21 +433,29 @@ def _percent(played):
         return (50, 75, 85, 95)[played.stars]
     marks = [0] + list(goals) + [goals[2] * 1.25]
     share = (played.score - marks[played.stars]) / max(1, marks[played.stars + 1] - marks[played.stars])
+    # the first star is a 70, so somebody who got 86 percent of the way there doesn't read 51 percent
+    if not played.stars:
+        return int(min(high, max(0, share) * 70))
     return int(low + min(1, max(0, share)) * (high - low))
 
 
 # what the report card says he didn't get
-def _missed(played):
+def _missed(played, a_class=False):
     if played.stars >= 3:
         return None
     if played._tasks:
         left = [t for i, t in enumerate(played._tasks) if i + 1 not in played._done]
-        return "%s to get %s." % (left[0], "your next star" if played.stars else "a star")
-    left = [g for g in played.goals or () if g > played.score]
+        easier = played._cheaper_next()
+        return "For %s: %s.%s" % ("your next star" if played.stars else "a star", left[0][:1].upper() + left[0][1:],
+                                  " Next time it's easier: %s." % (easier[:1].lower() + easier[1:]) if easier else "")
+    left = [g for i, g in enumerate(played.goals or ()) if g > played.score and i >= played.stars]
     if not left:
         return None
-    return "You got %d points, and you need %d for %s." % (
-        played.score, left[0], ("one star", "two stars", "three stars")[3 - len(left)] if len(left) <= 3 else "the next star")
+    if played._cheaper_next():
+        return "You got %d point%s and needed %d%s. Next time you only need %d." % (
+            played.score, "" if int(played.score) == 1 else "s", left[0], " for a C" if a_class else "", played._cheaper_next())
+    return "You got %d point%s, and you need %d for %s." % (
+        played.score, "" if int(played.score) == 1 else "s", left[0], ("one star", "two stars", "three stars")[3 - len(left)] if len(left) <= 3 else "the next star")
 
 
 def _lines(words, level, year):

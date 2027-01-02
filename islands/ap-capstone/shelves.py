@@ -2,14 +2,15 @@
 import math
 import random
 
-from minigame import Actor, Box, chance
+from minigame import Actor, Box, KeyPlate, chance, clamp
 
 from library import Library
 
 RUN, GRAVITY, BIG, HOP = 205, 900, 330, 205
 TOP, HALF, OVER = 168, 34, 11                           # how high the bookcases are, half of how wide, and how far his feet may hang over
 NEAR, WIDE, NEXT = 152, 206, 68                         # from one to the next, or right next to each other
-CLIMB, RIDE, PAGES, TIME = 0.45, 0.9, 20, 27            # 20 pages have 5,000 words, and 16 pages are the 4,000 it needs
+CLIMB, RIDE, PAGES, NEED, TIME = 0.45, 0.9, 20, 16, 27   # 20 pages have 5,000 words, and 16 pages are the 4,000 it needs
+EDGE = 24                                               # so close to the edge he waits before the first three jumps
 
 
 def wave_speed(t, far):
@@ -24,12 +25,15 @@ class Shelves(Library):
         self.saved, self.cookies, self.caught, self.jumped, self.run_time, self.taps = 0, 0, 0, False, 0, 0
         self.x, self.y, self.vy, self.wave = 0, TOP, 0, -260
         self.air, self.halt, self.big = False, 0, False
+        self.lesson, self.lesson_t, self.tip_2 = 0, 0, None
 
     def storm(self):
         """The window bursts open, all lanterns go out, and all his pages are in the air."""
         self.part = "night"
         self.me = None
         self.board.alpha = self.book.alpha = self.shade.alpha = 0
+        self.tip.show()
+        self.point()
         self.call("April. Your paper is due tomorrow.")
         for who in self.crowd:
             who.state = "goes"
@@ -54,16 +58,17 @@ class Shelves(Library):
         black.remove()
         self.sound("thunder")
         self.shake(5, 0.4)
-        self.flash.alpha = 0.7
+        self.flash.alpha = 0.5
         self.sound("glass")
         for i in range(9):                               # there goes his paper
             one = Actor("page", self.thor.x + 20, 267, z=130 + 6 * i, shadow=False)
             self.run(self.blows_away(one, i))
-        self.call("Save your paper!", "Space jumps, hold it for a big jump")
-        yield 0.9
-        self.thor.say("Run!", 1)
+        self.call("The storm takes your paper!", "jump from shelf to shelf and catch the pages")
+        self.thor.say("Run!", 0.8)
+        yield 1
         self.part = "runs"
-        self.show_key("space", self.cases[1])
+        self.tip.who = None
+        self.tip_2 = KeyPlate()
 
     def builds(self):
         """The long hall with the tall windows, and a street of bookcases."""
@@ -71,7 +76,7 @@ class Shelves(Library):
         self.tiles = [Actor("storm_hall", 0, -100, layer="floor", z=-442, shadow=False, flip=i == 1, n=i) for i in range(2)]
         self.floor = [Actor("boards", 0, -90, layer="floor", z=-90 - 344, shadow=False, n=i) for i in range(3)]       # 528 wide
         self.flash = Box(320, 340, 760, 420, "#dfe4ff", layer="floor", alpha=0)
-        self.tops = [0, NEXT, 2 * NEXT]                  # he can get going first
+        self.tops = [0, NEXT, 2 * NEXT] + [2 * NEXT + NEAR * (k + 1) for k in range(5)]      # he can get going first, and then nothing surprises him
         self.stands = 0
         self.thor.x, self.thor.y = 0, 266
         self.thor.z, self.thor.shines = 266 - TOP, 70
@@ -90,14 +95,14 @@ class Shelves(Library):
             if n % 3 == 1:
                 lamp = Actor("chandelier", x, 180, z=180 - 84, shadow=False, swings=5, shines=70, there=x, falls=0)
                 self.lights_up.append(lamp)
-            if n and chance(0.92):
+            if n and (n < 6 or chance(0.92)):
                 self.a_page(n, (x + self.tops[n + 1]) / 2 + 4)
             self.stands += 1
 
     def a_page(self, n, x):
-        high = chance(0.5)
-        behind = self.run_time > 7 and self.saved < 14 * self.run_time / TIME and self.taps < 1.4 * self.run_time
-        behind = behind and chance(0.5)                  # whoever is behind finds two at once, but not by hitting everything
+        high = n in (3, 4) if n < 6 else chance(0.5)     # first a low one, then the high ones
+        behind = self.run_time > 7 and self.saved < (10 + 2 * self.lost_rounds) * self.run_time / TIME and self.taps < 1.4 * self.run_time
+        behind = behind and chance(0.5 + 0.2 * self.lost_rounds)      # whoever is behind finds two at once, but not by hitting everything
         page = Actor("page", x, 268, z=268 - TOP + (98 if high else 38), shadow=False, swings=14, hovers=4, mine=True, worth=2 if behind else 1, shines=30)
         if behind:
             page.attach(Actor("page", angle=16, shadow=False), 9, -3, behind=True)
@@ -115,7 +120,46 @@ class Shelves(Library):
 
     # ---- sixty times a second
 
+    def pace(self):
+        """The whole street is a little slower at first, and after a lost round all the way."""
+        return min(1, 0.8 + 0.2 * clamp((self.run_time - 5) / 6, 0, 1)) - 0.04 * self.lost_rounds
+
+    def stands_at(self):
+        """The bookcase he's on, or where he comes down next."""
+        here = min(q for q in self.tops if q > self.x - HALF - 9)
+        while here + NEXT in self.tops:                  # two right next to each other
+            here += NEXT
+        return here
+
+    def shows_the_jump(self):
+        """Tap or hold hangs on the bookcase he jumps from, and on the one after it. Pale is coming, and bright is now."""
+        here = self.stands_at()
+        for tip in (self.tip, self.tip_2):
+            there = min(q for q in self.tops if q > here)
+            while there - here == NEXT:                  # two right next to each other
+                here, there = there, min(q for q in self.tops if q > there)
+            high = there - here > 170 or any(p.mine and here < p.x < there and p.z > 268 - TOP + 70 for p in self.pages)
+            tip.x, tip.y = here, TOP + 34
+            tip.show("space", "Hold" if high else "Tap", now=tip is self.tip and not self.air and self.x > here + (-18 if high else -6))
+            here = there
+
+    def waits_for_it(self, dt, fresh):
+        """The first three jumps can't go wrong. He stands at the edge until he presses, and the storm waits, too."""
+        while self.lesson < 3 and self.x > self.tops[2 + self.lesson] + HALF + OVER:    # whoever jumped before the edge can do that one
+            self.lesson, self.lesson_t = self.lesson + 1, 0
+        if self.lesson >= 3 or self.air or self.x < self.tops[2 + self.lesson] + EDGE:
+            return False
+        self.lesson_t += dt
+        if not fresh and self.lesson_t < 5:
+            return True
+        self.lesson, self.lesson_t = self.lesson + 1, 0
+        if not fresh:                                    # nobody there, so he hops by himself
+            self.air, self.vy, self.big = True, -HOP, False
+        return False
+
     def runs(self, dt):
+        dt *= self.pace()
+        waits = self.lesson_t
         self.run_time += dt
         if self.riding:
             self.on_the_books(dt)
@@ -123,8 +167,10 @@ class Shelves(Library):
             self.halt -= dt
         else:
             self.steps(dt)
-        if not self.riding:
-            self.wave = max(self.wave + wave_speed(self.run_time, self.x - self.wave) * dt, self.x - 235)
+        if self.lesson_t > waits:
+            self.run_time -= dt
+        elif not self.riding:
+            self.wave = max(self.wave + wave_speed(self.run_time, self.x - self.wave) * (1 - 0.05 * self.lost_rounds) * dt, self.x - 235)
         if self.wave > self.x - 14:
             self.rides()
         thor = self.thor
@@ -133,23 +179,29 @@ class Shelves(Library):
         self.more_street()
         self.falls(dt)
         self.takes_pages()
-        if self.run_time > TIME and not self.air and not self.riding:
+        self.shows_the_jump()
+        if self.run_time > TIME - 3 * self.lost_rounds and not self.air and not self.riding:
             self.part = "jumps off"
             self.run(self.takes_off())
 
     def steps(self, dt):
         """He runs by himself, and Space is a hop or a big jump."""
-        self.x += RUN * dt
         down = self.held("space") or self.held("up") or self.mouse_down
         fresh, self.jumped = down and not self.jumped, down
+        if self.waits_for_it(dt, fresh):
+            return
+        self.x += RUN * dt
         self.taps += 1 if fresh else 0
+        self.hectic = max(0, self.hectic - dt * 1.8)
+        if fresh:
+            self.hits_everything(1)
         here = min(self.tops, key=lambda q: abs(q - self.x))
         if not self.air:
             if fresh or self.early > 0 and down:
                 self.air, self.vy, self.big, self.early = True, -BIG, True, 0
                 self.sound("whoosh")
             elif self.x > here + HALF + OVER:
-                self.air, self.vy, self.edge = True, 0, 0.12     # a jump that comes a moment too late still counts
+                self.air, self.vy, self.edge = True, 0, 0.2     # a jump that comes a moment too late still counts
             return
         self.edge -= dt
         if fresh and self.edge > 0:
@@ -164,6 +216,7 @@ class Shelves(Library):
         if self.vy > 0 and self.y >= TOP:
             if abs(here - self.x) <= HALF + OVER:
                 self.y, self.air, self.vy = TOP, False, 0
+                self.slips = 0
                 self.burst("dust", (self.x, TOP), 3)
                 self.sound("talk_wood")
             elif self.y > TOP + 26:                      # he just gets the edge of the next one and pulls himself up
@@ -173,13 +226,30 @@ class Shelves(Library):
                 self.thor.wiggle()
                 self.sound("stick")
                 self.thor.say("Phew!", 0.6)
-                if self.saved:                           # both hands on the wood, so one page is gone
+                self.slips += 1
+                if self.saved and self.slips > 1 + self.lost_rounds:     # once is fine, but after that he has both hands on the wood
                     self.saved -= 1
-                    self.bad(self.thor)
+                    self.bad(self.thor, "1 page gone")
                     self.run(self.blows_away(Actor("page", self.x, 267, z=267 - TOP + 30, shadow=False), 3))
                     self.counts()
 
-    early, edge, riding = 0, 0, None
+    early, edge, riding, slips, hectic = 0, 0, None, 0, 0
+
+    def press(self, key):
+        if self.part == "runs" and key not in ("space", "up", "w"):
+            self.hits_everything(0.7)
+        else:
+            super().press(key)
+
+    def hits_everything(self, much):
+        """Nobody has to jump twice a second. Whoever hits all the keys loses a page with every few of them."""
+        self.hectic += much
+        if self.hectic > 3.4:
+            self.hectic = 1.8
+            if self.saved:
+                self.saved -= 1
+                self.bad(self.thor, "Too many jumps! 1 page gone")
+                self.counts()
 
     def on_the_books(self, dt):
         """Over he goes, head over heels, until he's up on the next one that still stands."""
@@ -249,7 +319,7 @@ class Shelves(Library):
 
     def takes_pages(self):
         for page in list(self.pages):
-            near = 1 if page.mine else 0.66              # nobody takes a cookie recipe because it's a little too close
+            near = 1.15 if page.mine else 0.66              # nobody takes a cookie recipe because it's a little too close
             if abs(page.x - self.x) < 27 * near and abs(268 - page.z - 14 - (self.y - 30)) < 32 * near:
                 self.pages.remove(page)
                 if page.mine:
@@ -260,7 +330,7 @@ class Shelves(Library):
                     self.cookies += 1
                     self.saved = max(0, self.saved - 1)
                     self.bad(self.thor)
-                    self.float("That's a cookie recipe!", (page.x, 268 - page.z - 34), "bad")
+                    self.float("Cookie recipe! 1 page gone", (page.x, 268 - page.z - 34), "bad")
                 page.fly_into(self.thor, 0.18)
                 self.counts()
             elif page.x + 60 < self.camera:
@@ -268,7 +338,8 @@ class Shelves(Library):
                 page.remove()
 
     def counts(self):
-        self.call("Save your paper!", "%d of %d pages, %s words" % (self.saved, PAGES, self.words()))
+        self.call("Tap for low pages, hold for high ones" if self.run_time < 10 else "Save 16 pages for your paper",
+                  ("%d of %d pages, %s words" % (self.saved, NEED, self.words())) if self.saved < NEED else "%d pages, %s words" % (self.saved, self.words()))
         if self.saved * 250 >= 4000:
             self.earn(2)
 
@@ -287,13 +358,17 @@ class Shelves(Library):
         if self.flash.alpha > 0.01:
             self.flash.alpha *= 1 - min(1, dt * 7)
         elif chance(dt / 3.2):
-            self.flash.alpha = 0.6
+            self.flash.alpha = 0.4
             self.after(0.5, self.sound, "thunder")
 
     def takes_off(self):
         """The last bookcase tips over, there's nothing left to land on, and then his own pages catch him."""
         thor = self.thor
-        self.call("%s, %s words" % ("1 page" if self.saved == 1 else "%d pages" % self.saved, self.words()))
+        self.tip.show()
+        self.tip_2.remove()
+        if 2 not in self._done:                        # the shelves are all down, so there are no more pages
+            self.out_of_reach(2)
+        self.call("You saved %s" % ("1 page" if self.saved == 1 else "%d pages" % self.saved), "%s words" % self.words())
         self.wave = self.x - 60
         self.sound("whoosh")
         self.slow(1.1, thor)

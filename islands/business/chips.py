@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Key, chance
+from minigame import Actor, KeyPlate, chance
 from till import STUDENTS, TOWN, Till
 
 ROWS = (162, 217, 272)                                 # the planks behind each counter
@@ -11,8 +11,10 @@ FIRST, GAP = 156, 36                                   # the first one in a line
 TOPS = 21                                              # how high a counter is
 PAYS = (1, 1, 2, 2, 3, 3)                              # in a train every bag brings a little more, because they all saw the one in front get his
 PILE, APART = 0.14, 0.07                               # one more bag on his arm, and how far apart they go off
+SPARE = 0.8                                            # how long he can hold on after everybody has one, before he takes a bag too many
+EDGE = 2.2                                             # how long the money lies at the end of a counter
 BAGS, STOOL, SEAT = 5, 38, 19                          # what he has in the morning, and the stool it lies on
-WAITS = 3.4
+WAITS = 3.4                                            # how long the first one in a line waits
 WATER, SIDE, DECK = 150, 151, 119                      # how low the ferry is in the water, how far back its side is, and where people stand on it
 SPOTS = (-172, -44, -4, 36, 78, 118, 160, 200)         # where they look out, from the middle of the ferry
 SELLS = {"crate_chips": "A box of chips", "counter": "Another counter", "poster": "A sign", "cocoa_machine": "Hot cocoa"}
@@ -23,10 +25,11 @@ class Chips(Till):
     title = "Five bags of chips"
     scene = "pier_dawn"
     moves = [("glitter", 116, 104, 74, 54), "birds"]
-    how = "You start a store with five bags of chips. Slide one to everybody who comes, and get the money when it slides back. Can you make 60 dollars?"
-    asks = "Sell chips and get the money: $%d so far"
-    controls = [("up down", "go to another counter"), ("space", "slide, or hold it for more bags"), ("click", "does both")]
-    goals = (60, 150, 240)
+    how = "You start a store with five bags of chips. Every person wants one bag, so count them before you slide. Get the money when it slides back. Can you make 80 dollars?"
+    asks = "Sell chips! You have $%d so far"
+    controls = [("up down", "go to another counter"), ("space", "slide one bag, or hold it for a long line"), ("click", "point at a counter, click to slide, or hold it for more")]
+    arrows_by = "mouse"
+    goals = (80, 160, 260)
     school = "In Intro to Business and Marketing you learn how a store works and why people buy things."
     day = 102
     who_comes = STUDENTS + TOWN
@@ -55,6 +58,12 @@ class Chips(Till):
             self.gold.append(Actor("near_" + light, 320, SIDE + 2 + i / 10, z=SIDE + 2 + i / 10 - 214, alpha=1 - i, shadow=False))
         self.rail = {}                                 # who looks out where
         self.gull = Actor("gull-standing", END + 22, ROWS[1] + 6, flies=False, full=0, way=-1)
+        self.tip = KeyPlate("space", "Slide", self.thor, -30, 0)
+        self.tip.show()
+        self.can, self.did, self.with_mouse, self.more_at = {}, 0, False, 0      # how often he got something right, and when he last did anything
+        self.wasted = 0                                # how many rows in a line had a bag too many
+        self.told_at = -9                              # when he last heard that nobody is there yet
+        self.new = None                                # the counter he has never been at
         self.builds("counter")
 
     def builds(self, what):
@@ -65,6 +74,10 @@ class Chips(Till):
             it = Actor("counter", (FRONT + END) / 2, ROWS[row] + 12, z=-13, shadow=False)
             if self.has:
                 it.thump(4)
+                self.new = row, "New counter"
+            if row == 0:                               # they'd stand right behind the bags this line asks for
+                for who in list(self.rail.values()):
+                    self.ducks(who)
         elif what == "crate_chips":
             for bag in self.stock:
                 bag.remove()
@@ -82,12 +95,10 @@ class Chips(Till):
             return                                     # behind the start sign demo() does all of it
         self.first = self.comes(1, "chips", 480, stops=270)
         self.point(self.first)
-        key = Key("space", THOR, ROWS[1] - 72)
-        self.call("Press Space to slide a bag to the customer")
+        self.call("Press Space to slide a bag over")
         yield self.until(lambda: self.out)
-        self.call("Now get the money when it slides back")
+        self.call("Wait for the money to slide back")
         yield self.until(lambda: self.count)
-        key.remove()
         self.point()
         self.first, self.clock = None, self.day
         self.run(self.ferry_comes())
@@ -95,15 +106,17 @@ class Chips(Till):
         yield 1.8
         for i in range(BAGS - 1):
             self.comes(1, "chips", 668 + GAP * i, fast=150, waits=9)
-        yield self.until(lambda: self.lines[1] and self.lines[1][0].x < 330, 8)
-        self.news("Hold Space for more bags", "One for everybody in the line, then let go", 6)
+        yield self.until(lambda: not self.lines[1] or self.lines[1][0].x < 330, 8)
+        if self.lines[1]:                              # somebody fast has sold all five by now
+            self.news("Hold Space for more bags", "Let go when there's one for everybody", 6)
         yield self.until(lambda: not self.stock and not self.arm and not self.out or not self.lines[1], 14)
         self.after(0.5, self.crowds)
-        yield from self.offer(("crate_chips", 5), title="Somebody sells a whole box" if self.stock else "Your five bags are gone", sub="Slide the money over, and you get a whole box of chips")
+        yield from self.offer(("crate_chips", 5), title="Somebody sells a whole box" if self.stock else "Your five bags are gone", sub="%s to pay the 5 dollars" % ("Click" if self.with_mouse else "Press Space"))
         yield from self.when(82)
         yield from self.offer(("counter", 5))
         self.pace = 0.95
-        self.news("6:55", "A long line makes everybody want one even more", 5)
+        self.news("Now you have two counters", "Get the money at both, before it falls off", 6)
+        self.after(9, self.news, "6:55", "A long line makes everybody want one even more", 4)
         yield from self.when(64)
         yield from self.offer(("poster", 10), ("cocoa_machine", 10))
         self.news("7:05", "The school buses are here, and everybody gets off at once", 5)
@@ -137,21 +150,22 @@ class Chips(Till):
             place = max(place, who.stops) + GAP
         return int((END - place) // GAP) + 1
 
-    def comes(self, row, wants=None, x=668, stops=0, fast=80, sells=None, waits=WAITS):
+    def comes(self, row, wants=None, x=668, stops=0, fast=80, sells=None, waits=None):
         """Somebody who wants something walks up to a counter."""
         if not wants:
             wants = "cocoa" if "cocoa_machine" in self.has and chance(0.22) else "chips"
+        waits = waits or WAITS + 0.7 * self.lost_rounds
         who = Actor(self.faces.pop(0), x, ROWS[row], face="west", row=row, wants=wants, coming=False, push=0, waits=waits, most=waits,
                     stops=stops, fast=fast, sells=sells, wish=None)
         self.wishes(who)
         self.lines[row].append(who)
         return who
 
-    def wishes(self, who, up=-77):
+    def wishes(self, who):
         """What he wants, over his head."""
         if not who.sells:
             who.wish = Actor(who.wants + "_wish", who.x, who.y, shadow=False)
-            who.attach(who.wish, 0, up)
+            who.attach(who.wish, 0, -77)
 
     def offer(self, *things, title="Somebody sells things for your store", sub=None):
         """People come by who sell something for the store. He slides the money to the one he wants."""
@@ -159,10 +173,13 @@ class Chips(Till):
         for (what, dollars), row in zip(things, self.tables[-2:]):
             who = self.comes(row, "bill", stops=300 + 130 * len(sellers), fast=230, sells=what)     # two of them never stand in front of each other
             who.costs = dollars
-            who.lift(Actor("table" if what == "counter" else what))
+            who.lift(Actor("table" if what == "counter" else what, who.x, who.y))
             who.say("%s, $%d" % (SELLS[what], who.costs), None, big=True)
             sellers.append(who)
-        self.news(title, sub or ("Slide your money to the one you want" if len(things) > 1 else "Slide the money over, and it's yours"), 5)
+        if not sub:
+            sub = "Go to the one you want and pay for it" if len(things) > 1 else "Go over there and pay for it" if sellers[0].row != self.row else "%s to pay for it" % ("Click" if self.with_mouse else "Press Space")
+        self.news(title, sub, 5)
+        self.can["pay"] = 0
         bought = lambda: [who for who in sellers if who.sells is None]
         yield self.until(bought, 13)
         for who in sellers:
@@ -210,7 +227,8 @@ class Chips(Till):
             who.z += 5.75
             yield
         if hungry:
-            self.wishes(who, -72)
+            # his hangs on the side of the ferry, because the line on top is right over his head
+            who.wish = Actor("chips_wish", who.x, SIDE + 3, z=SIDE + 3 - DECK + 7, shadow=False)
             who.swings = 5
         return who
 
@@ -221,11 +239,13 @@ class Chips(Till):
             self.goes_off(who, 250)
         self.sound("ship_horn")
         self.shake(3, 0.6)
-        self.news("The ferry's leaving", "The counter in the back is for them now, so throw them all a bag", 6)
+        self.news("Throw everybody on the ferry a bag", None, 6)
         for who in list(self.rail.values()):
             self.ducks(who)
         yield 1.2
         self.sails, self.pace = 10, 1.3
+        if self.row:
+            self.new = 0, "Ferry"
         for spot in range(8):
             self.run(self.fills(spot))
             yield 0.12
@@ -312,6 +332,8 @@ class Chips(Till):
             self.sails = min(46, self.sails + 1.6 * dt)
             for part in [self.ferry, self.side] + list(self.rail.values()):
                 part.x -= self.sails * dt
+                if getattr(part, "wish", None):
+                    part.wish.x = part.x
         for who in list(self.rail.values()):
             if self.sails and who.x < FRONT + 4:
                 self.ducks(who)
@@ -329,6 +351,62 @@ class Chips(Till):
             self.comes_back(coin, dt)
         if self.gull and self.gull.flies:
             self.hunts(dt)
+        self.helps()
+
+    # ---- the key over his head
+
+    def helps(self):
+        """The next thing to do. What he can do by now only comes back after a mistake, or when he stands still."""
+        what = None
+        if not self.over and not self._acting:
+            what = self.next_thing()
+        if what and self.can.get(what[0], 0) >= 3 and self.time - self.did < 3:
+            what = None
+        self.shown = what and what[0]
+        if what:
+            key = what[1]
+            if self.with_mouse:
+                key = "click" if key == "space" else "mouse"
+            self.tip.show(key, *what[2:])
+        else:
+            self.tip.show()
+
+    def next_thing(self):
+        """What he has to know it for, the key, the word, and if it's time."""
+        if self.cup:
+            return "cocoa", "space", "Let go" if self.cup.lit else "Hold"
+        here = self.waiting(self.row)
+        if self.arm:
+            return "hold", "space", "Let go" if self.enough() else "Hold"
+        falls = [coin for coin in self.coins if coin.x < FRONT + 40]
+        if [coin for coin in falls if coin.row == self.row]:
+            return None
+        if falls:
+            return "money", self.way(falls[0].row), "Money"
+        if self.new and [who for who in self.waiting(self.new[0]) if who.x < END]:
+            return "new", self.way(self.new[0]), self.new[1]
+        for row in [self.row] + [row for row in self.tables if row != self.row]:
+            sells = [who for who in self.waiting(row) if who.sells and who.x < 600]
+            if sells:
+                return ("pay", "space", "Pay $%d" % sells[0].costs) if row == self.row else ("go", self.way(row), "Pay")
+        here = [who for who in here if who.x < END]
+        if here:
+            if here[0].wants == "cocoa":
+                return "cocoa", "space", "Hold"
+            if here[0] is self.first:
+                return "slide", "space", "Slide"
+            return "hold", "space", "Hold", len(here) > 3 or here[0].x < FIRST + 40
+        rows = [row for row in self.tables if [who for who in self.waiting(row) if who.x < END]]
+        return ("go", self.way(rows[0]), "Sell") if rows else None
+
+    def way(self, row):
+        return "up" if row < self.row else "down"
+
+    def learns(self, what):
+        self.can[what] = self.can.get(what, 0) + 1
+
+    def forgets(self, what):
+        self.can[what] = min(1, self.can.get(what, 0))
 
     def stand(self, row, dt):
         """A line moves up to the counter. On wet planks one bump goes through all of them."""
@@ -355,6 +433,7 @@ class Chips(Till):
             who.bar = max(0.1, who.waits / who.most)
             if who.waits < 0:
                 who.say("Never mind", 1.2)
+                self.forgets("go")
                 self.loses(who, "", "People at the front of the line don't wait long, so be fast.")
                 self.goes_off(who, 100)
 
@@ -442,6 +521,12 @@ class Chips(Till):
         gull = self.gull
         gull.full -= dt
         gull.x += gull.way * (70 if gull.full > 0 else 125) * dt
+        if self.ferry.x + 170 < FRONT + 60:
+            # the ferry is gone, so there's nothing left to stand on and he sits down where he sat before
+            gull.flies, gull.flip = False, False
+            self.fatter()
+            gull.toss(END + 22, ROWS[1] + 6, 1.1, 40)
+            return
         if gull.x > min(END - 20, self.ferry.x + 170) and gull.way > 0 or gull.x < FRONT + 40 and gull.way < 0:
             gull.way = -gull.way
         gull.flip = gull.way > 0
@@ -475,6 +560,8 @@ class Chips(Till):
             who.say("It's empty", 1.4)
             self.loses(who, "", "Keep holding Space until the cocoa lights up.", 1)
             return self.goes_off(who, 100)
+        if bag.bar is not None:
+            self.learns("cocoa")
         bag.bar, bag.lit = None, False
         who.lift(bag)
         self.count += 1
@@ -518,18 +605,21 @@ class Chips(Till):
             coin.x -= 300 * dt
             return
         coin.age += dt
+        coin.lit = True
         if abs(self.thor.y - ROWS[coin.row]) < 16:
             self.coins.remove(coin)
             coin.toss(THOR, coin.y, 0.15, 14, 30)
             self.after(0.16, coin.remove)
-            self.earns((THOR + 12, coin.y - 20), coin.worth)
-        elif coin.age > 1.6:
+            self.earns((THOR + 42, coin.y - 20), coin.worth)      # beside him, so his face stays free
+        elif coin.age > EDGE + 0.5 * self.lost_rounds:
             self.coins.remove(coin)
             self.run(self.rolls_away(coin))
 
     def rolls_away(self, coin):
         """Over the edge of the pier. Down there somebody's happy about it."""
-        self.loses(coin, "Your money", "Go back for the money before it rolls off the counter.")
+        self.forgets("money")
+        coin.lit = False
+        self.loses((coin.x + 14, coin.y - 26), "$%d fell off" % coin.worth, "Go back for the money before it rolls off the counter.")
         coin.rolls = coin.picture == "coin"
         yield coin.toss(FRONT - 16, coin.y + 10, 0.3, 12)
         yield coin.glide(FRONT + 20, 318, 0.7)
@@ -549,13 +639,14 @@ class Chips(Till):
         if bag.to:
             bag.to.coming = False                      # whoever it was for still wants one
         self.eaten += 1
+        self.forgets("hold")
         self.fatter()
         if not self.gull.flies:
             self.gull.glide(END + 22, ROWS[bag.row] + 6, 0.18)
         bag.toss(END + 18, ROWS[bag.row] + 7, 0.25, 16, 16)
         self.after(0.3, bag.remove)
         self.after(0.3, self.gull.pop)
-        self.loses((END - 10, ROWS[bag.row]), "The gull got it", "Count the people in the line first, because the gull eats every bag that's left.", 2)
+        self.loses((END - 10, ROWS[bag.row]), "The gull got it", "Count the people in the line first, because the gull eats every bag that's left.", 2 if self.wasted < 3 else 4)
 
     def fatter(self):
         """A bigger gull after three, six and ten bags."""
@@ -570,10 +661,16 @@ class Chips(Till):
     def goes(self, row):
         """To another counter."""
         if row in self.tables and row != self.row and not self.cup and not self.arm:
-            self.row = row
+            self.learns("go")
+            if [coin for coin in self.coins if coin.row == row]:
+                self.learns("money")
+            self.row, self.did = row, self.time
+            if self.new and row == self.new[0]:
+                self.new = None
             self.sound("step_wood")
 
     def press(self, key):
+        self.with_mouse = False
         if key == "up":
             self.goes(max([row for row in self.tables if row < self.row] or [self.row]))
         elif key == "down":
@@ -582,27 +679,43 @@ class Chips(Till):
             self.takes()
 
     def click(self, x, y, thing):
+        self.with_mouse = True
         self.goes(self.nearest(y))
         self.takes()
 
     def waiting(self, row):
         """Whoever has nothing yet and nothing on the way, from the front to the back."""
         them = list(self.rail.values()) if self.sails and row == 0 else self.lines[row]
-        return sorted([who for who in them if not who.coming and (who.wish or who.sells or who is self.gull)], key=lambda who: who.x)
+        # whoever sells something gets his money first, so he never has to take chips for everybody in front of him
+        return sorted([who for who in them if not who.coming and (who.wish or who.sells or who is self.gull)], key=lambda who: who.x - 900 * bool(who.sells and who.x < 600))
 
     def takes(self):
         """The first bag on his arm, or a cup when the first one wants cocoa."""
         if self.cup or self.arm:
             return
+        self.did = self.time
         them = self.waiting(self.row)
+        if self.stock and not them:                    # the first five are to learn it with, so none of them gets lost
+            if self.time > self.told_at + 1.5:
+                self.told_at = self.time
+                self.sound("deny")
+                self.thor.wiggle()
+                self.float(self.why_not(), (THOR + 50, self.thor.y - 76))
+            return
         if them and them[0].wants == "cocoa":
             self.cup = Actor("cocoa", THOR + 28, ROWS[self.row] + 13, z=TOPS, row=self.row, to=None, pays=4, flies=False, bar=0, shadow=False)
             return
-        self.since = self.time
+        self.since = self.more_at = self.time
         if not self.one_more():
             self.sound("deny")
             self.thor.wiggle()
             self.float("No bags left", (STOOL + 14, ROWS[1] - 40))
+
+    def why_not(self):
+        """Why no bag goes out right now, while he still has some of his first five."""
+        if self.lines[self.row]:
+            return "One bag for each person"           # everybody he sees here gets one already
+        return "More people are coming" if self.clock else "Wait for somebody"
 
     def one_more(self):
         """The next thing on his arm. It comes off the stool, and for somebody who sells something it's money."""
@@ -614,6 +727,8 @@ class Chips(Till):
         sells = n < len(them) and them[n].sells or empty and not n and [who for who in them if who.sells]
         if not sells and empty:
             return False
+        if not sells and self.stock and n and n >= len(them):
+            return False                               # and nobody gets two of them
         if not sells and self.stock:
             self.stock.pop().remove()
         z = SEAT + 9 * len(self.stock) if self.stock is not None else 40
@@ -621,6 +736,11 @@ class Chips(Till):
         self.arm.append(Actor("bill" if sells else "chips", x, y, z=z, row=self.row, to=None, pays=PAYS[n], flies=False, shadow=False, scale=1 if sells else 0.9))
         self.sound("paper")
         return True
+
+    def enough(self):
+        """One for everybody who waits here, or he has no more."""
+        n = len(self.arm)
+        return n >= min(len(PAYS), len([who for who in self.waiting(self.row) if who.wants != "cocoa"])) or self.stock is not None and not self.stock
 
     def down(self):
         return self.held("space") or self.mouse_down
@@ -634,7 +754,9 @@ class Chips(Till):
             bag.x += (THOR + 26 + math.sin(self.time * 9) * i * 0.7 - bag.x) * k
             bag.y = self.thor.y + 3 + i / 100
         if self.down():
-            if n < len(PAYS) and self.time > self.since + PILE * n:
+            if n < len(PAYS) and self.time > self.more_at + (SPARE + 0.4 * self.lost_rounds if self.enough() else PILE):
+                # on time, also when a picture takes longer
+                self.more_at = self.time if self.enough() else self.more_at + PILE
                 self.one_more()
         else:
             self.run(self.lets_go(self.arm))
@@ -644,6 +766,12 @@ class Chips(Till):
         """The train. Every bag finds its own customer."""
         self.thor.play("slide", 0.35)
         them = [who for who in self.waiting(bags[0].row) if who.wants != "cocoa"]
+        self.did = self.time
+        self.wasted = self.wasted + 1 if len(bags) > len(them) else 0
+        if self.wasted == 2 and self.clock and self.time >= self.quiet:
+            self.news("One bag for each person", "%s when there's a long line" % ("Hold the button" if self.with_mouse else "Hold Space"), 5)
+        if len(them) >= len(bags) > 1:
+            self.learns("hold")
         if len(bags) > 3 and len(them) >= len(bags):
             self.after(0.7, self.all_of_them, len(bags))
         for i, bag in enumerate(bags):

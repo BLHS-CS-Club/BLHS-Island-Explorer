@@ -204,6 +204,11 @@ def storm(me, game):
     if getattr(me, "goes", None) is None:
         off = random.choice((-1, 1)) if random.random() < {"slow": 0.4, "normal": 0.2, "good": 0.05}[me.name] else 0
         me.goes = -game.wave * min(5, max(1, game.counts // 8 + off)) * 40
+    if game.shows_mark and getattr(me, "saw", None) is not game.number and me.thinks(("arrow", game.number), 0.3):
+        # the arrow and the line on top say where, and then he's seldom wrong
+        me.saw = game.number
+        off = random.choice((-1, 1)) if random.random() < {"slow": 0.2, "normal": 0.1, "good": 0.03}[me.name] else 0
+        me.goes = (game.shows_mark + off if 0 < abs(game.shows_mark + off) < 6 else game.shows_mark) * 40
     if not me.thinks((game.wave, game.counts, me.goes), 0.3):
         return
     far = me.goes - game.walks
@@ -227,18 +232,17 @@ def knowdown(me, game):
         me.thing = thing = max(here, key=lambda t: (t.x - 320) * (1 if t.vx > 0 else -1))
         me.spot, me.near = None, None
     if me.spot is None:
-        x = thing.x - thing.wide / 2
-        while thing.share(x) < thing.want and x < thing.x + thing.wide / 2:
-            x += 1
-        # nobody sees it exactly. squares help, and the number helps most
+        # nobody sees it exactly. squares help, the number helps more, and a chalk line says where it is
         blind = {"slow": 8, "normal": 5, "good": 2.4}[me.name] * thing.wide / 160
-        me.spot = x - thing.x + random.gauss(0, blind * (0.5 if game.calculator else 1))
+        me.spot = thing.spot() + random.gauss(0, blind * (0.25 if thing.marked else 0.5 if game.calculator else 1))
     if not me.thinks(thing, 0.4):
         return
     goal, him, what = thing.x + me.spot, game.thor.x, id(thing)
     if me.clicks:
         me.aim(clamp(goal + thing.vx * 0.09 * me.slow, 20, 620), 200)
-        if game.hooked is thing and abs(goal - him) < 16 and me.thinks((what, "looks"), 0.5):
+        # the key next to him says when he's there
+        says = game.tip.text.endswith("Cut")
+        if game.hooked is thing and (abs(goal - him) < 16 or says) and me.thinks((what, "looks"), 0.5):
             me.click(game.thor, what)
         return
     walk = getattr(me, "walk", None)

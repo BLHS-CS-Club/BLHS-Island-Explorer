@@ -174,8 +174,13 @@ def six_vault(me, game, v):
     if v.state in ("runs", "hops", "pushes"):
         for i in range(v.i, min(v.i + 3, last)):
             into = None if v.waited else v.until(i)
-            me.click(me.hand, (v.n, i), into) if me.clicks else me.press(key, (v.n, i), into)
-        if v.i >= last - 1 and v.state != "runs" and v.i == last:
+            if i == last - 1:                                # Hold, says the key over the board
+                me.hold(key, (v.n, "table"), into=into)
+            else:
+                me.click(me.hand, (v.n, i), into) if me.clicks else me.press(key, (v.n, i), into)
+        if v.i >= last - 1 and v.waited > 1 and not game.hands():
+            me.hold(key, (v.n, "waits for him"))             # she stands there and the key is still over the board
+        elif v.i == last:
             me.hold(key, (v.n, "table"), into=None if v.waited else v.until())
     elif v.state == "flies" and game.hands():
         me.hold(key, (v.n, "table"), into=0, till=v.rest() - 0.36 - me.sees * 0.4)
@@ -252,5 +257,8 @@ def inches(me, game):
     hits = [wave.LEAD - wave.t for wave in game.waves if wave.t < wave.LEAD + wave.long * 0.8]
     # whoever is in the middle of a pose dares a little more
     calm = min(hits + [9]) > (0.3 if him.pose else 0.6) + me.sees * 0.6 and abs(soon) < (20 if him.pose else 13)
+    # most of the time he does what the key over his head says
+    if game.need == 0 and abs(soon) < 20:
+        calm = True
     if game.wants_a_pose if ship.over or game.ends else calm:
         me.hold(key, "pose")

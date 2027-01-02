@@ -3,7 +3,7 @@ import math
 import random
 
 from job import Job, counted
-from minigame import Actor, Game, Line, Words, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, Words, chance, clamp, people, pictures, shuffled
 
 pictures("y3_crates.png", 40, 44, ["crate_%d" % n for n in range(1, 10)] + ["crate_x", "crate_open"])
 people("boy-teal-hat girl-goggles")
@@ -22,6 +22,7 @@ TALL = {n: 30 if n < 4 else 34 if n < 7 else 38 for n in range(1, 10)}
 # who sleeps in the box, how much X is, and on which mark it belongs. from the arrow's own mark it never slides
 BOXES = ("bear_awake", "It's a bear", 9, 2), ("y3_goat", "It's a goat", 5, 4), ("y3_octopus", "It's an octopus", 8, 2)
 ORDER = {2: "second", 4: "fourth"}
+SIDES = {-1: "left", 1: "right"}
 
 
 class Crate:
@@ -97,9 +98,10 @@ def puts(thing, x, y, row, angle=0):
 class SolveForX(Job, Game):
     title = "Solve for X"
     how = "Drop the crates so both sides count the same, and the ship stays level. Far from the mast counts more."
-    controls = [("left", "move the crane"), ("right", "move the crane"), ("space", "let go"), ("mouse", "move and let go, works too")]
+    controls = [("left", "move the crane"), ("right", "move the crane"), ("space", "let go"), ("mouse", "the crane follows it, click to let go")]
+    arrows_by = "mouse"
     backs = [("y3_storm", -42, 0), ("y3_harbor", -42, 0)]
-    goals = (200, 560, 950)
+    goals = (200, 640, 1150)
     sounds_like = "sea"
     moves = ["birds"]
     school = "Math Club practices for contests, and in one of them a team works on the same problem for months."
@@ -152,6 +154,8 @@ class SolveForX(Job, Game):
         self.rains = [Actor("rain", MIDDLE, 300 * n, layer="air", shadow=False, alpha=0) for n in (1, 2)]
         self.runner = self.number = self.mine = None
         self.walks = 0
+        self.tip = KeyPlate()                          # the key he needs next, beside him
+        self.hung, self.slips = 0, 0                   # since when this crate hangs there, and how many drops or waves in a row went wrong
         self.fade("y3_harbor", 1, 0)                   # the round before this one may have stopped in the storm
         self.settle(0)
         self.dangles(0)                                # so he hangs there already when it says 3, 2, 1
@@ -196,7 +200,7 @@ class SolveForX(Job, Game):
         # as long as there's no water he counts less, so whoever waits on the right mark early doesn't tip her over himself
         wet = max(self.water.values()) / max(1, self.counts)
         mine = 8 * self.walks / STEP * (ALONE + (1 - ALONE) * wet)
-        return TIPS * (self.water[1] - self.water[-1] + (mine if self.part == "storm" else 0))
+        return (TIPS - 0.12 * self.lost_rounds) * (self.water[1] - self.water[-1] + (mine if self.part == "storm" else 0))
 
     def settle(self, dt):
         """Puts everything where it belongs, because the ship moves all the time."""
@@ -226,7 +230,8 @@ class SolveForX(Job, Game):
             puts(crate.look, x, y, 200 + crate.up * 0.01, self.lean)
         self.tower(dt)
         self.swims(dt)
-        if self.shows_mark:
+        # in the storm it goes away when he's there, or it's right in front of his face
+        if self.shows_mark and not (self.part == "storm" and abs(self.walks - self.shows_mark * STEP) < STEP / 2):
             self.aims.x, self.aims.y = self.on_ship(self.shows_mark * STEP, self.stands(self.shows_mark))
             self.point(self.aims)
         elif self.aims.y > 0:
@@ -307,8 +312,10 @@ class SolveForX(Job, Game):
             word.color = "#fff1cf" if m == mark else "#4f8f8d"
         for word in self.sums.values():
             word.text = ""
-        fits = self.wave and -self.wave * mark * 8 == self.counts
-        self.mine.text = "8 x %d = %d" % (abs(mark), 8 * abs(mark)) if self.part == "storm" else ""
+            if m and m == self.shows_mark:
+                word.color = "#ffd86b"
+        fits = self.wave and mark == self.there
+        self.mine.text = "8 x %d = %d" % (abs(mark), 8 * abs(mark)) if mark else ""
         self.mine.color = "#8ff0e0" if fits else "#ffd98a"
 
     # ---- the crane
@@ -371,6 +378,40 @@ class SolveForX(Job, Game):
 
     def hangs(self, crate):
         self.load, crate.does = crate, "hangs"
+        self.hung = self.time
+
+    def keys(self):
+        """The key he needs next hangs beside him. Once a few loads are level it only comes back when he's stuck."""
+        mouse = "mouse" if self.by_mouse else None
+        if self.part == "storm":
+            far = self.shows_mark * STEP - self.walks if self.shows_mark else 0
+            way = 1 if far > 0 else -1
+            near = abs(far) < 2.6 * STEP
+            if abs(far) < STEP / 2 or near and self.speed * way > 150:
+                return self.tip.show()
+            self.tip.show(mouse or SIDES[way], "Run")
+            # beside him and as low as the crates, so his face and the sum over him stay free. close to the arrow there's
+            # no room in front of him, and then it hangs behind him
+            if near and self.walks * way > 0:
+                way = -way
+            self.tip.x = clamp(self.runner.x + way * (64 if mouse else 58), 44, 596)
+            self.tip.y = self.on_ship(self.walks + way * 58, 3)[1]
+            return
+        crate, mark = self.load, self.shows_mark
+        first = not mark and not self.crates           # an empty ship, and every mark is right
+        if self.part != "load" or not crate or crate.does != "hangs" or not (mark or first):
+            return self.tip.show()
+        if self.levels > 2 and not self.slips and self.time < self.hung + 3:
+            return self.tip.show()
+        far = self.on_ship(mark * STEP)[0] - self.under[0] if mark else 0
+        side = 1 if far > 0 else -1
+        if abs(far) < STEP / 2:
+            self.tip.show("click" if mouse else "space", "Let go")
+            side = 1 if self.crane < MIDDLE else -1
+        else:
+            self.tip.show(mouse or SIDES[side], "Move")
+        # beside him and over the crate, so the arrow and the number stay free
+        self.tip.x, self.tip.y = clamp(self.crane + side * 74, 60, 580), 112
 
     def comes(self, crate, wait=0.12):
         """The whale brings the next one: it comes up under him and spits it onto his feet."""
@@ -398,7 +439,7 @@ class SolveForX(Job, Game):
             yield
         if self.part != "load":
             return
-        crate.does = "hangs"
+        self.hangs(crate)
         self.sound("rope")
         self.swings += random.choice((-30, 30))
 
@@ -422,7 +463,12 @@ class SolveForX(Job, Game):
             return "Now the same on the other side"
         if crate.arrow:
             return "Drop the crate on the third mark"
-        return "How much is X? Load the other side" if self.boxed else "Make both sides count the same"
+        more = self.more
+        if not more:
+            return "Drop this one anywhere"
+        if self.boxed:
+            return "How much is X? Load the %s side" % SIDES[-1 if more > 0 else 1]
+        return "Put %d more on the %s side" % (abs(more), SIDES[-1 if more > 0 else 1])
 
     def lets_go(self):
         crate = self.load
@@ -485,16 +531,27 @@ class SolveForX(Job, Game):
         self.after(0.1, self.sound, "hull")
         self.burst("dust", where, 8)
         self.shake(2 + crate.n * 0.3, 0.15)
-        off = abs(x - mark * STEP)
         if self.part == "load":
             # what X counts is what he has to find out
             text = crate.term() + (" = ?" if crate.name else " = %d" % crate.counts)
-            self.float(text, (where[0], where[1] - crate.tall), "bad" if worse else "good" if off <= 5 else "plain")
-            if crate.name:
-                self.task = "How much is X? Load the other side", None
+            if worse:
+                self.float("Wrong side", (where[0], where[1] - crate.tall), "bad")
+            else:
+                self.run(self.counts_out(crate, text))
+            self.slips = self.slips if worse else 0
         for who in self.team:
             who.hop(10)
         self.landed = crate
+
+    def counts_out(self, crate, text):
+        """What the crate counts stays over it long enough to read, and it goes along when the ship leans."""
+        word, t = Words(text, 0, -60, 2, "#ffe28a", layer="air", plate=True), 0
+        while t < 1.5 and crate.does == "stands" and self.part == "load":
+            t += self.dt
+            # not so far out that it covers whoever stands at the end
+            word.x, word.y = self.on_ship(clamp(crate.x, -148, 148), crate.up + crate.tall + 4)
+            yield
+        word.remove()
 
     def lost(self, crate):
         crate.look.remove()
@@ -508,6 +565,7 @@ class SolveForX(Job, Game):
     def costs(self):
         """A crate in the sea or on the wrong side. The streak is over then, so dropping them anywhere gets him nothing."""
         self.streak = 0
+        self.slips += 1
         self.score = max(0, self.score - 10)
 
     def slides(self):
@@ -538,10 +596,8 @@ class SolveForX(Job, Game):
         self.lets_go()
 
     def update(self, dt):
-        job, more = self.task
-        if self.part == "load" and self.levels:
-            more = counted(self.levels, "load is level", "loads are level")
-        self.job(job, more)
+        # the lamps say how many loads are level, so nothing has to stand in front of his face
+        self.job(*self.task)
         self.leans(dt)
         if self.part == "load":
             self.drives(dt)
@@ -549,6 +605,7 @@ class SolveForX(Job, Game):
         self.dangles(dt)
         if self.runner:
             self.runs(dt)
+        self.keys()
         for crate in list(self.loose):
             self.falls(crate, dt)
         self.too_far = self.too_far + dt if abs(self.lean) > SLIDES else 0.25
@@ -570,6 +627,8 @@ class SolveForX(Job, Game):
                 return random.choice(free or good)
             if far == 1:
                 return 1
+            if far < 10:
+                return far                             # only the first mark is left
             # nothing fits yet, so it's the one after which something fits, no matter where he puts it
             return max(range(2, 10), key=lambda n: sum(1 for m in range(1, 6) if self.easy(abs(far - n * m))))
         return random.randint(3, 7)
@@ -589,6 +648,11 @@ class SolveForX(Job, Game):
         if not far or far % n or far // n > 5:
             return None
         return far // n * (-1 if self.more > 0 else 1)
+
+    def helps(self, n):
+        """The mark for the arrow: where it fits, or where it gets closest."""
+        far, side = abs(self.more), -1 if self.more > 0 else 1
+        return self.answer(n) or (side * min(range(1, 6), key=lambda m: abs(far - n * m)) if far else None)
 
     def belongs(self, crate):
         """Where the arrow hangs for it. An X goes to its own mark, on the side that counts less."""
@@ -610,12 +674,14 @@ class SolveForX(Job, Game):
                 yield from self.comes(crate, wait)
                 if self.part != "load":
                     return
-            self.landed, self.gone_in, hung = None, None, self.time
+            self.landed, self.gone_in = None, None
+            # the first loads are for learning, and after that he gets a moment to find it out himself
+            looks = max(0.3, (1 if self.levels < 2 else 4) - tries - self.lost_rounds - self.slips)
             self.shows_mark = self.belongs(self.load)
             while not self.landed and not self.gone_in and not self.sunk and self.part == "load":
-                if self.time > hung + max(0.3, 5 - tries) and self.load and self.shows_mark is None:
+                if self.time > self.hung + looks and self.load and self.shows_mark is None:
                     # he has looked at it long enough, or it didn't work a few times, so the arrow helps him
-                    self.shows_mark = None if self.load.name else self.answer(self.load.n)
+                    self.shows_mark = None if self.load.name or self.load.does != "hangs" else self.helps(self.load.n)
                 yield
             self.shows_mark, tries = None, tries + 1
             if self.gone_in:
@@ -645,13 +711,14 @@ class SolveForX(Job, Game):
         self.sound("bell")
         text = " = ".join(self.adds_up([c for c in crates if c.mark * side > 0]) for side in (-1, 1))
         # the fewer he drops, the better, also when they went overboard. so dropping them anywhere until it fits gets him nothing
-        self.good(self.thor, max(5, 70 - 10 * tries) + (10 if box else 0), "X = %d" % box.n if box else "Level!")
+        # the line on top says what happened, so beside him there are only the points
+        self.good((clamp(self.thor.x + (56 if self.thor.x > MIDDLE else -56), 50, 590), 96), max(5, 70 - 10 * tries) + (10 if box else 0))
         if box:
-            self.news("%s, so X = %d" % (text, box.n), "%s in there!" % BOXES[len(self.opened)][1], 3.5)
+            self.news("X is %d. %s!" % (box.n, BOXES[len(self.opened)][1]), text, 3)
             self.opens(box)
-            self.task = "Make both sides count the same", None
+            self.task = "Here comes the next crate", None
         else:
-            self.news(text, "That's level!", 2.2)
+            self.news("That's level!", text, 1.6)
         for n, crate in enumerate(c for c in crates if c is not box):
             self.run(self.down_the_hatch(crate, n * 0.12))
         for who in self.team:
@@ -670,9 +737,9 @@ class SolveForX(Job, Game):
         """This load takes too long, so he gets another one. The box opens by itself, because everybody should see who's in there."""
         box, crates, self.crates = self.boxed, self.crates, []
         if box:
-            self.news("X was %d" % box.n, "%s in there!" % BOXES[len(self.opened)][1], 3)
+            self.news("X was %d. %s!" % (box.n, BOXES[len(self.opened)][1]), None, 3)
             self.opens(box)
-            self.task = "Make both sides count the same", None
+            self.task = "Here comes the next crate", None
         else:
             self.team[1 if self.crane < MIDDLE else 0].say("Let's try other crates!", 1.8)
         for n, crate in enumerate(c for c in crates if c is not box):
@@ -714,8 +781,8 @@ class SolveForX(Job, Game):
     # ---- the storm, and now he counts himself
 
     def storm(self):
-        self.part, self.clock = "storm", 34
-        self.shows_mark = None
+        self.part, self.clock = "storm", 37 + 3 * self.lost_rounds
+        self.shows_mark, self.slips = None, 0
         # the thunder wakes whoever still sleeps in a box, and what hangs or flies falls past the ship and doesn't count
         box = next((c for c in self.crates + self.loose + [self.load] if c and c.name), None)
         for crate in self.loose + [self.load]:
@@ -730,7 +797,7 @@ class SolveForX(Job, Game):
         self.rolls = 1.6
         self.fade("y3_harbor", 0, 1.6)
         self.stormy.glide(MIDDLE, 346, 0.1)
-        self.news("A storm is coming!", "You count 8 now. Run to the other side of every wave.", 3.2)
+        self.news("A storm is coming!", "You count 8 now. Run away from every wave.", 2.6)
         self.sound("thunder")
         x, y = self.on_ship(self.crane + self.swing - MIDDLE)
         self.walks = clamp(self.crane + self.swing - MIDDLE, -180, 180)
@@ -757,27 +824,32 @@ class SolveForX(Job, Game):
                 self.run(self.flashes())
             side = -self.side_was if chance(0.65) else self.side_was
             self.side_was = side
-            yield from self.breaks(side, counts, last)
+            yield from self.breaks(side, counts, n, last)
         yield from self.calm()
 
-    side_was, waved = 1, False
+    side_was, waved, there, rests = 1, False, 0, 0
 
-    def breaks(self, side, counts, last):
+    def breaks(self, side, counts, n, last):
         """A wave comes up on one side, breaks, and its water lies on that half of the deck for a while."""
         # the first one takes its time, so he can read what to do
-        warn = 1.9 if last else self.harder(1.7, 0.95) if self.waved else 2.8
+        warn = (2.2 if last else 2 - 0.13 * n if self.waved else 3.2) + 0.4 * self.lost_rounds
+        # the arrow is there right away for the first two, and as long as he gets them wrong. later he has to work it out
+        self.there, close = -side * counts // 8, 0
+        helped = 0 if n < 2 or self.slips or self.lost_rounds > 1 else 0.6 * warn
         self.wave, self.counts, self.hit, self.lies, there = side, counts, 0, 0, False
         wave = self.waves[side]
         wave.counts, wave.up, wave.over = counts, 0, 0
         self.number = Words(str(counts), 0, -60, 3, "#eafff8")
         self.sound("wave")
-        self.task = "8 x ? = %d" % counts, self.kept()
-        safe, near = self.team[::side]
-        if last or not self.waved:
-            safe.say("That's a huge one!" if last else "Over here!", 1.3)
+        near = self.team[::side][1]
+        if last:
+            near.say("That's a huge one!", 1.3)
         self.waved, t = True, 0
         while t < warn:
             t += self.dt
+            if t >= helped and not self.shows_mark:
+                self.shows_mark = self.there
+            self.task = self.where_to(), self.kept()
             wave.up = min(1, t / (warn - 0.2))
             wave.over = max(0, (t - warn + 0.26) / 0.26) ** 2
             yield
@@ -798,17 +870,37 @@ class SolveForX(Job, Game):
             if chance(9 * self.dt):
                 self.burst("drops", self.on_ship(side * random.uniform(50, 205), 8), 5)
             # he has to stay there, running through it isn't enough
-            self.hit = self.hit + self.dt if round(self.walks / STEP) == -side * counts // 8 else 0
+            at = round(self.walks / STEP)
+            self.task = self.where_to(), self.kept()
+            self.hit = self.hit + self.dt if at == self.there else 0
+            close += self.dt if at * -side > 0 and abs(at - self.there) == 1 else 0
             if self.hit >= 0.35 and not there:
                 there = True
                 self.good((self.mine.x, self.mine.y - 44), 20, "Level!")
             yield
+        self.slips = 0 if there else self.slips + 1
         if not there:
-            self.streak = 0
+            at, self.streak = round(self.walks / STEP), 0
+            if close >= 0.35:
+                self.score += 10
+            self.float("Close!" if close >= 0.35 else "Wrong side" if at * side > 0 else "Too far out" if abs(at) > abs(self.there) else "Farther out",
+                       (self.mine.x, self.mine.y - 24), "plain" if close >= 0.35 else "bad")
+        self.shows_mark = None
         self.water[side] = 0
         self.number.remove()
         self.wave = self.number = None
         yield 0.35
+
+    def where_to(self):
+        """The line on top names the place and never the way, because the mark can be to his left or to his right."""
+        side = SIDES[1 if self.there > 0 else -1]
+        if not self.shows_mark:
+            return "On the %s side, 8 times what is %d?" % (side, self.counts)
+        # only when he stands there, because somebody who runs across it couldn't read a line that changes twice
+        self.rests = self.rests + self.dt if round(self.walks / STEP) == self.there else 0
+        if self.rests >= 0.25:
+            return "Stay on the %d" % abs(self.there)
+        return "Run to the %d on the %s side" % (abs(self.there), side)
 
     def flashes(self):
         """Lightning, and the thunder comes a bit later."""
@@ -840,7 +932,10 @@ class SolveForX(Job, Game):
         self.runner.high = max(0, self.runner.high - 420 * dt)
         x, y = self.on_ship(self.walks, self.runner.high)
         puts(self.runner, x, y, 252, self.lean * 0.5)
-        self.mine.x, self.mine.y = clamp(x, 60, 580), y - 70
+        # X and his friends stand at the mast, so it stays beside them
+        side = 1 if self.walks > 0 else -1
+        self.mine.x = clamp(MIDDLE + side * max(104, side * (x - MIDDLE)), 60, 580)
+        self.mine.y = max(84, y - 75)
         if across:
             self.runner.face = "east" if across > 0 else "west"
 
@@ -873,7 +968,7 @@ class SolveForX(Job, Game):
         self.after(30, self.clock_on)
         yield from self.one_load(Crate(4, arrow="other"), most=26)
         self.clock_on()
-        self.task = "Make both sides count the same", None
+        self.task = "Here comes the next crate", None
         while self.clock > 40 and self.part == "load":
             yield from self.one_load()
         self.rolls = 1.8

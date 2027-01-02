@@ -1,7 +1,7 @@
 """Year 1. Thor falls into a game that isn't finished. He stops it in the middle of a jump, changes one thing, and the color runs through the picture."""
 import math
 
-from minigame import Actor, Game, Line, clamp, crowd
+from minigame import Actor, Game, KeyPlate, Line, clamp, crowd
 
 from hero import Hero
 from kraken import Arm, Face
@@ -17,8 +17,10 @@ class Unfinished(Game):
 
     title = "The Unfinished Game"
     how = "You're inside a game that isn't finished. Stop it, change what doesn't work, and get everybody to the ship."
-    controls = [("arrows", "run"), ("space", "jump"), ("e", "hold it to stop the game")]
-    goals = ("Get onto the ship", "Take two friends with you", "Everybody on board and 35 coins")
+    controls = [("arrows", "run"), ("space", "jump"), ("e", "hold it to stop the game"),
+                ("mouse", "hold it where he should go, over him he jumps")]
+    arrows_by = "click"
+    goals = ("Get onto the ship", "Take two friends with you", "Nobody falls at the end and 35 coins")
     scene = "one-line"
     moves = []
     sounds_like = "beach"
@@ -35,6 +37,13 @@ class Unfinished(Game):
         self.misses = 0
         self.legs = Legs(66, -150)
         self.thor = Hero(self, self.legs)
+        # the key he needs next, over his head
+        self.tip = KeyPlate(None, "", self.thor)
+        self.still = self.landings = 0
+        # where his friends get another try, right after he fell
+        self.again = None
+        # he's on his way up to the button
+        self.hops = False
         self.halt = Stop(self)
         self.halt.brakes = self.brakes
         self.safe = None
@@ -272,17 +281,22 @@ class Unfinished(Game):
         for i in range(8):
             self.arc.append(Coin(self, 0, 0))
         halt.handle = Handle(self.gap, 6, 330, "x", lambda: (min(self.second.x + 85 - self.eye, self.sign_ends), self.second.y + 62), self.pull_second,
-                             lambda v: "distance %d" % v, needed=self.falls, right=self.gap_that_works,
+                             lambda v: "distance %d" % v, needed=self.falls, right=self.gap_that_works, sticks=self.under_him,
                              can=lambda: legs.on is not self.second and (legs.on or 6 <= self.gap_that_works() <= 330))
         self.pull_second(self.gap)
         yield self.until(lambda: legs.landed is self.second or halt.on or halt.lazy < 1)
         if legs.landed is not self.second:
-            self.call("The rock is too far away. Pull it under him.")
+            self.call("Pull the rock right under him.")
             yield self.until(lambda: legs.landed is self.second)
         self.kept = self.gap
         self.works("one")
         self.call("It works, so it gets painted.", seconds=3)
-        yield self.until(lambda: legs.landed is self.third)
+        # the next hole needs the same rock, so as soon as he's over it the line says that
+        yield self.until(lambda: legs.landed is self.third or halt.handle.needed())
+        if legs.landed is not self.third:
+            self.call("Jump! Then pull it to the right.")
+            yield self.until(lambda: legs.landed is self.third)
+            self.call()
         halt.handle = None
         self.room_two(False)
         yield self.until(lambda: legs.x > 640)
@@ -291,6 +305,10 @@ class Unfinished(Game):
     def gap_that_works(self):
         """The distance that puts the rock right under him."""
         return self.comes_to(self.second.y) - 70 - 150
+
+    def under_him(self):
+        """He comes down on the rock, and not only on its end."""
+        return not self.legs.on and abs(self.gap - self.gap_that_works()) < 20
 
     def comes_to(self, y):
         """How far to the right he is when he's that low, or -999 if he never gets that high."""
@@ -328,7 +346,7 @@ class Unfinished(Game):
         self.leave(560)
         self.strength = 1
         self.blew = 0
-        self.call("It's too high to jump. Land on the whale.")
+        self.call("Too high! The whale can blow you up.")
         halt.handle = Handle(1, 1, 10, "y", lambda: (self.hole - self.eye - 30, 293), self.make_strong, lambda v: "strength %d" % v,
                              tap=1, fast=7, px=13, needed=lambda: self.tried > 0 and not 5 <= self.strength <= 7, right=lambda: 6)
         far = self.ledges[-1]
@@ -337,7 +355,7 @@ class Unfinished(Game):
         said = None
         while legs.on is not far and not self.gets_over:
             # what's wrong with her right now. while he pulls on the number the line stays, or it would jump
-            line = "She's too weak. Make her stronger!" if self.strength < 5 else "Now she's too strong. Make her weaker." if self.strength > 7 else "Now it should work. Land on her."
+            line = "Make the whale stronger!" if self.strength < 5 else "Now she's too strong. Make her weaker." if self.strength > 7 else "Now it should work. Land on her."
             if line != said and not halt.on:
                 said = line
                 self.call(line)
@@ -351,9 +369,9 @@ class Unfinished(Game):
         yield self.until(lambda: legs.x > 1290)
 
     def here_she_is(self):
-        """The whale is only a drawing between a lot of others, so she lights up until he's on her."""
+        """The whale is only a drawing between a lot of others, so she's lit until she's strong enough."""
         self.whale.lit = True
-        yield self.until(lambda: self.legs.on is self.back or self.whale.gone or self.whale.ready)
+        yield self.until(lambda: self.whale.gone or self.whale.ready)
         self.whale.lit = False
 
     def make_strong(self, value):
@@ -423,11 +441,26 @@ class Unfinished(Game):
         self.back = None
         self.leave(1180)
         self.then = 0
-        self.call("Find out what the button does.")
-        halt.handle = Handle(0, 0, 3, "x", lambda: (300, 112), self.plug, lambda v: "then %s" % self.THEN[int(v + 0.5)], tap=1, fast=4, px=60,
+        self.call("Jump on the button.")
+        self.run(self.tells_button())
+        halt.handle = Handle(0, 0, 3, "x", lambda: (206, 96), self.plug, lambda v: "then %s" % self.THEN[int(v + 0.5)], tap=1, fast=4, px=60,
                              needed=lambda: self.pushed > 0 and legs.on and self.then != 3 and (self.then == 0 or self.then in self.then_did), right=lambda: 3)
         yield self.until(lambda: self.inside)
         halt.handle = None
+
+    def tells_button(self):
+        """What he has to do with it, one thing after the other. The button shines when it's time to jump on it."""
+        said = "Jump on the button."
+        self.button.lit = True
+        while not self.opened and not self.button.gone:
+            if self.pushed:
+                line = "Now jump on the button again." if self.then == 3 else "Make the button open the gate."
+                if line != said and not self.halt.on:
+                    said = line
+                    self.call(line)
+            self.button.lit = not self.pushed or self.then == 3
+            yield
+        self.button.lit = False
 
     def plug(self, value):
         self.then = int(value + 0.5)
@@ -574,7 +607,7 @@ class Unfinished(Game):
         legs, thor = self.legs, self.thor
         self.free = False
         self.flight = [legs.x - self.eye, legs.y, legs.vx, -160, 40]
-        self.call("Grab the coins.")
+        self.call("Grab the coins with the arrow keys.")
         thor.do("top1")
         for i in range(30):
             Coin(self, 1920 + 320 + 140 * math.sin(i * 0.27 + 5.5), -30 - i * 34)
@@ -630,7 +663,8 @@ class Unfinished(Game):
         had = self.many.many
         yield self.until(lambda: self.many.many - had > 12 or legs.x > 2560 + 575, 6)
         self.call("Now make him heavy again.")
-        halt.handle = Handle(2, 1, 40, "y", lambda: (legs.x - self.eye, 292), self.weigh, lambda v: "gravity %d" % (v + 0.5), tap=2, fast=30, px=5,
+        # over his head, because the others who watch stand in front of the ground
+        halt.handle = Handle(2, 1, 40, "y", lambda: (legs.x - self.eye, legs.y + 34 if legs.y < 200 else legs.y - 84), self.weigh, lambda v: "gravity %d" % (v + 0.5), tap=2, fast=30, px=5,
                              needed=lambda: legs.heavy < 2.6, right=lambda: 40)
         yield self.until(lambda: legs.heavy > 2.5 and not halt.on and legs.on, 30)
         legs.heavy = max(2.6, legs.heavy)
@@ -721,7 +755,7 @@ class Unfinished(Game):
         yield 0.5
         self.sound("stick")
         nut.toss(20, 250, 0.7, 26, z=-90)
-        self.class_.say("It's finished! Can we play?", 1.5)
+        self.class_.say("Can we play too?", 1.5)
         yield 1.1
         self.push_to = None
         self.class_.remove()
@@ -776,7 +810,7 @@ class Unfinished(Game):
         self.back = None
         self.leave(1180)
         self.safe = self.floor
-        self.call("Open the gate!")
+        self.call("Jump on the button again!")
         yield self.until(lambda: self.inside)
         yield from self.crab_helps()
         yield from self.last()
@@ -853,7 +887,7 @@ class Unfinished(Game):
             x = self.second.x - self.eye
             hand.bend((x + 250, 340), (x + 230, 230), (x + 150, 214))
         halt.handle = Handle(self.gap, 6, 330, "x", lambda: (min(self.second.x + 85 - self.eye, self.sign_ends), self.second.y + 62), self.pull_second,
-                             lambda v: "distance %d" % v, needed=self.falls, right=self.gap_that_works, can=lambda: legs.on is not self.second and (legs.on or 6 <= self.gap_that_works() <= 330))
+                             lambda v: "distance %d" % v, needed=self.falls, right=self.gap_that_works, sticks=self.under_him, can=lambda: legs.on is not self.second and (legs.on or 6 <= self.gap_that_works() <= 330))
         self.run(self.lets_go(hand))
 
     def lets_go(self, hand):
@@ -940,32 +974,36 @@ class Unfinished(Game):
         cliff = Ledge(x0 - 60, 214, 270)
         self.ledges = [cliff]
         self.safe = self.goal_ledge = cliff
-        legs.x, legs.y, legs.vx, legs.on, legs.heavy = x0 + 110, 214, 0, None, 1
+        legs.x, legs.y, legs.vx, legs.on, legs.heavy = x0 + 110, 214, 0, cliff, 1
         thor.alpha = 1
         for i, mate in enumerate(self.mates):
             mate.does = "own"
             mate.body.alpha = 1
-            mate.legs.x, mate.legs.y, mate.legs.vx, mate.legs.on = x0 + 82 - 25 * i, 214, 0, None
-        self.follows = True
+            # nothing may be left of his jump at the start of the run, or it throws him off the cliff here
+            mate.legs.x, mate.legs.y, mate.legs.vx, mate.legs.vy, mate.legs.on = x0 + 82 - 25 * i, 214, 0, 0, cliff
+        self.follows = self.goal_first = True
+        self.fell = False
         self.night = 0
         self.arm.remove()
         self.arm = Arm(150, False, 15)
         self.reach = [(-10, 336), (-80, 160), (50, 60)]
         self.free = True
-        self.call("Catch everybody!")
+        self.halt.line = "Jump! Then pull the rock to them."
+        self.call(self.halt.line)
         self.run(self.smash_later(cliff, "rock-e", lambda: legs.x > x0 + 330, 7))
         # one: it hangs too far away
-        yield from self.catch("rock-f", 132, Ledge(x0 + 210 + 300, 206, 132), "x", 300, 40, 420, "distance %d", 3, 210 + x0)
+        yield from self.catch("rock-f", 132, Ledge(x0 + 210 + 300, 206, 132), "x", 300, 40, 420, "distance %d", 5, 210 + x0)
         # two: it hangs too high
         one = self.goal_ledge
         edge = one.x + one.wide
         self.run(self.smash_later(one, "rock-f", lambda: legs.x > edge + 80, 7))
-        yield from self.catch("rock-g", 112, Ledge(edge + 98, 76, 112), "y", 234, 60, 250, "height %d", 2.6, edge)
+        yield from self.catch("rock-g", 112, Ledge(edge + 98, 76, 112), "y", 234, 60, 250, "height %d", 3.5, edge)
         two = self.goal_ledge
         edge = two.x + two.wide
         self.run(self.smash_later(two, "rock-g", lambda: legs.x > edge + 80, 7))
-        self.call("Pull the ship!")
-        yield from self.catch("ship", 126, Ledge(edge + 900, 212, 126), "x", 900, 40, 960, "distance %d", 3, edge, 600)
+        self.halt.line = "Jump! Then pull the ship to them." if not self.halt.told else None
+        self.call("Jump! Then pull the ship to them.")
+        yield from self.catch("ship", 126, Ledge(edge + 900, 212, 126), "x", 900, 40, 960, "distance %d", 3.4, edge, 600)
         yield from self.on_board()
 
     def catch(self, name, wide, ledge, axis, value, low, high, text, limit, edge, fast=240):
@@ -990,9 +1028,13 @@ class Unfinished(Game):
             if axis == "y":
                 return 118
             return 205 * 0.74 - wide / 2 - 8
-        halt.limit = limit
+        # the first rock stops as soon as it's right, and the others only for somebody who needs that
+        help = self.goal_first or self.lost_rounds > 0 or any(mate.does == "whale" for mate in self.mates)
+        self.goal_first = False
+        halt.limit = limit + self.lost_rounds
         halt.handle = Handle(value, low, high, axis, lambda: (clamp(rock.wx - self.eye, 90, 550), min(rock.wy + 14, 288) if axis == "x" else rock.wy + 24), put, lambda v: text % v, fast=fast,
-                             tap=6 if ship else 4, needed=lambda: not legs.on and legs.vy > -300 and not self.everybody(), right=right, can=lambda: not legs.on and (axis == "y" and legs.vy < 200 or axis == "x" and self.comes_to(ledge.y) > -900))
+                             tap=6 if ship else 4, needed=lambda: not legs.on and legs.vy > -300 and not self.everybody(), right=right, can=lambda: not legs.on and (axis == "y" and legs.vy < 200 or axis == "x" and self.comes_to(ledge.y) > -900),
+                             sticks=lambda: help and not legs.on and self.everybody())
         yield self.until(lambda: legs.landed is ledge)
         if ship:
             self.free = False
@@ -1025,7 +1067,7 @@ class Unfinished(Game):
         self.riding = len([m for m in self.mates if m.does == "own"])
         if halt.pulls > 2 and self.riding >= 2:
             self.earn(2)
-            if self.riding == 3 and self.many.many >= 35:
+            if self.riding == 3 and not self.fell and self.many.many >= 35:
                 self.earn(3)
         self.arm.remove()
         self.arm = None
@@ -1049,7 +1091,7 @@ class Unfinished(Game):
             self.moods(1.3 - 1.3 * k)
             if k < 1 and int(gone * 9) != int((gone - self.dt) * 9):
                 self.burst("smoke", (176 + (-96, 88, -50, 60, 0)[int(gone * 9) % 5], 262), 5)
-        self.call("The kraken isn't finished. What should he want?")
+        self.call("What does the kraken want? You pick.")
         self.wish = 0
         halt.limit = None
         halt.handle = Handle(0, 0, 2, "x", lambda: (190, 288), self.wishes, lambda v: ("wants to catch you", "wants to wave", "wants to dance")[int(v + 0.5)], tap=1, fast=4, px=60,
@@ -1078,7 +1120,7 @@ class Unfinished(Game):
         yield 1.5
         # the view goes closer now, and the card says how many coins he has
         self.many.coin.alpha = self.many.text.alpha = 0
-        self.finish("The game is finished!", "%d coins" % self.many.many, ("Everybody is on the ship." if self.riding == 3 else "%d of your friends are on the ship." % self.riding if self.riding != 1 else "One of your friends is on the ship."))
+        self.finish("The game is finished!", "%d coins" % self.many.many, ("Everybody is on the ship, but somebody fell on the way." if self.riding == 3 and self.fell else "Everybody is on the ship." if self.riding == 3 else "%d of your friends are on the ship." % self.riding if self.riding != 1 else "One of your friends is on the ship."))
 
     def wishes(self, value):
         self.wish = int(value + 0.5)
@@ -1149,7 +1191,7 @@ class Unfinished(Game):
         if not self.free or self.tossed:
             return 0
         if self.arrows[0]:
-            return self.arrows[0] if not self.halt.on else 0
+            return self.arrows[0] if not self.halt.on and not self.halt.late else 0
         if self.mouse_down and self.mouse and not self.halt.mouse:
             far = self.mouse[0] - (self.legs.x - self.eye)
             if self.mouse[1] < self.legs.y - 74 and self.legs.on and abs(far) < 280:
@@ -1169,6 +1211,7 @@ class Unfinished(Game):
         step = dt * halt.flow
         self.t += step
         self.lands = None
+        self.many.make_room([mate.body for mate in self.mates if mate.does != "trail"], dt)
         way = None
         if not legs.on and self.free and not self.tossed:
             way = legs.path(self.ledges)
@@ -1212,6 +1255,8 @@ class Unfinished(Game):
                 self.trail = self.trail[-60:]
             for mate in self.mates:
                 mate.step(step)
+                if self.again and mate.does == "whale" and mate.missed is self.goal_ledge:
+                    mate.comes_back(self.again)
             self.arm_step(step)
             self.drop_rocks(step)
             if self.follows:
@@ -1249,6 +1294,7 @@ class Unfinished(Game):
                 self.darkness = self.night
             if self.night == 0:
                 self.night = None
+        self.hints(dt)
         # whoever plays has all the time he needs, and only when nobody touches anything it ends by itself
         self.idle = 0 if self.holding or self.mouse_down or self.arrows != (0, 0) else self.idle + dt
         if (self.idle > 45 or self.time > 420) and not self.over:
@@ -1308,12 +1354,17 @@ class Unfinished(Game):
         if self.back and was is self.back and not self.running:
             # he can't jump away from her, she has to blow him over
             up = False
-        took = legs.step(step, self.where(), up, self.ledges)
+        # he stays up on the button until it opens the gate, or until something falls down that he wants to get
+        stays = self.hops or was is self.top and was and not self.gate_open and self.then in (0, 3)
+        took = legs.step(step, 0 if stays else self.where(), up, self.ledges)
+        if self.floor and not self.inside:
+            self.at_the_stone(was, took)
         if was and not legs.on and not took and self.misses > 1 and self.free and not self.tossed:
             # he ran over the edge without a jump again and again, so his legs do it for him
             legs.leap()
             legs.thrown = took = True
         if took:
+            self.again = None
             self.sound("whoosh")
             self.burst("dust", (legs.x - self.eye, legs.y), 5)
         if legs.landed and self.halt.on:
@@ -1341,11 +1392,60 @@ class Unfinished(Game):
                 legs.x, legs.vx = low, max(0, legs.vx)
             # the moon ends where the picture ends, and in the room with the whale he has to get out on the right
             far = self.wall + (600 if self.wall == 2560 else 700)
-            if self.wall in (640, 2560) and not self.running and legs.x > far:
+            cliff = self.wall == 1920 and legs.heavy > 0.3 and self.ledges
+            if cliff:
+                # as long as he's heavy there's nowhere to go, so he stops at the edge
+                far = self.ledges[-1].x + self.ledges[-1].wide - 12
+            if (cliff or self.wall in (640, 2560) and not self.running) and legs.x > far:
                 legs.x, legs.vx = far, min(0, legs.vx)
         if legs.y > 322 and self.free and not legs.on and (not self.tossed or legs.vy > 0):
             self.bounced()
         thor.look(step)
+
+    def at_the_stone(self, was, took):
+        """The stone with the button is in his way, so nobody runs past it, and one jump from close by always gets him up there."""
+        legs, top = self.legs, self.top
+        far = top.x + top.wide / 2 - legs.x
+        if legs.landed:
+            self.hops = False
+        if self.gate_open:
+            return
+        if took and abs(far) < 110 and (was is top or legs.vx * far >= 0):
+            self.hops = legs.keeps = legs.thrown = True
+        if self.hops:
+            legs.vx = clamp(far * 7, -205, 205)
+        elif legs.on is self.floor and abs(far) < top.wide / 2 + 14:
+            legs.x = top.x + top.wide / 2 - (top.wide / 2 + 14) * (1 if far > 0 else -1)
+            legs.vx = 0
+
+    def hints(self, dt):
+        """The key he needs next, over his head. It goes away once he can do it, and comes back when he stands still or falls."""
+        legs, halt, tip = self.legs, self.halt, self.tip
+        if legs.landed:
+            self.landings += 1
+        self.still = self.still + dt if legs.on and abs(legs.vx) < 30 else 0
+        h = halt.handle
+        # on the left his sign hangs next to the coins and not on top of them
+        x = legs.x - self.eye
+        tip.aside = (120 - x if x < 120 and 140 < legs.y < 230 else 0), 0
+        if not (self.free and legs.on) or halt.on or self.head or self.flight or self.push_to is not None or h and h.needed() or legs.on is self.back:
+            return tip.show()
+        learns = self.landings < 4 or self.misses > 0 or self.still > 2.5
+        if self.floor and not self.inside:
+            far = self.top.x + self.top.wide / 2 - legs.x
+            if self.gate_open:
+                return tip.show("right", "Run")
+            if abs(far) < 110:
+                return tip.show("space", "Jump")
+            return tip.show("right" if far > 0 else "left", "Run")
+        if self.wall == 1920 and legs.heavy <= 0.3:
+            return tip.show("space", "Jump")
+        left = legs.on.x + legs.on.wide - legs.x
+        if (learns or self.goal_ledge) and left < (170 if legs.vx > 60 else 70):
+            return tip.show("space", "Jump", now=left < 70)
+        if (learns or self.goal_ledge) and self.wall not in (1920, 2560):
+            return tip.show("right", "Run")
+        tip.show()
 
     helped = 0
 
@@ -1375,6 +1475,10 @@ class Unfinished(Game):
         legs.vx = (x - legs.x) / (math.sqrt(2 * high / (1150 * legs.heavy)) + math.sqrt(120 / (1500 * legs.heavy)))
         legs.keeps = True
         self.thor.do("ball", 700 if legs.vx > 0 else -700)
+        # all of them jumped at the same moment, so whoever fell with him gets another try too
+        self.fell = True
+        self.out_of_reach(3)
+        self.again = back if self.goal_ledge and self.helped != self.misses else None
 
     def grab(self, step):
         """He gets every coin he touches."""

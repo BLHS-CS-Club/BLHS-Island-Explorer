@@ -3,7 +3,7 @@ import math
 import random
 
 from hands import Part
-from minigame import Actor, Key, Line, Words, clamp
+from minigame import Actor, KeyPlate, Words, clamp
 from theater import FEET, MIDDLE, SLOTS, X
 
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -17,6 +17,11 @@ QUICK, SHUT = 0.09, 1.4                 # the hands need this long to get there,
 KNOT = "Your hands are in a knot!"
 GALE = 300                              # how much faster than him the wind is
 KEYS = {"front": "right", "under": "down", "over": "up"}
+DOES = {"front": "Door", "under": "Boat", "over": "Fly"}
+MISSED = {"front": "No door!", "under": "No boat!", "over": "Too low!"}
+# the three signs of the story, before anything can go wrong
+TRY = (("over", "Up is BUTTERFLY.", "You fly over things with it."), ("under", "Down is BOAT.", "It takes you over the sea."), ("front", "Right is DOOR.", "It keeps the wind out."))
+DARK = 0.44                             # how dark it is while the moon sleeps
 # the four clouds in front of the moon: where on the screen, and how high he stands on them
 CLOUDS = (104, 28), (196, 34), (288, 40), (380, 46)
 # the way back in full light: how many pixels on, what's there, and how high it is or how wide
@@ -51,8 +56,9 @@ class Piece:
 
     def __init__(self, night, letter, x, much):
         self.night, self.game = night, night.game
-        self.letter, self.x, self.much = letter, x, much
-        self.done, self.lamp, self.parts = False, None, []
+        # x is where it is on the stage, and that's X further than he has run when he gets there
+        self.letter, self.x, self.much = letter, x + X, much
+        self.done, self.lamp, self.parts, self.flaps = False, None, [], 0
         self.build()
 
     def build(self):
@@ -60,21 +66,26 @@ class Piece:
 
     @property
     def ahead(self):
-        return self.x - self.night.far
+        return self.x - X - self.night.far
 
     def got(self):
         """He has it. The lamp jumps into the row in front, and from now on it's a little brighter."""
         if self.lamp:
             self.night.take(self.letter, self.lamp)
-            self.night.missed[self.needs] = 0
+            self.night.rights[self.needs] = self.night.rights.get(self.needs, 0) + 1
             self.lamp = None
         self.done = True
 
     def lost(self):
         """It's gone, high up over his head."""
-        missed = self.night.missed
-        missed[self.needs] = missed.get(self.needs, 0) + 1
+        night = self.night
+        night.rights[self.needs] = 0
+        if self.needs in night.known and night.helps > 0:
+            # the next one like it waits for him again
+            night.helps -= 1
+            night.known.remove(self.needs)
         if self.lamp:
+            night.tell(MISSED[self.needs])
             self.game.run(self.night.fly_off(self.lamp))
             self.lamp = None
         self.done = True
@@ -151,7 +162,7 @@ class Wind(Piece):
             guest.x, guest.z = night.hands.x + 44 - 34 * i, (150 if self.letter == "P" else 120)
             guest.picture = "night_bat_hang" if self.letter == "P" else "gull"
         if random.random() < dt * 14:
-            self.game.burst("dust", (night.hands.x + 40 - self.game.camera, FEET - 20 - random.random() * 90), 2)
+            self.game.burst("dust", (night.hands.x + 40, FEET - 20 - random.random() * 90), 2)
         if self.left <= 0:
             night.hands.lean = 0
             self.blow_out()
@@ -211,7 +222,7 @@ class Sea(Piece):
             self.lamp.put(self.x + self.much * 0.7 + 4 * math.sin(now * 2.2), (92 if self.whale else 20) + 3 * math.sin(now * 3.4))
         if self.whale and not self.jet:
             self.whale.z = -26 + 4 * math.sin(now * 3) + clamp(300 - self.ahead, 0, 160) * 0.12
-        into = night.far - self.x
+        into = -self.ahead
         if -8 < into < self.much - 6:
             self.inside(into, dt)
         elif into >= self.much - 6 and not self.done:
@@ -232,11 +243,14 @@ class Sea(Piece):
                 self.got()
             elif self.lamp and into > self.much * 0.7 - 20:
                 self.got()
+        elif self.done:
+            # the letter is in the row already, so he only gets wet feet
+            night.sink = 12
         elif night.high < 8:
             if not self.wet:
                 # splash, and Monday's duck sits on his head
                 self.game.sound("splash")
-                self.game.burst("drops", (X, FEET - 16), 12)
+                self.game.burst("drops", (self.game.camera + X, FEET - 16), 12)
                 self.game.bad(None)
                 self.wet = Actor("duck", night.thor.x, FEET + 2, shadow=False)
                 self.parts.append(self.wet)
@@ -259,7 +273,7 @@ class Sea(Piece):
             if jet.gone:
                 return
             jet.x, jet.z = night.thor.x, night.high - 88
-            self.game.burst("drops", (X + random.randint(-14, 14), FEET - night.high), 1)
+            self.game.burst("drops", (self.game.camera + X + random.randint(-14, 14), FEET - night.high), 1)
             yield 0.03
         jet.remove()
 
@@ -313,17 +327,24 @@ class Night(Part):
         self.dreams, self.stars, self.flashes = [], 0, 0
         # where the hands are: over him, under him or in front of him. by is the key that holds them there
         self.where, self.by, self.when, self.there, self.tired = None, None, 0, False, False
-        self.pieces, self.keys_up, self.known, self.waits = [], {}, [], 0
-        self.lit, self.just, self.missed = 0, 0, {}
+        self.pieces, self.known, self.waits, self.afloat = [], [], 0, False
+        self.lit, self.just, self.rights = 0, 0, {}
+        # which sign he tries out, and how often something still waits for him after a miss
+        self.asks = self.tried = self.began = 0
+        self.helps = 3 + 2 * game.lost_rounds
+        # after a lost round he runs slower
+        self.calm = 1 - 0.07 * min(2, game.lost_rounds)
         # how long his hands are still in a knot, and when he changed them the last few times
         self.knot, self.changed, self.last, self.before = 0, [], None, None
         self.hands.far = 1
         # one spotlight on the shut curtain, and it's on his hands
         game.darkness = 0.5
-        self.hint = Key("space", MIDDLE + 92, 214, scale=1.6, layer="screen")
+        self.why = Words("", X - 120, 112, 2, "#ff9c8c", plate=True, layer="screen", alpha=0)
+        self.told = 0
+        self.plate = KeyPlate("space", "Open", x=MIDDLE + 116, y=214, layer="screen")
 
     def count(self):
-        return self.phase == "running" and self.knot <= 0 and "%d of 26 letters" % self.lit or None
+        return self.phase == "running" and self.knot <= 0 and self.lit and "%d of 26 letters" % self.lit or None
 
     def line(self, how, tip=None):
         """What stands at the top."""
@@ -331,9 +352,16 @@ class Night(Part):
         self.game.counted = self.count()
         self.game.call(how, self.game.counted or tip)
 
+    def tell(self, why):
+        """Why he didn't get that letter."""
+        self.why.text, self.why.alpha, self.told = why, 1, 1.3
+
     def step(self, dt):
         self.time += dt
-        self.drag, self.floats = 1, False
+        self.told -= dt
+        if self.told < 0:
+            self.why.alpha = 0
+        self.drag, self.afloat, self.floats = 1, self.floats, False
         getattr(self, self.phase)(dt)
         if self.knot > 0:
             self.pull(dt)
@@ -387,8 +415,10 @@ class Night(Part):
         elif where == "over":
             self.game.sound("wings")
         self.where, self.by, self.tired = where, by, False
-        if where not in self.known or where in self.keys_up:
+        piece = self.phase == "running" and self.next_one()
+        if piece and piece.needs == where:
             self.learned(where)
+            piece.flaps += 1
         if where == "over" and not self.stun:
             self.flap()
 
@@ -425,7 +455,7 @@ class Night(Part):
     def ride(self, dt):
         """One step of the way: how fast he runs, how high he is, and where his hands are."""
         self.ran += dt
-        self.speed = SLOW + (FAST - SLOW) * min(1, self.ran / 40)
+        self.speed = self.calm * (SLOW + (FAST - SLOW) * min(1, self.ran / 40))
         self.grip(dt)
         if self.stun:
             self.drag *= 0.4
@@ -434,7 +464,7 @@ class Night(Part):
             self.drag *= 0.85
             self.up = 34
             if random.random() < dt * 9:
-                self.game.burst("dust", (X - 50, FEET + 6), 2)
+                self.game.burst("dust", (self.game.camera + X - 50, FEET + 6), 2)
         self.far += self.speed * self.drag * dt
         self.fall(dt)
         self.place_all(dt)
@@ -448,7 +478,7 @@ class Night(Part):
             if self.where == "front" and self.there:
                 self.drag *= 0.6
                 self.tired = self.tired or since > SHUT
-            if self.tired or not self.holds():
+            if not self.fits() and (self.tired or not self.holds()):
                 self.let_go()
         elif self.where == "over" and self.high <= self.ground and self.up <= 0:
             self.let_go()
@@ -459,6 +489,9 @@ class Night(Part):
             return
         self.high = min(self.high + self.up * dt, 150 if self.rides else self.top)
         self.up -= self.heavy * (2.2 if self.where == "under" and not self.rides else 1) * dt
+        if self.where == "over" and self.fits():
+            # the butterfly holds him up until he's over the castle
+            self.up = max(self.up, 0)
         self.rides = max(0, self.rides - dt)
         if self.high >= self.top and not self.rides:
             self.up = min(self.up, 0)
@@ -513,7 +546,7 @@ class Night(Part):
         self.game.sound("crate")
         self.game.bad(None)
         self.game.shake(4, 0.25)
-        self.game.burst("stars", (X + 6, FEET - 80 - high), 7)
+        self.game.burst("stars", (self.game.camera + X + 6, FEET - 80 - high), 7)
 
     # ---- the letters
 
@@ -523,10 +556,11 @@ class Night(Part):
         self.lit += 1
         game.letters += 1
         game.score += 20
-        game.float("+20", (lamp.x - game.camera, FEET - lamp.z - 40), "good")
-        game.burst("stars", (lamp.x - game.camera, FEET - lamp.z - 14), 8)
+        # up in the sky while he runs, because the floor goes by and takes the words along over his hands. at the moon they come behind him
+        game.float("+20", (game.camera + X + 60, 76) if self.phase == "running" else (game.camera + self.at - 86, 100), "good")
+        game.burst("stars", (lamp.x, FEET - lamp.z - 14), 8)
         game.sound("lamp")
-        game.darkness = max(0.3, 0.58 - 0.012 * self.lit)
+        game.darkness = max(0.24, DARK - 0.01 * self.lit)
         self.house.brighter(self.lit / 26)
         lamp.lamp.picture = "night_globe"
         game.run(self.into_the_row(lamp, i))
@@ -558,7 +592,7 @@ class Night(Part):
     def just_in_time(self):
         self.just += 1
         self.game.score += 5
-        self.game.float("Just in time!", (X + 110, FEET - 150), "good")
+        self.game.float("Just in time!", (self.game.camera + X + 110, 76), "good")
 
 
     def opening(self, dt):
@@ -573,7 +607,7 @@ class Night(Part):
             return
         hands.far = 0
         game.sound("book_open")
-        game.burst("stars", (MIDDLE, 190), 8)
+        game.burst("stars", (self.game.camera + MIDDLE, 190), 8)
         self.house.tug(0.3 if times == 1 else 1)
         if times == 1:
             self.line("Open the book!", "One more time.")
@@ -581,65 +615,69 @@ class Night(Part):
             if self.opened < 2:
                 hands.far = 1
             return
-        self.hint.remove()
+        self.plate.show()
         yield 0.5
         # the stage is there, and he runs already
         self.thor.x, self.thor.y = MIDDLE, FEET
         game.on_stage, self.thor.face, game.darkness = True, "east", 0
         hands.both[0].shines = 0
         hands.be("butterfly")
-        self.phase, self.time = "trying", 0
-        self.line("Try out your hands!", "You carry him with them.")
-        self.show_keys(("over", "front", "under"))
+        self.phase, self.began = "trying", game.time
+        self.ask(0)
 
-    # ---- 2, the whole stage in full light, and nothing can happen to him
+    # ---- 2, the whole stage in full light, and one sign after the other
 
-    def show_keys(self, which):
-        """The key hangs where the hands go."""
-        spots = {"over": (X - 86, 116, "BUTTERFLY"), "front": (X + 176, 170, "DOOR"), "under": (X - 86, 236, "BOAT")}
-        for where in which:
-            if where not in self.keys_up:
-                x, y, word = spots[where]
-                self.keys_up[where] = Key(KEYS[where], x, y, scale=1.6, layer="screen"), Words(word, x, y + 18, 1, "#ffe28a", plate=True, layer="screen")
-
-    def clear_keys(self):
-        for where in list(self.keys_up):
-            for one in self.keys_up.pop(where):
-                one.remove()
+    def show_key(self, where, now=True, word=None):
+        """The key for a sign and what it does. It hangs in front of him, and at the moon under him, where nothing else is."""
+        plate = self.plate
+        plate.x, plate.y = (max(self.at, 60), 260) if self.phase in ("climbing", "breathing") else (self.at + 142, 64)
+        plate.show(KEYS[where], word or DOES[where], now)
 
     def learned(self, where):
-        if where in self.keys_up:
-            for one in self.keys_up.pop(where):
-                one.remove()
-            self.game.sound("pop")
-        if self.phase == "running":
+        """He knows that one now, and the next one doesn't wait for him."""
+        if where not in self.known:
             self.known.append(where)
-            self.waits = 0
+        self.waits = 0
 
     def trying(self, dt):
         # from the middle of the stage he falls back to where he runs from now on
         self.house.moon_at(500, 118)
         self.ride(dt)
-        if self.time < 0.6:
-            self.at = MIDDLE + (X - MIDDLE) * self.time / 0.6
+        self.at = MIDDLE + (X - MIDDLE) * min(1, (self.game.time - self.began) / 0.6)
+        where = TRY[self.asks][0]
+        if self.tried:
+            self.tried += dt
+        elif self.where == where:
+            self.tried = dt
+            self.game.sound("pop")
+            self.plate.show()
         else:
-            self.at = X
-        if self.time > 4.2 or not self.keys_up and self.time > 2.6:
-            self.clear_keys()
-            self.phase, self.time = "dozing", 0
-            self.game.sound("snore")
-            self.house.sleep()
-            self.line("The moon fell asleep!", "Nobody can see your hands in the dark.")
-            self.game.darkness = 0.58
+            self.show_key(where)
+        # he sees what it does, and then comes the next one
+        if self.tried > 0.6 or self.time > 4:
+            self.ask(self.asks + 1)
+
+    def ask(self, which):
+        """One sign after the other. Nothing can happen to him here."""
+        self.asks, self.time, self.tried = which, 0, 0
+        if which < len(TRY):
+            self.line(*TRY[which][1:])
+            return
+        self.plate.show()
+        self.phase = "dozing"
+        self.game.sound("snore")
+        self.house.sleep()
+        self.line("The moon fell asleep!", "Nobody can see your hands in the dark.")
+        self.game.darkness = DARK
 
     def dozing(self, dt):
         """Its eyes fall shut, it gets dark, and the ropes pull it away."""
         self.ride(dt)
         self.house.moon_at(500 + max(0, self.time - 1) ** 2 * 170, 118)
-        if self.time > 2.6:
+        if self.time > 1.9:
             self.phase, self.time, self.ran = "running", 0, 0
             self.build()
-            self.line("Run to the moon and wake it up!")
+            self.line("Run to the moon and wake it up!", "A key pops up for everything in your way. Press it!")
 
     def build(self):
         """Where every letter of the way is, counted in the pixels he runs."""
@@ -647,7 +685,7 @@ class Night(Part):
         self.way = []
         for letter, (kind, wait, much) in zip(LETTERS, WAY):
             for i in range(int(wait * 19)):
-                x += (SLOW + (FAST - SLOW) * min(1, time / 40)) / 20
+                x += self.calm * (SLOW + (FAST - SLOW) * min(1, time / 40)) / 20
                 time += 0.05
             self.way.append((letter, kind, x, much))
         self.long = x
@@ -665,31 +703,51 @@ class Night(Part):
             self.pieces.append(KINDS[kind](self, letter, x, much))
         for piece in list(self.pieces):
             piece.step(dt)
-            if piece.x + (piece.much if piece.needs == "under" else 0) - self.far < -X - 90:
+            if piece.x + (piece.much if piece.needs == "under" else 0) - self.far < -90:
                 piece.remove()
                 self.pieces.remove(piece)
         if not self.way and all(piece.done for piece in self.pieces) and (not self.pieces or self.pieces[-1].ahead < -120):
             self.phase, self.time = "climbing", 0
             self.game.run(self.climb())
 
-    def teach(self, dt):
-        """The first time one of them comes, everything waits for his key. Two and a half seconds, and not longer."""
+    def next_one(self):
+        """What he needs his hands for next, as soon as he can see it."""
         for piece in self.pieces:
-            if piece.done or piece.needs in self.known:
-                if not piece.done and self.missed.get(piece.needs, 0) > 1 and 60 < piece.ahead < 420:
-                    self.missed[piece.needs] = 0
-                    self.show_keys((piece.needs,))
-                continue
-            near = piece.ahead < {"over": 118, "under": 74}.get(piece.needs, 0) or piece.needs == "front" and piece.state == "out" and piece.curl.x - self.thor.x < 290
-            if near and self.waits < 2.5:
-                self.show_keys((piece.needs,))
-                self.waits += dt
-                return 0.12
-            if near and piece.needs in self.keys_up:
-                self.learned(piece.needs)
-            break
+            if not piece.done:
+                return piece if (piece.state != "far" if piece.needs == "front" else piece.ahead < 430) else None
+
+    def fits(self):
+        """The right sign stays until it has done its work. He doesn't have to hold the key."""
+        if self.where == "under" and self.afloat:
+            return True
+        if self.phase == "trying":
+            return self.asks < len(TRY) and self.where == TRY[self.asks][0]
+        if self.phase == "breathing":
+            return self.where == "front" and self.breath == "out"
+        piece = self.phase == "running" and self.next_one()
+        return bool(piece) and piece.needs == self.where
+
+    def teach(self, dt):
+        """The key hangs there for everything that comes. The first time, and after a miss, all of it waits for him, but never longer than two seconds or so."""
+        piece = self.next_one()
+        if not piece or self.knot > 0:
+            self.plate.show()
+            return 1
+        needs = piece.needs
+        if self.where != needs:
+            # who got three of them in a row knows it, and then the key is pale
+            self.show_key(needs, self.rights.get(needs, 0) < 3 or self.game.lost_rounds > 0)
+        elif needs == "over" and piece.much > 40 and piece.flaps < 2:
+            self.show_key(needs, True, "Once more")
         else:
-            self.waits = 0
+            self.plate.show()
+        if needs in self.known:
+            return 1
+        if piece.ahead < {"over": 118, "under": 74}.get(needs, 0) or needs == "front" and piece.state == "out" and piece.curl.x - self.thor.x < 290:
+            self.waits += dt
+            if self.waits < 1.9:
+                return 0.12
+            self.learned(needs)
         return 1
 
     def flap(self):
@@ -699,6 +757,7 @@ class Night(Part):
             self.flaps += 1
         elif self.phase == "flying":
             self.up = 125
+            self.plate.show()
         else:
             self.up = FLAP
 
@@ -708,17 +767,17 @@ class Night(Part):
         """The moon comes back, four clouds come down on their ropes, and the butterfly carries him up by itself."""
         house, stop = self.house, self.far + 300
         self.phase, self.time, self.speed, self.top = "climbing", 0, 0, 200
-        self.clear_keys()
+        self.plate.show()
         if self.where:
             self.let_go()
         house.moon.y = -870
         self.clouds = [Actor("night_cloud", stop + x, FEET - 2, z=up - 35 + 230, shadow=False) for x, up in CLOUDS]
         self.lamps = [Letter(self, letter, stop + 150 + 92 * i, 108 + 6 * i) for i, letter in enumerate("WXY")]
-        self.line("Fly over the clouds!", "It breathes in: fly. It breathes out: door.")
+        self.line("Fly over the clouds to the moon!")
         self.game.sound("rope")
         start, at = self.far, self.at
-        while self.time < 1.9:
-            part = self.time / 1.9
+        while self.time < 1.5:
+            part = self.time / 1.5
             part = part * part * (3 - 2 * part)
             self.far, self.at = start + (stop - start) * part, at + (CLOUDS[0][0] - at) * part
             self.high = CLOUDS[0][1] * part + 60 * math.sin(part * math.pi)
@@ -736,28 +795,38 @@ class Night(Part):
 
     def next_breath(self, way):
         self.turns += 1
-        self.breath, self.left, self.flaps, self.sails, self.hit = way, 1.25 if way == "in" else 1.05, 0, False, False
+        self.breath, self.left, self.flaps, self.sails, self.hit = way, 2 if way == "in" else self.rolls() + 0.3, 0, False, False
         self.house.breathe(1 if way == "in" else -1, 9)
+        if way == "in":
+            self.line("It breathes in. Fly!", "The air takes you to the next cloud.")
         self.game.sound("snore" if way == "in" else "sail")
         if way == "out":
             self.came = 0
+            self.line("It breathes out. Shut the door!", "Or the wind blows you back.")
             self.gale = Actor("night_wind", self.far + 484, FEET + 1, z=self.ground + 6, shadow=False)
+
+    def rolls(self):
+        """So many seconds the wind needs from its mouth to him. The first part of it, it only grows."""
+        return 1.15 + 0.2 * min(2, self.game.lost_rounds)
 
     def breathing(self, dt):
         """In and out. In carries him to the next cloud, and out blows him back when there's no door."""
         for i, (cloud, (x, up)) in enumerate(zip(self.clouds, CLOUDS)):
             cloud.x, cloud.z = self.far + x + self.house.air * 5, up - 35 + 2 * math.sin(self.game.time * 2 + i)
         need = "over" if self.breath == "in" else "front"
+        enough = 1 if self.game.lost_rounds else 2
+        if self.sails or self.where == need and (need == "front" or self.flaps >= enough):
+            self.plate.show()
+        else:
+            self.show_key(need, True, "Once more" if need == "over" and self.flaps else None)
         # the first one of each waits for him
         if (need, "moon") not in self.known:
-            if (self.where == need and (need == "front" or self.flaps > 1)) or self.time > 3:
+            if (self.where == need and (need == "front" or self.flaps >= enough)) or self.time > 3:
                 self.known.append((need, "moon"))
-                self.clear_keys()
             else:
-                self.show_keys((need,))
                 self.left = max(self.left, 0.6)
                 if self.breath == "out":
-                    self.came = min(self.came, 0.32)
+                    self.came = min(self.came, self.rolls() - 0.48)
         self.left -= dt
         self.grip(dt)
         if not self.sails:
@@ -767,7 +836,7 @@ class Night(Part):
             self.sails = True
             self.game.run(self.sail(1))
         if self.breath == "in":
-            if self.flaps > 1 and not self.sails:
+            if self.flaps >= enough and not self.sails:
                 self.sails = True
                 self.game.run(self.sail(1))
             elif self.left <= 0 and not self.sails:
@@ -782,7 +851,7 @@ class Night(Part):
         gale, door = self.gale, self.where == "front" and self.there
         self.came += dt
         if not self.hit:
-            part = clamp((self.came - 0.3) / 0.36, 0, 1)
+            part = clamp(1 - (self.rolls() - self.came) / 0.5, 0, 1)
             gale.scale = clamp(self.came / 0.3, 0.2, 1)
             stops = self.at + 172
             gale.x = self.far + 484 + (self.at + 26 - 484) * part
@@ -791,7 +860,7 @@ class Night(Part):
                 gale.x = self.far + stops + 4 * math.sin(self.game.time * 40)
                 self.hands.lean = 2.5 * math.sin(self.game.time * 36)
                 if random.random() < dt * 14:
-                    self.game.burst("dust", (self.at + 140, FEET - 40 - random.random() * 90), 2)
+                    self.game.burst("dust", (self.game.camera + self.at + 140, FEET - 40 - random.random() * 90), 2)
             elif part == 1:
                 self.hit = True
                 self.spin()
@@ -815,7 +884,7 @@ class Night(Part):
             self.high = up + (high - up) * part + (44 if way > 0 else 26) * math.sin(part * math.pi)
             if i == 18 and way > 0 and self.lamps[gap]:
                 # whoever has to be carried there doesn't get the letter
-                if self.flaps > 1:
+                if self.flaps:
                     self.take(self.lamps[gap].letter, self.lamps[gap])
                 else:
                     self.game.run(self.fly_off(self.lamps[gap]))
@@ -838,7 +907,8 @@ class Night(Part):
         if self.where:
             self.let_go()
         self.line("Flash your light two times!", "That's how you get a whole room to look.")
-        self.hint = Key("space", self.at - 70, 150, scale=1.6, layer="screen")
+        self.plate.x, self.plate.y = self.at - 92, 160
+        self.plate.show("space", "Flash")
 
     # ---- 5, he flashes his light, and that's how you get everybody to look
 
@@ -874,7 +944,7 @@ class Night(Part):
     def wake(self, seen):
         """Both eyes open. The Z hops out of its mouth, but only when somebody has flashed the light."""
         game, house = self.game, self.house
-        self.hint.remove()
+        self.plate.show()
         house.moon.picture = "night_moon_awake"
         house.moon.wiggle()
         game.sound("win")
@@ -905,8 +975,9 @@ class Night(Part):
         for lamp in self.lamps:
             if lamp:
                 self.game.run(self.fly_off(lamp))
-        self.known += ["over"]
-        self.line("It's awake! Grab the tin stars!", "Space is one flap.")
+        # it hangs there until he has flapped once
+        self.show_key("over", True, "Flap")
+        self.line("It's awake! Grab the tin stars!", "Up is one flap.")
         self.house.awake()
         start = self.far
         for x, kind, much in DREAM:
@@ -927,6 +998,8 @@ class Night(Part):
         game, now = self.game, self.game.time
         self.speed += (315 - self.speed) * min(1, dt * 3)
         self.at += (X - self.at) * min(1, dt * 1.6)
+        # the key stays behind him, or it hangs right in the face of the moon
+        self.plate.x, self.plate.y = self.at - 92, 160
         self.house.moon_at(self.house.moon.at + (520 - self.house.moon.at) * min(1, dt * 1.5), self.house.moon.up + (100 - self.house.moon.up) * min(1, dt * 1.5))
         self.far += self.speed * dt
         self.grip(dt)
@@ -962,7 +1035,7 @@ class Night(Part):
         thing.remove()
         game.score += 3
         game.sound("tin")
-        game.burst("stars", (thing.x - game.camera, FEET - thing.z - 10), 7)
+        game.burst("stars", (thing.x, FEET - thing.z - 10), 7)
         self.stars += 1
 
     # ---- 7, "The End"
@@ -970,6 +1043,7 @@ class Night(Part):
     def the_end(self):
         self.phase, self.time, self.speed = "closing", 0, 0
         self.game.call()
+        self.plate.show()
         self.sheet = Actor("night_board", self.far + MIDDLE, FEET + 6, z=260, shadow=False)
         self.words = Words("The End", MIDDLE, -60, 2, "#ffe9b0", layer="screen")
         self.game.sound("rope")
@@ -982,7 +1056,7 @@ class Night(Part):
         self.grip(dt)
         self.fall(dt)
         self.place_all(dt)
-        if self.time > 2 and not self.shutting:
+        if self.time > 1.3 and not self.shutting:
             self.shutting = True
             self.game.run(self.snap())
 
@@ -1002,9 +1076,9 @@ class Night(Part):
         hands.both[0].shines = 0
         self.sheet.alpha = self.words.alpha = 0
         self.house.go_dark(True)
-        yield 0.7
+        yield 0.4
         self.house.empty_hall()
-        yield 0.9
+        yield 0.6
         self.over = True
 
     def shut(self, dt):
@@ -1012,7 +1086,7 @@ class Night(Part):
 
     def end(self):
         """Everything of the story goes, and the stage stays. It's still dark when the moon moves to the middle."""
-        for thing in self.pieces + self.dreams + self.friends + self.clouds + [self.duck, self.sheet, self.words]:
+        for thing in self.pieces + self.dreams + self.friends + self.clouds + [self.duck, self.sheet, self.words, self.plate, self.why]:
             if hasattr(thing, "flag"):
                 thing.flag.remove()
             thing.remove()
@@ -1028,7 +1102,7 @@ class Dream(Sea):
     letter = None
 
     def __init__(self, night, letter, x, much):
-        super().__init__(night, "K", x, much)
+        super().__init__(night, "K", x - X, much)
         self.lamp.remove()
         self.lamp, self.used = None, False
 

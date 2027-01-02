@@ -29,19 +29,24 @@ def flies(me, game):
         me.looks = me.now + {"slow": 0.55, "normal": 0.3, "good": 0.16}[me.name] * random.uniform(0.7, 1.3)
         some = [k for k in game.nines if k.here and k.calm <= 0 and (k.h < 0.72 or k is game.heavy or not k.up or game.mode == "pull")]
         best = None
+        arrow = game.next_ if slow and random.random() < 0.7 else None      # an arrow hangs over the one that needs him first
         for k in some:
             d = math.hypot(k.x - game.x, k.y - game.y)
             turn = abs((math.atan2(k.y - game.y, k.x - game.x) - game.a + math.pi) % (2 * math.pi) - math.pi)
             left = 0 if game.mode == "pull" else k.h * 9 / (3 if k is game.heavy else 1) if k.up else 2.5
             cost = d / 170 + random.uniform(0, 1.2) + left * 0.1 if slow else d / (150 if k.y < game.y - 20 else 200) + turn / 6 + left * (0.28 if good else 0.22)
+            if k is arrow:
+                cost -= 1.5
             if best is None or cost < best[0]:
                 best = cost, k
         me.goal = best[1] if best else None
         me.miss = random.gauss(0, {"slow": 0.42, "normal": 0.2, "good": 0.08}[me.name])
     k = me.goal
-    if k and me.name != "slow" or k and random.random() < 0.02:     # he pulls on the string when he's nearly there and still too slow
+    if game.tip.text and game.tip.now:                              # the key hangs at his kite, and the slow one only goes by that
+        me.press("space", "tug %d" % int(me.now / 1.5))
+    elif k and me.name != "slow" and game.shows:                    # he pulls on the string when he's nearly there and still too slow
         turn = abs((math.atan2(k.y - game.y, k.x - game.x) - game.a + math.pi) % (2 * math.pi) - math.pi)
-        if turn < 0.6 and math.hypot(k.x - game.x, k.y - game.y) < (120 if good else 95) and game.v < 190 and game.rest <= 0 and abs(math.sin(game.a)) > 0.35:
+        if turn < 0.6 and math.hypot(k.x - game.x, k.y - game.y) < (120 if good else 95) and game.v < 190 and game.rest <= 0:
             me.press("space", "tug %d" % int(me.now * 2))
     k = me.goal
     if not k:
@@ -114,7 +119,7 @@ def smacks(me, game):
         return
     at, side, done = game.beats[0]
     left = (at - game.now) * 60 / game.song.speed
-    if left > 0.7:
+    if at - game.now > game.early:                            # the key is bright from here on
         return
     if me.clicks:
         return me.click(me.hand, "beat %.1f" % at, into=left)
@@ -182,6 +187,8 @@ def slams(me, game):
             goal = top.u + (top.u - w[0]) / d * 90 - top.u * 0.5, top.v + (top.v - w[1]) / d * 90 - top.v * 0.5
         elif some:
             goal = -top.u * 0.2, -top.v * 0.2
+        if "jump" in game.tip.text and game.wait <= 0:            # the plate at his top says so
+            me.again = 0
         if some and game.wait <= 0 and me.now >= getattr(me, "again", 0):
             me.now_at = game.hits
             t = max(some, key=lambda t: math.hypot(t.u, t.v) + random.uniform(0, {"slow": 160, "normal": 70, "good": 25}[me.name]) - (60 if t.look == "robot" else 0))

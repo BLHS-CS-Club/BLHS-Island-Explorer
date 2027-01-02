@@ -14,7 +14,7 @@ class Garden:
     """The place. night goes from 0 on Friday at five to 1 in the middle of the night, and day is 1 once the sun is up."""
 
     def __init__(self, game):
-        self.game, self.t, self.night, self.day, self.snows, self.shift = game, 0, 0, 0, 1, 0
+        self.game, self.t, self.night, self.day, self.snows, self.shift, self.low, self.down = game, 0, 0, 0, 1, 0, 0, False
         self.skies = {name: self.far("six_sky_" + name, y, alpha=on, z=y - 238) for name, y, on in (("dusk", -4, 1), ("night", -3, 0))}
         self.sun = []
         self.snow = [self.far(name, 1) for name in ("six_snow_far", "six_snow_near") for _ in range(2)]
@@ -50,11 +50,13 @@ class Garden:
         for k in (first, first + 1):
             if self.floors:
                 self.floors[k % 2].x = self.floors[2 + k % 2].x = k * WIDE + WIDE / 2
+        self.low += ((70 if self.down else 0) - self.low) * min(1, dt * 5)  # the leaves go down while he has to see where he lands
         near = cam * CLOSE
         first = int((near - 24) // NEAR)
         for k in range(first, first + 3):
             for n in range(k % 3, len(self.leaves), 3):
                 one = self.leaves[n]
+                one.z = -self.low
                 one.x, one.flip, one.angle = cam + k * NEAR + NEAR / 2 - near, k % 2 == 1, 0.8 * math.sin(self.t * 1.3 + k)
         for i, one in enumerate(self.snow):
             down = (self.t * (34 if i < 2 else 58) + i * 40) % 320

@@ -33,6 +33,8 @@ class Player(Actor):
     heard = None                                       # the sound function of the game, for the ball while he runs
     faking = guards = False                            # guards is True for somebody who stands in the way with his arms out
     floats = False                                     # True while he stays up there until the button is let go
+    low = False                                        # True while he only hops and keeps the ball in front of him
+    lifts = False                                      # True while he stands there and holds the ball up high, right before he jumps
 
     def __init__(self, who, x, y=FLOOR, **settings):
         self.who, self.was = who, x
@@ -91,8 +93,10 @@ class Player(Actor):
 
     def pose(self, runs, bounce):
         k = self.since / (self.rise + self.hang + self.fall)
+        if self.lifts and self.ball and not self.since:
+            return "up"
         if self.since and self.ball:
-            return "hold-2" if self.since < self.rise * 0.15 else "up" if self.since < self.rise * 0.6 or self.faking else "top"
+            return "hold-2" if self.low or self.since < self.rise * 0.15 else "up" if self.since < self.rise * 0.6 or self.faking else "top"
         if self.since and self.threw is not None:
             return "flick-1" if self.since < self.threw + 0.14 else "flick-2" if k < 0.9 else "land"
         if self.since:

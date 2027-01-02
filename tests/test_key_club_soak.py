@@ -78,7 +78,7 @@ class Soak(unittest.TestCase):
         for k in range(8):
             self.one(self.soak.MIDDLE, x=40)
         self.assertEqual(2, self.game.price)
-        self.assertEqual("2 dollars", self.game.sign.text)
+        self.assertEqual("A miss: 2 dollars", self.game.sign.text)
         before, lit = self.game.score, self.game.lit
         self.one(self.soak.MIDDLE)
         self.assertEqual((1, before - 2), (self.game.price, self.game.score))
@@ -126,6 +126,55 @@ class Soak(unittest.TestCase):
         self.assertEqual("slips", game.state)
         goes(game, 1.2)
         self.assertEqual("free", game.state)
+
+    def test_the_key_over_his_head_says_how_to_get_past_the_next_one(self):
+        game, soak = self.game, self.soak
+        for high, key, word in ((soak.LOW, "up", "Jump"), (soak.HIGH, "down", "Slide")):
+            shot = game.throw(game.thor.x, high, 1, 1.6)
+            goes(game, 1.3)
+            self.assertEqual(("[%s] %s" % (key, word), True), (game.tip.text, game.tip.now))
+            goes(game, 2.5)
+            self.assertTrue(shot.gone)
+            self.assertEqual("", game.tip.text)
+        # away from where it comes from
+        shot = game.throw(game.thor.x, soak.MIDDLE, 1, 1.6, start=(100, 200))
+        goes(game, 0.3)
+        self.assertEqual("[right] Run", game.tip.text)
+
+    def test_the_key_goes_away_once_he_knows_it_and_comes_back_when_he_is_wet(self):
+        game, soak = self.game, self.soak
+        game.sure["up"] = 5
+        game.throw(game.thor.x, soak.LOW, 1, 1.0)
+        goes(game, 0.8)
+        self.assertEqual("", game.tip.text)
+        goes(game, 2.5)
+        self.assertEqual(1, game.hits)
+        game.throw(game.thor.x, soak.LOW, 1, 1.0)
+        goes(game, 0.8)
+        self.assertEqual("[up] Jump", game.tip.text)
+
+    def test_the_first_low_one_waits_until_he_jumps(self):
+        game, soak = self.game, self.soak
+        shot = game.throw(game.thor.x, soak.LOW, 1, 1.5)
+        shot.shows = game.time + 7
+        goes(game, 4)
+        self.assertFalse(shot.gone)
+        goes(game, 1.2, press=("up",))
+        self.assertTrue(shot.gone)
+        self.assertEqual(0, game.hits)
+
+    def test_a_light_shows_the_gap_and_it_is_dry_there(self):
+        game, soak = self.game, self.soak
+        row = {"left": 0, "dry": True, "pays": 5}
+        game.run(game.shines(288))
+        for x in (200, 240, 340, 400):
+            game.throw(x, soak.MIDDLE, 1, 2.0, row=row)
+        goes(game, 0.3)
+        self.assertEqual("[left] To the light", game.tip.text)
+        self.assertTrue(all(b.x == 288 and b.alpha > 0.2 for b in game.light))
+        game.thor.x = 288
+        goes(game, 2.2)
+        self.assertEqual((0, 0, None), (game.hits, game.light[0].alpha, game.safe))
 
     def test_a_round_takes_about_two_minutes(self):
         plays = runpy.run_path(os.path.join(lazy.PLAYS, "key-club.py"))["plays"]

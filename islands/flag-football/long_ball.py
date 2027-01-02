@@ -18,8 +18,8 @@ pictures("quarterback.png", 164, 200, ["qb-ready", "qb-thrown"], whole=True)
 
 # how close to the middle of the ring he has to be to catch it on his feet, and how far he can throw himself
 NEAR, DIVE = 2.1, 6.5
-# the two rings meet that long before the ball comes down, and he can jump that much sooner or later
-MEET, SOON, LATE = 0.34, 0.13, 0.16
+# the best moment to jump is that long before the ball comes down. The ring is green a bit before it already, and a bit later is fine too
+MEET, GREEN, LATE = 0.34, 0.3, 0.2
 # how far in front of the quarterback he starts, how long she holds the ball, and where she stands on the screen
 AHEAD, HOLDS, QB = 5.5, 0.75, (150, 314)
 LEAVES = ["yellow-leaf", "maple-leaf", "curled-leaf", "thin-leaf"]
@@ -36,12 +36,13 @@ FANS, FANS_AT_NIGHT = "#c79fb6", "#8c9fd6"
 PAWS, HIGH = 118, 40
 # every ball she throws: what the line on top says, what's under it, how long it's in the air, how far to the side it comes down, how many
 # of them want it too, how far from the end zone it starts, and who's behind them, one row after the other
-THROWS = (("Run to the yellow ring!", "Jump when the two rings meet.", 2.5, (4, 7), 0, 42, (1, 1)),
-          ("She wants the ball too.", "Jump before she does!", 2.4, (5, 8), 1, 43, (1, 2)),
-          ("The sun is in your eyes.", "Follow the shadow of the ball!", 2.9, (6, 9), 1, 45, (2, 1)),
-          ("It's too far away. Dive for it!", "Run there, and press Space.", 1.95, None, 0, 18, ()),
-          ("This one is short and fast!", "Be quick, and then run!", 1.35, (3, 5), 0, 47, (1, 2, 1)),
-          ("It's windy, so the ring moves.", "Two of them want the ball now.", 2.8, (5, 9), 2, 45, (2, 1)))
+WHEN = "Jump when the ring turns green."
+THROWS = (("Run to the yellow ring!", WHEN, 2.9, (4, 7), 0, 42, (1, 1)),
+          ("She wants the ball too.", WHEN, 2.9, (4, 7), 1, 43, (1, 2)),
+          ("The sun is in your eyes.", "Follow the shadow of the ball!", 3.1, (5, 8), 1, 45, (2, 1)),
+          ("It's too far away. Dive for it!", "Dive when the ring turns green.", 2.05, None, 0, 18, ()),
+          ("This ball is fast, so run!", WHEN, 1.9, (3, 5), 0, 47, (1, 2, 1)),
+          ("The wind moves the ring.", WHEN, 3, (5, 8), 2, 45, (2, 1)))
 SUNNY, WINDY = 2, 5
 
 
@@ -112,17 +113,24 @@ class Cover(Player):
 class LongBall(OpeningNight):
     """Four long balls with two tries each, one of Sumner's that he can take away from them, and then the last one over the whole field."""
     title = "Down the hill"
-    how = "Our quarterback throws the ball really far. Get to the yellow ring, jump when the two rings meet, and run to the end zone."
+    how = "Our quarterback throws the ball really far. Get to the yellow ring, jump when it turns green, and run to the end zone."
     controls = [("arrows", "run"), ("space", "jump, and spin when you have the ball"), ("mouse", "run there, click to jump")]
+    arrows_by = "mouse"
     sides = ("BLHS", "Sumner")
     colors = ("#3fb3a6", "#7a4ab0")
-    goals = ("Score three touchdowns", "Get more than 30 points", "Win with the last ball")
+    goals = ("Score two touchdowns", "Get more than 40 points", "Win with the last ball")
     scene, them, fans = "stage_sumner", SUMNER, "purple"
     light, air = 320, EVENING
     cold = False
     learns = ("jump", "turn", "spin", "dive")
 
+    # how far up the field the ring is right now
+    lands_at = 0
+    # how many he caught one after the other, if he pressed Space while the ring was green but a bit before it's time, and where the shadow is
+    knows, early, lies = 0, False, 0
+
     def start(self):
+        self.easy = min(3, self.lost_rounds)
         # who wants the ball too, and who's still free to come onto the field
         self.covers, self.names = [], []
         # the ball in the air, the one who throws it, and what he does about it: "free" while he runs without it, then "up" or "dives"
@@ -253,7 +261,7 @@ class LongBall(OpeningNight):
             self.qb.remove()
         self.covers, self.qb, self.air, self.has_it = [], None, None, None
         self.free = self.taken = self.holds = False
-        self.does_now, self.ahead, self.tired, self.wasted = None, 0, 0, 0
+        self.does_now, self.ahead, self.tired, self.wasted, self.early = None, 0, 0, 0, False
         self.names = shuffled(SUMNER)
         thor = self.thor
         thor.picture, thor.scale, thor.z = "thor", BIG, 0
@@ -287,13 +295,14 @@ class LongBall(OpeningNight):
 
     def throw(self, hand, seconds, far, wants, wide=46, high=8):
         """Off it goes. It comes down on the ring just when he gets there, or out in the corner where he can't run to."""
+        self.waited = self.taps = 0
         here = self.thor.side
         # the very first one always goes to the left, away from the start sign
         way = -1 if here > 7 or "jump" in self.lesson else 1 if here < -7 else random.choice((-1, 1))
         side = clamp(here + way * random.uniform(*far), 2.5 - WIDE, WIDE - 2.5) if far else way * (WIDE - 1.6)
         self.air = {"gone": 0, "of": seconds, "side": side, "wind": self.wind, "hand": hand, "wide": wide, "high": high,
                     "far": not far, "tip": self.last, "start": -4}
-        early = 0.2 + self.tough * 0.01
+        early = 0.14 + self.tough * 0.01
         for i in range(wants):
             off = ((3.5, -3.6), (-4.2, 3.7, 0.2))[wants > 2][i] * way
             self.covers.append(Cover(self.names.pop(), clamp(side - way * (3 + 3 * i), -13, 13), 7 + 2 * i, off, early - i * 0.03))
@@ -312,9 +321,9 @@ class LongBall(OpeningNight):
         air["side"] = clamp(air["side"] + air["wind"] * dt, 1.6 - WIDE, WIDE - 1.6)
         left, k = max(0, self.left), min(1, air["gone"] / air["of"])
         up = self.him + (max(thor.fast, FAST) if thor.runs else 0) * left
-        size = field.size(up)
+        size, self.lands_at = field.size(up), up
         self.casts(k, up)
-        if self.nth == SUNNY and left > 1.05:
+        if self.nth == SUNNY and left > 1.05 + self.easy * 0.3:
             # he can't see where it comes down yet
             self.mark.points = self.ring.points = []
         else:
@@ -349,11 +358,19 @@ class LongBall(OpeningNight):
             self.lands()
 
     def rings(self, air, left, up):
-        """As long as they haven't met the outer one shrinks, and then it's bright for a moment."""
+        """The outer one shrinks, and when he can jump both of them are green."""
         self.draws(self.mark, up, NEAR)
         self.draws(self.ring, up, NEAR + 7.5 * max(0, left - MEET) / (air["of"] - MEET))
-        self.ring.color = "#ffffff" if left > MEET else "#7dffb0"
-        self.ring.wide = 2 if left > MEET else 4
+        green = left < self.green
+        self.ring.color, self.mark.color = ("#7dffb0", "#7dffb0") if green else ("#ffffff", "#ffd23f")
+        self.ring.wide, self.mark.wide = (4, 5) if green else (2, 3)
+        # far away it's behind everybody, and at his feet nobody may hide it
+        self.ring.layer = self.mark.layer = "air" if left < 1.4 else "floor"
+
+    @property
+    def green(self):
+        """From so long before it comes down he can jump. It gets shorter with every touchdown, and the very last one is the hardest."""
+        return MEET + GREEN + self.easy * 0.06 - self.tough * 0.015 - (0.16 if self.last else 0)
 
     def casts(self, k, up):
         """The shadow of the ball runs over the grass from her to the ring."""
@@ -382,17 +399,53 @@ class LongBall(OpeningNight):
     def waits_for_him(self):
         """The first ball of every kind waits in the air until he's there and jumps. True while it does."""
         what = "dive" if self.air["far"] else "jump"
-        if what not in self.lesson or self.left > MEET or self.does_now:
+        # and the first kind of ball waits both times, so he gets it right more than once
+        if what not in self.lesson and (self.nth or self.last) or self.left > MEET or self.does_now:
+            return False
+        if self.wasted > 2:
+            # whoever only hammers on the key doesn't get this one
             return False
         far = self.air["side"] - self.thor.side
         close = NEAR * 0.7 if what == "jump" else DIVE * 0.8
         self.waited += self.dt
         if self.waited > 7:
-            self.learned(what)
+            if what in self.lesson:
+                self.learned(what)
             return False
         self.call("To the yellow ring!" if abs(far) > close else "Jump!" if what == "jump" else "Dive!")
         self.shows_key("space" if abs(far) < close else "right" if far > 0 else "left")
         return True
+
+    def shows_key(self, key=None):
+        """The key while the ball waits for him, with the word for what it does now."""
+        OpeningNight.shows_key(self, key)
+        if key and self.free:
+            self.points(key)
+
+    def points(self, key, now=True):
+        """That key next to him, lower than the ring as long as it's far up the field, and higher when it lies at his feet."""
+        self.hangs(key, "Run" if key != "space" else "Dive" if self.air["far"] else "Jump", now)
+        self.tip.aside = self.tip.aside[0], 29 if self.field.spot(0, self.lands_at)[1] > 222 else 95
+
+    def helps(self):
+        """The arrow to the ring, then Space, and it's bright as long as the ring is green. With the ball it's like in year one."""
+        if not self.free:
+            return OpeningNight.helps(self)
+        if self.hint:
+            return
+        air = self.air
+        if not air or self.does_now or self.tired > 0 or self.early:
+            return self.hangs()
+        # with the sun in his eyes there's only the shadow
+        ring = air["side"] + air["wind"] * min(self.left, 0.6) if self.mark.points or self.nth != SUNNY else self.lies
+        far = ring - self.thor.side
+        if abs(far) > (DIVE * 0.8 if air["far"] else NEAR * 0.75):
+            # whoever caught three of them knows where to run
+            if self.knows < 3 or self.easy:
+                return self.points("right" if far > 0 else "left")
+        elif self.mark.points:
+            return self.points("space", self.left < self.green)
+        self.hangs()
 
     # ---- his hands
 
@@ -400,35 +453,44 @@ class LongBall(OpeningNight):
         """A jump or a dive as long as he doesn't have the ball, and a spin after that."""
         thor = self.thor
         if not self.free:
-            return FirstGame.does(self)
-        if not self.air or self.does_now or self.tired > 0:
+            return OpeningNight.does(self)
+        if not self.air:
+            return
+        if self.does_now or self.tired > 0:
+            # whoever hammers on the key has to stop for half a second before he can jump again
+            self.taps += 1
+            if self.taps > 2:
+                self.tired = max(self.tired, 0.5)
             return
         left = self.left
         far = self.air["side"] + self.air["wind"] * left - thor.side
-        # the very last one is the hardest
-        tight = 0.9 if self.last else 1
-        good = MEET - LATE * tight < left < MEET + SOON * tight
+        good = MEET - LATE < left < self.green
         what = "dive" if self.air["far"] else "jump"
         if what in self.lesson and good and abs(far) < DIVE:
             self.learned(what)
         ready = [one.jumps for one in self.covers if one.leap is None or one.leap < 0.6]
         first = max(ready) if ready else 0
         if abs(far) < NEAR:
+            if good and left > MEET:
+                # the ring is green, so that's fine. He jumps when the ball is close enough
+                self.early = True
+                return
+            self.early = False
             self.does_now = "up"
             thor.picture = "thor-reaches"
             thor.jump(HIGH, 0.62)
             self.sound("whoosh")
             self.taken = good and left > first
-            self.why_not = "Too early!" if left > MEET else "She was first!" if ready else "Too late!"
-        elif abs(far) < DIVE and left < 1 and not self.air["tip"] and thor.rush * far > 0:
+            self.why_not = "Too early! Wait for the green ring." if left > MEET else "She was first!" if ready else "Too late!"
+        elif abs(far) < DIVE and left < 1 and not self.air["tip"] and (self.air["far"] or thor.rush * far > 0):
             self.does_now = "dives"
-            self.taken = good or 0 < left - MEET < SOON + 0.08
-            self.why_not = "Too early!" if left > MEET else "Too late!"
+            self.taken = good
+            self.why_not = "Too early! Wait for the green ring." if left > MEET else "Too late!"
             self.dives(far, left)
         else:
             thor.jump(20, 0.4)
             self.wastes(0.9)
-            return self.float("Too far away" if left < 1.2 else "Too early", thor, "bad")
+            return self.tells("You're too far away from the ring" if left < 1.2 else "Too early! Run to the ring first.")
         if self.taken:
             self.slow(1.1 if self.last else 0.7, thor, 0.3)
 
@@ -474,6 +536,14 @@ class LongBall(OpeningNight):
 
     # ---- it comes down
 
+    def hops(self, mine):
+        """How far to the side it jumps, and how long he has to get there. For somebody who scored nearly every time it goes further and it's down
+        sooner, but never after a lost round."""
+        if not mine:
+            return 6, 1.6
+        sharp = 0 if self.easy else clamp((self.tough - 5) / 3, 0, 1)
+        return 3 + sharp * 2, 1.6 - sharp * 0.4
+
     def tips(self):
         """All four of them have a hand on it, and it jumps up once more. If he was there in time it doesn't go far."""
         thor, ball, mine = self.thor, self.pigskin, self.taken
@@ -484,10 +554,11 @@ class LongBall(OpeningNight):
         self.sound("gasp")
         self.burst("stars", (ball.x, ball.y), 10)
         way = -1 if thor.side > 0 else 1
-        side = clamp(thor.side + way * (3 if mine else 6), 2 - WIDE, WIDE - 2)
-        self.air = {"gone": 0, "of": 1.6, "side": side, "wind": 0, "hand": (ball.x, ball.y), "wide": 60, "high": 30, "far": False, "tip": False, "start": thor.side}
+        far, seconds = self.hops(mine)
+        side = clamp(thor.side + way * far, 2 - WIDE, WIDE - 2)
+        self.air = {"gone": 0, "of": seconds, "side": side, "wind": 0, "hand": (ball.x, ball.y), "wide": 60, "high": 30, "far": False, "tip": False, "start": thor.side}
         # and whoever jumps too early for this one has lost it
-        self.taken, self.tired, self.wasted, self.does_now, thor.runs = False, 0, 1, None, False
+        self.taken, self.tired, self.wasted, self.does_now, self.early, thor.runs = False, 0, 1, None, False, False
         self.asks("You tipped it! Now catch it!" if mine else "She tipped it! Now catch it!")
         if not mine:
             her = self.covers[0]
@@ -498,6 +569,7 @@ class LongBall(OpeningNight):
         if self.air["tip"]:
             return self.tips()
         close = abs(self.air["side"] - self.thor.side) < NEAR
+        far = self.air["far"]
         self.air, self.free = None, False
         self.shadow.alpha = 0
         self.mark.points = self.ring.points = []
@@ -505,8 +577,10 @@ class LongBall(OpeningNight):
         if self.taken:
             return self.caught()
         ball = self.pigskin
-        why = self.why_not if self.does_now else "Jump!" if close else "Too far away"
-        self.bad(self.down_there or self.thor, why)
+        why = self.why_not if self.does_now else ("Dive" if far else "Jump") + " when the ring is green" if close else "You're too far away from the ring"
+        self.knows = 0
+        self.bad(self.down_there or self.thor)
+        self.tells(why)
         self.sound("ball_down")
         if self.covers and not self.last:
             # she has it over her head, and everybody in purple is happy
@@ -521,6 +595,7 @@ class LongBall(OpeningNight):
 
     def caught(self):
         """It's in his paws."""
+        self.knows += 1
         self.freeze(0.09)
         self.sound("catch")
         self.glad(self.ours, 1.4, True)
@@ -577,6 +652,9 @@ class LongBall(OpeningNight):
         if self.free or self.ahead > 0:
             self.shifts()
         ball = self.pigskin
+        if not self.taken:
+            # there's only one ball
+            thor.ball.alpha = 0
         if self.taken and not self.air:
             # he has it over his head until he's down again, and then it's under his arm
             if up_there:
@@ -597,6 +675,8 @@ class LongBall(OpeningNight):
             ball.x, ball.y = one.x + (-1 if one.flip else 1) * -FIST[0] * one.scale, one.y - one.z - (FIST[1] + 8) * one.scale
             self.shows_ball(22 * one.scale)
             ball.angle = 20
+        if self.early and self.air and self.left <= MEET:
+            self.does()
 
     def after_it(self, one, dt):
         """What she does when the ball is gone: she lands, and when he has it she's on the grass."""
@@ -617,7 +697,7 @@ class LongBall(OpeningNight):
 
     def add_row(self, up, many):
         """Who waits for him behind the ones who jumped."""
-        fast = 2.2 + self.tough * 0.35
+        fast = 2.2 + self.tough * 0.35 - self.easy * 0.2
         if many == "sides":
             up = self.waits_at(up, 13, fast)
             some = [Gate(self.names.pop(), way, up, fast) for way in (-1, 1)]
@@ -626,7 +706,10 @@ class LongBall(OpeningNight):
             side = clamp(self.air["side"] + random.uniform(-6, 6), -11, 11)
             some = [Rival(self.names.pop(), side, up, (i - (many - 1) / 2) * 2 if many > 1 else None, fast) for i in range(many)]
         for girl in some:
-            girl.late = 0.31 - self.tough * 0.012
+            girl.late = 0.31 - self.tough * 0.012 + self.easy * 0.04
+            # she makes up her mind that early, and then the arrow next to him says where to turn
+            girl.sure = 1.05 - self.tough * 0.05 + self.easy * 0.12
+        self.thor.long = 0.66 - self.tough * 0.02 + self.easy * 0.08
         self.girls += some
 
     def long_ball(self, line, seconds, far, wants, kinds, first=False):
@@ -680,7 +763,7 @@ class LongBall(OpeningNight):
         line, tries = LONG - line, 2
         while tries:
             self.asks(says, under if tries > 1 else "This is your last try.")
-            yield from self.long_ball(line, min(seconds, (LONG + 5 - line) / FAST - 1), far, wants, kinds, first)
+            yield from self.long_ball(line, min(seconds + self.easy * 0.2, (LONG + 5 - line) / FAST - 1), far, wants, kinds, first)
             first = False
             self.asks()
             if self.scored:
@@ -708,9 +791,9 @@ class LongBall(OpeningNight):
         self.score += ours
         self.theirs += theirs
         self.board()
-        if self.touchdowns > 2:
+        if self.touchdowns > 1:
             self.earn(1)
-        if self.score > 30:
+        if self.score > 40:
             self.earn(2)
 
     # ---- the other team
@@ -770,7 +853,7 @@ class LongBall(OpeningNight):
         """Now Sumner throws one, and he can take it away from them."""
         self.clean(22)
         self.thor.side = 0
-        self.asks("Sumner throws now.", "Jump before she does, and it's ours!")
+        self.asks("Sumner throws now.", "Catch it when the ring turns green!")
         passer = Player(self.names.pop())
         passer.stands(self.field, random.choice((-3, 3)), self.field.up + 27)
         self.pigskin.alpha = 0
@@ -817,7 +900,7 @@ class LongBall(OpeningNight):
         self.stomps = self.run(self.stomping(0.3))
         self.run(self.flashes())
         yield 1.8
-        self.asks("It's really far, so run!", "Everybody jumps for it now.")
+        self.asks("It's really far, so run!", "Everybody wants this one.")
         yield from self.long_ball(14, 4.4, (9, 12), 3, (), True)
         self.asks()
         self.cancel(self.stomps)
@@ -951,4 +1034,4 @@ class LongBall(OpeningNight):
 
     def the_end(self):
         won = self.score > self.theirs
-        self.finish("We beat Sumner!" if won else "So close", "%d to %d" % (self.score, self.theirs))
+        self.finish("We beat Sumner!" if won else "So close", "It was %d to %d." % (self.score, self.theirs))

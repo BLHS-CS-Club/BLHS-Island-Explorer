@@ -49,8 +49,8 @@ def defend(me, game, him, close=44):
     """Stays close to somebody with the ball, and jumps when he does. When it's only a fake he sees that he comes right back down."""
     if close:
         run(me, game, him.x - close)
-    if him.since and not him.faking and not game.thor.since:
-        tap(me, (me._name(him.ball), round(game.time - him.since, 1)))
+    if (him.since or him.lifts) and not him.faking and not game.thor.since:
+        tap(me, (me._name(him.ball), him.lifts or round(game.time - him.since, 1)))
 
 
 # ---- year 1
@@ -75,7 +75,7 @@ def one_on_one(me, game):
         return
     if thor.since and not thor.faking and getattr(me, "aims", None) is thor.ball:
         return shoot(me, thor, (me._name(thor.ball), "shot"))
-    if him.bar is None:
+    if not him.bubble and not game.faked:
         return
     if thor.since and thor.faking:
         me.faked = thor.ball
@@ -106,7 +106,9 @@ def last_seconds(me, game):
         return run(me, game, game.cross.x)
     if "theirs" in now:
         me.won = getattr(me, "won", False) or False
-        return defend(me, game, him) if him.ball else None
+        if him.ball and game.plate.text == "[space] Jump" and game.plate.now:      # the key gets bright when he really jumps
+            return tap(me, (me._name(him.ball), "jump"))
+        return run(me, game, him.x - 44) if him.ball and not thor.since else None
     if "putback" in now:
         if game.bounced and not thor.since:
             return tap(me, "put it back")
@@ -155,35 +157,19 @@ def dunks(me, game):
 # ---- year 4
 
 def playoff(me, game):
-    thor, him, her = game.thor, game.them, game.friend
-    if not me.thinks("what the call says", 3):
+    """He does what the key over his head says, and when it gets bright he sees that too."""
+    thor, him, says = game.thor, game.them, game.plate.text
+    if not me.thinks("what the key says", 1):
         return
     if game.state == "theirs":
-        return defend(me, game, him, 72)
-    if game.state == "loose":
-        return run(me, game, game.loose.x) if game.loose.touched or me.thinks(me._name(game.loose), 0.8) else None
-    if getattr(me, "on", None) != game.turn:
-        # another spot every time, because their player remembers the last one
-        me.on, me.turn, me.had = game.turn, getattr(me, "turn", -1) + 1, game.returns
-        me.spot = (300, 420, 250, 370)[me.turn % 4]
-    if game.state == "hers":                           # every other time he runs past everybody, and the rest of the time he waits for his shot
-        return run(me, game, 545) if me.turn % 2 else None
-    if game.state != "ours" or not thor.ball:
-        return
-    if thor.since and thor.faking:
-        me.faked = thor.ball
-    faked = getattr(me, "faked", None) is thor.ball
-    if thor.since and not thor.faking:
-        return shoot(me, thor, (me._name(thor.ball), "shot", game.returns))
-    if him.x < thor.x - 10 and thor.x < 490 and not game.stuck:
-        return run(me, game, 545)                      # nobody's in his way
-    if her:                                            # he passes until nobody's in front of him, and then he shoots right away
-        if game.returns == me.had or 0 < him.x - thor.x < 110 and thor.x < 480:
-            return tap(me, ("pass", game.turn, game.returns)) if me.thinks(("she wants it", game.turn, game.returns), 0.6) else None
-        return shoot(me, thor, (me._name(thor.ball), "shot", game.returns))
-    if not game.stuck and not faked:
-        return stop_and_shoot(me, game, me.spot)
-    if 0 < him.x - thor.x < 84 and not faked:
-        return tap(me, thor.ball)
-    if not (thor.since and thor.faking) and not (faked and him.since):
-        shoot(me, thor, (me._name(thor.ball), "shot"))
+        return defend(me, game, him, 60)
+    if thor.since and not thor.faking and thor.ball:
+        return shoot(me, thor, (me._name(thor.ball), "shot", game.returns, game.turn))
+    if "Run" in says:
+        return run(me, game, 548 if game.state != "loose" else game.loose.x)
+    if "Pass" in says and me.thinks(("she wants it", game.turn, game.returns), 0.4):
+        return tap(me, ("pass", game.turn, game.returns))
+    if "Tap" in says and not thor.since:
+        return tap(me, ("fake", game.turn, game.returns, round(game.time)))
+    if "Hold" in says and not thor.since:
+        shoot(me, thor, (me._name(thor.ball), "shot", game.returns, game.turn))

@@ -35,7 +35,7 @@
       "source": "Sumner-Bonney Lake School District newsletter, January 8, 2026, https://app.smore.com/n/x4e6u-sblsd-news"
     },
     "when": {
-      "text": "Certain mornings from {time} in {where}. It's in the morning, so you can go even if you have practice after school.",
+      "text": "Certain mornings from {time} in {where}, not every week, so ask {host} for the dates. You can go even if you have practice after school.",
       "source": "Bonney Lake High School's list of clubs, https://blhs.sumnersd.org/activities/clubs-activities/blhs-clubs"
     },
     "how_to_join": {
@@ -131,7 +131,7 @@
       0.4
     ],
     "yearbook": [
-      "Nine kites were up before school, and all of us were late.",
+      "Nine kites were up this morning, and all of us were late.",
       "The little kids threw every top they had at me.",
       "I gave half the town a high five from inside a paper giant.",
       "By the end of the night we were all in one line."

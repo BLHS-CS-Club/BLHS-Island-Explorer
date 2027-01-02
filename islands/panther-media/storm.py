@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, people, pictures
 
 pictures("thor_storm.png", 128, 72, ["fly%d" % n for n in range(8)], whole=True)
 pictures("thor_coat.png", 72, 84, "coat coat_talks coat_side", whole=True)
@@ -18,7 +18,7 @@ pictures("off_air.png", 60, 60, "off_air", whole=True)
 pictures("bulbs.png", 17, 17, "bulb_on bulb_off", whole=True)
 people("girl-red-braids boy-knit-hat")
 
-GOOD, BAD, TOLD = "#ffd98a", "#d8553d", "#ffcf5c"        # the golden corners are the picture people see at home, the same ones in all four years
+GOOD, BAD, TOLD = "#ffd98a", "#ff6b4f", "#ffcf5c"        # the golden corners are the picture people see at home, the same ones in all four years
 DRUM = (252, 175)                                        # the drum on the van, where his cable comes from
 ROAD = 268                                               # and where its wheels are
 CLOUDS = 538                                             # and the clouds after this many
@@ -28,25 +28,32 @@ LIGHTS = [(-280.0, -152), (-163.5, -10), (-51.5, -104), (65.5, -9), (172.0, -7),
 
 # what he says, how long there's time for it, how much of that he has to be in the picture, and how big the picture is
 STORIES = [
-    ("I'M LIVE, AND I'M FLYING.", 7.5, .5, 190, 126),
-    ("THERE'S A TRAMPOLINE IN A TREE.", 9.3, .42, 180, 112),
-    ("THE THIRD TRASH CAN IS WINNING.", 9.9, .4, 186, 116),
-    ("THIS GOOSE IS FLYING BACKWARDS.", 8, .7, 210, 124),
-    ("LOTS OF HOMES HAVE NO POWER.", 7.5, .74, 170, 116),
-    ("SOME PLAY CARDS, SOME FIX THE POWER ALL NIGHT.", 11.4, .55, 290, 146),
-    ("WHO LEFT THE LAUNDRY OUT?", 10, .3, 180, 112),
-    ("WHO LOST A GIANT TURKEY?", 9, .55, 184, 116),
-    ("THERE'S ONE LIGHT LEFT. LET'S LOOK.", 10.5, .5, 176, 116)]
+    ("I'M LIVE, AND I'M FLYING.", 22, .2, 190, 138),
+    ("THERE'S A TRAMPOLINE IN A TREE.", 10, .5, 196, 124),
+    ("THE THIRD TRASH CAN IS WINNING.", 10.4, .58, 196, 122),
+    ("THIS GOOSE IS FLYING BACKWARDS.", 8.5, .72, 210, 124),
+    ("LOTS OF HOMES HAVE NO POWER.", 8, .74, 180, 118),
+    ("SOME PLAY CARDS, SOME FIX THE POWER ALL NIGHT.", 11.4, .66, 270, 136),
+    ("WHO LEFT THE LAUNDRY OUT?", 12, .46, 184, 114),
+    ("WHO LOST A GIANT TURKEY?", 10, .54, 188, 116),
+    ("THERE'S ONE LIGHT LEFT. LET'S LOOK.", 11, .62, 180, 116)]
+# the small line on top: what's different in this story
+NOTES = ["You only talk while you're inside.", "The trampoline throws you back up.", "The trash cans can't hurt you.", "Stay beside the goose. She's friendly.",
+         "The wind pushes you. Push back.", "The van does the driving here.", "Fly under the laundry, then over it.", "The turkey is coming. Fly over it.",
+         "The cable is off. You're really flying."]
+FREE = {0: 1.6, 6: 1.6, 7: 1}                            # so many seconds outside cost nothing where the picture jumps away by itself
+MORE = 3                                                 # a story that's half told gets this many seconds more
 EDGE = (20, 16)                                          # so much of him still has to be in the picture
 LAST = "AND THE SCHOOL PLAY OPENS THIS WEEK."
 
 
 class Storm(Game):
     title = "Live in the Storm"
-    how = "You're the reporter, and you're live. Stay inside the golden corners until the story is told."
+    how = "You're the reporter, and you're live. Stay inside the corners until the story is told."
     controls = [("arrows", "fly"), ("mouse", "he flies to it")]
+    arrows_by = "mouse"
     scene = "storm_sky"
-    goals = (6, 8, 10)
+    goals = (110, 165, 189)
     sounds_like = "summit"
 
     def start(self):
@@ -54,14 +61,18 @@ class Storm(Game):
         self.text, self.said, self.need, self.done = "", 0, 1, False
         self.fx, self.fy, self.wide_, self.tall = 220, 118, 190, 130
         self.behind = self.tried = 0                        # stories in a row that got away from him, and how long he really steered in this one
+        self.outside, self.outs = 0, []                      # how long he was gone after he was in once
         self.shares, self.inside = [], 0                    # how much of every story he was in the picture, for the test
         self.near = self.free = self.up = self.dark = False
         self.px, self.py, self.vx, self.vy = 186, 240, 0, 0
         self.long, self.hurt, self.hand = 150, 0, None
+        self.help_ = min(3, self.lost_rounds)               # after a lost round the picture is bigger and slower
+        self.line_, self.line_at, self.out_ = None, 0, 0
         self.speed_, self.wants_, self.gust, self.sink = 0, 0, 0, 0
         self.fly, self.toys, self.sock, self.back_on = [], [], None, []
         # the sky, the street with the lights of its houses, the van
         self.skies = [Actor("storm_clouds", 200 + CLOUDS * n, 0.2, z=-215, layer="floor", shadow=False) for n in range(3)]
+        self.sky_ = 200
         self.bolt = Actor("bolt0", 200, 0.4, z=-90, layer="floor", shadow=False, alpha=0)
         self.street, self.lights = [], []
         for n in range(3):                                                   # three of them, with two you see where the town ends for a moment
@@ -79,11 +90,16 @@ class Storm(Game):
         self.spot = Actor("spot", 286, ROAD + 1, z=92, joint="left", shadow=False, alpha=0.85)
         self.cable = Line([DRUM, DRUM], "#a58d76", 2, layer="air")
         self.thor = Actor("coat_side", 150, ROAD, layer="air", shadow=False, joint="bottom")
-        self.corners = Line([], GOOD, 2, layer="air", alpha=0)
+        self.back = Line([], "#0d141c", 7, layer="screen", alpha=0, y=-1003)   # a dark edge, so you find the corners in front of every house
+        self.corners = Line([], GOOD, 3, layer="screen", alpha=0, y=-1000)   # so far up that the key always lies over them, lies_at() brings them down
+        self.bar = Line([], TOLD, 5, layer="screen", alpha=0, y=-1001)       # it hangs under the picture and says how much of the story is told
+        self.empty = Line([], "#47606c", 5, layer="screen", alpha=0, y=-1002)
+        self.tip = KeyPlate(None, "", self.thor, layer="screen")
         # the news runs along the bottom like on TV: a red lamp that says if he's on the air, the sentence, and a bulb for every story
         self.band = Actor("news_band", 320, 300, z=-45, layer="screen", shadow=False)
         self.lamp = Actor("off_air", 32, 301, z=-16, layer="screen", shadow=False)
-        self.news = Words("", 64, 303, 2, align="left", layer="screen")
+        self.whole_ = Words("", 64, 303, 2, "#5f7078", align="left", layer="screen", z=-1)   # the whole sentence, pale, and what he said already on top of it
+        self.news = Words("", 64, 303, 2, align="left", layer="screen", z=1)
         self.bulbs = [Actor("bulb_off", 492 + 14.8 * n, 302, z=3, layer="screen", shadow=False) for n in range(10)]
         self.rain = [Actor("rain", random.randint(0, 700), 50 + 130 * n, layer="air", shadow=False, alpha=0.8) for n in range(5)]
         self.firs = [Actor("fore_fir", 120 + 330 * n, 332, layer="front", shadow=False) for n in range(3)]
@@ -135,7 +151,7 @@ class Storm(Game):
             out = self.vx * nx + self.vy * ny
             if out > 0:
                 self.vx, self.vy = self.vx - 1.1 * out * nx, self.vy - 1.1 * out * ny
-        self.py = clamp(self.py, 40, 218)
+        self.py = clamp(self.py, 62, 218)
         self.px = clamp(self.px, 40, 600)
         thor = self.thor
         thor.x, thor.y = self.px, self.py
@@ -162,16 +178,19 @@ class Storm(Game):
     def world(self, dt):
         """everything goes by to the left, what's close goes by faster"""
         go = self.speed_ * dt
+        # what nobody can see moving doesn't get moved, half a pixel is the least. that's half the work for a slow computer
+        self.sky_ -= go * 0.1 + 9 * dt
+        if self.skies and self.sky_ < -CLOUDS / 2 - 60:
+            self.sky_ += CLOUDS
+            self.skies.append(self.skies.pop(0))
         for n, sky in enumerate(self.skies):
-            sky.x -= go * 0.1 + 9 * dt
-            if sky.x < -CLOUDS / 2 - 60:
-                sky.x += CLOUDS * 3
+            sky.x = int(self.sky_ * 2) / 2 + CLOUDS * n
             sky.z = -215 - self.sink * 0.24
         for road in self.street:
             road.at_ -= go
             if road.at_ < -LONG / 2 - 60:                                    # the browser shows a bit more on both sides than the 640 in here
                 road.at_ += LONG * 3
-            x = road.at_ if road.at_ < LONG / 2 + 740 else LONG / 2 + 740    # as long as nobody sees it, it stands still with all its lights
+            x = int(road.at_ * 2) / 2 if road.at_ < LONG / 2 + 740 else LONG / 2 + 740    # as long as nobody sees it, it stands still with all its lights
             if road.x != x:
                 road.x = x
             road.z = -300 - self.sink
@@ -191,10 +210,10 @@ class Storm(Game):
             one.angle -= 400 * dt
             if one.x < -20:
                 one.x, one.y = 660, random.randint(20, 240)
-        self.van.angle = 0.7 * math.sin(self.time * (11 if self.speed_ > 40 else 5))
-        self.van.x = 261 + 1.5 * math.sin(self.time * 2)
+        self.van.angle = round(0.7 * math.sin(self.time * (11 if self.speed_ > 40 else 5)), 1)
+        self.van.x = 261 + round(3 * math.sin(self.time * 2)) / 2
         a = math.degrees(math.atan2(self.py - ROAD + 91, self.px - 286))
-        self.spot.angle = a
+        self.spot.angle = round(a * 2) / 2
         self.van.z = self.headlight.z = self.spot.z = 0
         self.van.z, self.headlight.z, self.spot.z = -self.sink, 24 - self.sink, 92 - self.sink
 
@@ -204,9 +223,10 @@ class Storm(Game):
         t, k = self.t, min(1, dt * 14)
         if self.text:
             x, y = getattr(self, "path%d" % self.k)(t)
+            y = clamp(y, 42 + self.tall / 2, 272 - self.tall / 2)               # it never goes behind the sign on top or the news
             self.fx += (x - self.fx) * k
             self.fy += (y - self.fy) * k
-        self.corners.x, self.corners.y = self.fx, self.fy
+        self.lies_at(self.fx, self.fy)
         inside = bool(self.text) and abs(self.fx - self.px) < self.wide_ / 2 - EDGE[0] and abs(self.fy - self.py) < self.tall / 2 - EDGE[1] and self.hurt <= 0
         if inside != self.near:
             self.near = inside
@@ -220,6 +240,8 @@ class Storm(Game):
             self.inside += dt
             if not self.done:
                 self.said += dt
+        elif self.inside and not self.done:
+            self.outside += dt
         n = min(len(self.text), int(len(self.text) * self.said / self.need + 0.001))
         if not self.done:
             shown = self.text[:n]
@@ -227,27 +249,93 @@ class Storm(Game):
                 self.news.text = shown
                 if n % 3 == 0:
                     self.sound("key")
+        self.fills(1 if self.done else self.said / self.need)
         if n >= len(self.text) and not self.done:
             self.done = True
             self.tells()
+        self.says_line(dt)
+
+    def lies_at(self, x, y):
+        for one in (self.corners, self.back, self.bar, self.empty):
+            one.x, one.z = x, one.y - y
+
+    def fills(self, part):
+        w = self.wide_ / 2 - 30
+        full = int(w * 2 * min(1, part))
+        if full != self.full_:
+            self.full_ = full
+            self.bar.points = [(-w, self.tall / 2), (-w + full, self.tall / 2)] if full else []
+
+    full_ = 0
+
+    def line(self, text, sub):
+        if (text, sub) != self.line_:
+            self.line_ = text, sub
+            self.call(text, sub)
+
+    def says_line(self, dt):
+        """the one thing to do right now"""
+        self.out_ = 0 if self.near else self.out_ + dt
+        if self.done:
+            return
+        late = self.ends() - self.t < 3.5 and self.k
+        if self.near:
+            now = "Almost! Stay inside" if late else "Stay in until the bar is full"
+        elif self.out_ > 0.1 or self.line_ is None:             # red corners and the line on top say the same
+            now = "Quick, back into the corners" if late else "Fly into the corners"
+        else:
+            return
+        if self.time > self.line_at or now[:4] != self.line_[0][:4]:
+            self.line_at = self.time + 0.5
+            self.line(now, NOTES[self.k])
+
+    def tips(self):
+        """the key he needs now, right at him"""
+        tip = self.tip
+        # over his head, or under him when the sign on top is in the way
+        tip.aside = 0, (150 if self.py < 124 else 12)
+        if not self.up or self.hurt > 0:
+            return tip.show()
+        for f in self.fly:
+            if f.kind != "flies" and -f.half[0] < f.x - self.px < 300 + f.half[0] and abs(f.row - self.py) < f.half[1] + 8:
+                up = f.row >= self.py if f.kind == "air" else f.row > 130
+                if self.py < 84:
+                    up = False
+                if f.kind == "stuck":
+                    return tip.show("up", "Over it") if up else tip.show("down", "Under it")
+                return tip.show("up", "Dodge") if up else tip.show("down", "Dodge")
+        if not self.text or self.near or self.done:
+            return tip.show()
+        x, y = self.fx - self.px, self.fy - self.py
+        wide, tall = abs(x) - self.wide_ / 2 + EDGE[0], abs(y) - self.tall / 2 + EDGE[1]
+        if wide > tall:
+            return tip.show("right", "Right") if x > 0 else tip.show("left", "Left")
+        return tip.show("down", "Down") if y > 0 else tip.show("up", "Up")
 
     def tells(self):
         """a story is told: a click, the news turns gold, and its bulb goes on"""
         bulb = self.bulbs[min(9, self.k)]
         self.told += 1
-        self.score = self.told
+        # 10 for the story, and up to 10 more for staying in. a second outside costs 3
+        extra = 10 if self.k > 8 else max(0, 10 - int(3 * max(0, self.outside - FREE.get(self.k, 0)) + 0.5))
+        self.score += 10 + extra
+        if self.k < 9:
+            self.float("+%d" % (10 + extra) + (" You never left!" if extra == 10 else ""), (self.fx, self.fy - 20), "good")
         self.news.color = TOLD
         self.news.pop(1.06)
         bulb.picture = "bulb_on"
         bulb.pop(1.7)
         self.sound("switch")
         self.burst("stars", (self.fx, self.fy), 8)
-        self.count()
+        if self.k < 9:
+            self.line("That story is told!", "Every second outside costs 3 points." if self.told == 1 else self.counts())
+        else:
+            self.line("You're in the school play!", self.counts())
         if self.k == 5:
             self.run(self.power_back())
 
-    def count(self):
-        self.call("Stay in the picture" if self.k < 9 else "You're in the school play!", "%d of 10 stories %s on the air" % (self.told, "is" if self.told == 1 else "are"))
+    def counts(self):
+        return "%d of 10 stories %s on the air" % (self.told, "is" if self.told == 1 else "are")
 
     def update(self, dt):
         self.t += dt
@@ -256,12 +344,13 @@ class Storm(Game):
             self.cable_()
             self.things(dt)
             self.show(dt)
+        self.tips()
         self.world(dt)
 
     # ---- what flies around
 
     def throw(self, picture, row, fast, turns=True, half=(28, 28), kind="air"):
-        one = Actor(picture, 720, row, layer="air", shadow=False, joint="middle", fast=fast, row=row, turns=random.choice((-200, 210, 280)) if turns else 0, half=half, kind=kind, seed=random.uniform(0, 6))
+        one = Actor(picture, 720, row, layer="air" if kind == "air" else None, shadow=False, joint="middle", fast=fast, row=row, turns=random.choice((-200, 210, 280)) if turns else 0, half=half, kind=kind, seed=random.uniform(0, 6))
         self.fly.append(one)
         return one
 
@@ -346,12 +435,20 @@ class Storm(Game):
     # ---- the stories. path is where the picture is, begin sets it up, step is what happens in every step
 
     def path0(self, t):
-        if t < 1.6:
-            return 235, 112                                                 # he's in it already, and then it starts to move
-        return 235 + 112 * math.sin(1.25 * (t - 1.6)), 112 - 30 * math.sin(2.1 * (t - 1.6))
+        """the first one teaches it, so the picture waits for him: to the right, to the left, and then up and down"""
+        part = self.said / self.need
+        if part < 0.34:
+            return 340, 128
+        if part < 0.67:
+            return 170, 128
+        return 272, 170
 
     def path1(self, t):
-        return 338 - 26 * math.cos(math.pi * t / 1.55), 114 + 56 * math.cos(math.pi * t / 1.55)
+        u = math.cos(math.pi * t * self.slow() / 2.1)
+        return 336 - 20 * u, 136 + 36 * u
+
+    def slow(self):
+        return 1 - 0.1 * self.help_
 
     def begin1(self):
         self.tree = Actor("tree", 366, 460, layer="air", shadow=False, angle=-13, own=0)
@@ -366,11 +463,11 @@ class Storm(Game):
             self.burst("dust", (self.px, 196), 6)
 
     def path2(self, t):
-        u = t % 3.3
-        return (394 - 268 * u / 2.3 if u < 2.3 else 126 + 268 * (u - 2.3)), 152
+        u = t % 4.6
+        return (380 - 230 * u / 3 if u < 3 else 150 + 230 * (u - 3) / 1.6), 152
 
     def step2(self, dt):
-        if self.t % 3.3 < dt and self.t < 9:
+        if self.t % 4.6 < dt and self.t < 9:
             self.sound("metal")
             for n in range(3):
                 can = Actor("fly_can", 560 + 74 * n, 256, layer="air", shadow=False, joint="middle", own=(118, 132, 196)[n], seed=n * 2.1)
@@ -407,9 +504,9 @@ class Storm(Game):
 
     def step3(self, dt):
         g, t = self.goose, self.t
-        g.back += ((150 if self.gust else 0) - g.back) * min(1, dt * 5)
+        g.back += ((120 if self.gust else 0) - g.back) * min(1, dt * 5)
         g.x += (340 + 46 * math.sin(0.9 * t) - g.back - g.x) * min(1, dt * 4)
-        g.y = 100 + 30 * math.sin(1.7 * t)
+        g.y = 116 + 26 * math.sin(1.5 * t)
         g.angle = -8 + 15 * math.sin(t * (26 if self.gust else 19))
 
     def path4(self, t):
@@ -544,7 +641,7 @@ class Storm(Game):
             one.alpha = 1
 
     def path6(self, t):
-        return ((226, 176), (300, 84), (366, 176), (226, 84), (300, 176))[min(4, int(t / 2))]
+        return ((240, 196), (300, 104), (350, 196), (250, 104))[min(3, int(t / 3))]
 
     def begin6(self):
         self.long = 200
@@ -554,12 +651,13 @@ class Storm(Game):
 
     def step6(self, dt):
         # one line for every time the picture changes its place, and it always hangs in the other half
-        if self.lines < 5 and self.t > self.lines * 2 + 0.05:
-            self.throw("fly_laundry", 184 if self.lines % 2 else 72, 160, turns=False, half=(112, 30), kind="stuck")
+        if self.lines < 4 and self.t > self.lines * 3 + 0.5:
+            self.throw("fly_laundry", 204 if self.lines % 2 else 84, 110 - 15 * self.help_, turns=False, half=(112, 30), kind="stuck")
             self.lines += 1
 
     def path7(self, t):
-        return 262 + 88 * math.sin(1.15 * t), 146 if t < 5.8 else 74
+        u = self.turkey
+        return 262 + 84 * math.sin(1.05 * self.slow() * t), 100 if u and not u.gone and 190 < u.x < 600 else 158
 
     def begin7(self):
         self.after(0.1, self.gobble)
@@ -580,11 +678,12 @@ class Storm(Game):
         u.angle = 9 * math.sin(u.x / 60)
         x, y = self.px - u.x, self.py - (u.y - 74)
         if x * x + y * y < 84 * 84 and self.vy > -200:
-            self.boing(590)
+            self.boing(400)
             u.pop(1.08)
 
     def path8(self, t):
-        return 320 + 146 * math.sin(0.6 * t), 128 + 56 * math.sin(0.98 * t)
+        t *= self.slow()
+        return 320 + 150 * math.sin(0.75 * t), 146 + 44 * math.sin(1.2 * t)
 
     def begin8(self):
         """the cable slips off the drum. no wind, nothing pulls any more, and the town sinks down"""
@@ -617,7 +716,7 @@ class Storm(Game):
     def ride(self, k):
         """the van drives off, he hangs far behind like a flag, and then it brakes and he swings forward over its roof"""
         self.text = ""
-        self.corners.alpha = 0
+        self.hides()
         self.lost()
         if k == 5:
             self.home()
@@ -625,11 +724,15 @@ class Storm(Game):
         self.wants_ = 340
         self.sound("motor")
         what, half = random.choice((("fly_umbrella", (26, 32)), ("fly_chair", (22, 34)), ("fly_news", (22, 28)), ("fly_hat", (20, 26))))
-        self.throw(what, clamp(self.py + random.randint(-14, 14), 60, 214), 330, half=half)
+        self.throw(what, clamp(self.py + random.randint(-14, 14), 66, 210), 270 - 20 * self.help_, half=half)
         yield 1.5
         self.wants_ = 12
         self.sound("hull")
         yield 0.25
+
+    def hides(self):
+        self.corners.alpha = self.back.alpha = self.bar.alpha = self.empty.alpha = 0
+        self.whole_.text = ""
 
     def lost(self):
         """a story he didn't get to tell: people at home see what TV shows when nothing comes in, and its bulb stays dark"""
@@ -637,6 +740,7 @@ class Storm(Game):
             self.news.text, self.news.color = "PLEASE STAND BY.", "#b79a92"
             self.bulbs[min(9, max(0, self.k))].tint = "#c0563f"
             self.sound("switch")
+            self.line("That story got cut off", "You were outside the corners too long.")
 
     def away(self, one):
         if one and not one.gone:
@@ -647,7 +751,7 @@ class Storm(Game):
     def lift_off(self):
         """three, two, one, and a gust takes him along"""
         thor = self.thor
-        self.count()
+        self.line("Hold on, the wind takes you up", "You steer when you're in the air.")
         thor.hop(6)
         for n in ("3", "2", "1"):
             word = Words("You're live in " + n, 261, 142, 2, plate=True, layer="air")
@@ -680,35 +784,47 @@ class Storm(Game):
         text, secs, share, wide, tall = STORIES[k]
         self.k, self.t, self.said, self.done = k, 0, 0, False
         self.need = secs * share * (1 - 0.13 * min(2, self.behind))      # whoever chases the picture and still loses it has it a little easier next time
-        self.inside = self.tried = 0
+        self.inside = self.tried = self.outside = 0
         self.wants_ = 60 if k == 0 else 190 if k == 6 else 150 if k == 8 else 12
         begin = getattr(self, "begin%d" % k, None)
         if begin:
             begin()
-        self.wide_, self.tall = wide, tall
+        self.wide_, self.tall = wide, tall = int(wide * (1 + 0.1 * self.help_)), int(tall * (1 + 0.06 * self.help_))
         self.frame_it(wide, tall)
-        self.fx, self.fy = getattr(self, "path%d" % k)(0)
+        x, y = getattr(self, "path%d" % k)(0)
+        self.fx, self.fy = x, clamp(y, 42 + tall / 2, 272 - tall / 2)
+        self.whole_.text, self.full_ = text, 0
+        self.bar.points = []
+        self.line_, self.line_at, self.out_ = None, 0, 1
         self.news.text, self.news.color = "", "#ffffff"
-        self.corners.alpha = 1
+        self.corners.alpha = self.bar.alpha = self.empty.alpha = 1
+        self.back.alpha = 0.75
         self.corners.pop(1.15)
         self.text = text
-        yield self.until(lambda: self.t >= secs or (self.done and self.t > secs * 0.72 and k not in (5, 7, 8)))
+        yield self.until(lambda: self.t >= self.ends() or (self.done and (k == 0 or self.t > secs * 0.72 and k not in (5, 7, 8))))
         self.shares.append(round(self.inside / self.t, 2))
+        self.outs.append(round(self.outside, 1))
         if self.done:
             self.behind = max(0, self.behind - 1)
         elif self.tried > self.t / 8:
             self.behind += 1
 
+    def ends(self):
+        """when the picture moves on. a story that's half told already gets a little more time"""
+        return STORIES[self.k][1] + (MORE if self.k and not self.done and self.said > self.need / 2 else 0)
+
     def frame_it(self, wide, tall):
-        w, h, c = wide / 2, tall / 2, 16
+        w, h, c = wide / 2, tall / 2, 20
         self.corners.points = [p for sx in (-1, 1) for sy in (-1, 1) for p in ((sx * w, sy * (h - c)), (sx * w, sy * h), (sx * (w - c), sy * h), None)]
+        self.back.points = self.corners.points + [(-w + 29, h), (w - 29, h)]
+        self.empty.points = [(-w + 30, h), (w - 30, h)]
 
     def theater(self):
         """the one light is the theater, and in he goes, right into the middle of the school play"""
         thor = self.thor
         self.text = ""
         self.lost()
-        self.corners.alpha = 0
+        self.hides()
         self.up = False
         self.k = 9
         self.sound("door_open")
@@ -720,7 +836,7 @@ class Storm(Game):
             thor.x, thor.y = thor.x + (430 - thor.x) * 0.1, thor.y + (200 - thor.y) * 0.1
             yield
         self.run(self.fades(warm))
-        for one in self.skies + self.street + self.lights + self.firs + self.toys + self.fly + self.rain + self.leaves + [self.van, self.headlight, self.spot, self.bolt, self.cable, self.beacon] + list(self.beams):
+        for one in self.skies + self.street + self.lights + self.firs + self.toys + self.fly + self.rain + self.leaves + [self.van, self.headlight, self.spot, self.bolt, self.cable, self.tip, self.back, self.bar, self.empty, self.beacon] + list(self.beams):
             if not one.gone:
                 one.remove()
         self.skies, self.street, self.firs, self.toys, self.fly, self.rain, self.leaves = [], [], [], [], [], [], []
@@ -728,7 +844,7 @@ class Storm(Game):
         self.lamp.picture = "off_air"
         self.darkness = 0.0
         Actor("theater", 320, 1, z=-341, layer="floor", shadow=False)
-        self.count()
+        self.line("You're in the school play!", "You can let go now. Just watch.")
         cast = [Actor("girl-red-braids", 196, 142, face="east")]
         self.dragon = self.on_stage(504, 140)
         cast.append(self.dragon[0])
@@ -766,7 +882,8 @@ class Storm(Game):
         self.wide_, self.tall = 170, 118
         self.frame_it(170, 118)
         self.fx, self.fy = 330, 104
-        self.corners.x, self.corners.y, self.corners.color, self.corners.alpha = 330, 104, GOOD, 1
+        self.lies_at(330, 104)
+        self.corners.color, self.corners.alpha = GOOD, 1
         self.lamp.picture = "on_air"
         for n in range(1, len(LAST) + 1):
             self.news.text = LAST[:n]

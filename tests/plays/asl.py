@@ -120,9 +120,10 @@ def night(me, game, part):
         if me.thinks("a book", 0.3):
             tap(me, part.opened)
     elif phase == "trying":
-        for key in ("over", "front", "under"):
-            if key in part.keys_up:
-                return where(me, part, {"over": "up", "front": "right", "under": "down"}[key], "try", till=0.3)
+        # one key at a time hangs in front of him
+        key = part.plate.text[1:].partition("]")[0]
+        if key:
+            where(me, part, key, "try", till=0.3)
     elif phase == "running":
         for piece in part.pieces:
             if not piece.done:

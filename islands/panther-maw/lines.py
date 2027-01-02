@@ -1,11 +1,11 @@
 # everything Principal Clarke and the counselor say
 
 HELLO = "Hi %s, I'm {principal}."
-COME_ALONG = "Come on, you've got Advisory first."
+COME_ALONG = "Come on, you've got Advisory first. That's a short class every Monday morning."
 
 NOT_SET = "That's fine, take your time. The board's right there."
 NOT_PASSED = "That's okay. We can do that one again."
-GO = "Every club, sport and class is in this Guide. Your ship's outside."
+GO = "Every club, sport and class is in this Guide. Press G to open it. Your ship's outside."
 
 WELCOME_BACK = {
     2: "Hey %s. We're doing graduation cords in Advisory this year.",
@@ -47,9 +47,12 @@ HI = "Hi, I'm the counselor."
 WHAT_CORDS = "These are the cords you can wear at graduation."
 NO_CORDS = "You don't have any cords yet. This is how you get each one."
 CLOSEST = "You're closest to %s."
+SO_FAR = "You have %s."
+FIRST_CORD = "You can still get a cord for graduation. Two CTE classes get you one, like cooking or game design."
 EARNED = "You got %s. These are the other ones."
 EARNED_MORE = "You have %d cords now. These are the other ones."
-WEAR = "You get to wear %s at graduation."
-WEAR_MORE = "You get to wear %d cords at graduation."
+# he comes back from the stage when she says this
+WEAR = "You wore %s at graduation."
+WEAR_MORE = "You wore %d cords at graduation."
 
 ADVISORY_DONE = "You already did Advisory this year."

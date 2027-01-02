@@ -23,7 +23,9 @@ def soak(me, game):
         return
     if game.state != "free":
         return
-    coming = [s for s in game.shots if s.lands - game.time < 1.35 and me.thinks((id(s), s.turned), 0.1)]
+    # the key over his head already says what to do while the balloon is still far away
+    soon = 2.6 if game.tip.text else 1.35
+    coming = [s for s in game.shots if s.lands - game.time < soon and me.thinks((id(s), s.turned), 0.1)]
     if not coming:
         if me.clicks:
             me.aim(t.x, 170)
@@ -49,10 +51,10 @@ def soak(me, game):
         if lows:
             return me.click((round(t.x / 30) * 30, 170), ("over", id(lows[0])), into=lows[0].lands - game.time - 0.28)
         return me.aim(to, 170)
-    if highs and left < 0.55:
+    if highs and left < (1.0 if "lide" in game.tip.text else 0.55):
         return me.hold("down", ("under", id(highs[0])))
     if lows:
-        me.press("up", ("over", id(lows[0])), into=lows[0].lands - game.time - 0.28)
+        me.press("up", ("over", id(lows[0])), into=None if lows[0].shows and left < 0.4 else lows[0].lands - game.time - 0.28)
     if abs(to - t.x) > 5:
         me.goal = to, 1 if to > t.x else -1, ("away", id(first), first.turned)
     steps_aside(me, t)

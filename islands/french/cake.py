@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, chance, clamp, people, pictures, shuffled
 
 PIECE, GROUND, SLOPE = 128, 250, 30                    # how long a piece of the road is, where the truck stands on the screen, and how much a hill is
 ROWS = (15, 12, 10, 8, 6, 5, 3, 1)                     # so many cream puffs are in each row, from the plate up
@@ -24,7 +24,7 @@ people("girl-red-braids")
 
 # what she shouts
 SAYS = {
-    "bump": "Une bosse !", "hole": "Un trou !", "up": "Ã‡a monte !", "down": "Ã‡a descend !", "goats": "Les chÃ¨vres ! Klaxonne !",
+    "bump": "Une bosse !", "hole": "Un trou !", "up": "Ça monte !", "down": "Ça descend !", "goats": "Les chèvres ! Klaxonne !",
     "honk": "Klaxonne !", "hush": "Ne klaxonne pas !", "ice": "De la glace ! Ne freine pas !", "fast": "Plus vite !",
     "late": "Trop tard !", "soft": "Doucement !",
 }
@@ -59,9 +59,11 @@ class Piece:
 
 class Cake(Game):
     title = "Sixty Cream Puffs"
-    how = "You drive a wedding cake up a mountain. When the tower tips, drive under it. Your friend reads the map in French. Keep 40 of the 60 cream puffs."
-    controls = [("right", "gas"), ("left", "brake"), ("space", "honk"), ("up", "upper road"), ("down", "lower road")]
-    goals = (8, 40, 59)
+    how = "You drive a wedding cake up a mountain. When the tower tips, drive under it. Your friend reads the map in French. Keep 45 of the 60 cream puffs."
+    controls = [("right", "gas"), ("left", "brake"), ("space", "honk"), ("up down", "upper or lower road"),
+                ("mouse", "right of the truck is gas, left is brake"), ("click", "the truck to honk, a road to take it")]
+    arrows_by = "click"
+    goals = (8, 45, 60)
     clock = 100
     scene = "fog_far"
     bounds = (0, 0, 640, 300)
@@ -73,7 +75,7 @@ class Cake(Game):
     def start(self):
         self.wx, self.v, self.lean, self.swing, self.left, self.cy = 300, 0, 0, 0, 60, 0
         self.clock = None                                  # it starts with the first gas
-        self.tilt, self.slope, self.free, self.gap, self.eats, self.wild = 0, 0, 0, 330, 0, 0.55
+        self.tilt, self.slope, self.free, self.gap, self.eats, self.wild = 0, 0, 0, 330, 0, 0.45
         self.mode, self.lane, self.turn, self.fork, self.icy, self.spin = "waits", DOWN, 0, None, False, 0
         self.quick, self.air, self.sky, self.held_up, self.ends = 0, 0, 214, [], None
         self.gas, self.here, self.honked, self.quiet, self.zone, self.look = 0, 214, -9, None, 0, "road"
@@ -111,7 +113,11 @@ class Cake(Game):
         self.lights = [Actor(None, 0, 0, shines=r, off=off, up=up) for off, up, r in ((-20, 90, 150), (190, 34, 150))]
         self.goats = [Actor("goat_run", -90, GROUND, off=36 * n, shadow=False) for n in range(3)]
         self.rider = None
-        self.hint = Key("right", 0, 0, alpha=0, scale=1.6)
+        # how to drive, when to honk, and the two roads where it splits
+        self.tip, self.horn = KeyPlate(), KeyPlate()
+        self.ways = {UP: KeyPlate(), DOWN: KeyPlate()}
+        self.pushes = 0                                    # which pedal he holds with the mouse when it's on the plate over his head
+        self.tipped, self.fine, self.holds_it, self.hushed = 0, 0, {"tip": 1 + self.lost_rounds, "bump": 1}, False
         self.plan = self.way()
         for n in range(-2, 4):
             self.lay("flat")
@@ -264,9 +270,15 @@ class Cake(Game):
     def what_now(self):
         """The line on top. With only a few left it says where the next ones come from, and only when that's true."""
         if self.fork:
-            return "What does the map say?"
+            return self.fork_says["means"] or "What does the map say?"
         if self.hurry:
             return "Faster!"
+        if self.windy > 0.2:
+            return "Too fast! The wind takes them."
+        if self.hushed and not self.knows.get("hush", 0):
+            return "Quiet now! Do not honk."
+        if self.icy and not self.knows.get("ice", 0):
+            return "Ice! Do not brake."
         if self.left > 5 or self.road_done and not self.kid:
             return "Keep the tower over the truck!"
         return self.more
@@ -333,7 +345,7 @@ class Cake(Game):
         k = min(1, (self.time - it.born) / 0.24, max(0, (it.ends + 0.16 - self.time) / 0.16))
         k = 1 - (1 - k) * (1 - k)
         x, y = self.truck.x - 2, self.truck.y - 52
-        it.x, it.y, it.scale = x + (640 - 12 - it.wide - x) * k, y + (130 - y) * k, 0.1 + 0.9 * k
+        it.x, it.y, it.scale = x + (640 - 12 - it.wide - x) * k, y + ((142 if it.wide > 100 else 130) - y) * k, 0.1 + 0.9 * k
         it.angle = -8 * (1 - k) + 1.2 * math.sin(self.time * 2.6)
         if self.time > it.ends + 0.16:
             self.put_away()
@@ -343,7 +355,7 @@ class Cake(Game):
         self.why = line, sub, self.time + 3
 
     def warns(self, x, what):
-        yield self.until(lambda: self.near(x))
+        yield self.until(lambda: self.near(x, 2.1 if what in ("bump", "hole") else 1.7))
         self.shout(what)
         if what in ("bump", "hole"):
             self.slow_down = what
@@ -375,10 +387,12 @@ class Cake(Game):
         yield self.until(lambda: self.near(p.x, 3.1))
         self.shout("honk" if loud else "hush", 1.7)
         since = self.time
-        self.wants_honk = since if loud else None
+        self.wants_honk, self.hushed = since if loud else None, not loud
         yield self.until(lambda: self.honked > since or self.wx + FRONT > p.x + 30)
         heard = self.honked > since
-        self.wants_honk = None
+        self.wants_honk, self.hushed = None, False
+        if not loud:
+            self.knows["hush"] = self.knows.get("hush", 0) + 1
         if not heard and not loud:
             self.saved += 1
             self.sound("right")
@@ -472,7 +486,9 @@ class Cake(Game):
         self.turn = 0
         self.fork = x
         self.asked += 1
-        self.fork_says = {"n": self.asked, "right": right}
+        word = "up" if way == UP else "down"
+        means = ("If the lantern is %s, go %%s." % COLORS[card][1] if card in COLORS else MEANS[card]) % word
+        self.fork_says = {"n": self.asked, "right": right, "means": means if self.asked <= 1 + self.lost_rounds else None}
         self.shout("map_%s_%s" % (card, "up" if way == UP else "down"), None)
         yield self.until(lambda: self.wx + FRONT > x)
         self.lane = self.turn or random.choice((UP, DOWN))
@@ -499,11 +515,10 @@ class Cake(Game):
         else:
             bear = self.put("bear_awake", x + 400, high + (14 if up else 0), **place)
             yield self.until(lambda: self.wx > x + 200)
-            word = "up" if way == UP else "down"
-            self.explains(("If the lantern is %s, go %%s." % COLORS[card][1] if card in COLORS else MEANS[card]) % word, "That's what the map said")
+            self.explains(means, "That's what the map said")
             bear.say("Miam !", 1.6)
             bear.hops = True
-            self.steals(bear, 15)
+            self.steals(bear, 12 - 2 * self.lost_rounds)
         yield self.until(lambda: self.wx > x + 6 * PIECE)
         self.lane = DOWN
 
@@ -574,36 +589,103 @@ class Cake(Game):
 
     def play(self):
         self.shout("soft", 1.6)
-        yield 1.2
-        self.tell("The tower tips! Drive under it.")
-        # the first tip is slow, and it waits for him
-        for way, key in ((1, "right"), (-1, "left")):
+        self.tell("Doucement means go easy.")
+        yield 1.6
+        # the first two tips are slow, and they wait for him
+        for way, line in ((1, "The tower tips! Drive under it."), (-1, "Now it tips back. Brake!")):
+            self.tell(line)
             self.mode, self.pull, self.done = "learns", way, 0
-            self.hint.key = key
             yield self.until(lambda: self.done > 0.4)
-            self.hint.alpha = 0
             self.sound("right")
+        # and then the first goat, and that one doesn't eat anything yet
+        self.pull = 0
+        yield 0.5
+        self.rider, self.wants_honk = Actor("goat_chew", -90, 0, shadow=False, clicks=True), self.time
+        self.sound("cow_bell")
+        self.shout("goats", 400)
+        self.tell("Klaxonne means honk. Honk now!")
+        yield self.until(lambda: not self.rider)
+        self.wants_honk = None
+        self.put_away()
+        self.sound("right")
+        yield 0.5
         self.mode, self.began = "road", True
 
     def foot(self):
-        """Gas, brake, or nothing. With the mouse it's which side of the truck he holds."""
+        """Gas, brake, or nothing. With the mouse it's which side of the truck he holds, or the plate with the key on it."""
         gas = self.held("right") - self.held("left")
         if self.mouse_down and self.mouse:
-            gas = 1 if self.mouse[0] > self.truck.x else -1
-            if self.fork:
-                self.turn = UP if self.mouse[1] < self.truck.y - 40 else DOWN
+            x, y = self.mouse
+            if abs(x - self.tip.x) > 70 or abs(y - self.tip.y) > 34:
+                self.pushes = 0
+            gas = self.pushes or (1 if x > self.truck.x else -1)
+        else:
+            self.pushes = 0
         return gas
 
     def press(self, key):
         if key == "space":
             self.honk()
         if key in ("up", "down") and self.fork:
-            self.turn = UP if key == "up" else DOWN
-            self.sound("tap")
+            self.takes_road(UP if key == "up" else DOWN)
+
+    def takes_road(self, way):
+        self.turn = way
+        self.sound("tap")
 
     def click(self, x, y, thing):
-        if thing is self.truck:
+        """A plate does what it says. Holding the mouse for gas never picks a road, only a click on one does."""
+        def on(plate, wide):
+            return plate.text and abs(x - plate.x) < wide and abs(y - plate.y) < 20
+        self.pushes = {"right": 1, "left": -1}.get(self.tip_key(), 0) if on(self.tip, 60) else 0
+        if thing is self.truck or thing and thing is self.rider or on(self.horn, 50):
             self.honk()
+        elif self.fork:
+            off = y - self.sy(self.high(self.fork - 4))
+            for way in (UP, DOWN):
+                if on(self.ways[way], 60):
+                    self.takes_road(way)
+                    return
+            # the road itself counts too, until he has picked one
+            if not self.turn and x > self.sx(self.fork) and 10 < abs(off) < 70:
+                self.takes_road(UP if off < 0 else DOWN)
+
+    def keys(self, dt):
+        """The keys he needs right now: gas or brake over his head, the horn over the hood, and both roads where it splits."""
+        self.fine += dt
+        tips, key = self.lean + 0.45 * self.swing, None
+        much = 0.3 if self.fine < 20 else 0.55             # whoever hasn't lost any for a while only needs it when it gets close
+        if self.mode == "learns":
+            key = {1: "right", -1: "left"}.get(self.pull) if abs(self.lean) > 0.2 else None
+        elif tips > max(much, 0.5 if self.slow_down else 0):
+            key = "right"
+        elif tips < -much:
+            key = None if self.icy else "left"
+        elif self.slow_down and self.v > 150 or self.windy > 0.2:
+            key = "left"
+        elif self.mode != "road":
+            key = None
+        elif self.hurry or self.v < 118 and not self.slow_down:
+            key = "right"
+        self.tipped = self.tipped - dt if key != self.tip_key() else 0.3
+        if key or self.tipped <= 0:
+            word = "Gas" if key == "right" else "Slow down" if (self.slow_down or self.windy > 0.2) and not self.fork else "Brake"      # the map at a fork needs the room
+            self.tip.show(key, word) if key else self.tip.show()
+        # once he knows what klaxonne means, the key only comes when he's late
+        late = 0 if self.knows.get("honk", 0) < 3 else 1.1
+        self.horn.show("space", "Honk") if self.wants_honk and self.time - self.wants_honk >= late else self.horn.show()
+        for way, name, word in ((UP, "up", "Up"), (DOWN, "down", "Down")):
+            plate = self.ways[way]
+            if not self.fork:
+                plate.show()
+                continue
+            plate.show(name, word, now=self.turn in (0, way))
+            plate.x = min(600, self.sx(self.fork) + 120)
+            plate.y = self.sy(self.high(self.fork - 4)) + (-34 if way == UP else 44)
+
+    def tip_key(self):
+        text = self.tip.text
+        return "right" if "right" in text else "left" if "left" in text else None
 
     def honk(self):
         if self.time - self.honked < 0.5:
@@ -626,6 +708,7 @@ class Cake(Game):
             return
         self.score = self.left                             # what's still on the truck is what counts
         self.gas = self.foot()
+        self.keys(dt)
         if self.mode == "learns":
             return self.learns(dt)
         a = 0
@@ -667,7 +750,8 @@ class Cake(Game):
                 self.shake(2 + max(0, self.v) / 60, 0.2)
                 self.sound("crate")
                 if self.v > 160 and self.mode == "road":
-                    self.slide(5 if self.v < 185 else 8, -1 if p.kind == "bump" else 1)
+                    if not self.holds("bump"):
+                        self.slide(5 if self.v < 185 else 8 - min(3, self.lost_rounds), -1 if p.kind == "bump" else 1)
                     self.explains("Une bosse is a bump." if p.kind == "bump" else "Un trou is a hole.", "Go slow when she reads that")
                 else:
                     self.knows[p.kind] = self.knows.get(p.kind, 0) + 1
@@ -676,6 +760,8 @@ class Cake(Game):
                 p.bumped = True
                 self.knows[p.kind] = self.knows.get(p.kind, 0) + 1
         if p.slick != self.icy:
+            if self.icy:
+                self.knows["ice"] = self.knows.get("ice", 0) + 1
             self.icy, self.spin = p.slick, 0
         if self.mode == "road":
             self.windy = self.windy + dt if self.v > 255 and not self.hurry else 0
@@ -689,14 +775,17 @@ class Cake(Game):
     def balance(self, dt, a):
         """Like a broom on your hand: it tips over by itself, and you drive under it. When the truck stands it calms down, but then the goats come."""
         out = abs(self.lean) - CALM
-        wild = TIPS * (0.4 if self.icy else self.wild) * (0.3 + 0.7 * self.left / 60)              # a small tower is easier to hold
+        wild = TIPS * (0.4 if self.icy else self.wild) * (1 - 0.15 * min(3, self.lost_rounds)) * (0.3 + 0.7 * self.left / 60)              # a small tower is easier to hold
         push = -2 * self.lean if self.v < 30 else -3 * self.lean if out < 0 else math.copysign(wild * out - 3 * CALM * max(0, 1 - out / 0.15), self.lean)
         self.swing += (push - 0.9 * self.swing - (0.007 if a > 0 else 0.0048) * a) * dt
         self.lean += self.swing * dt
         self.wild = min(1.3, self.wild + dt * 0.009)
         self.free = max(0, self.free - dt)
         if abs(self.lean) > 1 and not self.free:
-            self.slide(5, math.copysign(1, self.lean))
+            if self.holds("tip"):
+                self.explains("That was close! Your friend held it.", "Drive to the side it tips to")
+            else:
+                self.slide(4 - min(1, self.lost_rounds), math.copysign(1, self.lean))
         if self.why and self.time > self.why[2]:
             self.why = None
         if self.why and not self.fork:
@@ -705,6 +794,15 @@ class Cake(Game):
             self.tell(self.what_now(), "%d of 60 left" % self.left)
         if self.left <= 0 and self.mode == "road":
             self.left = 0
+
+    def holds(self, what):
+        """The first time she catches it, so he finds out what happens before it costs him something."""
+        if not self.holds_it[what]:
+            return False
+        self.holds_it[what] -= 1
+        self.lean, self.swing, self.free, self.fine = math.copysign(0.4, self.lean), 0, 0.8, 0
+        self.sound("crate")
+        return True
 
     def slide(self, n, way):
         """The top of the tower comes off, and less of it when there isn't much left."""
@@ -716,6 +814,7 @@ class Cake(Game):
             self.loose.append(it)
         self.left -= n
         self.missed += n
+        self.fine = 0
         self.lean, self.swing, self.free = math.copysign(0.15, self.lean), 0, 0.7
         self.wild = max(0.55, self.wild - 0.12)            # whoever just lost some gets a moment that's easier
         if n:
@@ -725,10 +824,11 @@ class Cake(Game):
     def chase(self, dt):
         """Whoever is too slow gets company."""
         if self.rider is None:
-            self.gap = clamp(self.gap + (self.v - 118) * dt * (1 if self.v < 118 else 0.6), 0, 330)
+            if self.v >= 118 or not self.slow_down:        # when she tells him to go slow nobody comes for that
+                self.gap = clamp(self.gap + (self.v - 118) * dt * (1 if self.v < 118 else 0.6), 0, 330)
             if self.gap <= 0 and self.left > 0:
-                self.rider = Actor("goat_chew", 0, 0, shadow=False)
-                self.eats = 2
+                self.rider = Actor("goat_chew", 0, 0, shadow=False, clicks=True)
+                self.eats = 2 + self.lost_rounds
                 self.sound("cow_bell")
                 self.run(self.calls_honk())
         else:
@@ -744,14 +844,16 @@ class Cake(Game):
             self.tries += dt
             if self.tries < 25:
                 self.clock = 100                           # the clock stands until he can do it, or until he's gone
-        if self.gas == self.pull:
+        if not self.pull:
+            self.v += (150 - self.v) * dt * 2
+            self.lean -= self.lean * dt * 3
+        elif self.gas == self.pull:
             self.done += dt
             self.v = clamp(self.v + 150 * dt * self.pull, 0, 170)
             self.lean += (-0.1 * self.pull - self.lean) * dt * 3
         else:
             self.v = max(0 if self.pull > 0 else 110, self.v - 20 * dt)
             self.lean += (0.55 * self.pull - self.lean) * dt * 1.6
-        self.hint.alpha = 1 if abs(self.lean) > 0.2 else 0
         self.wx += self.v * dt
         self.build()
         self.show()
@@ -823,7 +925,7 @@ class Cake(Game):
             f.alpha = clamp((edge - f.x) / 50, 0, 1)
         lo, hi = self.sx(self.hall[0]), self.sx(self.hall[1])
         for f in self.close:
-            f.x, f.z = (f.off - wx * f.much) % 2260 - 200, -sink
+            f.x, f.z = (f.off - wx * f.much) % 2260 - 200, -sink - 34
             f.alpha = clamp(max(lo - f.x, f.x - hi) / 60, 0, 1)        # nothing grows in the mountain
         for f in self.fog:
             f.alpha = 1 if self.zone == 0 else 0
@@ -882,7 +984,10 @@ class Cake(Game):
         if self.rider:
             self.rider.x, wy = at(-112, 40)
             self.rider.y, self.rider.z = y - 3, y - 3 - wy
-        self.hint.x, self.hint.y = at(48, 104)                 # over his head, the cake is as brown as the key
+        # over his head, and in the air under the hood, because there the cake comes down from above
+        for plate, off, up in ((self.tip, 76, 118), (self.horn, 162, 78)) if tower else ((self.tip, 120, 74),):
+            plate.x, plate.y = at(off, up)
+            plate.x = min(plate.x, 590)
         for p in list(self.loose):
             p.vz -= 520 * self.dt
             p.x += (p.vx - self.v) * self.dt
@@ -920,6 +1025,8 @@ class Cake(Game):
         """The road is over, the truck flies, and everything on it hangs in the air for a while."""
         self.clock = None
         self.put_away()
+        self.horn.show()
+        self.tip.show()
         for g in self.goats:
             g.alpha = 0                                    # they stay on the road
         self.score = self.left
@@ -937,13 +1044,12 @@ class Cake(Game):
                 row.picture, row.alpha, row.x, row.y, row.z = "cake_6" if many > 1 else "cake_7", 1, one.x, one.y, one.z + 4 * n
             full += many
             x = clamp(x + random.choice((-1, 1)) * random.uniform(54, 108), 90, 520)
-            row.many, row.want, row.hang, row.turns, row.done, row.when = many, x, 112 - n * 6 + random.uniform(-10, 10), random.uniform(-40, 40), False, 2.5 + n * 1.06
+            row.many, row.want, row.hang, row.turns, row.done, row.when = many, x, 112 - n * 6 + random.uniform(-10, 10), random.uniform(-40, 40), False, 2.6 + n * (1.16 + 0.1 * min(3, self.lost_rounds))
             row.sx, row.sy = row.x, row.y - row.z
             self.falling.append(row)
         self.panther.sx, self.panther.sy = self.panther.x, self.panther.y - self.panther.z
         self.mode = "air"
-        yield self.until(lambda: self.air > 1.2)
-        self.tell("Catch them!", "%d of 60 left" % self.score)
+        self.tell("Catch the cream puffs!", "%d of 60 left" % self.score)
         yield self.until(lambda: all(r.done for r in self.falling))
         yield 0.9
         self.left = sum(r.many for r in self.held_up)
@@ -956,6 +1062,8 @@ class Cake(Game):
         # right under the next ones he goes slower, so nobody shoots past them with a key
         rows = [r for r in self.falling if not r.done]
         under = rows and abs(rows[0].x - self.tray[0]) < 50
+        off = rows[0].x - self.tray[0] if rows and t > 0.9 else 0
+        self.tip.show("right" if off > 0 else "left", "Catch") if abs(off) > 30 else self.tip.show()
         self.quick += (self.gas * (120 if under else 280) - self.quick) * min(1, dt * 7)
         self.sky = clamp(self.sky + self.quick * dt, 120, 540)
         self.wx += 90 * dt
@@ -991,8 +1099,16 @@ class Cake(Game):
             row.x, row.y, row.z = x, GROUND + 2, GROUND + 2 - y
             if gone > 0 and y >= top:
                 row.done, row.lit = True, False
-                if abs(x - self.tray[0]) < 70:
-                    row.off = (x - self.tray[0]) * 0.3
+                beside = abs(x - self.tray[0])
+                if beside < 120 and (beside < 70 or row.many > 1):
+                    if beside >= 70:
+                        # only half of them land on the plate
+                        off_it = row.many - row.many // 2
+                        row.many -= off_it
+                        row.picture = "cake_%d" % min(k for k in range(8) if ROWS[k] <= row.many)
+                        self.score -= off_it
+                        self.float("-%d  Almost!" % off_it, (x, min(y, 240)), "bad")
+                    row.off = clamp((x - self.tray[0]) * 0.3, -21, 21)
                     self.held_up.append(row)
                     self.sound("puff")
                     self.truck.pop(1.02)
@@ -1001,7 +1117,7 @@ class Cake(Game):
                     self.score -= row.many
                     self.sound("whoosh")
                     self.float("-%d" % row.many, (x, min(y, 240)), "bad")
-                self.tell("Catch them!", "%d of 60 left" % self.score)
+                self.tell("Catch the cream puffs!", "%d of 60 left" % self.score)
         px, py = self.panther.sx, self.panther.sy
         k = min(1, t / 1.4)
         self.panther.x, self.panther.y = px + (320 - px) * k, GROUND + 3
@@ -1016,6 +1132,7 @@ class Cake(Game):
     def wedding(self):
         """Everybody on top of the mountain gets one."""
         self.mode, self.shown = "there", None
+        self.tip.show()
         self.tell(None)
         self.place = Actor("wedding", 320, 14, z=14 - 342, layer="floor", shadow=False, alpha=0)
         for k in range(1, 11):
@@ -1077,7 +1194,7 @@ class Cake(Game):
         if not self.began:
             return "60 cream puffs"
         n = len([g for g in self.goals if self.score >= g])
-        return "Keep %d for %d star%s" % (self.goals[n - 1], n, "s" if n > 1 else "") if n else "8 for 1 star"
+        return "Keep %d for %d star%s" % (self.goals[n - 1], n, "s" if n > 1 else "") if n else "%d for 1 star" % self.goals[0]
 
     def learned(self):
         # small by hand, because the browser's python leaves a big Ç big

@@ -2,13 +2,14 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, chance, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, chance, clamp, people, pictures
 
 DECK, HEAD, SEEN = 258, 63, 236                        # where his feet are, how high his plate is, and how far from the left he is in the picture
 FAST, PUSH = 118, 480                                  # how fast he walks, and how quickly he gets there
 DRAG, BACK, HELP = 2.2, 0.22, 4.0                      # how much the air holds the pile, how much of it stays behind when he starts, and how much walking under it helps
 BEAT = 1.1                                             # how often the stage boat jumps
 PULL, CALM = 0.4, 0.72                                 # how much every dish over five pulls the pile down, and how much less it does while he's walking
+REACH, LOW = 58, 318                                   # how close to the middle of the light is close enough, and where the line goes when the pile is in its way
 FREE, FAR = 5, 36                                      # so many dishes stand by themselves, and so far the top can lean out
 BOWLS = ["p_pho", "b_green", "b_red", "b_yellow", "b_white", "b_blue", "b_clay", "b_copper", "b_black"]
 BITES = ["p_rolls", "p_flatbread", "p_dumplings", "p_delight", "p_melon", "p_tacos"]
@@ -30,6 +31,7 @@ TABLE, TOWER, LAST = 4926, 5078, 4626                  # where the plate goes, w
 STRINGS = [1406, 3756]                                 # where lanterns hang on a rope, one dish too low
 GUSTS = [(2856, 1, 88), (3616, -1, 96)]                # where the wind gets to him, which way it blows and how hard
 OUT = 4026                                             # and where it puts out the lanterns
+pictures("warm_light.png", 240, 240, ["warm_light"], whole=True)      # its soft edge has to stay
 pictures("fireworks.png", 96, 96, [c + "-" + str(n) for c in ("gold", "pink", "teal") for n in range(1, 9)], whole=True)
 
 
@@ -54,7 +56,7 @@ class Giver(Thing):
     def __init__(self, who, spot, far, high, food):
         Thing.__init__(self, spot + far - 30, spot + far + 30, self.comes)
         self.who, self.spot, self.x, self.high, self.food, self.ready, self.mark, self.dish = who, spot, spot + far, high, food, 0.0, None, None
-        self.kinds = []
+        self.kinds, self.missed = [], False
 
     def comes(self):
         roof = self.high > 90                          # she looks out of the hatch in the roof of the bus, so the bus is in front of her
@@ -111,7 +113,8 @@ class Rope(Thing):
 class Plate(Game):
     title = "One Paper Plate"
     how = "Every dish on your plate counts, but only if it gets to the big table. Walk under the pile to keep it up, and take as many as you dare."
-    controls = [("left right", "walk"), ("space", "hop"), ("down", "duck")]
+    controls = [("left right", "walk"), ("space", "hop"), ("down", "duck"), ("mouse", "he walks to it, click to hop, far down to duck")]
+    arrows_by = "mouse"
     backs = [("harbor_evening", -42, 0.012), ("harbor_night", -42, 0.012)]
     goals = (5, 10, 15)
     school = "Students from our school have danced a Mongolian dance at the district's Cultural Celebration."
@@ -139,13 +142,17 @@ class Plate(Game):
         self.wood = [Thing(t.left - 12, t.right, lambda x=t.left + 9: Actor("lamp_stand", x, DECK - 16, shadow=False)) for t in self.lamps] + self.wood
         self.wind, self.air, self.lit, self.risky, self.near_end, self.still, self.out, self.turn = 0, 0, 0, 0.0, None, 0.0, False, 0
         self.ropes = [Rope(x, 34 if n == 0 else 0) for n, x in enumerate(STRINGS)]
-        self.string, self.told, self.been, self.blown = self.ropes[0], None, [], False
+        self.string, self.been, self.blown = self.ropes[0], [], False
         self.dancers = [Thing(1510 + 32 * n, 1540 + 32 * n, lambda who=who, n=n: Actor(who, 1524 + 32 * n, DECK - 12, face="south")) for n, who in enumerate(DANCERS)]
         self.camera, self.top = 0, HEAD
         self.glow, self.flame, self.cake = Actor(None, self.x, DECK - 90, shines=0), Actor(None, self.x, 40, shines=0), None
         self.warm = Actor("warm_light", self.x, 40, layer="floor", alpha=0, shadow=False, joint="middle")
         self.close = [[Thing(0, 0, lambda flip=flip: Actor("blossoms", 0, 62, layer="air", shadow=False, flip=flip)), x] for x, flip in ((690, False), (1560, True), (2350, False))]
         self.built = -9
+        self.here_sign = Words("", 0, 283, size=2, plate=True, layer="air", alpha=0)
+        self.tip, self.tip_word = KeyPlate(None, "", self.thor, 60, 34), ""
+        self.on_top, self.top_since, self.top_free, self.back_to, self.back_till, self.waits_since, self.saves = None, -9.0, 0.0, None, 0.0, 0.0, False
+        self.easier = 1 - 0.18 * self.lost_rounds      # after a lost round the pile falls slower and the wind is softer
         self.rows_along()
         self.builds()
         self.run(self.life())
@@ -229,16 +236,78 @@ class Plate(Game):
 
     def play(self):
         self.fade("harbor_night", 0, 0)
-        self.call("Stop in the light", "Then you get what they brought.")
-        yield self.until(lambda: self.pile)
-        self.counts()
         yield self.until(lambda: len(self.pile) == 6, 120)
-        if len(self.pile) == 6:
-            self.tells("Walk to where it leans!", "From now on it doesn't stand by itself.", 5)
+        yield self.until(lambda: self.tip_word not in ("Duck", "Hop"), 6)
+        if len(self.pile) > FREE:
+            self.tells("Walk to where the pile leans!", "From now on it doesn't stand by itself.", 4)
 
     def tells(self, text, sub=None, seconds=3):
         """On top for a moment. When the pile is up there already, it's all the way at the bottom."""
-        self.call(text, sub, seconds, None if self.top < 176 else 331)
+        self.on_top, self.top_free = None, self.time + seconds
+        self.call(text, sub, seconds, None if self.top - self.z < 176 else LOW)
+
+    # ---- what he reads: the line on top, the sign under the light and the key beside him
+
+    def next_one(self):
+        """Who has something for him and is the closest, a bit behind him or in front of him."""
+        ahead = [g for g in self.givers if g.food and g.actor and -REACH < g.spot - self.x < 340]
+        return min(ahead, key=lambda g: g.spot) if ahead else None
+
+    def guides(self, dt):
+        n, g, b = len(self.pile), self.next_one(), self.here(self.x)
+        sails = b and b.name in self.sails_on
+        for it in self.givers:                         # he walked past somebody, so he hears it once as long as he doesn't have much
+            if it.food and it.actor and not it.missed and self.x > it.spot + REACH + 8:
+                it.missed = True
+                if n < 9 and b and b.left <= it.spot <= b.right:
+                    self.back_to, self.back_till = it, self.time + 2.8
+        if self.back_to and (self.time > self.back_till or not self.back_to.food or not b or not b.left <= self.back_to.spot <= b.right):
+            self.back_to = None
+        if self.back_to and not self.coming:
+            g = self.back_to
+        at = g and abs(g.spot - self.x) < REACH
+        stays = at and (self.coming or abs(self.v) < 30)
+        self.waits_since = self.waits_since + dt if abs(self.v) < 12 and not self.coming else 0.0
+        self.saves = n > FREE and abs(self.lean) > (6 if self.saves else 11)
+        rope, line = self.string, "Walk right to the big table"
+        key, word, now = None, "", True
+        if self.waits_since > (0.1 if self.time < 4 and not n else 2.5) and not at and not sails:
+            key, word = "right", "Walk"
+        if stays:
+            line = "Stay in the light until it lands"
+        elif sails and (not g or g.spot > b.right):
+            line = "Wait, the boat takes you across"
+        elif g:
+            line = "Stop in the light to get a dish"
+        elif self.out:
+            line = "Bring the candles to the table" if self.cake in self.pile else "Keep going, the table is close"
+        if b and not sails and self.z <= 0 and not at and 0 <= b.right - self.x < 60 and not self.here(b.right + 20) and self.x < TABLE - 200:
+            key, word, now, line = "space", "Hop", b.right - self.x < 36, "Hop over the water"
+        if self.back_to and not self.coming:
+            key, word, now, line = "left", "Go back", True, "You walked past a dish, go back"
+        if self.part == "stage_boat" and n > FREE and not at:
+            key, word, now, line = "space", "Hop", BEAT - self.time % BEAT < 0.5, "Hop when they hop"
+        if self.saves:
+            key, word, now, line = "right" if self.lean > 0 else "left", "Walk", True, "Walk to where the pile leans"
+        if n > 1 and not rope.hit and -36 < rope.x - self.x < 150:
+            key, word, now, line = "down", "Duck", rope.x - self.x < 84, "Hold Down under the lanterns"
+        if self.gull and not self.gull.gone and self.gull.picture == "gull-standing":
+            key, word, now, line = "space", "Hop", True, "Hop, the gull wants your food"
+        self.here_sign.alpha = 1 if g and self.top - self.z < 176 and not self.saves and not (word == "Duck" and now) else 0
+        if self.here_sign.alpha:                       # never two things at once, and not when the line is down there
+            self.here_sign.text = "Stay here" if stays else "Stop here"
+            self.here_sign.x = g.spot
+        side = 72 if key == "right" or word == "Duck" else -72
+        if word != self.tip_word:
+            self.tip_word, self.tip.aside = word, (side, 57)
+        elif key in ("left", "right"):
+            self.tip.aside = side, 57
+        self.tip.show(key, word, now)
+        line = line, None if self.top - self.z < 176 else LOW
+        soon = now and word in ("Duck", "Hop")           # that can't wait until another line is over
+        if (soon or self.time > self.top_free) and line != self.on_top and self.time > self.top_since + 0.7:
+            self.on_top, self.top_since = line, self.time
+            self.call(line[0], None, None, line[1])
 
     def demo(self):
         yield 0.3
@@ -250,13 +319,13 @@ class Plate(Game):
     def counts(self):
         n = len(self.pile)
         self.most = max(self.most, n)
+        if n != self.score:                            # he sees what came and what fell
+            self.float("%+d" % (n - self.score), (self.x - 44, DECK - 84), "good" if n > self.score else "bad")
         self.score = n
-        if n:
-            self.tells("Bring it all to the big table!", "%d on your plate" % n)
 
     def at_steamer(self):
-        self.givers[1].say("Careful, it rolls!", 1.6)
-        yield 1
+        yield self.until(lambda: "steamer" in self.sails_on, 20)
+        self.givers[0].say("Careful, the boat rolls!", 1.8)
 
     def at_houseboat(self):
         """Somebody saw all of that food from far away."""
@@ -269,7 +338,6 @@ class Plate(Game):
             yield
         g.picture = "gull-standing"
         self.sound("gull")
-        self.tells("Hop!", "The gull wants your food.", 7)
         since = self.time
         while self.z <= 0 and self.time < since + 7:
             side = math.sin((self.time - since) * 2.6)
@@ -290,7 +358,8 @@ class Plate(Game):
     def at_stage_boat(self):
         """They dance, and the whole boat jumps along. Whoever hops with them has it easier."""
         yield 0.4
-        self.givers[9].say("Hop with us!", 2)
+        if self.dancers[2].actor:
+            self.dancers[2].actor.say("Hop with us!", 2)
         while self.part == "stage_boat":
             yield max(0.02, BEAT - self.time % BEAT)
             for who in self.dancers + self.givers[9:11]:
@@ -313,7 +382,7 @@ class Plate(Game):
             many = g.food
             yield self.until(lambda: g.food < many or self.part != "raft")
             if self.part == "raft":
-                g.say(lines.pop(0), 1.8)
+                g.say(lines.pop(0), 1.3)
 
     def at_pier(self):
         """It's night, everybody comes along with a lantern, and the wind gets up. The lanterns ahead always swing first."""
@@ -321,7 +390,7 @@ class Plate(Game):
         for n, (x, way, much) in enumerate(GUSTS):
             yield self.until(lambda x=x: self.x > x)
             if not n:
-                self.tells("Here comes the wind!", "Walk to where it leans.", 3)
+                self.tells("Here comes the wind!", "Walk to where the pile leans." if len(self.pile) > FREE else None, 2)
             yield from self.blows(way, much)
         yield self.until(lambda: self.x > OUT)
         yield from self.lights_out()
@@ -338,7 +407,7 @@ class Plate(Game):
             petal = Actor("petal", self.camera + (-20 if way > 0 else 660), random.randint(60, 250), layer="air", shadow=False)
             petal.glide(self.camera + (700 if way > 0 else -60), random.randint(60, 270), random.uniform(0.7, 1.3))
             self.after(1.4, petal.remove)
-        self.gust, self.air = much * way, 38 * way
+        self.gust, self.air = much * way * self.easier, 38 * way
         yield seconds
         self.gust = self.air = 0
         yield 0.4
@@ -358,11 +427,9 @@ class Plate(Game):
         self.out = True
         self.darkness = 0.84
         self.sound("leaves")
-        self.gust, self.air = -98, -38
+        self.gust, self.air = -98 * self.easier, -38
         yield 0.6
         self.gust = self.air = self.wind = 0
-        if self.cake in self.pile:
-            self.tells("Bring the candles to the table!", None, 4)
         if self.line:
             self.line[0].say("Follow the cake!" if self.cake in self.pile else "I still have a light.", 2.4)
 
@@ -423,6 +490,7 @@ class Plate(Game):
         self.leans(dt)
         self.stacks(dt)
         self.gives()
+        self.guides(dt)
         self.camera += (clamp(self.x + 40 * self.way - SEEN, 0, LAST) - self.camera) * min(1, dt * 3)
         b = self.here(self.x)
         if b and b.name != self.part:
@@ -433,6 +501,8 @@ class Plate(Game):
         self.hangs()
         if self.x > TABLE - 96 or self.time > 185:
             self.over_now = True
+            self.tip.show()
+            self.here_sign.alpha = 0
             self.run(self.sets_down() if self.pile and self.time <= 185 else self.too_late())
 
     def sails(self, dt):
@@ -511,9 +581,6 @@ class Plate(Game):
         s = self.string = next((r for r in self.ropes if r.x > self.x - 70), self.ropes[-1])
         if abs(s.x - self.x) > 74:
             s.low = clamp(self.top - 13, 120, 204)
-        elif self.told != s and len(self.pile) > 1:
-            self.told = s
-            self.tells("Duck!", "The lanterns hang too low.", 2.5)
         for r in self.ropes:
             if r.lanterns:
                 r.hangs(8 * math.sin(self.time * 2) + 16 * self.wind)
@@ -548,7 +615,13 @@ class Plate(Game):
         if self.edge > 0.3 and b.name not in self.sails_on:                            # whoever stands at the edge and still wants to go on hops over by himself
             self.hops = self.time
         sea = b and b.name in self.sails_on
+        if not self.pile:                              # the first one is there to learn it, so nobody gets past her without her dish
+            first = self.givers[0].spot + 40
+            if x > first >= self.x:
+                x, self.v = first, 0.0
         self.x = clamp(x, max(30, b.left + 8) if sea else 30, b.right - 8 if sea else TABLE)
+        if sea and self.x != x:                        # the railing stops him, and then he's standing, also when he still holds the key
+            self.v = self.push = 0.0
         if self.time - self.hops < 0.12 and self.z <= 0:
             self.hops, self.vz, self.hopped, self.edge = -9.0, 360, self.time, 0.0
             to = min((b.left + 14 for b in self.boats if b.left > self.x), default=0) if self.way > 0 else max([b.right - 14 for b in self.boats if b.right < self.x] or [0])
@@ -584,6 +657,8 @@ class Plate(Game):
                 pull *= 1 - CALM * goes
             if self.duck:                              # and with his knees bent it's even calmer
                 pull *= 0.4 if pull > 0 else 1
+        if pull > 0:
+            pull *= self.easier
         b = self.here(self.x)
         self.slip += (pull * self.lean - BACK * self.push - DRAG * self.slip + (self.deck(b) if b and self.z <= 0 else 0) + self.gust) * dt
         self.lean = clamp(self.lean + self.slip * dt, -56, 56)
@@ -707,8 +782,9 @@ class Plate(Game):
             if g.actor and g.food and abs(g.spot - self.x) < 260:
                 if not g.mark:
                     g.mark = Actor("stand_here", g.spot, DECK + 62, z=59, layer="floor", shadow=False, alpha=0)
-                g.mark.alpha += (0.9 - g.mark.alpha) * 0.1
-                if abs(g.spot - self.x) < 58 and self.time > g.ready and self.still > 0.05:
+                g.mark.alpha += (0.86 + 0.14 * math.sin(self.time * 5) - g.mark.alpha) * 0.2
+                g.mark.shines = 44 * self.nights
+                if abs(g.spot - self.x) < REACH and self.time > g.ready and self.still > 0.05:
                     near = g
             elif g.mark:
                 g.mark.alpha = max(0, g.mark.alpha - 0.05)
@@ -805,7 +881,7 @@ class Plate(Game):
         self.run(self.comes_round())
         dark = [(lamp, 50) for lamp in self.candles] + [(g.lamp, 46) for g in self.line] + [(t.actor, 78) for t in self.lamps if t.actor]
         for k, it in enumerate(list(self.pile)):       # one after the other, from the plate to the top, and every one of them lights something
-            self.call("You made it to the big table!", "%d dishes" % (k + 1) if k else "1 dish", None, 331)
+            self.call("You made it to the big table!", "%d dishes" % (k + 1) if k else "1 dish", None, LOW)
             self.score = k + 1
             it.up, it.jumps = 0.0, 130
             self.burst("stars", (it.x, DECK - it.z), 3)

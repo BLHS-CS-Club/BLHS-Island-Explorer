@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 
 GUESTS = ("girl-braids boy-red-hair boy-letterman girl-curls boy-backpack boy-black-hoodie boy-teal-sweater girl-goggles girl-red-braids "
           "boy-gray-jersey boy-blond-letterman girl-blond-curls boy-teal-shirt girl-rain-jacket boy-knit-hat boy-green-hoodie "
@@ -52,7 +52,7 @@ ASKS = {"awning": ("Build the awning", "Put the awning back up"), "sign": ("Hang
         "lamps": ("Turn on the lights upstairs", "Turn the lights on again")}
 CALLED = {"front": "front", "awning": "awning", "sign": "sign", "beams": "beams", "upstairs": "second floor", "lamps": "lights"}
 HOODIE, SALE, FIRST_DAY, STOCK = 10, 30, 50, 6         # what a hoodie costs, what somebody pays for it, what they pay on opening day, and how many fit on the pile
-AIR = (28, 340, 640)                                   # what the giant hoodie costs for every second that's left when it comes, and the least and the most
+AIR = (30, 480, 670)                                   # what the giant hoodie costs for every second that's left when it comes, and the least and the most
 LEAST, MOST, SHARE = 2, 42, 0.3                        # coins a second, and how much of what's in the pig comes out in one
 SAVES = 5                                              # what an empty pig still has for the sewing machine and for everything the storm shakes
 FLIES = 0.36                                           # seconds a coin is in the air
@@ -60,8 +60,10 @@ COINS = 18                                              # how many are in the ai
 SPILLS, KINDER = 0.4, 0.6                              # how often a coin that hits a finished piece still rolls into the next one, and how often when he's behind
 KEYS = 520                                             # how fast the keys push the ring, in pixels a second
 NAIL = 6                                               # what it costs to hold something in the storm
+POOR = 14                                              # with less than this in the pig nothing gets built, and then it's time to sew
+RENT, KEPT = 30, 30                                    # what the lot costs, and what the pig has hidden for the storm
 NIGHTS, STORMY = 0.3, 0.38                             # how dark the night is, and how dark the storm
-HAT, WARNING, STORM, CALM = 40, 50, 62, 79             # when the man next door begins, when the clouds come, when it blows and when it's over
+HAT, WARNING, STORM, CALM = 39, 47, 61, 79             # when the man next door begins, when the clouds come, when it blows and when it's over
 SETS, UP = 212, 146                                    # where the sun is at night, and where in the morning
 SEWS = (182, 228)                                      # the sewing machine on the counter
 PILE = (250, 241)
@@ -102,8 +104,10 @@ class Inside:
 class Lot(Game):
     title = "Your own store"
     how = "The gold lines are the plan for your own store. Steer the money over them to make it real, and sell hoodies so it doesn't run out. Get all 7 parts done by morning."
-    controls = [("arrows", "steer the money"), ("space", "hold it back"), ("mouse", "does both")]
-    goals = (3, 5, 7)
+    controls = [("arrows", "steer the money"), ("space", "hold it, then a lot comes at once"), ("mouse", "the money follows it, hold the button for a lot at once")]
+    arrows_by = "mouse"
+    goals = (3, 6, 7)
+    first_star = (3, 2, 2)                             # the lesson alone is one part already, so that can't be a star
     scene = "lot"
     school = "In Entrepreneurship you write the plan for a store of your own."
     painted = [("mountain", 430, 20, 200, 120)]
@@ -130,13 +134,17 @@ class Lot(Game):
             self.parts[name] = self.draws("store", name, cost, top, bottom, LEFT)
         self.plan_big = Actor("hoodie_plan", LEFT + 120, ON_ROOF, shadow=False, alpha=0.35)
         self.pumped, self.air, self.at_big = 0, 300, (LEFT + 120, GROUND - TALL - 12)
-        self.price = Words("", 0, 0, color="#ffe9b0", plate=True)
+        self.price = Words("", 0, 0, color="#ffe9b0", plate=True, align="left")
         self.thor = Actor("thor", 40, 283, face="east")
         self.pig = Actor("pig_1", 88, 284, joint="bottom")
         self.inside, self.breath, self.saved, self.gush, self.due = 60, 0, 0, 0, 0
         self.money = Words("", 86, 222, color="#ffe9b0", plate=True)
         self.ring = Actor(None, 330, 288, shines=40)   # on the street, so nothing counts before he steers
         self.mark = Line([], "#ffe7a8", 2)
+        self.frame = Line([], "#ffd36a", 2, alpha=0)   # goes around everything of the next part that still needs money
+        self.steer = KeyPlate(None, "", self.ring, 0, -16)       # which way the money has to go
+        self.hold_it = KeyPlate(None, "", self.thor, 18, -6)
+        self.lesson = 0                                # 1 as long as he hasn't saved up with Space yet
         self.trail = Line([], "#e8a83c", 3, layer="air", alpha=0.5)
         self.coins = []
         self.touched = self.follows = False
@@ -187,13 +195,13 @@ class Lot(Game):
 
     def flow(self):
         """How many coins come out in a second. The more people buy, the more it is, and an empty pig only drips."""
-        return clamp(self.inside * SHARE, SAVES if self.at_work or self.loose or self.sheets and self.on is self.parts["beams"] else LEAST, MOST)
+        return clamp(self.inside * SHARE, SAVES if self.at_work or self.loose or self.bag or self.sheets and self.on is self.parts["beams"] else LEAST, MOST)
 
     def aims(self, dt):
         """The arrows push the ring around, or it follows the mouse."""
         across, down = self.arrows
         if across or down:
-            self.follows, self.touched, self.eases = False, True, 0.7
+            self.follows, self.touched, self.eases, self.still = False, True, 0.7, 0
             self.push = min(KEYS, self.push + 2600 * dt)   # a short tap is a small step
             self.going = min(self.push, self.slows(across))
             step = self.going * dt * (0.7071 if across and down else 1)
@@ -206,6 +214,10 @@ class Lot(Game):
             self.ring.x, self.ring.y = clamp(self.mouse[0], 60, 630), clamp(self.mouse[1], 6, 292)
         elif self.touched and not (across or down):
             self.eases -= dt
+            self.still += dt
+            # whoever stands still next to it for a moment gets brought over once, and the first lesson never leaves anybody alone
+            if self.goal and 2.5 < self.still < (6 if self.clock else 999):
+                self.ring.toward(self.goal[0], self.goal[1], 160 * dt)
             self.settles(dt)
         if abs(self.ring.x - self.steered) > 20:
             self.steered, self.steered_at = self.ring.x, self.time
@@ -213,11 +225,14 @@ class Lot(Game):
         if self.turns % 2 == 0:                        # every second frame is enough, and a small laptop has less to do
             x, y = self.ring.x, self.ring.y
             thing, bit = self.on, self.on_bit = self.what_is_at(x + self.blown(), y)   # it lights up when the money really lands on something
+            if thing is None:
+                thing, bit = self.on, self.on_bit = self.close_by(x + self.blown(), y)
             self.at_work = thing is self.machine and thing is not None
             self.mark.points = ring(x, y, 12 + math.sin(self.time * 6) * 1.5)
             self.mark.color = "#fff6d8" if thing and not (bit and bit.full) else "#b98a4e"
 
     push, going, eases, turns, at_work = 120, 120, 0, 0, False
+    still, goal = 0, None                              # how long he didn't press an arrow, and where the ring should go when it isn't there
 
     def slows(self, across):
         """With the keys the ring goes along a row just as fast as the money can fill it. Up and down is quicker, and over what's paid for it flies."""
@@ -285,6 +300,10 @@ class Lot(Game):
         """While he holds Space nothing comes out, and then everything at once. After too long it sneezes."""
         pressing = self.held("space") or (self.mouse_down and self.touched)
         rate = self.flow()
+        if self.hiccups > 0:                           # he hit Space over and over, and for a moment nothing comes out
+            self.hiccups -= dt
+            self.breath = 0
+            return 0
         if pressing and self.breath >= 0:
             self.breath += dt
             self.saved += rate * dt
@@ -294,9 +313,18 @@ class Lot(Game):
                 self.sneezes()
             return 0
         if not pressing and self.breath:
+            if self.breath > 0.4:
+                self.lesson = 0
             if self.breath > 0.2:
                 self.gush = self.saved
                 self.sound("gush")
+            if 0 < self.breath < 0.35 and self.clock:
+                self.taps = [at for at in self.taps if self.time - at < 4] + [self.time]
+                if len(self.taps) > 4:
+                    self.taps, self.hiccups, self.gush = [], 2, 0
+                    self.pig.say("Hic!", 1.2)
+                    self.sound("coughs")
+                    self.tells("Hold Space for a second, then let go", "Short taps give the pig hiccups", 3)
             self.breath = self.saved = 0
             self.pig.x = 88
         self.pig.scale += (1 - self.pig.scale) * min(1, dt * 9)
@@ -304,6 +332,8 @@ class Lot(Game):
             self.gush -= rate * 2.6 * dt
             return rate * 2.6
         return rate
+
+    taps, hiccups = (), 0                              # when he only tapped Space, and how long nothing comes out because of it
 
     def sneezes(self):
         """It held its breath too long."""
@@ -346,7 +376,7 @@ class Lot(Game):
                 self.sound("coughs")
         many = int(self.inside + 0.5)
         if many != self.many:
-            self.many, self.money.text = many, "$%d" % many
+            self.many, self.money.text = many, "Money $%d" % many
             self.money.color = "#ffe9b0" if many > 12 else "#ff9a86"
 
     many, empty = None, 0
@@ -415,6 +445,8 @@ class Lot(Game):
     def lands(self, coin, x, y, worth):
         thing, bit = self.what_is_at(x, y)
         if thing is None:
+            thing, bit = self.close_by(x, y)
+        if thing is None:
             self.missed += worth
             if y > 236:
                 self.burst("sparks", (x, y), 2)
@@ -440,6 +472,18 @@ class Lot(Game):
             self.burst("sparks", (x, y), 1)
 
     clinks = 0
+
+    def close_by(self, x, y):
+        """A bit beside it counts, too. In the first lesson it can be further away, and after a lost round even more."""
+        if not self.touched:                           # nothing counts before he steers
+            return None, None
+        near = 20 if self.clock else 40 + 6 * self.lost_rounds
+        for to, reach in self.targets():
+            if abs(x - to[0]) < near + 12 and abs(y - to[1]) < near + 12:
+                thing, bit = self.what_is_at(*to)
+                if thing and not (bit and bit.full):
+                    return thing, bit
+        return None, None
 
     def bounces(self, coin, x, y):
         """There's nothing to pay for, so the coin falls down on the street."""
@@ -587,14 +631,19 @@ class Lot(Game):
             many = len([p for p in self.parts.values() if p.done and p.name != "beams"])
             wait = 1 / (0.36 + 0.1 * many) if self.now < CALM else 1 / (0.95 + 0.09 * many)
             if STORM - 2 < self.now < CALM or self.ending:
+                # in the storm somebody only comes when the pig is empty, so there's always a way to get money again
+                if self.sheets and self.inside < POOR and not self.queue and (self.loose or self.next_part()):
+                    self.arrives(True).say("I need a hoodie", 2.4)
                 yield 0.5
                 continue
             if len(self.queue) < (6 if self.now < CALM else 9) and self.faces:
                 self.arrives()
             yield wait * random.uniform(0.7, 1.3)
 
-    def arrives(self):
-        who = Actor(self.faces.pop(0), 690, LINE, waits_for=12 + 3 * self.parts["awning"].done, there=False, looks=0, tint=self.dye)
+    def arrives(self, wet=False):
+        face = next((name for name in self.faces if wet and "rain" in name), self.faces[0])
+        self.faces.remove(face)
+        who = Actor(face, 690, LINE, waits_for=12 + 3 * self.parts["awning"].done, there=False, looks=0, tint=self.dye)
         self.queue.append(who)
         return who
 
@@ -636,7 +685,7 @@ class Lot(Game):
                 self.stock -= 1
                 self.run(self.buys(who, ready[-1]))
 
-    next_sale, dry = 0, 0                              # until the next one can buy, and how long there was nothing to buy
+    next_sale, dry, poor = 0, 0, 0                     # until the next one can buy, how long there was nothing to buy, and how long the pig has been empty
 
     def buys(self, who, it):
         """It's on in a second, and the money flies back into the pig."""
@@ -684,7 +733,7 @@ class Lot(Game):
 
     def play(self):
         self.run(self.helps())
-        self.tells("Steer the money over all the gold lines", None, 99)
+        self.tells("Steer the money over the gold lines", None, 99)
         yield self.until(lambda: self.parts["front"].done)
         yield 0.7
         self.tells("Now into the sewing machine", "A hoodie costs $%d and sells for $%d" % (HOODIE, SALE), 99)
@@ -695,11 +744,14 @@ class Lot(Game):
         self.point()
         self.clock = self.day
         self.run(self.customers())
-        self.tells("Sew hoodies, and build the next part of the plan", None, 4)
-        yield self.until(lambda: self.now > 11)
-        self.tells("Hold Space, and the pig keeps the money", "Let go and it all comes out at once", 5)
+        self.tells("Every hoodie you sell fills the pig", "The pig pays for your store", 3)
+        yield self.until(lambda: self.now > 13 and self.inside > 15 or self.now > 17)
+        self.lesson = 1
+        self.tells("Hold Space for a second, then let go", "A lot comes at once, and that's good when it has to be fast", 7)
+        yield self.until(lambda: self.now > 24 or not self.told)
+        self.lesson = 0
         yield self.until(lambda: self.now > 24)
-        yield from self.rent(36)
+        yield from self.rent(RENT)
         yield self.until(lambda: self.now > HAT)
         self.run(self.next_door())
         yield self.until(lambda: self.now > WARNING)
@@ -758,20 +810,21 @@ class Lot(Game):
         who.face = "east"
         yield who.glide(150, 294, 1.4)
         self.bag = Actor("rent_bag", 176, 294.5, z=12, shadow=False, left=much)
-        label = Words("$%d" % much, 176, 249, color="#ffe9b0", plate=True)
-        self.tells("Rent! Fill her bag before she leaves", None, 10)
+        label = Words("Rent $%d" % much, 176, 249, color="#ffe9b0", plate=True)
+        self.tells("Rent! Steer the money into her bag", "If she leaves without it, she takes a part of your store", 7, "bag")
         self.sound("rent")
         who.say("Rent, please", 2)
-        left, way = 10, 1
+        long = 13 + 2 * self.lost_rounds
+        left, way = long, 1
         while left > 0 and self.bag.left > 0:
-            left -= self.dt
+            left -= self.dt * (0.4 if self.poor > 0.8 else 1)     # while he's sewing with an empty pig she's patient
             who.x += way * 38 * self.dt
             if not 136 < who.x < 270:
                 who.x, way = clamp(who.x, 136, 270), -way
             who.face = "east" if way > 0 else "west"
             self.bag.x = label.x = who.x + 24 * way
-            who.bar = left / 10
-            label.text = "$%d" % max(0, self.bag.left)
+            who.bar = left / long
+            label.text = "Rent $%d" % max(0, self.bag.left)
             yield
         who.bar, paid = None, self.bag.left <= 0
         label.remove()
@@ -837,17 +890,17 @@ class Lot(Game):
 
     def next_door(self):
         """The man from the hat store has a pig now too, and the same plan."""
-        self.tells("The man with the hats copies your plan", "He sells to everybody you keep waiting", 5)
+        self.tells("The hat man builds a store of his own", "People who wait too long for a hoodie buy a hat from him", 5)
         self.man.say("I had the same idea!", 2)
         for name, cost, top, bottom in PLAN:
             if name not in ("beams", "lamps"):
                 part = self.his[name] = self.draws("his", name, cost, top, bottom, HIS)
-                part.alpha = 0
+                part.alpha, part.tint = 0, "#8f9ccc"   # only Thor's own plan is out of gold
         self.his_pig = Actor("pig_1", 690, 281, flip=True, tint="#b98a5c")
         self.run(self.brings_pig())
         for k in range(10):
             for part in self.his.values():
-                part.alpha = k / 9 * 0.8
+                part.alpha = k / 9 * 0.6
             yield 0.05
         yield 0.8
         for name in ("front", "awning", "sign", "upstairs"):
@@ -868,7 +921,7 @@ class Lot(Game):
         """Whatever Thor has he has a moment later."""
         if part.done:
             return
-        part.done, part.alpha = True, 1
+        part.done, part.alpha, part.tint = True, 1, None
         x, y = part.x, (part.box[1] + part.box[3]) / 2
         for k in range(10):
             part.picture = "his_%s_%d" % (part.name, k)
@@ -878,8 +931,7 @@ class Lot(Game):
         self.sound("boom")
         self.burst("dust", (x, part.box[3]), 6)
         if part.name == "sign":
-            name = (self.name or "").upper()
-            part.word = Words(("%s'S HATS" % name) if 0 < len(name) <= 10 else "MY STORE TOO", HIS + 120, part.box[1] + 16, color="#ffe6a6")
+            part.word = Words("THE HAT STORE", HIS + 120, part.box[1] + 16, color="#ffe6a6")
 
     def his_coin(self, coin, x, y):
         yield coin.toss(x, y, 0.4, 50)
@@ -888,7 +940,7 @@ class Lot(Game):
     def warns(self):
         """The beams are inside of the wall, so nobody will ever see them."""
         self.parts["beams"].shown = True
-        self.tells("A storm is coming, so pay for the beams", "They hold up the store, and nobody will ever see them", 8, "beams")
+        self.tells("A storm is coming. Build the beams", "They hold up the store, and nobody will ever see them", 4, "beams")
         self.sound("thunder")
 
     def hides_beams(self, first=0.7):
@@ -903,7 +955,7 @@ class Lot(Game):
     def storm(self):
         """Rain, wind, and things that come loose."""
         self.sheets = [Actor("rain_sheet", x, y, layer="air", shadow=False) for x in (320, 1008) for y in (342, -42)]
-        self.tells("Hold Space first, then the money flies straight", "The wind blows it to the side", 5)
+        self.tells("Hold Space for a second, then let go", "The wind can't blow a lot of money to the side", 5)
         self.sound("thunder")
         self.darkness = STORMY
         self.wet = Actor("store_front_1", LEFT + 120, 342.8, z=343.8 - GROUND, angle=180, flip=True, joint="bottom", layer="floor", alpha=0, shadow=False)
@@ -913,10 +965,16 @@ class Lot(Game):
             self.run(self.goes(who, 720))
         self.run(self.lightning())
         self.run(self.flies_by())
+        if self.inside < KEPT:                         # with nothing in the pig nobody could save anything
+            self.float("$%d" % KEPT, (96, 200), "good")
+            self.pig.say("I hid some for the storm", 2.2)
+            self.inside += KEPT
+            self.pig.scale = 1.2
+            self.sound("gulp")
         yield 1.2
-        yield from self.rattles(self.parts["awning"], (7,), 4.2)
+        yield from self.rattles(self.parts["awning"], (7,), 4.8)
         yield 0.3
-        yield from self.rattles(self.parts["sign"], (4,), 4.2)
+        yield from self.rattles(self.parts["sign"], (4,), 4.8)
         self.run(self.falls_apart())
         yield 0.5
         yield from self.rattles(self.parts["upstairs"], (9, 14), 5.8)
@@ -950,7 +1008,7 @@ class Lot(Game):
 
     def blows(self):
         """The wind comes in gusts."""
-        return 44 + 34 * math.sin(self.now * 1.7) if STORM < self.now and self.sheets else 0
+        return (44 + 34 * math.sin(self.now * 1.7)) * (1 - 0.2 * self.lost_rounds) if STORM < self.now and self.sheets else 0
 
     def lightning(self):
         """Far away behind the trees. For a moment the whole view is as bright as by day, but blue, and the thunder comes a bit later."""
@@ -998,13 +1056,14 @@ class Lot(Game):
         """The wind gets under a piece of it. Money holds it down, and when it goes, all of it goes."""
         if not part.done:
             return
+        seconds *= 1 + 0.15 * self.lost_rounds
         for i in which:
             bit = part.bits[i]
             l, t, r, b = PIECES[part.name][i]
             flap = Actor("%s_%d_4" % (part.name, i), bit.x, GROUND - 0.6, z=TALL - b, shadow=False, shines=36, left=NAIL, x_mid=bit.x, y_mid=bit.y)
             flap.circle = Line(ring(bit.x, bit.y, 17), "#ffd98a", 2)
             self.loose.append(flap)
-        self.tells("The %s is coming off!" % CALLED[part.name], "Money on the loose piece, fast" if len(which) < 2 else "Money on both loose pieces, fast", seconds)
+        self.tells("The %s is coming off!" % CALLED[part.name], "Money on the loose piece, fast" if len(which) < 2 else "Money on both loose pieces, fast", seconds, "loose")
         self.sound("rattle")
         left = seconds
         while left > 0 and self.loose:
@@ -1094,7 +1153,7 @@ class Lot(Game):
         if not self.upstairs_done():
             part = self.next_part()
             if self.inside < 14 and not self.stock:
-                self.tells("Opening day! People pay $%d for a hoodie now" % FIRST_DAY, "Sew some first, so there's money for the %s" % CALLED[part.name], 5)
+                self.tells("Opening day! A hoodie costs $%d now" % FIRST_DAY, "Sew some first, so there's money for the %s" % CALLED[part.name], 5)
             else:
                 self.tells("Opening day! " + ASKS[part.name][part.again], "When the store stands, the giant hoodie goes on its roof", 5, part.name)
             yield self.until(self.upstairs_done)
@@ -1119,7 +1178,7 @@ class Lot(Game):
         self.burst("dust", (LEFT + 60, GROUND - TALL + 2), 6)
         self.burst("dust", (LEFT + 180, GROUND - TALL + 2), 6)
         self.cat.hop(14, 0.3)
-        self.tells("Now fill up the giant hoodie on the roof", "It won't hold still, so stay on it", 5)
+        self.tells("Now fill the giant hoodie on the roof", "It won't hold still, so stay on it", 5)
 
     def helps_too(self):
         """He has copied everything the whole night, and now he copies where the money goes. It's only one store, so that helps."""
@@ -1203,7 +1262,9 @@ class Lot(Game):
         self.point()
         self.told = 0
         self.plan_big.alpha = 0
-        for thing in [self.mark, self.trail, self.price, self.money] + self.coins:
+        self.steer.show()
+        self.hold_it.show()
+        for thing in [self.mark, self.frame, self.trail, self.price, self.money] + self.coins:
             thing.alpha = 0
         if self.big:
             self.big.angle = 0 if full else 10
@@ -1301,37 +1362,52 @@ class Lot(Game):
         if self.told and self.time > self.told:
             self.told, self.line_now = 0, 0
         self.thinks -= dt
-        if self.clock and self.thinks < 0:
+        if self.thinks < 0:
             self.thinks = 0.2
-            self.says_what()
+            if self.clock:
+                self.says_what()
+            else:
+                self.first_steps()
 
     drip = 0
 
     def next_part(self):
-        """What the plan needs next, from the ground up."""
+        """What the plan needs next, from the ground up. Only the beams can't wait."""
+        if self.parts["beams"].shown and not self.parts["beams"].done:
+            return self.parts["beams"]
         return next((self.parts[name] for name, *_ in PLAN if self.open(self.parts[name])), None)
 
     def says_what(self):
         """The line on top names the one thing the money should go to now. When it goes somewhere else for a while, there's an arrow on it."""
         part, morning, first = self.next_part(), self.now >= CALM, self.queue[0] if self.queue else None
-        # an empty pig and nothing to sell, then nothing else helps. In the storm nobody buys, but in the morning everybody does
-        if STORM - 3 < self.now < CALM:
-            self.sewing = self.inside < 14 and self.stock < STOCK and self.parts["beams"].done
+        # an empty pig and nothing to sell, then nothing else helps
+        self.poor = self.poor + 0.2 if self.inside < (4 if self.bag else POOR) and not self.stock else 0
+        if self.about == "loose" and not self.loose or self.about in ("bag", "beams") and self.poor > 0.8:
+            self.told, self.about = 0, None            # that's over, or there's no money for it
+        if self.poor > 0.8 or self.bag or self.sheets and not self.parts["beams"].done:
+            self.sewing = self.poor > 0.8
+        elif STORM - 3 < self.now < CALM:
+            self.sewing = self.inside < POOR and self.stock < STOCK
         elif self.sewing:
             self.sewing = self.stock < 3 and self.inside < 70
         elif not self.stock:
-            self.sewing = self.dry > 3 or self.inside < 14 and (morning or first is not None and first.there)
+            self.sewing = self.dry > 3 or self.inside < POOR and (morning or first is not None and first.there)
         line, over = ("Sew hoodies and fill up the pig", "Everything in the plan is built"), SEWS[1] - 34
         if self.sheets and self.stock >= STOCK:
             line = "Save the money for the morning", "Hold Space, and the pig keeps it"
         self.asked, wanted, at = "machine", self.machine, SEWS[0]
         if self.loose:
             self.asked, wanted, at, over = "loose", self.loose[0], self.loose[0].x_mid, self.loose[0].y_mid - 20
-        elif self.bag:
+        elif self.bag and not self.sewing:
             self.asked, wanted, at, over = "bag", self.bag, self.bag.x, 240
+            line = "Rent! Steer the money into her bag", "If she leaves without it, she takes a part of your store"
         elif self.sewing:
             line = "Sew hoodies, people want to buy them", "One costs $%d and sells for $%d" % (HOODIE, FIRST_DAY if morning else SALE)
-            if self.sheets:
+            if self.bag:
+                line = "The pig is empty, so sew a hoodie", "Somebody buys it for $%d, and then you can pay the rent" % SALE
+            elif self.sheets and (part or self.stock < 1):
+                line = "The pig is empty, so sew a hoodie", "Somebody comes through the rain and buys it for $%d" % SALE
+            elif self.sheets:
                 line = "Sew hoodies for the morning", "People will be waiting when the sun comes up"
         elif self.big and self.pumped < self.air:
             self.asked, wanted, at, over = "big", self.big, self.at_big[0], self.at_big[1] - 18
@@ -1339,7 +1415,7 @@ class Lot(Game):
             side = self.blown()
             bit = min([b for b in part.bits if not b.full], key=lambda b: abs(b.x - side - self.ring.x) + abs(b.y - self.ring.y))
             self.asked, wanted, at, over = part.name, part, bit.x, bit.y - 14
-            line = ASKS[part.name][part.again], "%d of 7 parts are built" % self.score
+            line = ASKS[part.name][part.again], "%d of 7 parts built so far" % self.score
             if part.name == "beams" and self.sheets:
                 line = "Build the beams now", "Without them the wind takes what's on top"
         if self.big:                                   # the hoodie stands where the line is, and its price says enough
@@ -1349,7 +1425,11 @@ class Lot(Game):
             self.call(*(line or ()))
         hits = self.on is wanted and not (self.on_bit and self.on_bit.full) or self.loose and self.on in self.loose
         self.off_for = 0 if hits else self.off_for + 0.2
-        if self.off_for > (0.3 if morning or self.loose else 1.2 if self.bag or self.sewing else 3):
+        if self.loose:
+            self.leads(at, self.loose[0].y_mid, hits)
+        elif wanted is not None:
+            self.leads(at - self.blown(), self.bag.y - 14 if wanted is self.bag else self.at_big[1] if wanted is self.big else over + 14 if wanted is part else SEWS[1] - 14, hits)
+        if self.off_for > (0.3 if morning or self.loose else 0.8 if self.bag or self.sewing else 1.2):
             if not self.finger:
                 self.finger = Actor(None, at, over)
                 self.point(self.finger)
@@ -1358,18 +1438,53 @@ class Lot(Game):
             self.point()
             self.finger = self.finger.remove()
 
+    def first_steps(self):
+        """The front and the first hoodie have no clock yet, and the keys show up there, too."""
+        front, x, y = self.parts["front"], self.ring.x, self.ring.y
+        if front.done:
+            return self.leads(SEWS[0], SEWS[1] - 14, self.on is self.machine or self.paid_in >= HOODIE or self.stock or self.sold)
+        bit = min([b for b in front.bits if not b.full], key=lambda b: abs(b.x - x) + abs(b.y - y))
+        self.leads(bit.x, bit.y, self.on is front and not self.on_bit.full)
+
+    def leads(self, x, y, hits):
+        """The arrow key that brings the money there hangs at the ring, and when it's time for Space it hangs over Thor."""
+        far, down = x - self.ring.x, y - self.ring.y
+        fast = self.loose and abs(far) < 22 and abs(down) < 20
+        there = hits or fast or max(abs(far), abs(down)) < 12
+        self.goal = None if there else (x, y)
+        if there or self.follows:
+            self.steer.show()
+        elif abs(far) > abs(down):
+            self.steer.show("right" if far > 0 else "left", "Steer")
+        else:
+            self.steer.show("down" if down > 0 else "up", "Steer")
+        if (self.lesson or fast) and self.gush <= 0 and not self.steer.text:
+            self.hold_it.show("mouse" if self.follows else "space", "Let go" if self.breath > 0.6 else "Hold")
+        else:
+            self.hold_it.show()
+
+    def around(self, part):
+        """Everything of the next part that still needs money is inside of one frame, and it gets smaller and smaller."""
+        left = [bit.box for bit in part.bits if not bit.full] if part and self.asked == part.name and not self.big else []
+        self.frame.alpha = 0.65 + 0.35 * math.sin(self.time * 5) if left else 0
+        if left:
+            l, t, r, b = min([q[0] for q in left]), min([q[1] for q in left]), max([q[2] for q in left]), max([q[3] for q in left])
+            self.frame.points = [(l, t), (r, t), (r, b), (l, b), (l, t)]
+
     def shows(self, dt):
         """The next part of the plan shines the most, and next to it hangs what it still costs."""
         next_up = self.next_part()
+        if self.turns == 0:
+            self.around(next_up)
         for name, cost, top, bottom in PLAN:
             part = self.parts[name]
             if part.picture and not part.done and part.shown:
                 part.alpha = 0.86 + 0.14 * math.sin(self.time * 4) if part.paid or part is next_up else 0.55 if self.clock else 0.35
         if next_up and not self.big and (self.sold or next_up.name == "front"):
-            self.price.text = "$%d" % (next_up.cost - next_up.paid + 0.5)
-            self.price.x, self.price.y, self.price.alpha = LEFT + 241, (next_up.box[1] + next_up.box[3]) / 2 + 8, 1
+            self.price.text = "%s $%d" % (CALLED[next_up.name][0].upper() + CALLED[next_up.name][1:], next_up.cost - next_up.paid + 0.5)
+            self.price.x, self.price.y, self.price.alpha = LEFT + WIDE + 8, (next_up.box[1] + next_up.box[3]) / 2 + 8, 1 if self.asked in (next_up.name, "front") else 0.5
         elif self.big and self.pumped < self.air:
-            self.price.text, self.price.x, self.price.y, self.price.alpha = "$%d" % (self.air - self.pumped), LEFT + 241, 76, 1
+            self.price.text, self.price.x, self.price.y, self.price.alpha = "Hoodie $%d" % (self.air - self.pumped), LEFT + WIDE + 8, 76, 1
         else:
             self.price.alpha = 0
 

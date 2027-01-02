@@ -2,8 +2,8 @@
 import math
 import random
 
-from hints import Hint, tell
-from minigame import Actor, Box, Game, Line, chance, clamp, people, pictures, shuffled
+from hints import tell
+from minigame import Actor, Box, Game, KeyPlate, Line, chance, clamp, people, pictures, shuffled
 
 # she sits right in the way, so she's always the first one. the others come in any order
 EIGHT = people("girl-curls boy-knit-hat girl-goggles boy-gray-jersey girl-red-braids boy-green-hoodie girl-rain-jacket boy-red-hair")
@@ -22,7 +22,6 @@ pictures("husky_sits.png", 60, 50, "gray-howls brown-sits black-sits gray-stands
 pictures("dog_sled.png", 152, 76, "sled-front sled", whole=True)
 pictures("handlebar.png", 28, 36, "handlebar")
 pictures("snow_trees.png", 80, 124, "tree-1 tree-2 tree-3 bare-1 bare-2 bare-3", whole=True)
-pictures("close_trees.png", 80, 124, "close-1 close-2", whole=True)
 pictures("sloth.png", 104, 108, "sloth-walks sloth-sits sloth-stands sloth-reaches", whole=True)
 pictures("crack.png", 132, 34, "crack")
 TURNS = 16                                            # a snowball turns around in so many pictures. mid and big roll down the hill, and -in has somebody in it
@@ -61,9 +60,11 @@ TALL = (260, 410, 398, 315, 363, 363)                 # how high the six pieces 
 
 class SledDogs(Game):
     title = "Never Let Go"
-    how = "You drive six sled dogs through the night. Pick up all eight friends and stay away from the trees. If you yell for no reason, somebody falls off."
-    controls = [("up", "steer the dogs"), ("down", ""), ("space", "yell when they need it")]
-    goals = ("3 friends at the cabin", "6 friends at the cabin", "All 8, and 8 trees at most")
+    how = "Drive your sled dogs to all eight friends with red lamps, and around the trees. When you hit a tree, somebody falls off."
+    controls = [("up", "steer the dogs"), ("down", ""), ("space", "yell, but only when you see this key"),
+                ("mouse", "the dogs follow it, click to yell")]
+    arrows_by = "mouse"
+    goals = ("3 friends at the cabin", "7 friends at the cabin", "All 8, and 5 trees at most")
     scene = None
     backs = [("north_valley", -42, 0), ("north_sky", -42, 0.004), ("north_glow_1", -42, 0.004), ("north_glow_2", -42, 0.004), ("north_ice", 172, 0.004),
              ("north_snow_1", 172, 0.4), ("north_wood", 102, 0.4, True), ("north_snow_2", 194, 1), ("north_snow_3", 296, 1.25)]
@@ -71,10 +72,14 @@ class SledDogs(Game):
     sounds_like = "summit"
 
     def start(self):
+        self.ease = (1, 0.9, 0.82, 0.76)[min(3, self.lost_rounds)]          # after a lost round everything is slower and there are fewer trees
         self.told = self.hill = self.dragged = None
         self.pace = self.speed = self.since = self.long = 0
         self.fast = self.faster = 0
-        self.do = ""
+        self.do = self.word = ""
+        self.word_ends = 0                             # until then the line on top says what just happened
+        self.sure = self.shoves = 0                    # how many things went right, and how often he pushed up the hill
+        self.lesson = self.teaches = self.calm = None  # what he learns at the moment, and how slow the dogs are until he has done it
         self.pieces = []
         self.climbs = False
         self.grip, self.tight, self.safe, self.push = 1, 0, 0, 0
@@ -119,21 +124,25 @@ class SledDogs(Game):
         self.lamp = Actor("glow_gold", SLED + 50, MIDDLE, layer="air", shadow=False)
         self.flakes = [Actor(name, 320, 0, layer="screen", shadow=False) for name in ("snow_far", "snow_far", "snow_near", "snow_near")]
         self.thor.play("grabs", stay=True)
-        self.hint = Hint("space")
+        self.keyhole = Actor(None, LEAD, MIDDLE, shadow=False)
+        self.tip = KeyPlate(None, "", self.keyhole)       # the next key hangs over the first two dogs, where he's looking
         self.mouth = Actor(None, 0, 0, shadow=False)   # everybody on the sled talks from up there, so no words lie on a face
         self.mouth.who = self.talker = None
         self.quiet = self.loud = 0
         self.posts = [Actor("post", 240 + 330 * i, TOP - 12) for i in range(3)]
         for post in self.posts:
             post.lane = TOP - 12
-        self.close = Actor("close-1", 900, 366, layer="air", shadow=False)
-        self.close.far = 900
         self.put(0)
 
     # ---- the way -----------------------------------------------------------------------------------------------------
 
+    def presses(self):
+        return "Click" if self.by_mouse else "Press Space"
+
     def part(self, fast, faster, seconds, trees, friends, grip=1):
         """A new piece of the way: how fast it is at its start and at its end, how far the trees are apart and how far the friends."""
+        if fast > 0:
+            fast, faster, trees = fast * self.ease, faster * self.ease, trees / self.ease ** 2
         self.fast, self.faster, self.long, self.since = fast, faster, seconds, 0
         self.gap_trees, self.gap_friends, self.grip = trees, friends, grip
         edge = self.base + 700
@@ -172,6 +181,8 @@ class SledDogs(Game):
             want += self.mercy
             if self.base + SLED < self.hill + 40:
                 want, self.speed = max(0, want), max(0, self.speed)
+        if self.calm is not None:
+            want = min(want, self.calm)
         self.speed += clamp(want - self.speed, -420 * dt, 240 * dt)
         self.base += self.speed * dt
         self.ahead += (self.leads - self.ahead) * min(1, dt * 2.5)
@@ -181,7 +192,74 @@ class SledDogs(Game):
         self.swing(dt)
         self.comes()
         self.meets(dt)
+        if self.word and self.time > self.word_ends:
+            self.word = ""
+            self.told_count()
         self.put(dt)
+        self.helps()
+
+    def helps(self):
+        """Which key he needs next. When a lot went right it gets pale and then it's gone, and after a mistake it's back."""
+        spot, key, word, now = self.keyhole, None, "", True
+        spot.x, spot.y = self.base + LEAD - 52, self.lane + self.rise(self.base + LEAD) + 4
+        yell = "click" if self.by_mouse else "space"
+        if self.dragged is not None:
+            spot.x, spot.y = self.thor.x + 30, self.thor.y - 10
+            key, word = yell, "Climb back"
+        elif self.hare and self.hare.fun:
+            key, word = yell, "Call them"
+        elif self.steers and not self.over_there and not self.flies:
+            key, word = self.way_there()
+            if key and self.sure > 5 and not self.teaches:
+                key, now = key if self.sure < 9 or self.lost_rounds else None, False
+            if self.climbs and not key:
+                key, word, now = yell, "Push", self.push < 150
+            if self.on_sled:
+                spot.x, spot.y = self.base + SLED + 150, self.lane + self.rise(self.base + SLED + 150)
+        for friend in self.sitting:                     # never over the face of somebody who sits behind the dogs
+            if abs(friend.x - spot.x) < 80 and self.dragged is None:
+                spot.y = min(spot.y, friend.y - 8)
+        self.tip.show(key, word, now=now)
+
+    def way_there(self):
+        """Up or down, and what for. Nothing when he's right where he is."""
+        lane, front = self.lane, self.base + LEAD
+        if self.on_sled:
+            two = [t for t in self.trees if getattr(t, "gate", None) and t.x > self.base + SLED]
+            two = [t.lane for t in two if t.gate == two[0].gate]
+            far = sum(two) / len(two) - lane if two else 0
+            return (("down" if far > 0 else "up") if abs(far) > 13 else None), "Between"
+        if self.climbs:
+            balls = [(b.lane, 12 + (43 if "big" in b.kind else 30) * 0.36) for b in self.snowballs if not b.met and self.base + SLED - 40 < b.x < self.base + 560]
+            return self.way_around(balls, MIDDLE), "Dodge"
+        near = 400 if self.teaches else self.speed * 1.3 + 60          # when the dogs wait for him, the key stays
+        friends = [f for f in self.sitting if front - 10 < f.x < front + near + 60]
+        goal = min(friends, key=lambda f: f.x).lane if friends else None
+        trees = [(t.lane, 20) for t in self.trees if not t.hit and front - 20 < t.x < front + near and (goal is None or t.x < min(f.x for f in friends) + 50)]
+        key = self.way_around(trees, MIDDLE if goal is None else goal)
+        if key or goal is None:
+            return key, "Around"
+        far = goal - lane
+        key = ("down" if far > 0 else "up") if abs(far) > 15 else None
+        if key and any(0 < (y - lane) * (1 if far > 0 else -1) < 24 + room for y, room in trees):
+            key = None                                 # there's a tree between them, so he waits until it's gone
+        return key, "Pick up"
+
+    def way_around(self, things, goal):
+        """The shorter way to where nothing is, and when both are as long the one that ends nearer to his goal."""
+        def free(y):
+            return not any(abs(y - lane) < room for lane, room in things)
+        if free(self.lane):
+            return None
+        open_ = [y for y in range(TOP, LOW + 1, 4) if free(y)]
+        if not open_:
+            return None
+        return "up" if min(open_, key=lambda y: abs(y - self.lane) + 0.3 * abs(y - goal)) < self.lane else "down"
+
+    def reason(self, text, seconds=2.4):
+        """What just happened and why, in the line on top. Then it says again what to do."""
+        self.word, self.word_ends = text, self.time + seconds
+        self.told_count()
 
     def steer(self, dt):
         want = self.arrows[1] * 168
@@ -326,8 +404,6 @@ class SledDogs(Game):
             self.burst("dust", (x + random.uniform(-70, 60), y + 2), 2)
         self.over_heads()
         self.in_the_ice(dt)
-        needs = self.dragged is not None or self.hare and self.hare.fun or self.climbs and self.push < 120 and int(self.time * 3) % 2
-        self.hint.at(self.thor.x + 4, self.thor.y - self.thor.z - (100 if self.climbs else 84), needs, self.by_mouse)
 
     def in_the_ice(self, dt):
         """On the lake everybody is there twice, once upside down."""
@@ -412,11 +488,9 @@ class SledDogs(Game):
             post.lane = TOP - 12 if self.hill is None else TOP - 3             # on a hill you see right where it stands
             if post.x < cam - 60:
                 post.x += 330 * 3
-        self.close.far -= self.speed * 1.7 * dt
-        if self.close.far < -160:
-            self.close.far = random.uniform(900, 1700)
-            self.close.picture = random.choice(("close-1", "close-2"))
-        self.close.x = cam + self.close.far
+        for tree in self.trees:                          # whoever stands in front of the sled gets thin, so you still see everybody
+            covers = tree.lane > self.row and abs(tree.x - cam - SLED + 15) < 118 and (tree.hit or abs(tree.lane - self.row) > 13)
+            tree.alpha += ((0.3 if covers else 1) - tree.alpha) * min(1, dt * 9)
         if self.hill is not None:
             for it in self.trees + self.posts:
                 it.y = it.lane + self.rise(it.x)
@@ -498,6 +572,7 @@ class SledDogs(Game):
             elif friend.x < x - 42 and not friend.mad:     # the second time they don't wait anymore
                 friend.mad = True
                 self.passed[friend.who] = self.passed.get(friend.who, 0) + 1
+                self.sure = min(self.sure, 2)
                 self.talks(friend, "Hey! Wait!" if self.passed[friend.who] < 2 else "Fine, I'll walk!", 1.2, 1)
             elif not friend.asked and friend.x < cam + 610:
                 friend.asked = True
@@ -526,23 +601,30 @@ class SledDogs(Game):
 
     def hops_on(self, friend):
         self.goes(friend)
+        self.sure += 1
         rider = self.seat(friend.who, friend.x)
         self.burst("dust", (friend.x, friend.y), 10)
-        self.good((friend.x, friend.y - 40), text="%d of 8" % len(self.riders))
+        self.good()
+        self.burst("stars", (friend.x, friend.y - 40))
+        self.float("%d of 8" % len(self.riders), (self.base + LEAD + 90, max(56, self.row + self.rise(self.base + LEAD) - 104)), "good")     # ahead of the sled, so nobody's face is behind it
         self.talks(rider, SAYS[friend.who], 1.5, 1)
         self.told_count()
 
     def told_count(self, do=None):
         self.do = do or self.do
-        tell(self, self.do, "You've got %d of 8" % len(self.riders))
+        n, late = len(self.riders), len(self.behind)
+        tell(self, self.word or self.do, "%d on the sled, %d right behind it" % (n, late) if late else "You've got %d of 8" % n)
 
     # ---- what goes wrong ---------------------------------------------------------------------------------------------
 
     def crash(self, tree):
         """The whole tree drops its snow on them, and whoever sits on top falls off and rolls ahead."""
-        tree.hit, self.safe = True, 1.1
+        tree.hit, self.safe = True, 1.7        # one mistake costs one friend, even where three trees stand together
         self.crashes += 1
+        if self.crashes > 5:
+            self.out_of_reach(3)
         self.clean = 0
+        self.sure = min(self.sure, 2)
         self.freeze(0.07)
         self.shake(6, 0.3)
         self.sound("board")
@@ -552,8 +634,13 @@ class SledDogs(Game):
         self.speed *= 0.5
         self.bump(110)
         self.bad(self.thor)
-        if self.riders:
+        if tree is self.lesson:                         # the first one costs nothing
+            self.reason("Too close! Go further around.")
+        elif self.on_sled and self.row_of and self.lost_rounds:
+            self.reason("A tree! Steer between two of them.")
+        elif self.riders:
             self.falls_off()
+            self.reason("A tree! Your friend slid off." if self.on_sled else "A tree! Your friend fell off.")
         elif self.dragged is None and not self.on_sled:
             self.run(self.drags())
 
@@ -601,7 +688,7 @@ class SledDogs(Game):
         self.thor.play("slide", stay=True)
         self.sound("cloth")
         before = self.do
-        self.told_count("Hold on! Press Space to climb back!")
+        self.told_count(self.presses() + " fast to climb back!")
         yield self.until(lambda: self.pulls >= 4, 3.6)
         self.dragged, self.leads = None, 0
         self.thor.play("grabs", stay=True)
@@ -630,6 +717,7 @@ class SledDogs(Game):
             self.hike = -9
             self.shouts("On by!", "leave it alone")
             self.good(self.hare)
+            self.calm = None
         elif self.on_sled:                              # no dog is listening anymore, so they all just yell along
             if self.tight <= 0 and self.steers and not self.flies:
                 self.tight = 0.4
@@ -639,6 +727,7 @@ class SledDogs(Game):
         elif self.climbs:
             if self.tight <= 0:                         # three times a second is enough, and everybody pushes
                 self.tight, self.push = 0.18, min(236, self.push + 74)
+                self.shoves += 1
                 for who in self.riders:
                     if who.pushes is not None:
                         who.vup = 0.3
@@ -657,29 +746,23 @@ class SledDogs(Game):
                 dog.z = 14
             self.bump(120)
             if self.time < self.hike + 3.5 and self.riders:
-                self.hike = -9
+                self.hike = self.time
                 self.talks(self.riders[-1], "Aaah!", 0.8, 2)
+                who = self.riders[-1].who               # and whoever fell off because of that doesn't wait as long the next time
+                self.passed[who] = self.passed.get(who, 0) + 1
                 self.falls_off()
-                self.run(self.too_loud())
+                self.reason("Too much yelling! Somebody fell off.")
             else:
                 self.hike = self.time
+                self.reason("Only yell when you see the Space key!")
                 if not self.riders or not self.talks(self.riders[-1], "Not so fast!", 1.2, 1):
                     self.shouts("Hike!", "go")
-
-    def too_loud(self):
-        """So he knows why somebody fell off."""
-        before = self.do
-        if before.startswith("Too fast"):
-            return
-        self.told_count("Too fast! They run by themselves.")
-        yield 2.4
-        if self.do.startswith("Too fast"):
-            self.told_count(before)
 
     # ---- the round ---------------------------------------------------------------------------------------------------
 
     def play(self):
         self.glows = self.run(self.lights())
+        self.sits(self.base + 590, TOP + 4)            # she's there from the start, so he sees where it goes
         self.howls()
         yield 1.5
         self.shouts("Hike!", "go")
@@ -710,14 +793,28 @@ class SledDogs(Game):
         self.sound("howl")
 
     def forest(self):
-        """The first one sits right in the way, so everybody finds out how it works."""
-        self.part(200, 255, 21, 0, 0)
-        self.sits(self.base + 720, self.lane + 4)
+        """First one friend, then one tree, and the dogs wait until he has steered the right way."""
+        self.part(240, 240, 12, 0, 0)
+        self.told_count("Drive up to your friend!")
+        yield from self.learns(self.sitting[0], lambda it: abs(self.lane - it.lane) < 17)
+        yield self.until(lambda: not self.sitting, 3)
+        self.told_count("Now drive around the tree!")
+        self.lesson = self.tree(self.base + 680, self.lane)
+        yield from self.learns(self.lesson, lambda it: abs(self.lane - it.lane) >= 20)
+        yield 1.2
         self.told_count("Pick up everybody with a red lamp!")
-        yield self.until(lambda: self.riders, 6)
-        self.part(230, 275, 16, 340, 1050)
+        self.part(220, 265, 16, 400, 900)
         self.after(8, self.somebody)
         yield 16
+
+    def learns(self, it, done):
+        self.teaches, since = it, 0
+        while since < 7 and it.x > self.base + LEAD - 20:
+            near = it.x < self.base + LEAD + 190
+            self.calm = 20 if near and not done(it) else None
+            since += self.dt if near else 0
+            yield
+        self.teaches = self.calm = None
 
     def somebody(self):
         """He's out here too, with his suitcase. Next year he's on the train."""
@@ -749,7 +846,7 @@ class SledDogs(Game):
         self.run(self.drags())
 
     def hares(self):
-        self.part(270, 310, 20, 360, 1150)
+        self.part(255, 300, 20, 400, 1050)
         for wait in (2.5, 6.5, 5.5):
             yield wait
             self.run(self.hare_comes())
@@ -768,10 +865,11 @@ class SledDogs(Game):
             hare.z = abs(math.sin(self.time * 9)) * 14
             yield
         hare.fun = True
-        self.dogs[0].say("!", 1.5, big=True)
-        self.told_count("A hare! Press Space for “On by!”")
+        self.told_count(self.presses() + ", or they chase the hare!")
+        first, self.known["hare"] = "hare" not in self.known, True
+        self.calm = 70 if first or self.lost_rounds else None
         end, since = TOP - 4 if up else LOW, 0
-        thick = self.base + 760
+        thick = self.base + 800
         for i in range(3):
             self.tree(thick + 60 * i, end + (6 if up else -6) * (i % 2))
         self.next_tree = max(self.next_tree, thick + 420)
@@ -781,7 +879,7 @@ class SledDogs(Game):
             hare.x += self.speed * self.dt
             hare.y, hare.z = hare.lane, abs(math.sin(self.time * 11)) * 18
             yield
-        hare.fun = False
+        hare.fun, self.calm = False, None
         self.told_count("Pick up everybody with a red lamp!")
         while hare.x < self.base + 720 and hare.x > self.base - 60:
             hare.x += (self.speed + 260) * self.dt
@@ -834,17 +932,18 @@ class SledDogs(Game):
 
     def lake(self):
         """The trees end, and the whole sky lies under them too."""
-        self.part(215, 235, 4, 0, 0)
+        self.part(235, 260, 4, 0, 1150, grip=0.7)
+        self.next_friend = self.base + 720
         self.fade("north_ice", 1, 2.5)
         self.icy = True
         for name in ("north_snow_1", "north_snow_2", "north_snow_3"):
             self.fade(name, 0, 2.5)
-        self.told_count("The whole sky is under the ice.")
+        self.told_count("Ice! Your friends slide on it.")
         yield 4.5
-        self.part(330, 375, 13, 0, 1150, grip=0.42)
+        self.part(310, 350, 13, 0, 1000, grip=0.42)
         self.told_count("It's slippery! Steer early!")
         since = wait = 0
-        while since < 9.5 or (self.base + 760) % (2 * TILE) < 2 * TILE - 520:      # and then the hill begins right behind the lake
+        while since < 8.5 or (self.base + 760 + 365) % (2 * TILE) < 2 * TILE - 520:      # and then the hill begins right behind the lake
             since, wait = since + self.dt, wait - self.dt
             if wait <= 0:
                 wait = 1.9
@@ -865,12 +964,15 @@ class SledDogs(Game):
         """The hill is too steep for six dogs. Three friends get off and push, and the hares have been waiting for them up there."""
         for name in ("north_snow_1", "north_snow_2", "north_snow_3"):
             self.fade(name, 1, 1)
-        self.fade("north_ice", 0, 1)
         self.icy = False
         for crack in self.flat:
             crack.hit = True
         self.run(self.goes_dim(self.flat[:], 0.8))
         self.next_friend = self.next_tree = 1e9
+        self.told_count("Here comes the hill!")
+        self.part(340, 320, 3, 0, 0)                    # they still have all of their speed
+        yield 1.05                                      # first the ice is all snow, and then the hill comes, or you see where its first piece starts
+        self.fade("north_ice", 0, 0.1)
         tile = int((self.base + 700) / TILE) + 1
         tile += tile % 2                                # the first piece of the hill isn't turned over, so it starts at an even one
         self.hill = tile * TILE
@@ -881,11 +983,10 @@ class SledDogs(Game):
             self.pieces.append(it)
         self.put_pieces()
         self.fade("north_valley", 1, 0)
-        self.told_count("Here comes the hill!")
-        self.part(340, 320, 2, 0, 0)                    # they still have all of their speed
         yield self.until(lambda: self.base + SLED > self.hill + 70, 9)
-        self.told_count("Space to push! Dodge the snowballs!")
-        self.part(-75, -75, 0.6, 0, 0)
+        self.told_count(self.presses() + " again and again to push!")
+        self.sure = min(self.sure, 4)
+        self.part(-75 + 20 * self.lost_rounds, -75 + 20 * self.lost_rounds, 0.6, 0, 0)
         self.climbs, self.leads, self.push, self.mercy = True, 96, 130, 0
         strong = [r for r in self.riders[1:] if r.who != "girl-rain-jacket"]             # from the side her hood hides her face, so she stays on it
         for n, who in enumerate(strong[-3:]):
@@ -905,23 +1006,31 @@ class SledDogs(Game):
             yield
 
     def pushes_up(self):
-        """The first snowball comes slowly and right at him. Then there are more of them, and the big ones wait near the top."""
-        wait, since, balls, gone = 0.5, 0, 0, False
+        """First he only pushes. Then a snowball comes slowly and right at him, then more of them, and the big ones wait near the top."""
+        wait, since, balls, gone, slips = 0.5, 0, 0, False, 5
         while self.base + SLED < self.hill + PEAK - 30:
-            since, wait = since + self.dt, wait - self.dt
+            since += self.dt
+            if self.shoves > 3 or since > 4:
+                wait -= self.dt
             self.mercy = max(0, since - 7) * 22         # whoever's too slow gets there too
+            if not self.shoves and since > slips and self.riders:       # nobody pushes, so one after the other slides back down
+                slips += 2
+                self.slips_down()
             far = self.hill + PEAK - self.base - SLED
             if wait <= 0 and far > 440:
                 balls += 1
+                if balls == 1:
+                    self.told_count("Now dodge the snowballs too!")
                 big = balls > 2 and far < 900
                 lane = clamp(self.lane + random.uniform(-9, 9), TOP + 8, LOW - 4)
-                self.ball_starts(lane, big, balls % 2 == 1, 60 if balls == 1 else 95 if balls < 4 else 120)
-                if balls > 2 and not big and chance(0.7):                       # two at the same time, and there's always room on one side
+                self.ball_starts(lane, big, balls % 2 == 1, (60 if balls == 1 else 90 if balls < 4 else 110) * self.ease)
+                if balls > 3 and not big and not self.lost_rounds and chance(0.6):                       # two at the same time, and there's always room on one side
                     self.ball_starts(lane + (46 if lane < MIDDLE else -46), False, False, 90)
-                wait = 1.7 if balls == 1 else 1.5
-            if not gone and far < 330:
+                wait = (2.2 if balls == 1 else 1.9) / self.ease ** 2
+            if not gone and far < 170:                  # the trees in the sky's own picture go too, or they stand on top of the mountains
                 gone = True
-                for name in ("north_snow_1", "north_snow_2", "north_snow_3", "north_wood"):
+                self.cancel(self.glows)
+                for name in ("north_snow_1", "north_snow_2", "north_snow_3", "north_wood", "north_sky", "north_glow_1", "north_glow_2"):
                     self.fade(name, 0, 1)
             yield
 
@@ -960,9 +1069,20 @@ class SledDogs(Game):
                 ball.remove()
             elif not ball.met and ball.x < x - 66 - half * 0.5:
                 ball.met = True
-                self.good((x + 20, y + self.rise(x) - 96))
+                self.good((x + 50, max(56, y + self.rise(x) - 126)))
+                self.sure += 1
             elif not ball.met and self.climbs and self.safe <= 0 and abs(ball.x - x - 6) < 42 + half * 0.5 and abs(ball.lane - y) < 6 + half * 0.36:
                 self.rolled_up(ball)
+
+    def slips_down(self):
+        """He doesn't push at all, so somebody slides off the back and walks home."""
+        who = ([r for r in self.riders if r.pushes is None] or self.riders)[-1]
+        self.riders.remove(who)
+        who.remove()
+        self.walked.append(who.who)
+        self.sound("step_snow")
+        self.burst("dust", (who.x, who.y), 12)
+        self.reason("Nobody pushes! %s!" % self.presses(), 1.9)
 
     def rolled_up(self, ball):
         """Whoever sits in front gets rolled up in it, and only two boots stick out."""
@@ -972,7 +1092,8 @@ class SledDogs(Game):
         self.sound("board")
         self.burst("dust", (ball.x - 20, ball.y - 30), 26)
         self.bad(self.thor)
-        self.speed, self.push, self.safe = -130, 60, 1.5
+        self.speed, self.push, self.safe = -130, 60, 2
+        self.sure = min(self.sure, 2)
         self.bump(110)
         inside = [r for r in self.riders if r.pushes is None] or self.riders
         if inside:
@@ -982,7 +1103,7 @@ class SledDogs(Game):
             self.below.append(who.who)
             ball.kind += "_in"
             self.talks(self.thor, "Hey! Come back!", 1.2, 1)
-            self.told_count()
+            self.reason("A snowball took one! They'll be back.", 2.6)
 
     def put_pieces(self):
         """The hill is six pieces of snow, 688 wide, and the first one is still flat. The last two take turns, so the way down never ends, on neither side of the screen."""
@@ -1001,11 +1122,6 @@ class SledDogs(Game):
         self.next_friend = 1e9
         self.steers = False
         self.told_count("There's the cabin, way down there.")
-        self.cancel(self.glows)
-        self.fade("north_glow_1", 0, 0.5)
-        self.fade("north_glow_2", 0, 0.5)
-        self.fade("north_valley", 1, 1.5)
-        self.fade("north_sky", 0, 1.5)
         yield 1.6
         self.talks(self.thor, "Uh oh.", 1, 2)
         for i, dog in enumerate(self.dogs):
@@ -1023,6 +1139,8 @@ class SledDogs(Game):
         for i, name in enumerate(self.below):           # whoever got rolled up on the other side comes along on his belly
             self.slides(name, self.camera - 60 - 70 * i)
         self.below = []
+        self.sure = min(self.sure, 3)
+        self.told_count()
         end = self.since + 19
         gate = self.base + 1000
         self.run(self.leans_down())
@@ -1031,13 +1149,13 @@ class SledDogs(Game):
         middle, self.row_of = MIDDLE, 0                 # how many gates in a row went wrong
         while self.since < end:
             if self.base + 700 > gate:
-                before = self.crashes
-                half = 50 if self.row_of > 1 else 37 if self.since < 11 else 34
-                middle = clamp(middle + random.choice((-1, 1)) * random.uniform(24, 60), TOP + half - 8, LOW - half + 8)
+                slow = self.since < 9 or self.lost_rounds
+                half = 50 if self.row_of or self.since < 3 else min(50, (42 if slow else 35) + 4 * self.lost_rounds)
+                middle = clamp(middle + random.choice((-1, 1)) * random.uniform(20, 40 if slow else 60), TOP + half - 8, LOW - half + 8)
                 for y, off in ((middle - half, -42), (middle + half, 42)):      # the one further away comes first, so you see where they stand
                     self.tree(gate + off, y).gate = gate
-                gate += random.uniform(470, 560) * (1 if self.row_of < 2 else 1.3)
-                self.run(self.counts_gate(gate, before))
+                self.run(self.counts_gate(gate))
+                gate += random.uniform(560, 640) if slow or self.row_of else random.uniform(470, 560)
             if chance(0.006) and not self.air:
                 self.bump(random.uniform(90, 150))
                 self.sound("whoosh")
@@ -1070,18 +1188,22 @@ class SledDogs(Game):
         ball.remove()
         hare.remove()
 
-    def counts_gate(self, x, before):
-        yield self.until(lambda: self.base + SLED > x, 5)
+    def counts_gate(self, x):
+        yield self.until(lambda: self.base + SLED > x - 160, 5)
+        before = self.crashes
+        yield self.until(lambda: self.base + SLED > x + 50, 3)
         if self.crashes == before:
             self.clean += 1
             self.row_of = 0
-            self.good((self.base + SLED + 40, self.row + self.rise(self.base + SLED) - 90), 10)
-            if self.behind:                             # one good gate, and somebody climbs back on
-                who = self.behind.pop(0)
-                self.arms_up(self.seat(who.who, who.x))
-                who.remove()
+            self.sure += 1
+            self.good((self.base + SLED + 150, max(56, self.row + self.rise(self.base + SLED) - 138)), 10)
+            if self.behind:                             # one good gate, and somebody climbs back on. after a lost round it's two
+                for who in self.behind[:2 if self.lost_rounds else 1]:
+                    self.behind.remove(who)
+                    self.arms_up(self.seat(who.who, who.x))
+                    who.remove()
                 self.sound("step_wood")
-                self.told_count()
+                self.reason("Somebody climbed back on!", 1.6)
         else:
             self.row_of += 1
 
@@ -1118,7 +1240,6 @@ class SledDogs(Game):
             yield
         self.sound("whoosh")
         self.flies, self.leans, self.vair = True, -20, 0
-        self.close.alpha = 0
         self.fast = self.faster = 150
         self.leads = 270
         for who in self.riders:
@@ -1163,7 +1284,7 @@ class SledDogs(Game):
         cloud = Box(320, 345, 720, 400, "#dcebf7", layer="screen")
         self.shake(9, 0.6)
         self.sound("whump")
-        for it in self.trees + self.posts + self.pieces + self.dogs + self.behind + self.snowballs + [self.sled, self.front, self.close]:
+        for it in self.trees + self.posts + self.pieces + self.dogs + self.behind + self.snowballs + [self.sled, self.front]:
             it.remove()
         came = [who.who for who in self.riders]
         late = [name for name in EIGHT if name not in came]
@@ -1186,15 +1307,20 @@ class SledDogs(Game):
         wreck = Actor("sled", 92, 236, angle=-64, shadow=False)
         spots = [(44 + 41 * i, 264 if i % 2 else 287) for i in range(8)]
         heaps = [Actor("heap", x, y + 1, shadow=False) for x, y in spots] + [Actor("heap", 88, 241, shadow=False), Actor("heap", 448, 294, shadow=False)]      # his is right of where the card comes up
+        self.tip.show()
         self.told_heads(0)
         yield cloud.glide(320, 342, 0.1)
         for i in range(30):
             cloud.alpha = 1 - i / 30
             yield
         cloud.remove()
-        yield 1
+        yield 0.4
         n = 0
         for (x, y), who in zip(shuffled(spots), came):
+            self.tip.who = heaps[spots.index((x, y))]
+            self.tip.show("click" if self.by_mouse else "space", "Dig")
+            self.digs = False
+            yield self.until(lambda: self.digs, 1.1)
             one = Actor(who, x, y, face=random.choice(("south", "south-east", "south-west")), shadow=False)
             one.hop(34, 0.34)
             self.burst("dust", (x, y - 30), 8)
@@ -1202,25 +1328,25 @@ class SledDogs(Game):
             self.sound("step_snow")
             self.float(str(n), (x, y - 84), "good")
             self.told_heads(n)
-            for star, needs in ((1, 3), (2, 6), (3, 8)):
-                if n == needs and (star < 3 or self.crashes <= 8):
+            for star, needs in ((1, 3), (2, 7), (3, 8)):
+                if n == needs and (star < 3 or self.crashes <= 5):
                     self.earn(star)
-            self.digs = False
-            yield 0.14
-            yield self.until(lambda: self.digs, 0.34)
+            yield 0.16
+        self.tip.show()
+        self.told_heads(n, done=True)
         for i in range(6):
             dog = Actor(SITS[COATS[i % 3]], 26 + 61 * i, 297 - 3 * (i % 2), shadow=False)
             dog.hop(26, 0.3)
             self.burst("dust", (dog.x, 270), 5)
             self.sound("step_snow")
-            yield 0.13
-        yield 0.8
+            yield 0.1
+        yield 0.4
         # he's the last one, he has a heap of his own next to the fire, and he didn't let go
         heaps[-1].wiggle()
         self.sound("cloth")
         yield 0.5
         heaps[-1].wiggle()
-        yield 0.5
+        yield 0.4
         self.thor.stop()
         self.thor.picture, self.thor.flip = "thor_star", False
         self.thor.x, self.thor.y, self.thor.z, self.thor.alpha, self.thor.angle = 448, 296, 22, 1, 0
@@ -1244,20 +1370,13 @@ class SledDogs(Game):
         self.finish("Everybody's there!" if n == 8 else "You're there!", "%d of 8 friends were on the sled when it landed." % n,
                     "You hit %d tree%s." % (self.crashes, "" if self.crashes == 1 else "s"))
 
-    def told_heads(self, n):
-        tell(self, "Is everybody there?", "%d of 8 heads" % n)
+    def told_heads(self, n, done=False):
+        tell(self, "Everybody is there!" if n == 8 else "Is everybody there?" if done else self.presses() + " to dig them out!", "%d of 8 heads" % n)
 
     def demo(self):
         """Behind the start sign he picks up the first one and drives around a tree."""
-        yield self.until(lambda: self.steers, 4)
-        yield 1.2
-        self.sits(self.base + 470, TOP + 12)
+        yield self.until(lambda: self.sitting and self.sitting[0].x < self.base + LEAD + 250, 6)
         yield self.hold("up", 0.3)
-        yield 1.4
-        self.tree(self.base + 560, TOP + 16)
-        yield self.hold("down", 0.45)
-        yield 1.6
-        yield self.tap("space")                         # and this is what happens when he yells for nothing
-        yield 0.9
-        yield self.tap("space")
-        yield 1.8
+        yield self.until(lambda: self.trees and self.trees[0].x < self.base + LEAD + 250, 7)
+        yield self.hold("down", 0.3)
+        yield 3

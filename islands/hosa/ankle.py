@@ -4,7 +4,7 @@ import math
 import random
 
 from giant import Bits, Face, Leg, soft
-from minigame import Actor, Game, Line, clamp, pictures, people
+from minigame import Actor, Game, KeyPlate, Line, clamp, pictures, people
 from ride import Ride
 
 pictures("strips.png", 124, 24, "strip-1 strip-2 strip-3 strip-4 strip-5 strip-6 strip-7 strip-8")
@@ -21,8 +21,10 @@ pictures("caps.png", 64, 44, "cap-1 cap-2 cap-3", whole=True)
 class Ankle(Game):
     title = "The Biggest Ankle"
     how = "The bear twisted his ankle. Rest it, ice it, wrap it, and then hold it up all the way down the mountain."
-    controls = [("arrows", "move"), ("space", "hold on, throw, jump, pull")]
-    goals = (330, 560, 860)
+    controls = [("arrows", "move"), ("space", "hold on, throw, jump, pull"),
+                ("mouse", "he follows it, click or hold the button like Space")]
+    arrows_by = "mouse"
+    goals = (370, 620, 840)
     scene = "pass"
     darkness = 0.06
     school = "HOSA meets in {where} on {days} from {time}."
@@ -58,6 +60,8 @@ class Ankle(Game):
         self.lift = self.jolt = 0
         self.ramp, self.follows = 90, False
         self.ride = None
+        self.tip = KeyPlate(None, "", self.thor)
+        self.learned = self.missed = 0
 
     def play(self):
         for part in (self.resting, self.icing, self.wrapping, self.tipping, self.riding):
@@ -68,6 +72,11 @@ class Ankle(Game):
     def points(self, n, at, text=None):
         self.score += n
         self.float(text or "+%d" % n, at, "good")
+
+    def shows(self, key=None, word="", now=True, who=None, x=0, y=0):
+        """The key he needs next, over his head or over somebody else."""
+        self.tip.who, self.tip.aside = who or self.thor, (x, y)
+        self.tip.show(key, word, now)
 
     def pops(self, c):
         """A letter is done. It jumps out of the ice and shines."""
@@ -99,7 +108,7 @@ class Ankle(Game):
         elif self.part == "ice":
             self.throw()
         elif self.part == "wrap" and not self.roll and not self.thor.z:
-            self.thor.jump(50, 0.62)
+            self.thor.jump(50, 0.8)
             self.sound("whoosh")
 
     def tumbles(self, way, seconds=0.75):
@@ -146,24 +155,24 @@ class Ankle(Game):
 
     def resting(self):
         self.part = "rest"
-        self.call("REST.  Get to his foot, jump, and hold on till it stops")
-        self.show_key("space", self.thor)
+        self.call("REST.  Jump and hold on to his foot")
         self.point(self.arrow)
         held = 0
-        for swing, seconds in ((11, 6), (20, 5), (28, 5.5)):
+        # the first one is a small swing, and it waits till he has held on once
+        for swing, seconds in ((11, 11), (18, 6.5), (26, 6.5)):
             self.rising, self.mine = swing, 0
             yield 0.5
             yield self.until(lambda: not self.rising and self.swing < 2.5, seconds)
             if self.swing >= 2.5:
-                self.friends[2].say("We've got it", 1.5)
+                self.friends[2].say("We've got it" if self.mine else "We'll stop it for you", 1.5)
                 while self.swing >= 2.5:
                     self.swing *= 0.94
                     yield
             self.lets_go()
             self.point()
-            if self.mine > 0.9:
+            if self.mine > 0.5:
                 held += 1
-                self.points(40, self.arrow)
+                self.points(20 if self.mine > 0.9 else 10, self.arrow)
             self.swing, self.jolt = 0, 1
             self.shake(4)
             self.sound("stone")
@@ -171,10 +180,12 @@ class Ankle(Game):
             yield 0.35
         if held:
             self.pops("r")
+        self.shows()
         yield 0.5
 
     def rest(self, dt):
         leg, thor = self.leg, self.thor
+        self.arm = 74 + 12 * self.lost_rounds   # so far away he can still grab it
         if self.rising:
             self.swing = min(self.rising, self.swing + 24 * dt)
             if self.swing == self.rising:
@@ -194,20 +205,35 @@ class Ankle(Game):
             if abs(fast) > 70 and self.t % 0.08 < dt:
                 a = math.radians(self.lag)
                 self.bits.fly(u - 74 * math.sin(a), min(266, v + 74 * math.cos(a)), 270, fast * 0.5, -80, 0.5)
-            if self.hung > 0.35 and not self.holds_on():
+            self.shows("space", "Hold on", who=self.hanger, x=-92, y=115)
+            if self.hung > 0.6 and not self.holds_on():
+                if self.swing > 2.5:
+                    self.float("Hold the key down", (self.hanger.x, 190))
                 self.lets_go()
-        elif self.reach > 0 and abs(x - thor.x) < 68:
+        elif self.reach > 0 and abs(x - thor.x) < self.arm:
             self.hang, self.hung, self.reach, self.lag = clamp(thor.x - x, -60, 60), 0, 0, 0
             thor.stop()
             thor.alpha, thor.z, self.hanger.alpha = 0, 0, 1
+            self.learned += 1
             self.sound("rope")
             self.point()
         elif not self.rolling(dt):
+            tried = self.reach
             self.reach = max(0, self.reach - dt)
             thor.steer(190, (30, 240, 610, 290))
-            # the first swing is a small one, and it never knocks him over
-            if self.swing > 12 and abs(x - thor.x) < 34 and abs(fast) > 75 and y > 170 and not thor.z:
+            off = self.leg.x - thor.x
+            if tried and not self.reach:
+                self.float("Too far left" if off > 90 else "Too far right" if off < -90 else "Too early", (thor.x, 176))
+            if abs(off) > 90:
+                self.shows("right" if off > 0 else "left", "Go to his foot")
+            else:
+                self.shows("space", "Jump", now=self.swing > 2.5 and abs(x - thor.x) < self.arm)
+            # only the last swing is big enough to knock him over, and never somebody who hasn't held on yet
+            if self.swing > 20 and self.learned and not self.lost_rounds and abs(x - thor.x) < 34 and abs(fast) > 75 and y > 170 and not thor.z and not self.reach:
+                self.float("Jump before it gets to you", (thor.x, 176))
                 self.tumbles(1 if fast > 0 else -1)
+        else:
+            self.shows()
 
     def lets_go(self):
         if self.hang is None:
@@ -226,12 +252,15 @@ class Ankle(Game):
         self.hand, self.icicle, self.snowman, self.mad = Actor(None, 0, 0, z=46), None, None, False
         self.down = 82
         self.minute = -1
+        self.mark.x, self.mark.y = self.leg.spot(0, 102)
+        self.hits = self.quiet = 0
+        self.climbs = None
         self.sound("burner")
         self.point(self.arrow)
-        self.show_key("space", self.thor)
         self.run(self.icicles())
         yield self.until(lambda: self.minutes >= 20, 21)
         self.part = "wait"
+        self.shows()
         self.thaws()
         self.aim(self.hand, 0, -90)
         if self.minutes >= 10:
@@ -252,7 +281,10 @@ class Ankle(Game):
             return self.shakes()
         if self.t < self.ready:
             return
-        self.ready, self.thrown = self.t + 0.2, self.thrown + 1
+        self.ready, self.thrown, self.quiet = self.t + 0.5, self.thrown + 1, 0
+        if self.icicle and (abs(self.icicle.x - self.mark.x) >= 24 or self.mark.y >= 84):
+            # he threw at something else, so the icicle doesn't pull the dots over any more
+            self.climbs = None
         self.thor.play("throw", 0.3)
         self.run(self.snowball(self.mark.x, self.mark.y))
 
@@ -269,15 +301,20 @@ class Ankle(Game):
         side, up = self.leg.back(x, y)
         if self.icicle and abs(self.icicle.x - x) < 24 and y < 84:
             self.run(self.crash())
-        elif (x - 500) ** 2 / 110 ** 2 + (y - self.face.y + self.face.z + 100) ** 2 / 90 ** 2 < 1:
-            self.face.feels("shut", 0.9)
-            self.run(self.blows())
-        elif abs(side) < 66 and up > 40:
+        elif abs(side) < 72 and up > 40:
             self.splat(side, up)
+            self.hits += 1
             for i, (u, v) in enumerate(SPOTS):
                 far = math.sqrt((u - side) ** 2 + (v - up) ** 2)
                 if far < 46:
                     self.cover[i] = min(1, self.cover[i] + 1.15 * (1 - far / 46) + 0.12)
+        elif (x - 500) ** 2 / 100 ** 2 + (y - self.face.y + self.face.z + 100) ** 2 / 90 ** 2 < 1:
+            self.face.feels("shut", 0.9)
+            self.run(self.blows())
+        elif self.icicle and y < 84:
+            self.float("Too far left" if x < self.icicle.x else "Too far right", (x, max(70, y)), "bad")
+        else:
+            self.float("Aim at the red spot", (x, max(70, y)), "bad")
         self.bits.spray(x, y, 264, 5, 110, 130)
         self.sound("sand")
 
@@ -303,11 +340,12 @@ class Ankle(Game):
                 thor.face = "north-east" if self.mark.x > thor.x else "north-west"
             else:
                 thor.face = "east" if thor.x > before else "west"
-        self.hand.x, self.hand.y, self.hand.z = thor.x + (14 if self.mark.x > thor.x else -14), 262, 26
+        self.hand.x, self.hand.y, self.hand.z = thor.x + (26 if self.mark.x > thor.x else -26), 262, 34
+        self.says_how(dt)
         self.aim(self.hand, self.mark.x, 262, high=30, z=262 - self.mark.y)
         self.arrow.x, self.arrow.z = leg.spot(0, 104)[0], 250 - leg.spot(0, 150)[1]
         # it melts, quickly at first. six of nine spots under snow, and the minutes go by
-        hot = 0.2 - 0.09 * self.minutes / 20
+        hot = (0.17 - 0.07 * self.minutes / 20) * (1 - 0.15 * self.lost_rounds)
         for i, (u, v) in enumerate(SPOTS):
             self.cover[i] = max(0, self.cover[i] - hot * dt)
             x, y = leg.spot(u, v)
@@ -326,23 +364,56 @@ class Ankle(Game):
             if left < 0:
                 self.sticks.remove(stick)
                 part.remove()
-        if under >= 6:
-            self.point()
-            was, self.minutes = self.minutes, min(20, self.minutes + 1.35 * dt)
+        if under >= 2:
+            # with only a little snow on it the minutes go by slowly
+            if under >= 6:
+                self.point()
+            was, self.minutes = self.minutes, min(20, self.minutes + (1.35 if under >= 6 else 0.8 if under >= 4 else 0.4) * dt)
             if int(was) < int(self.minutes):
-                self.score += 10
+                self.score += 5
                 if int(self.minutes) in (5, 10, 15):
                     self.shiver()
         if int(self.minutes) != self.minute:
             self.minute = int(self.minutes)
             self.call("ICE.  Cover the red spot with snow", "%d of 20 minutes" % self.minute)
 
+    def says_how(self, dt):
+        """Which key it is right now: aim back at the red spot, or throw."""
+        self.quiet += dt
+        x, y = self.leg.spot(0, 102)
+        across, up = x - self.mark.x, self.mark.y - y
+        if self.snowman:
+            return self.shows("space", "Shake it off", who=self.snowman)
+        if self.icicle and self.icicle.lit:
+            # first beside it, then up to it. the dots stay there when he lets go
+            beside = self.icicle.x - self.mark.x
+            if abs(beside) > 20:
+                return self.shows("right" if beside > 0 else "left", "Aim at the icicle")
+            if self.mark.y > 80:
+                return self.shows("up", "Aim at the icicle")
+        elif abs(across) > 74:
+            return self.shows("right" if across > 0 else "left", "Aim at the red spot")
+        elif abs(up) > 64:
+            return self.shows("down" if up < 0 else "up", "Aim at the red spot")
+        # he knows it after a few, and it comes back when he stands still
+        self.shows("space", "Throw snow", now=self.hits < 5 or self.quiet > 2)
+
     def aims(self, dt):
         """The end of the dots. With the keys it starts slowly, so a short press is a small step. The mouse is there right away."""
         across, down = self.arrows
         if across or down:
             self.ramp, self.follows = min(240, self.ramp + 420 * dt), False
-            self.mark.x = clamp(self.mark.x + across * self.ramp * dt, 30, 600)
+            if down > 0 or not self.icicle:
+                self.climbs = None
+            elif down < 0:
+                self.climbs = "up"
+            elif self.climbs is None and across * (self.icicle.x - self.mark.x) > 20:
+                self.climbs = "beside"
+            was = self.mark.x
+            self.mark.x = clamp(was + across * self.ramp * dt, 30, 600)
+            if self.climbs and (was - self.icicle.x) * (self.mark.x - self.icicle.x) <= 0:
+                # whoever holds the key too long would fly past it, so they stop under the icicle
+                self.mark.x = self.icicle.x
             self.mark.y = clamp(self.mark.y + down * self.ramp * dt, 24, 228)
             return
         self.ramp = 90
@@ -350,8 +421,14 @@ class Ankle(Game):
         if self.follows and self.mouse:
             self.mark.x, self.mark.y = clamp(self.mouse[0], 30, 600), clamp(self.mouse[1], 24, 228)
             return
+        if self.icicle and self.climbs:
+            # he was on his way to the icicle, so they slide over to that and not back to the red
+            self.mark.x = soft(self.mark.x, self.icicle.x, dt, 9)
+            if self.climbs == "up":
+                self.mark.y = soft(self.mark.y, 50, dt, 9)
+            return
         # once he lets go of the keys, the dots slide over to the reddest place close by
-        best, near = None, 74
+        best, near = None, 240
         for (u, v), c in zip(SPOTS, self.cover):
             x, y = self.leg.spot(u, v)
             far = abs(x - self.mark.x) + abs(y - self.mark.y) + 50 * min(1, c)
@@ -385,13 +462,19 @@ class Ankle(Game):
             self.icicle = Actor("icicle", random.choice((312, 350, 388)), 249, joint="top", z=300, shadow=False, swings=3)
             self.icicle.glide(self.icicle.x, 249, 0.01)
             for i in range(20):
-                self.icicle.z -= 2.5
+                # he can hit it while it's still coming down
+                # and it hangs low enough that the sign on top doesn't hide it
+                if not self.icicle:
+                    break
+                self.icicle.z -= 3.8
                 yield
+            if not self.icicle:
+                continue
             self.icicle.lit, self.hung_up = True, minute
 
     def crash(self):
         """The icicle comes down on the ankle, and everything is cold."""
-        it, self.icicle = self.icicle, None
+        it, self.icicle, self.climbs = self.icicle, None, None
         it.swings = 0
         self.sound("glass")
         while it.z > 140:
@@ -413,8 +496,12 @@ class Ankle(Game):
         if self.mad or self.snowman:
             return
         self.mad = True
-        lost = min(15, self.score)
-        if lost:
+        # the first one is for free
+        lost = min(15, self.score) if self.missed else 0
+        self.missed += 1
+        if not lost:
+            self.float("Not in his face", (500, self.face.y - self.face.z - 70), "bad")
+        else:
             self.score -= lost
             self.float("-%d" % lost, (500, self.face.y - self.face.z - 70), "bad")
         self.face.says("Hey", 0.8)
@@ -428,7 +515,6 @@ class Ankle(Game):
             self.cold = 1.6
             self.snowman = Actor("snowman", self.thor.x, 283, shadow=False)
             self.snowman.pop()
-            self.show_key("space", self.snowman)
             self.thor.alpha = 0
             self.sound("sand")
 
@@ -463,10 +549,11 @@ class Ankle(Game):
         self.thor.x, self.thor.y = 220, 254
         self.bits.spray(self.thor.x, 250, 262, 8)
         self.shown = -1
-        self.hint = 0
+        self.still = self.most = self.tripped = 0
         self.run(self.stomps())
         yield self.until(lambda: len(self.wraps) >= WRAPS, 34)
         done, self.part = len(self.wraps), "wait"
+        self.shows()
         while len(self.wraps) < WRAPS:
             self.winds(1)
             self.winds(8)
@@ -545,8 +632,14 @@ class Ankle(Game):
             self.winds(clamp(int(lap / 3.1416 * 8.3) + 1, 1, 7))
         elif not front and self.strip:
             self.winds(8)
-            self.score += 35
-            self.float("+35", (430, 120), "good")
+            # one that came loose before is worth less
+            if len(self.wraps) > self.most:
+                self.most = len(self.wraps)
+                self.score += 45
+                self.float("+45", (430, 120), "good")
+            else:
+                self.score += 15
+                self.float("+15", (430, 120), "good")
             self.sound("pick")
         if self.strip:
             self.place()
@@ -561,11 +654,18 @@ class Ankle(Game):
         self.band.points = [] if hidden else [(x, y), (self.reel.x, self.reel.y - self.reel.z)]
         if len(self.wraps) != self.shown:
             self.shown = len(self.wraps)
-            self.call("COMPRESSION.  Run around and wrap him up", "%d of %d" % (self.shown, WRAPS))
-        # which key it is right now, until he has gone round twice
-        if self.p < 12 and self.hint != (1 if front else 2):
-            self.hint = 1 if front else 2
-            self.show_key("right" if front else "left", thor)
+            self.call("COMPRESSION.  Run around his leg", "%d of %d" % (self.shown, WRAPS))
+        # which key it is right now, until he has gone round twice, and again when he stands still
+        self.still = 0 if self.turns > 0.5 else self.still + dt
+        ring = min([d - self.t for d in self.due if d > self.t - 0.05] or [9])
+        if self.roll:
+            self.shows()
+        elif ring < 1.15:
+            self.shows("space", "Jump over the snow")
+        elif self.p < 12.5 or self.still > 1.5:
+            self.shows("right" if front else "left", "Run")
+        else:
+            self.shows()
         self.waves(dt)
 
     def stomps(self):
@@ -575,8 +675,10 @@ class Ankle(Game):
             self.face.feels("happy", 0.8)
             self.face.says(random.choice(("Hee hee", "That tickles", "Haha")), 0.9)
             self.sound("laugh")
-            self.due = [self.t + 0.62 + RING]
-            for i in range(30):
+            # his foot stays up for a while, so there's time to see what comes
+            up = 90 if len(self.wraps) < 4 or self.lost_rounds else 60
+            self.due = [self.t + up / 60 + 0.12 + RING]
+            for i in range(up):
                 self.lift = soft(self.lift, 30, 1 / 60, 9)
                 yield
             yield 0.12
@@ -585,8 +687,8 @@ class Ankle(Game):
                     return
                 if n:
                     self.lift = 22
-                    self.due.append(self.t + 0.7 + RING)
-                    yield 0.7
+                    self.due.append(self.t + 1.1 + RING)
+                    yield 1.1
                 self.lift, self.jolt, self.wave = 0, 1, 0.01
                 self.thump_there()
             yield 3
@@ -606,10 +708,12 @@ class Ankle(Game):
         if abs(wide - 130) < 10 and not self.roll and self.thor.z < 9 and self.wave < 1:
             self.tumbles(1 if self.turns >= 0 else -1, 0.8)
             self.shake(3)
-            if self.wraps:
+            # the first time he only falls over, and after that a strip comes loose
+            self.tripped += 1
+            if self.wraps and self.tripped > 1 + self.lost_rounds:
                 loose = self.wraps.pop()
                 self.run(self.falls_off(loose))
-            self.float("Jump!", self.thor, "bad")
+            self.float("Jump over it next time", (self.thor.x, 160))
         for i, friend in enumerate(self.friends):
             if abs(wide - (350 - friend.x)) < 8 and not friend.z:
                 friend.jump(30, 0.5)
@@ -628,13 +732,13 @@ class Ankle(Game):
 
     def tipping(self):
         self.pushed, self.part = 0, "push"
-        self.call("Now his foot has to go up. Push him over so he lies down!")
-        for friend, x in zip(self.friends, (398, 424, 386, 412, 370)):
-            friend.glide(x, 250 + (x % 5) * 8, 0.9)
-        self.show_key("right", self.thor)
+        self.call("Push him over so he lies down")
+        for friend, x, y in zip(self.friends, (372, 418, 342, 394, 308), (254, 250, 258, 276, 268)):
+            friend.glide(x, y, 0.9)
         self.point(self.other)
         yield self.until(lambda: self.pushed >= 1, 6)
         self.part = "wait"
+        self.shows()
         self.point()
         self.face.feels("look")
         self.face.says("Whoa", 0.7)
@@ -657,7 +761,8 @@ class Ankle(Game):
         thor = self.thor
         right = self.arrows[0] > 0 or self.mouse_down and self.mouse and self.mouse[0] > 440
         self.pushed += dt * (0.17 + (0.27 if right and thor.x > 440 else 0))
-        thor.toward(456 + 12 * self.pushed, 262, 220 * dt)
+        self.shows("right", "Push", now=not right)
+        thor.toward(462 + 12 * self.pushed, 262, 220 * dt)
         thor.face = "east"
         # he goes back, comes forward again, and then he tips
         back = self.pushed + 0.16 * math.sin(self.pushed * 14)

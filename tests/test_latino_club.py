@@ -55,18 +55,95 @@ class LatinoClub(unittest.TestCase):
             self.assertEqual(("k-butterfly", "k-parrot", "k-star"), (words["Papalote"], words["Papagayo"], words["Cometa"]))
             self.assertEqual(9, len(set(words.values())))
 
-    def test_only_a_fast_kite_makes_wind(self):
+    def test_a_slow_touch_helps_a_little_and_a_fast_one_a_lot(self):
         game = begin(1)
-        game.went, k = 0, game.nines[1]
+        game.went, game.shows, k = 0, True, game.nines[3]
         game.comes(k)
         game.v, game.bent = 140, 0
         game.push(k)
-        self.assertFalse(k.up)
+        self.assertTrue(k.up)
+        self.assertLess(k.lift, 0.4)
         k.calm, game.v = 0, 260
         game.push(k)
         self.assertTrue(k.up)
         wait(game, 1)
         self.assertGreater(k.h, 0.8)
+
+    def test_the_second_kite_teaches_the_key_and_nothing_comes_down_before_that(self):
+        game = begin(1)
+        game.push(game.nines[0])
+        wait(game, 1)
+        second = game.nines[1]
+        self.assertTrue(second.here)
+        self.assertIsNone(game.went)
+        game.x, game.y, game.a = second.x + 110, second.y, math.pi
+        wait(game, 0.1)
+        self.assertEqual("[space] Push", game.tip.text)
+        does(game, "press", "space")
+        wait(game, 0.6)
+        self.assertTrue(second.up)
+        self.assertIsNotNone(game.went)
+
+    def test_the_key_never_hangs_at_the_first_kite_while_the_second_one_is_meant(self):
+        game = begin(1)
+        game.push(game.nines[0])
+        wait(game, 1)
+        first = game.nines[0]
+        game.x, game.y, game.a, first.h = first.x + 60, first.y, math.pi, 0.3
+        wait(game, 0.05)
+        self.assertFalse(game.tip.text)
+        self.assertEqual(game.nines[1].x, game.mark.x)
+
+    def test_a_click_on_a_kite_that_is_far_away_counts_when_he_gets_there(self):
+        game = begin(1)
+        game.went, game.shows, game.touched = 0, True, True
+        k = game.nines[5]
+        game.comes(k)
+        game.x, game.y, game.a = k.x - 260, k.y - 40, 0
+        does(game, "click", k.x, k.y, [])
+        self.assertIs(k, game.meant)
+        self.assertLessEqual(game.loose, 0)
+        for step in range(150):
+            wait(game, 1 / 60, p=(k.x, k.y, 0))
+        self.assertTrue(k.up)
+        self.assertIsNone(game.meant)
+
+    def test_the_arrow_hangs_over_a_kite_that_needs_him(self):
+        game = begin(1)
+        game.push(game.nines[0])
+        wait(game, 0.2)
+        game.v = 260
+        game.push(game.nines[1])
+        wait(game, 0.2)
+        for k in game.nines:
+            game.comes(k, 1.)
+        wait(game, 0.1)
+        self.assertIsNone(game.next_)
+        game.nines[3].h = 0.2
+        wait(game, 0.1)
+        self.assertIs(game.nines[3], game.next_)
+
+    def test_hammering_on_the_key_tangles_the_string(self):
+        game = begin(1)
+        game.went, game.shows = 0, True
+        for n in range(8):
+            does(game, "press", "space")
+        self.assertGreater(game.loose, 0.5)
+        k = game.nines[3]
+        game.comes(k)
+        game.v = 260
+        game.push(k)
+        self.assertFalse(k.up)
+
+    def test_it_gets_easier_after_a_lost_round(self):
+        enough = []
+        for lost in (0, 1, 2):
+            game = begin(1)
+            game._easier(lost)
+            game.start()
+            enough.append((game.enough, game.slower))
+        self.assertEqual(sorted(enough, reverse=True), enough)
+        self.assertEqual("Five kites up at once", game.goals[0])
 
     def ride(self):
         """The first year from the moment the biggest kite is up."""
@@ -176,6 +253,55 @@ class LatinoClub(unittest.TestCase):
         self.assertTrue(until(game, lambda: game.over, 40))
         self.assertLess(game.outs, 8)
 
+    def test_nobody_gets_pushed_out_while_he_is_still_learning_it(self):
+        for since, lost in ((0, 0), (-20, 1)):
+            game = begin(2)
+            game.mode, game.since = "last", since
+            me = game.me_
+            me.u, me.v, me.a = 205, 0, 500
+            wait(game, 0.5)
+            self.assertEqual(lost, game.lost)
+
+    def test_the_key_to_get_away_shows_when_one_pushes_him_to_the_edge(self):
+        game = begin(2)
+        tops = __import__("tops")
+        game.mode, game.since = "ring", -20
+        game.tops[:] = [game.me_, tops.Top("blue", 110, 0)]
+        game.me_.u, game.me_.v = 165, 0
+        wait(game, 1 / 60)
+        self.assertEqual("[space] Hold to jump", game.tip.text)
+
+    def test_the_key_comes_back_after_he_got_pushed_out(self):
+        game = begin(2)
+        tops = __import__("tops")
+        game.mode, game.since, game.outs = "ring", -20, 9
+        game.tops[:] = [game.me_, tops.Top("blue", -150, 0)]
+        game.me_.u, game.me_.v, game.me_.a, game.why = 205, 0, 500, "push"
+        self.assertTrue(until(game, lambda: game.lost == 1, 1))
+        self.assertTrue(until(game, lambda: not game.me_.gone, 5))
+        wait(game, 1 / 60)
+        wait(game, 0.5)
+        self.assertIn(game.tip.text, ("[space] Hold", "[space] Hold to jump"))
+
+    def test_when_he_never_lets_go_the_key_says_so(self):
+        game = begin(2)
+        wait(game, 3, h=("space",))
+        self.assertEqual("[space] Let go first", game.tip.text)
+
+    def test_a_short_tap_says_what_was_wrong_and_every_slam_at_the_big_one_counts(self):
+        game = begin(2)
+        wait(game, 0.2, h=("space",))
+        wait(game, 0.2)
+        self.assertEqual((1, 0, 0), (game.hits, game.strong, game.outs))
+        self.assertEqual(("[space] Hold it longer", 1), (game.tip.text, game.tip.alpha))
+        self.assertTrue(until(game, lambda: game.mode == "all", 130))
+        outs = game.outs
+        for _ in range(4):
+            self.assertTrue(until(game, lambda: game.ready, 10))
+            wait(game, 0.7, h=("space",))
+            wait(game, 0.3)
+        self.assertEqual((4, outs + 4), (game.helped, game.score))
+
     def carry(self, seconds, up=False, runs=True):
         """Somebody who looks a moment ahead and runs under the head. It keeps whether each hand was high, and whether the paws were."""
         game, touched = begin(3), []
@@ -192,14 +318,39 @@ class LatinoClub(unittest.TestCase):
 
     def test_the_giant_only_stays_up_when_somebody_runs_where_it_leans(self):
         self.assertEqual(0, self.carry(12)[0].falls)
-        self.assertLess(0, self.carry(12, runs=False)[0].falls)
+        self.assertLess(0, self.carry(60, runs=False)[0].falls)
 
-    def test_a_star_stays_when_the_giant_falls(self):
-        for had, has in ((46, 45), (45, 45), (60, 58), (1, 0), (0, 0)):
+    def test_a_fall_only_costs_time_and_no_points(self):
+        game = begin(3)
+        game.hands = game.score = 47
+        game.goes_down()
+        self.assertEqual((47, 47, 1), (game.hands, game.score, game.falls))
+
+    def test_it_cannot_fall_before_he_knows_how_it_goes(self):
+        game = begin(3)
+        game.run(game.play())
+        self.assertTrue(until(game, lambda: game.props, 5))
+        while game.props:
+            wait(game, 1 / 60)
+            self.assertEqual(0, game.falls)
+            self.assertLess(abs(game.leans()), 23)
+        self.assertTrue(until(game, lambda: game.falls, 20))    # and then it does when nobody runs
+
+    def test_a_swing_at_the_hand_counts_double_and_a_paw_that_waits_there_counts_once(self):
+        for rested, counts in ((0.1, 2), (2, 1)):
             game = begin(3)
-            game.hands = had
-            game.goes_down()
-            self.assertEqual(has, game.hands)
+            game.todo, game.mode, game.scroll = [], "street", 60
+            game.somebody(430, True, 1)
+            one = game.todo[-1]
+            game.raised = game.strong = True
+            game.busy = game.time
+            game.up, game.rested = 1, rested
+            game.feet = game.top = one.reach_x - 84
+            for step in range(60):
+                game.rested = rested
+                game.giant.x, game.giant.lean, game.giant.arm = game.feet + step, 0, [1, 1]
+                game.reach()
+            self.assertEqual(counts, game.hands)
 
     def test_a_hand_only_counts_when_the_paw_is_as_high_as_the_hand(self):
         touched = self.carry(30, up=True)[1]
@@ -271,7 +422,7 @@ class LatinoClub(unittest.TestCase):
         self.assertLess(0.9, game.giant.arm[0])
         self.assertLess(abs(mine[0] - theirs[0]) + abs(mine[1] - theirs[1]), 45)
 
-    def dance(self, off, seconds=30, other=False):
+    def dance(self, off, seconds=40, other=False):
         """Somebody who presses that many seconds after the beat, or the other key."""
         game, why = self.harbor()
         self.assertTrue(until(game, lambda: game.song, 20))
@@ -291,15 +442,39 @@ class LatinoClub(unittest.TestCase):
         self.assertLess(1.8 * a_bit.hands, right.hands)
         self.assertLess(40, a_bit.hands)
 
-    def test_whoever_is_early_or_on_the_wrong_side_sees_why(self):
-        game, why = self.dance(-0.32)
-        self.assertEqual(({"Early!"}, 0), (set(why), game.hands))
+    def test_a_bright_key_always_counts_and_the_one_for_the_next_paw_is_pale(self):
+        game, why = self.harbor()
+        self.assertTrue(until(game, lambda: game.song, 20))
+        pale, had = 0, set()
+        while game.beats and game.now < game.last_beat - 8:
+            soon, now = sorted(game.keys, key=lambda key: key.alpha)
+            pale += 0 < soon.alpha < now.alpha == 1 and (soon.now, now.now) == (False, True)
+            for side, key in enumerate(game.keys):
+                if key.alpha == 1 and game.beats[0][0] - game.now < len(had) % 2:      # as early as it goes, and right on the beat
+                    had.add(key.text)
+                    before = game.hands
+                    does(game, "press", ("left", "right")[side])
+                    self.assertLess(before, game.hands)
+                    break
+            wait(game, 1 / 60)
+        self.assertEqual(([], True), (why, {"[left] Smack", "[right] Smack"} <= had))
+        self.assertLess(20, pale)
+
+    def test_whoever_is_on_the_wrong_side_sees_why(self):
         game, why = self.dance(0.06, 20, other=True)
         self.assertEqual({"Other side!"}, set(why))
 
+    def test_the_third_wrong_key_in_a_row_costs_a_point_but_never_a_star(self):
+        for had, has in ((20, 19), (58, 58), (0, 0)):
+            game = self.harbor()[0]
+            game.hands = had
+            for _ in range(3):
+                game.misses("Other side!", 0)
+            self.assertEqual(has, game.hands)
+
     def test_hitting_all_the_keys_gets_him_nowhere_in_the_harbor(self):
         game, why = self.harbor()
-        for step in range(60 * 34):
+        for step in range(60 * 42):
             wait(game, 1 / 60, e=[["press", ("left", "right", "space")[step // 5 % 3]]] if step % 5 == 0 else [])
         self.assertLess(game.hands, 15)
         self.assertLess(20, len(why))
@@ -340,6 +515,63 @@ class LatinoClub(unittest.TestCase):
             self.assertEqual(ends, "won" if len(game.mine.people) > had else "bumped")
             if ends == "bumped":
                 self.assertEqual(had - 3, len(game.mine.people))
+                self.assertEqual("That's not the first one!", game.sign.text)
+
+    def test_the_key_shows_the_way_to_the_first_one_and_goes_away(self):
+        game = begin(4)
+        game.run(game.play())
+        wait(game, 0.5)
+        self.assertEqual("[right] Walk to her", game.tip.text)
+        wait(game, 2, m=(1, 0))
+        self.assertEqual((1, 0), (len(game.mine.people), game.tip.alpha))
+
+    def test_nobody_hides_him_in_a_long_line(self):
+        game = begin(4)
+        while len(game.mine.people) < 10:
+            game.join(game.stand(300, 280))
+        game.waiting = []
+        game.mine.people[5].x, game.mine.people[5].y = game.thor.x + 5, game.thor.y + 12
+        game.mine.people[6].x, game.mine.people[6].y = game.thor.x + 5, game.thor.y - 12
+        game.seen()
+        self.assertEqual(("You", 1), (game.sign.text, game.sign.alpha))
+        self.assertLess(game.mine.people[5].alpha, 1)
+        self.assertEqual(1, game.mine.people[6].alpha)
+
+    def test_the_arrow_and_the_line_on_top_never_lie_over_his_sign(self):
+        game = begin(4)
+        while len(game.mine.people) < 12:
+            game.join(game.stand(300, 280))
+        game.waiting, game.others = [], []
+        game.comes("kids", 100)
+        first = game.others[0].first
+        for text in ("You", "That's not the first one!"):
+            for x in range(60, 1340, 40):
+                for y in (146, 160, 180, 220, 290):
+                    for dx, dy in ((0, 20), (30, 0), (-60, -30), (90, 10), (-130, 0)):
+                        game.thor.x, game.thor.y, game.thor.z = x, y, 0
+                        game.camera = max(0, min(x - 320, 1376 - 640))
+                        first.x, first.y, first.z = x + dx, max(146, min(y + dy, 290)), 0
+                        game.tell(text)
+                        game.seen()
+                        half, sign = len(text) * 4.5 + 12, game.sign
+                        where = (text, x, y, dx, dy, sign.x - game.camera, sign.y)
+                        self.assertTrue(half <= sign.x - game.camera <= 640 - half and 28 <= sign.y <= 297, where)
+                        self.assertTrue(sign.y >= 95 or abs(sign.x - game.camera - 320) > half + 118, where)
+                        tip = game.arrow_over()
+                        self.assertTrue(abs(sign.x - tip[0]) > half + 17 or sign.y < tip[1] - 43 or sign.y - 27 > tip[1], where)
+
+    def test_hammering_on_space_costs_people_and_one_press_does_not(self):
+        for times, left in ((1, 12), (12, 5)):
+            game = begin(4)
+            while len(game.mine.people) < 12:
+                game.join(game.stand(300, 280))
+            game.waiting = []
+            for _ in range(times):
+                game.press("space")
+                wait(game, 0.1, h=("space",))
+                wait(game, 0.1)
+            self.assertLessEqual(len(game.mine.people), 12 if times == 1 else 8)
+            self.assertGreaterEqual(len(game.mine.people), left)
 
     def test_it_ends_early_when_nobody_is_left(self):
         game = begin(4)

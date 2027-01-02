@@ -19,13 +19,7 @@ from tools import github, lazy, parts, people
 # the games somebody can still win without looking, and who does it. When you've fixed one, take it out of here.
 # Nothing ever gets added, because a new game that somebody wins like that isn't done yet
 STILL_OPEN = {
-    "ap-human-geo": {1: "same", 2: "space", 3: "space everything same", 4: "space everything same"},
-
-    "atc": {1: "everything"},
-
-    "band": {1: "space everything same", 2: "everything", 3: "space everything same", 4: "space everything same"},
-
-    "robotics": {1: "space everything", 2: "space everything", 3: "space everything", 4: "space everything"},
+    "band": {4: "same"},
 }
 
 # where somebody who tries gets too few stars: the slow one a star, the normal one two and the good one three. It only gets shorter too
@@ -99,27 +93,29 @@ class EveryGame(unittest.TestCase):
     def each(self, *lists):
         # on GitHub this is only a part of the islands, and the lists have all of them
         for island in sorted(self.names.intersection({row["island"] for row in self.rows}.union(*lists))):
-            with self.subTest(island=island):
-                yield island, [row for row in self.rows if row["island"] == island]
+            yield island, [row for row in self.rows if row["island"] == island]
 
     def test_no_stars_for_somebody_who_never_looks(self):
         for island, rows in self.each():
             new = [row for row in rows if row["player"] in lazy.PLAYERS and
                    (row["crash"] or lazy.stars(row) and (row["year"], row["player"]) not in self.known(STILL_OPEN, island))]
-            self.assertEqual([one["say"] for one in lazy.said(new)], [], "python tools/lazy.py %s --rounds shows how they did it" % island)
+            with self.subTest(island=island):
+                self.assertEqual([one["say"] for one in lazy.said(new)], [], "python tools/lazy.py %s --rounds shows how they did it" % island)
 
     def test_everybody_who_tries_can_win(self):
         for island, rows in self.each():
             new = [row for row in rows if row["player"] in people.PEOPLE and
                    (row["crash"] or lazy.too_hard(row) and (row["year"], row["player"]) not in self.known(STILL_HARD, island))]
-            self.assertEqual([one["say"] for one in lazy.said(new)], [], "python tools/lazy.py %s --rounds shows every round" % island)
+            with self.subTest(island=island):
+                self.assertEqual([one["say"] for one in lazy.said(new)], [], "python tools/lazy.py %s --rounds shows every round" % island)
 
     def test_the_lists_only_get_shorter(self):
         for island, rows in self.each(STILL_OPEN, STILL_HARD):
             won = {(row["year"], row["player"]) for row in rows if row["player"] in lazy.PLAYERS and lazy.stars(row)}
             hard = {(row["year"], row["player"]) for row in rows if lazy.too_hard(row)}
             fixed = ["year %d: %s" % one for one in sorted(self.known(STILL_OPEN, island) - won) + sorted(self.known(STILL_HARD, island) - hard)]
-            self.assertEqual(fixed, [], "That's fixed, so take it out of the list at the top of tests/test_lazy.py")
+            with self.subTest(island=island):
+                self.assertEqual(fixed, [], "That's fixed, so take it out of the list at the top of tests/test_lazy.py")
 
     def test_somebody_can_play_every_island(self):
         folders = [folder for folder in lazy.islands(["islands"]) if any(row["island"] == os.path.basename(folder) for row in self.rows)]
@@ -254,7 +250,7 @@ class TheThreeWhoTry(WithAnIsland):
             game = island.Beats(1)
             scope = {}
             exec(PLAYS_BEATS, scope)
-            stars.append(lazy.play(game, people.PEOPLE[who](n, scope["plays"]))[1])
+            stars.append(lazy.play(game, dict(people.PEOPLE, beginner=people.Beginner)[who](n, scope["plays"]))[1])
             seen += island.Beats.seen
             timed += island.Beats.timed
         return sorted(seen), sorted(timed), stars
@@ -266,7 +262,8 @@ class TheThreeWhoTry(WithAnIsland):
                 # a wrong press can be this key too, and that's early
                 early = [t for t in seen if t < sees - off - 0.04]
                 self.assertLess(len(early) / len(seen), 1 / wrong)
-                self.assertAlmostEqual(seen[len(seen) // 2], sees, delta=0.15)
+                # a beginner only presses three keys a second, so what he sees has to wait for his fingers
+                self.assertAlmostEqual(seen[len(seen) // 2], sees, delta=0.25 if who == "beginner" else 0.15)
                 exact = [t for t in timed if abs(t - people.LATE) <= off + 0.04]
                 self.assertGreater(len(exact) / len(timed), 1 - 2 / wrong)
                 self.assertGreater(max(exact) - min(exact), off)

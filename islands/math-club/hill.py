@@ -4,11 +4,12 @@ import random
 
 from board import GRAPHS, LOW, ROUND, TOP, TRAY, Chalkline, Dots, Ride, down, graph, hill, jump
 from job import Job, counted
-from minigame import Actor, Game, Key, Line, Words, clamp, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, pictures, shuffled
 
 AHEAD = 220                                            # how far the chalk is in front of Thor
 SPONGE, CIRCLE, RAIN, HILL = 31, 49, 57, 82            # when the next graph is the first one of a new part, in seconds
 GAP = 130                                              # how wide a rain shower is
+START = 236                                            # how high the line is before the first dot
 CHALK, GOLD = "#f4f1e6", "#ffe9a8"
 # what somebody drew on the board, one after the other, and it stays in the sky
 TOWN = ("school", "firs", "goal", "rock", "mountain", "sign", "theater", "firs", "school", "goal", "mountain", "rock")
@@ -21,23 +22,30 @@ pictures("y1_rider.png", 96, 96, "ride_sit ride_lean ride_up ride_wave", whole=T
 class BuildTheHill(Job, Game):
     title = "Build the Hill"
     how = "You draw a line with the chalk, and you ride on it in a chair. Go through as many dots as you can."
-    controls = [("up", "chalk up"), ("down", "chalk down"), ("mouse", "works too")]
+    controls = [("up", "chalk up"), ("down", "chalk down"), ("mouse", "the chalk goes up and down with it")]
     backs = [("y1_night", -42, 0), ("y1_clouds_night", 188, 0.22), ("y1_dusk", -42, 0), ("y1_clouds", 188, 0.22), ("board", -42, 1)]
-    goals = (1100, 1600, 2300)
+    goals = (1200, 2300, 3800)
     sounds_like = "school"
     moves = []
     school = "Math Club meets in {where} on {days} from {time}."
 
     def start(self):
-        self.line = Chalkline(-40, 200)                # it comes from outside the picture and goes on under him
-        self.line.draw_to(150 + AHEAD, 200)
-        self.ride = Ride(self.line, 150, 200)
-        self.thor = Actor("ride_sit", 150, 200, joint=(48, 95), shadow=False)
+        self.line = Chalkline(-40, START)              # it comes from outside the picture and goes on under him
+        self.line.draw_to(150 + AHEAD, START)
+        self.ride = Ride(self.line, 150, START, 125, cruise=125)
+        self.thor = Actor("ride_sit", 150, START, joint=(48, 95), shadow=False)
         self.pose, self.since = "ride_sit", 0          # how he sits there, and for how long
-        self.chalk = Actor("chalk_piece", 150 + AHEAD, 200, layer="air", joint=(2, 14), shadow=False)
-        self.keys = [Key("up", layer="air"), Key("down", layer="air")]
+        self.chalk = Actor("chalk_piece", 150 + AHEAD, START, layer="air", joint=(2, 14), shadow=False)
+        self.tip = KeyPlate()                          # the key he needs next, right at the chalk
+        self.lessons = [-1, 1]                         # the first time up and the first time down it waits for him
+        self.waited = 0
+        self.sure = 0                                  # how many dots he got since the last one he missed
+        self.near = 24 + 4 * min(self.lost_rounds, 2)  # how close to a dot is close enough
+        self.hasty, self.last_way = [], 0              # when he pressed a key that does nothing, or turned the chalk round
+        self.told = -9                                 # when he got told to go easy
+        self.cruise = 150 - 10 * min(self.lost_rounds, 2)
         self.gulls = [Actor("gull", 0, -200, face="east", shadow=False, layer="air") for _ in range(3)]
-        self.puffs = [Actor("y1_puff_%d" % n, 260 * n, 352, layer="air", shadow=False, alpha=0, tint="#8d5c7c") for n in (1, 2, 3)]
+        self.puffs = [Actor("y1_puff_%d" % n, 260 * n, 378, layer="air", shadow=False, alpha=0, tint="#8d5c7c") for n in (1, 2, 3)]
         self.lean = 0                                  # how steep the line gets drawn right now
         self.by_mouse = False
         self.hand = None
@@ -48,9 +56,10 @@ class BuildTheHill(Job, Game):
         self.many = 0
         self.whole, self.hits = 0, 0                   # how many graphs he got all of, and how many dots
         self.sky, self.kept = [], 0                    # small copies of the graphs he got all of, and how many there were
-        self.task = "Move the chalk up and down to hit the dots"
+        self.task = "Draw the line through the dots"
         self.sponge = self.ring = None
         self.rain, self.path = [], []                  # the showers, and the way he's going to fly
+        self.showers = 0                               # how many he has behind him
         self.wet = False                               # he fell off since the last shower
         self.top = 1e9                                 # where the last hill ends
         self.outside = self.night = self.flying = False
@@ -69,23 +78,36 @@ class BuildTheHill(Job, Game):
         self.point()
         yield self.until(lambda: self.graphs[0].over)
         self.leave_the_board()
-        for key in self.keys:
-            key.remove()
-        self.keys = []
-        self.task = "Draw the line through every dot"
         yield self.until(lambda: self.chalk.x > self.starts.get("sponge", 1e9))
         self.news("Somebody's wiping the board!", "The dots make you faster.")
-        self.task = "Hit the dots to get away from the sponge"
+        self.task = "The dots keep the sponge away"
         self.sponge = Actor("sponge", self.camera - 60, 170, joint="middle", layer="air", shadow=False)
         yield self.until(lambda: self.chalk.x > self.starts.get("circle", 1e9))
         self.task = "This one draws itself. Hold on!"
         yield self.until(lambda: self.chalk.x > self.starts.get("rain", 1e9))
-        self.news("The chalk can't draw where it rains", "Go up right before it, and you jump over it.", 5)
-        self.task = "Go up before the rain and jump"
-        yield self.until(lambda: self.chalk.x > self.starts.get("hill", 1e9))
+        self.news("The chalk can't draw where it rains", "Follow the dots, and you fly over it.", 5)
+        while self.chalk.x <= self.starts.get("hill", 1e9):
+            self.task = "Now down again, he lands there" if self.lands_first() else "Follow the dots up, over the rain"
+            yield
         self.fall_night()
-        self.news("Every number is twice as big", "1, 2, 4, 8, 16 and so on. Follow them up.", 4)
+        small, big = [one for one in self.graphs if one.name == "y = 2^x"]
+        while self.chalk.x <= small.x - 60:
+            self.task = "Now down again, he lands there" if self.lands_first() else "Stay down here, the next hill is close"
+            yield
+        self.news("Every number is twice as big", "1, 2, 4, 8, 16 and so on. Follow them up.", 2.5)
+        self.task = "Follow the numbers up"
+        yield self.until(lambda: self.chalk.x > small.ends)
+        self.task = "Down once more, then the last hill"
+        yield self.until(lambda: self.chalk.x > big.x - 60)
         self.task = "The last hill! It doubles every step"
+
+    def lands_first(self):
+        """He's over the rain, or the chalk is still too high for the dots that come after it. Then it's down and not up."""
+        x, y = self.chalk.x, self.chalk.y
+        one = next((g for g in self.graphs if g.ends > x), None)
+        if not one or x > one.x:
+            return False
+        return one.dots[0].y - y > 20 or bool(self.path) and x < self.path[-1].x
 
     def leave_the_board(self):
         """The blackboard turns to dust, and they're high over the clouds."""
@@ -130,12 +152,15 @@ class BuildTheHill(Job, Game):
         self.move_sky(dt)
         if self.flying:
             return
-        self.move_chalk(dt)
+        self.whose_hand()
         while self.free < self.camera + 720 and self.top > 1e8:
             self.next_graph()
-        self.go(dt)
-        if self.sponge:
-            self.wipe(dt)
+        if not self.waits_for_him(dt):
+            self.move_chalk(dt)
+            self.go(dt)
+            if self.sponge:
+                self.wipe(dt)
+        self.show_the_key()
         self.job(self.task, counted(self.hits, "dot") if self.hits else None)
 
     def move_sky(self, dt):
@@ -166,20 +191,81 @@ class BuildTheHill(Job, Game):
 
     # ---- the chalk
 
-    def move_chalk(self, dt):
-        """The line gets steeper bit by bit, so it's always smooth."""
-        chalk = self.chalk
+    def waits_for_him(self, dt):
+        """At the first way up and at the first way down everything stands still until he presses the right key."""
+        n = 2 - len(self.lessons)
+        if not self.lessons or len(self.graphs) <= n or self.chalk.x < self.graphs[n].dots[0].x + 6:
+            return False
+        way = self.lessons[0]
+        if not self.waited and abs(self.graphs[n].dots[0].y - self.chalk.y) > self.near:
+            self.lessons.pop(0)                        # he isn't there, so this isn't the way he has to go
+            return False
+        right = self.arrows[1] == way
+        if self.by_mouse and self.mouse:
+            right = (self.mouse[1] - self.chalk.y) * way > 5 or self.points_at(self.next_spot())
+        self.waited += dt
+        if not right and self.waited < 6:
+            return True
+        self.lessons.pop(0)
+        self.waited = 0
+        return False
+
+    def points_at(self, spot):
+        """The pointer is about as high as this dot."""
+        return spot and abs(self.mouse[1] - spot[1]) < 28
+
+    def show_the_key(self):
+        """Up or down, whatever the next dot needs. It hangs on the other side of the chalk, so it never covers a dot."""
+        spot, chalk = self.next_spot(), self.chalk
+        if self.line.last[1] is None:                  # in the rain it's always the way down to where he lands
+            spot = 0, LOW - 10
+        way = 0 if not spot or self.ring else spot[1] - chalk.y
+        if self.lessons and self.waited:
+            way = 40 * self.lessons[0]
+        wanted = self.sure < 10 + 10 * self.lost_rounds or "rain" in self.starts and self.showers < 2 + self.lost_rounds
+        if not wanted or abs(way) < 12:
+            return self.tip.show()
+        up = way < 0
+        self.tip.show("mouse" if self.by_mouse else "up" if up else "down", "Up" if up else "Down")
+        self.tip.x, self.tip.y = chalk.x + 16, chalk.y + (46 if up else -26)
+        if self.by_mouse:                              # the pointer is there, so it hangs behind the chalk
+            self.tip.x, self.tip.y = chalk.x - 64, chalk.y + (-24 if up else 44)
+        if self.waited and self.waited % 1 < 0.05:
+            self.tip.scale = 1.3
+
+    def press(self, key):
+        if key not in ("up", "down", "w", "s", "enter"):
+            self.hasty.append(self.time)
+
+    def too_wild(self):
+        """Somebody who hits every key there is doesn't draw a line, so then only a dot right on the line counts."""
+        way = self.arrows[1]
+        if way and way == -self.last_way:
+            self.hasty.append(self.time)
+        self.last_way = way or self.last_way
+        self.hasty = [t for t in self.hasty if self.time - t < 2]
+        return len(self.hasty) > 5
+
+    def whose_hand(self):
+        """The keys or the mouse, whatever he moved last."""
         if self.arrows[1]:
             self.by_mouse = False
         elif self.mouse and self.hand is not None and abs(self.mouse[1] - self.hand) > 1:
             self.by_mouse = True
         self.hand = self.mouse[1] if self.mouse else None
+
+    def move_chalk(self, dt):
+        """The line gets steeper bit by bit, so it's always smooth."""
+        chalk = self.chalk
         if self.ring and chalk.x >= self.ring[0]:
             self.draw_the_circle(dt)
             return
         turns, most = 11, 2.0 if self.top < 1e8 and chalk.x > self.top - 330 else 1.2
         if self.by_mouse and self.mouse:
-            want = clamp((self.mouse[1] - chalk.y) / 36, -0.75 * most, 0.75 * most)
+            want, spot = clamp((self.mouse[1] - chalk.y) / 36, -0.75 * most, 0.75 * most), self.next_spot()
+            if self.points_at(spot):
+                # close to the right height is enough, then it goes just as steep as the dots do
+                want = clamp((spot[1] - chalk.y) / (spot[0] - chalk.x), -most, most)
         else:
             want, spot = self.arrows[1] * 0.75 * most, self.next_spot()
             if spot and want * (spot[1] - chalk.y) > 0:
@@ -200,10 +286,18 @@ class BuildTheHill(Job, Game):
                 self.show_path(wet)
             self.line.draw_to(x, None if wet else y)
             chalk.x, chalk.y = x, y
+            wild = self.too_wild()
+            if wild and self.time - self.told > 6:
+                self.told = self.time
+                self.float("Only up and down, and slowly", (x, y - 40 if y > 150 else y + 50), "bad")
             for one in self.graphs:
-                one.touch(x, y)
-        for key, y in zip(self.keys, (-34, 34)):
-            key.x, key.y = chalk.x + 14, chalk.y + y
+                was = one.next, one.lit
+                one.touch(x, y, 5 if wild else self.near)
+                if one.next > was[0]:
+                    self.sure = self.sure + 1 if one.lit > was[1] else 0
+                    if self.sure > 2:                  # from the third one in a row they're bigger and count more
+                        one.dots[one.next - 1].worth = 8
+                        one.dots[one.next - 1].scale = 1.3
 
     def next_spot(self):
         """The next dot the chalk gets to, or where Thor comes down after the rain."""
@@ -246,7 +340,7 @@ class BuildTheHill(Job, Game):
         self.many += 1
         if t > HILL:
             self.begins("hill")
-            self.add("", down(self.free, last), 90)
+            self.add("", down(self.free, LOW - 10), 90)    # down here, because that's where he lands after the rain
             self.add("y = 2^x", hill(self.free, 4), 30)
             self.number(self.graphs[-1])
             self.add("", down(self.free + 40, self.graphs[-1].dots[-1].y, 260), 100)
@@ -255,8 +349,9 @@ class BuildTheHill(Job, Game):
             self.top = self.graphs[-1].ends
         elif t > RAIN:
             self.begins("rain")
-            name = "y = x" if len(self.rain) % 2 else "y = x^2"
-            self.add(name, graph(name, self.free, last), GAP + 200)
+            # it always begins down there, where he lands, and ends high up at the next shower
+            name = "y = x" if self.many % 2 else "y = x^3"
+            self.add(name, graph(name, self.free, LOW), GAP + 230)
             self.shower(self.graphs[-1].ends + 14 + GAP / 2)
         elif t > CIRCLE and "circle" not in self.starts:
             self.begins("circle")
@@ -272,9 +367,11 @@ class BuildTheHill(Job, Game):
                 self.begins("sponge")
             # the bag has every graph once, and the one that begins closest to the chalk comes first
             self.bag = self.bag or shuffled(sorted(GRAPHS))
-            name = min(self.bag[:3], key=lambda g: abs(graph(g, 0, last)[0][1] - last)) if self.many > 2 else ("y = x", "y = -|x|")[self.many - 1]
+            name = min(self.bag[:3], key=lambda g: abs(graph(g, 0, last)[0][1] - last)) if self.many > 2 else ("y = x", "y = |x|")[self.many - 1]
             if name in self.bag:
                 self.bag.remove(name)
+            # when it begins much higher or lower, there's more room to get there
+            self.free += 0.8 * max(0, abs(graph(name, 0, last)[0][1] - last) - 30)
             self.add(name, graph(name, self.free, last), 130)
 
     def begins(self, part):
@@ -303,7 +400,8 @@ class BuildTheHill(Job, Game):
 
     def go(self, dt):
         ride, thor = self.ride, self.thor
-        was = ride.where
+        if ride.cruise < self.cruise and self.time > 14:
+            ride.cruise += 4 * dt                      # it starts slowly
         ride.step(dt)
         thor.x, thor.y, thor.angle = ride.x, ride.y, ride.tilt
         self.sit(dt)
@@ -332,15 +430,16 @@ class BuildTheHill(Job, Game):
             self.burst("drops", (ride.x, ride.y - 60), 3)
         if dry:
             self.wet, was_wet = False, self.wet
+            self.showers += 1
             cloud = self.rain.pop(0)
             for thing in cloud.water + [cloud]:
                 self.after(3, thing.remove)
             if not was_wet:                            # only when he really jumped over it
-                self.good((ride.x + 34, max(ride.y - 60, 84)), 30)
+                self.good((ride.x + 34, max(ride.y - 76, 68)), 30)
         if ride.where == "air" and ride.y > TRAY and ride.x < self.top:
             ride.where = "gulls"
             self.wet = True
-            self.bad(thor, "Poof!", 20)
+            self.bad(thor, "Too low!" if self.rain and ride.x > self.rain[0].x - GAP / 2 else "Too high!", 10)
             self.burst("smoke", thor, 10)
             self.sound("gull")
         if ride.x > self.top:
@@ -383,7 +482,7 @@ class BuildTheHill(Job, Game):
             self.after(0.2, word.remove)
             self.ride.power, self.ride.speed = True, 140 + 3 * 2 ** n
         else:
-            self.score += 5
+            self.score += getattr(dot, "worth", 2)
 
     def finished(self, one):
         if one.name == "y = 2^x":
@@ -391,10 +490,14 @@ class BuildTheHill(Job, Game):
         if not one.name:
             return
         if not one.whole:
-            self.streak = 0
+            if one.got * 4 < len(one.dots) * 3:
+                self.streak = 0
+            else:                                      # nearly all of them, that's worth something too
+                self.score += 25
+                self.float("Almost all +25", (self.ride.x + 50, max(self.ride.y - 76, 68)), "good")
             return
         self.whole += 1
-        self.good((self.ride.x + 34, max(self.ride.y - 60, 84)), 20)
+        self.good((self.ride.x + 34, max(self.ride.y - 76, 68)), 30)
         self.keep([(d.x, d.y) for d in one.dots])
 
     def ride_round(self, one):
@@ -410,7 +513,7 @@ class BuildTheHill(Job, Game):
         elif one.got and not one.over:
             one.over = True
             self.whole += 1
-            self.good((self.ride.x + 40, max(self.ride.y - 60, 84)), 50)
+            self.good((self.ride.x + 40, max(self.ride.y - 76, 68)), 50)
             self.keep([(d.x, d.y) for d in one.dots + one.dots[:1]])
 
     def keep(self, spots):
@@ -418,7 +521,7 @@ class BuildTheHill(Job, Game):
         left, high = min(x for x, y in spots), min(y for x, y in spots)
         wide, tall = max(x for x, y in spots) - left, max(y for x, y in spots) - high
         # all of them get the same size, so he sees at once which one is x^2 and which one is |x|
-        self.run(self.to_the_stars([((x - left) * (18 if wide == tall else 24) / wide, (y - high) * 18 / tall) for x, y in spots]))
+        self.run(self.to_the_stars([((x - left) * (18 if wide == tall else 24) / wide, (y - high) * 18 / max(tall, 1)) for x, y in spots]))
 
     def to_the_stars(self, spots):
         """It flies up behind him, gets small and faint, and hangs there like a sign of the stars."""
@@ -450,7 +553,7 @@ class BuildTheHill(Job, Game):
             self.sponge = None
             self.run(self.dizzy(sponge))
             return
-        sponge.x += clamp(150 + gap * 0.2, 165, 400) * dt
+        sponge.x += clamp(150 + gap * 0.2, 165, 400) * self.ride.cruise / 160 * dt
         sponge.x = max(sponge.x, self.ride.x - 168)
         k = self.time * 1.6 % 2
         sponge.y = 120 + 110 * (k if k < 1 else 2 - k)
@@ -464,6 +567,7 @@ class BuildTheHill(Job, Game):
     def dizzy(self, sponge):
         yield 0.9
         x, y = self.ride.x, LOW - ROUND
+        sponge.layer = "floor"                         # behind him, so he can see himself go round
         for n in range(60):
             k = n / 60 * 2 * math.pi * 1.4
             sponge.x, sponge.y, sponge.angle = x + 60 * math.sin(k), y + 60 * math.cos(k), -math.degrees(k)
@@ -513,7 +617,7 @@ class BuildTheHill(Job, Game):
                 words.pop(1.1)
                 self.call("It doubles every step", "%d times doubled" % n)
             yield
-        self.score += 100
+        self.score += 50
         self.best("dots", self.hits)
         self.finish("All the way to the moon!", "You hit %s." % counted(self.hits, "dot"), "If you could fold a sheet of paper 42 times, it would reach the moon.")
 

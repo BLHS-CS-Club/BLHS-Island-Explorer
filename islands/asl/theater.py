@@ -146,7 +146,7 @@ class Theater:
         self.next_z -= dt
         if self.air < -0.4 and self.next_z <= 0:
             self.next_z = 0.26
-            z = Words("Z", 648, 90 + random.random() * 90, random.choice((2, 3)), "#c4d4ff", layer="screen")
+            z = Words("Z", 648, 124 + random.random() * 60, random.choice((2, 3)), "#c4d4ff", layer="screen")
             self.zs.append(z)
         for z in list(self.zs):
             z.x -= dt * 430

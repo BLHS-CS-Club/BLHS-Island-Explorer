@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Key, Words, chance, clamp, pictures
+from minigame import Actor, KeyPlate, Words, chance, clamp, pictures
 
 from plate import Field, coming, fade_words, leaving, mix, whole
 
@@ -18,7 +18,8 @@ RUN = 3.9                                              # so many seconds the run
 HOME = 186                                             # there the feet of whoever slides are on the plate
 BATTER = 126                                           # where they stand
 OUTS = 6                                               # two innings
-STARS = 2, 4, 6
+STARS = 2, 5, 6
+BESIDE = 396, 176                                      # there it says what was off, right of the box
 AIR, FRONT = 380, 400                                  # the glove, and what's in front of it
 GOLD, WHITE, RED = "#ffd84a", "#f4f0e2", "#ff7a5c"
 
@@ -96,7 +97,7 @@ def hang(actor, x, y, front):
 class Catcher(Field):
     title = "Behind the Plate"
     how = "Catch the ball and pull it into the box before the umpire looks. Three strikes and he's out. Get all 6 out!"
-    controls = [("mouse", "your glove"), ("arrows", "your glove"), ("space", "throw to second")]
+    controls = [("mouse", "your glove, click to throw"), ("arrows", "your glove"), ("space", "throw to second")]
     goals = tuple("Get %d of them out" % n if n < OUTS else "Get all %d out" % n for n in STARS)
     scene = "jv_night"
     sounds_like = "rain"
@@ -132,7 +133,16 @@ class Catcher(Field):
         self.part = "wait"                             # what there is to do right now: frame, choose, touch, throw, wind or sky
         self.zone = None                               # high or low, where the batter is going to swing
         self.swung = self.result = None
-        self.balls = self.strikes = self.outs = self.missed = 0
+        self.balls = self.strikes = self.outs = 0
+        # 0 is as it is, 4 is a lot slower. Every miss makes it slower, and every strike a bit less so
+        self.lost = self.missed = min(2, self.lost_rounds)
+        self.taps = []                                 # when he pressed a key
+        self.can = {}                                  # how often in a row he got each thing right
+        self.aimed = self.shown = None                 # where the next ball gets to, and where the ring is if he sees one
+        self.mark = hang(Actor("jv_ring", layer="air", shadow=False, alpha=0, joint="middle"), 322, 236, AIR - 2)
+        self.tip = KeyPlate("space", "Throw")
+        self.tip.show()
+        self.reason, self.told = Words("", *BESIDE, size=2, plate=True, layer="air", alpha=0), 0
         self.tick, self.fast, self.fallen, self.gusty, self.push = 0, 0, 0, 0, [0, 0]
         self.blink = 1.0
         self.glasses = False
@@ -194,6 +204,94 @@ class Catcher(Field):
         bolt.remove()
         self.after(0.5, self.sound, "storm")
 
+    # ---- what helps him
+
+    def helps(self, what):
+        """He sees the ring and the key until he has done it twice, and again after every miss."""
+        return self.can.get(what, 0) < 2 + 2 * self.lost
+
+    def did(self, what, right):
+        self.can[what] = self.can.get(what, 0) + 1 if right else 0
+        self.missed = max(self.lost, self.missed - 1) if right else min(4, self.missed + 2)
+
+    def slower(self):
+        return 1 + 0.15 * self.missed + 0.1 * self.lost
+
+    def why(self, text, seconds=1.5):
+        """What was off, right next to the box, because that's where he looks."""
+        self.reason.text, self.reason.color, self.reason.alpha = text, "#ffe3b8", 1
+        self.reason.x = BESIDE[0] + 8 + len(text) * 4.5
+        self.told = self.time + seconds
+
+    @property
+    def wild(self):
+        """Somebody who hits every key. Nobody catches anything with a glove that does that."""
+        return len(self.taps) > 3 and self.time - self.taps[-4] < 0.6
+
+    def beside_it(self, to):
+        """Where the glove was, next to where it should have been."""
+        x, y = self.x - to[0], self.y - to[1]
+        if self.wild:
+            self.why("One key at a time")
+        elif abs(x) > abs(y):
+            self.why("Glove too far %s" % ("right" if x > 0 else "left"))
+        else:
+            self.why("Glove too %s" % ("low" if y > 0 else "high"))
+
+    def wanted(self):
+        """Where the glove should go now, what the key for it is called, and if there's a ring around that place."""
+        b, part = self.ball, self.part
+        if part == "sky":
+            return (self.spot, "Move", False) if self.dot.scale > 0.12 else None
+        if self.held:
+            if part == "frame" and self.helps("pull") and not self.inside():
+                return BOX, "Pull in", False
+            if part == "home" and self.slider:
+                return (clamp(self.slider.x + 60, 230, 260), 250), "Tag him", True
+            return None
+        if part == "choose" and not self.swung:
+            if self.zone and self.helps("choose"):
+                return ((322, 244), "Hold low", True) if self.zone == "high" else ((322, 80), "Hold high", True)
+        elif b and not b.over:
+            if b.touched or part == "wind" or part != "choose" and not b.dirt and self.helps("catch"):
+                return b.goal, "Move", True
+        elif self.aimed and self.helps("catch"):
+            return self.aimed, "Move", True
+        return None
+
+    def hints(self):
+        """A ring where the glove should be, and the arrow key that gets it there. With the mouse the ring is enough."""
+        if self.told and self.time > self.told:
+            self.told = self.reason.alpha = 0
+        want = None if self.center else self.wanted()
+        self.shown = want[0] if want and want[2] else None
+        if self.shown:
+            x, y = self.shown
+            b = self.ball
+            left = 1 - b.far if b and not b.over else 1
+            near = math.sqrt((x - self.x) ** 2 + (y - self.y) ** 2) < CATCH
+            self.mark.alpha, self.mark.tint = 0.95, GOLD if near else None
+            self.mark.scale = 0.5 + 0.2 * left
+            self.mark.angle += 1
+            hang(self.mark, x, y, AIR - 2)
+        elif self.mark.alpha:
+            self.mark.alpha = 0
+        key = None
+        if self.held and self.part == "throw":
+            key, word = "space", "Throw"
+        elif want and not self.mousing:
+            word = want[1]
+            x, y = (int(clamp(round((a - b) / c), -1, 1)) for a, b, c in zip(want[0], BOX, STEP))
+            x, y = x - self.cell[0], y - self.cell[1]
+            key = "right" if x > 0 else "left" if x < 0 else "down" if y > 0 else "up" if y < 0 else None
+        if key:
+            self.tip.show(key, word)
+            # on the side he has to go to, and below the face of the pitcher
+            self.tip.x = self.x + (-88 if key == "left" else 88)
+            self.tip.y = clamp(self.y + 8, 158, 186 if self.tip.x > 440 else 260)
+        else:
+            self.tip.show()
+
     # ---- the story
 
     def play(self):
@@ -201,6 +299,8 @@ class Catcher(Field):
         yield from self.scared()
         yield from self.swinger()
         yield from self.stealing()
+        for _ in range(4 - self.outs - self.safe_ones):     # the one on first base never ran, so nobody got him
+            self.got_away()
         yield from self.steals_home()
         yield from self.giant()
         got = yield from self.straight_up()
@@ -223,6 +323,8 @@ class Catcher(Field):
         """And he leaves again."""
         if out:
             self.out(text)
+        else:
+            self.got_away()
         yield 0.75
         self.batter.picture = self.batter.picture.split("_h")[0].split("_l")[0]
         self.batter.angle = 0
@@ -230,6 +332,7 @@ class Catcher(Field):
 
     def out(self, text):
         self.outs += 1
+        self.what = "Catch the ball"                   # that one's done, whatever it was
         self.goal_line()
         self.count()
         self.stamp(text, GOLD)
@@ -240,32 +343,39 @@ class Catcher(Field):
         self.second.hop(10)
         self.log = self.log + (self.who,)
 
+    def got_away(self):
+        """One of the six is safe, so getting all of them out doesn't work any more this round."""
+        self.safe_ones += 1
+        self.out_of_reach(*[n + 1 for n, many in enumerate(STARS) if many > OUTS - self.safe_ones])
+
+    safe_ones = 0
     log, who = (), None                                # everybody who's out, and who's at bat
 
     def new_star(self):
         """Its big sign lies in front of everything, so it waits for a moment when nothing happens, and then nothing happens until it's gone.
-        The third one is on the card at the end."""
-        n = 2 if self.outs >= STARS[1] else 1 if self.outs >= STARS[0] else 0
-        if n > self.stars_shown:
-            self.stars_shown = n
+        The last out comes right before the card, so its star does too."""
+        new = [n for n in (1, 2, 3) if self.outs >= STARS[n - 1] and n not in self._done]
+        for n in new:
             self.earn(n)
-            return 2.1
-        return 0.05
+            self.lost = 0                              # somebody who lost before has his star now, so bit by bit it's as hard as for everybody
+        return 2.1 if new else 0.05
 
-    stars_shown = 0
+    times = 1                                          # only outs count here, so there's no x2 next to the stars
 
     def goal_line(self, text=None):
         if self.center:
             return
         self.what = text or self.what
-        self.job(self.what, "%d of %d out" % (self.outs, OUTS))
+        outs = "%d of %d out" % (self.outs, OUTS)
+        self.job(self.what, "strike %d of 3, %s" % (self.strikes, outs) if 0 < self.strikes < 3 else outs)
 
-    what = "Catch it"
+    what = "Catch the ball"
     rays = "beam"                                      # the rain in the light of both lamps, or only of one
 
     def count(self):
         if self.hides:
             return
+        self.goal_line()
         for name, n, color in (("BALLS", self.balls, "green"), ("STRIKES", self.strikes, "amber"), ("OUTS", self.outs, "red")):
             for i, one in enumerate(self.bulbs[name]):
                 want = "jv_bulb_" + color if i < n else "jv_bulb"
@@ -305,6 +415,9 @@ class Catcher(Field):
         yield wait
         self.pitcher.picture = "jv_mate_up"
         self.pitcher.hop(5, 0.4)
+        self.aimed = None if dirt else to              # somebody new sees it before it even flies
+        if self.part == "frame":
+            self.goal_line("Put your glove on the ring" if self.helps("catch") else "Catch the ball")
         if runs:
             self.steals()
         yield 0.42
@@ -319,7 +432,7 @@ class Catcher(Field):
             self.ring.alpha = 0
         hand = (MOUND[0] + 42, MOUND[1] - 44) if curve else (MOUND[0] + 21, MOUND[1] - 74)
         bend = (-130 if to[0] > BOX[0] else 130, -50) if curve else (0, 0)
-        slow = 1 + 0.15 * self.missed if self.missed else 0.92 if self.streak > 7 else 1
+        slow = self.slower() if self.missed else 0.92 if self.streak > 7 else 1
         self.ball = b = Flight(hand, to, seconds * slow, bend)
         b.dirt = dirt
         self.swung = None
@@ -331,18 +444,19 @@ class Catcher(Field):
     def arrives(self, b):
         b.ends()
         far = math.sqrt((b.to[0] - self.x) ** 2 + (b.to[1] - self.y) ** 2)
-        if far > CATCH:                                # it goes by, and somebody stands behind him
+        if far > CATCH or self.wild:                                # it goes by, and somebody stands behind him
             self.result = "missed"
             self.umpire.picture = "jv_ump_hit"
             self.umpire.wiggle()
             self.umpire.say("Ow!", 0.8)
             self.sound("metal")
             self.shake(5, 0.25)
-            self.bad(self.umpire, None, 10)
-            self.missed = min(4, self.missed + 2)      # the next ones are slower
+            self.bad(self.umpire, None)
+            self.did("catch", False)                   # the next ones are slower
+            self.beside_it(b.to)
             return
         self.result = self.held = "caught"
-        self.missed = max(0, self.missed - 1)
+        self.did("catch", True)
         self.mitt.picture = "jv_mitt_ball"
         self.mitt.pop(1.22)
         self.freeze(0.05)
@@ -356,7 +470,9 @@ class Catcher(Field):
     def looks(self, blink):
         """It was so loud that he shut his eyes. When they're open again, all he sees is where the glove is right now."""
         self.part = "frame"
+        self.goal_line("Pull it into the box")
         self.umpire.picture = self.face("shut")
+        blink *= self.slower()
         if not self.learned:
             yield from self.pull_it_in()
         else:
@@ -366,7 +482,7 @@ class Catcher(Field):
         self.part = "wait"
         if self.held is None:                          # he threw it away in the meantime
             return False
-        moved, inside = self.fast > 170, self.inside()
+        moved, inside = self.fast > 170 or self.wild, self.inside()
         self.held = None
         self.umpire.picture = self.face("open")
         self.umpire.pop(1.15)
@@ -380,14 +496,17 @@ class Catcher(Field):
             self.umpire.hop(12)
             self.sound("board")
             self.strikes += 1
-            self.good(self.umpire, 20, None)
+            self.good(self.umpire, 20, "In the box!")
+            self.did("pull", True)
             if self.strikes < 3:
                 self.stamp("STRIKE!", WHITE)
         else:
             self.balls += 1
             self.umpire.picture = "jv_ump_squint" if inside else self.face("open")
             self.bad(self.umpire, None)
+            self.did("pull", False)
             self.stamp("He saw it move!" if inside else "BALL", RED)
+            self.why("Hold the glove still" if inside else "Not in the box")
         self.count()
         yield 0.5
         self.mitt.picture = "jv_mitt"
@@ -395,18 +514,15 @@ class Catcher(Field):
 
     def pull_it_in(self):
         """The first time nobody looks before it's in there."""
-        key, told = hang(Key("up", layer="air"), self.x, self.y, FRONT), -9
+        told = -9
         while not self.inside() or self.fast > 60:
             if self.time > told + 5:
                 told = self.time
                 self.tell("Now pull it into the box!", "he isn't looking", 3)
-            x, y = self.x - BOX[0], self.y - BOX[1]
-            key.key = ("left" if x > 0 else "right") if abs(x) >= WIDE else "up" if y > 0 else "down"
-            hang(key, self.x + (66 if x < 90 else -66), self.y, FRONT)
-            key.alpha = 0 if self.inside() else 1
             yield
-        key.remove()
         self.learned = True
+        self.news = self.time                          # it's in there, so nobody has to tell him any more
+        self.job_again()
         yield 0.25
 
     def plain(self):
@@ -423,7 +539,6 @@ class Catcher(Field):
 
     def scared(self):
         self.who = "red"
-        self.goal_line("Pull it into the box")
         n = 0
         while self.strikes < 3 and self.balls < 4:
             self.part = "frame"
@@ -462,6 +577,7 @@ class Catcher(Field):
 
     # ---- 2. long braids. He shows where he's going to swing, and the ball goes where the glove is
 
+    fouls = 0                                          # how often he hit it. After a lost round the first ones are never a real hit
     touching = False                                   # he's going to tip this one
 
     def swinger(self):
@@ -475,11 +591,11 @@ class Catcher(Field):
             same, last = zone == last, zone
             self.zone, self.swung = zone, None
             self.part = "choose"
-            self.goal_line("He swings high. Hold it low!" if zone == "high" else "He swings low. Hold it high!")
+            self.goal_line("He swings high. Keep your glove low!" if zone == "high" else "He swings low. Keep your glove high!")
             yield from self.practice(zone)
-            self.ring.alpha = 0.9
+            self.ring.alpha = 0 if self.helps("choose") else 0.9
             self.ring.scale = 1
-            slow = 1 if self.balls or self.result == "foul" else 0.62
+            slow = (1 if self.balls or self.result == "foul" else 0.62) + 0.15 * self.missed
             self.ring.grow(0.5, slow + 0.4)
             self.touching = self.strikes == 2 and not tipped
             tipped = tipped or self.touching
@@ -491,6 +607,8 @@ class Catcher(Field):
                 self.count()
                 self.stamp("BALL", RED)
                 self.bad(self.mitt, None)
+                self.did("choose", False)
+                self.why("Glove up or down")
                 if self.balls > 3:
                     self.result = "hit"
                     break
@@ -512,7 +630,7 @@ class Catcher(Field):
                     self.umpire.hop(10)
                     self.sound("board")
                     if how == "caught":
-                        self.good((self.x, self.y - 26), 20, None)
+                        self.good((self.x, self.y - 26), 20, "He missed it!")
             yield 0.55
             self.held, self.mitt.picture, self.batter.picture = None, "jv_mitt", "jv_braids"
             self.arc.alpha = 0
@@ -561,7 +679,10 @@ class Catcher(Field):
         b.ends()
         self.sound("crack")
         self.freeze(0.07)
-        if self.strikes > 1:                           # a foul is never the third strike, so this one is a real hit
+        self.did("choose", False)
+        self.why("Glove too low" if self.zone == "low" else "Glove too high")
+        self.fouls += 1
+        if self.strikes > 1 and self.fouls > self.lost:                           # a foul is never the third strike, so this one is a real hit
             self.result = "hit"
             self.shake(5, 0.3)
             self.stamp("He hit it!", RED)
@@ -629,11 +750,11 @@ class Catcher(Field):
         self.umpire.say("Where are my glasses?", 1.3)
         yield 1.2
         self.who = "short"
-        self.glasses, self.blink = True, 0.74
+        self.glasses, self.blink = True, 0.68
         self.umpire.picture = self.face("open")
         self.umpire.pop(1.4)
         self.sound("mark")
-        self.goal_line("Pull it in. He looks sooner now")
+        self.tell("He sees better now. Pull it in faster", None, 2)
         n = 0
         while self.strikes < 3 and self.balls < 4:
             runs = n == 1
@@ -647,7 +768,6 @@ class Catcher(Field):
             n += 1
             if runs:
                 yield from self.catch_him()
-                self.goal_line("Pull it into the box")
             elif how == "caught":
                 yield from self.looks(self.blink)
                 if self.strikes < 3 and chance(0.5):
@@ -668,7 +788,7 @@ class Catcher(Field):
         side = random.choice((-1, 1))
         how = yield from self.pitch((BOX[0] + side * 24, 236), 0.92, dirt=(BOX[0] + side * random.randint(60, 96), random.randint(96, 150)))
         if how == "caught":
-            self.good((self.x, self.y - 26), 20, None)
+            self.good((self.x, self.y - 26), 20, "Caught!")
             self.stamp("Got it!", GOLD)
         yield 0.75
         self.held, self.mitt.picture, self.part = None, "jv_mitt", "wait"
@@ -684,7 +804,7 @@ class Catcher(Field):
         b.hand, b.bend, b.touched = (b.x, b.y), (0, 0), True
         b.goal = b.dirt
         b.to, b.time, b.seconds, b.past, b.dirt = list(b.dirt), 0, 0.8, [], None
-        self.tell("Get it!", None, 1)
+        self.tell("It jumped up! Catch it!", None, 1)
 
     def leads_off(self):
         self.thief = hang(Actor("run_1", shadow=False, flip=True, fast=0), *THIRD, THIRD[1])
@@ -696,29 +816,28 @@ class Catcher(Field):
         """He goes when the pitcher lifts his leg."""
         r = self.runner
         r.on_base, r.fast = False, 1
-        r.glide(SECOND[0] + 14, SECOND[1] + 2, RUN)
-        self.tell("He's running! Throw it to second!", None, 2.6)
+        r.glide(SECOND[0] + 14, SECOND[1] + 2, RUN * self.slower())
+        self.goal_line("He's running! Catch it, then throw it")
         self.sound("runners")
         self.second.picture = "jv_kid_up"
 
     def catch_him(self):
         """The throw has to be there before he is."""
         r = self.runner
-        key = None
         if self.held:
-            key = hang(Key("space", layer="air"), self.x + 66, self.y - 20, FRONT)
+            self.goal_line("Click to throw it to second!" if self.mousing else "Press Space to throw it to second!")
         yield self.until(lambda: self.held is None or r.x <= SECOND[0] + 16)
-        if key:
-            key.remove()
         if self.held:                                  # he held on to it for too long
             self.held, self.mitt.picture = None, "jv_mitt"
             self.bad(r, "Safe!")
+            self.why("Throw it sooner")
             self.sound("slide_in")
         elif self.thrown:
             yield self.until(lambda: r.on_base or r.out)
         else:
             yield self.until(lambda: r.x <= SECOND[0] + 16)
             self.bad(r, "Safe!")
+        self.goal_line("Catch the ball")
         yield 0.7
         self.second.picture = "jv_kid_set"
         self.leaves()
@@ -754,7 +873,8 @@ class Catcher(Field):
                 self.pitcher.say("Hey!", 1)
                 self.sound("splash")
                 self.burst("drops", self.pitcher, 14)
-                self.bad(self.pitcher, None, 15)
+                self.bad(self.pitcher, None)
+                self.why("Nobody's running")
                 return
             yield 1 / 30
         ball.remove()
@@ -767,13 +887,15 @@ class Catcher(Field):
             runner.fast = 0
             self.burst("dust", runner, 12)
             runner.angle = -78
-            self.good(runner, 30, None)
+            self.good(runner, 30, "Out!")
             self.who = "second"
             self.out("OUT!")
             self.who = "short"
         else:
             runner.on_base = True
+            self.got_away()
             self.bad(runner, "Safe!")
+            self.why("Throw it sooner")
 
     # ---- nobody's at bat for a moment, and the one on third base runs home
 
@@ -783,6 +905,9 @@ class Catcher(Field):
         """Our pitcher throws it to him, and he has to touch him with the ball before he's on the plate."""
         self.who = "home"
         self.held, self.mitt.picture, self.part = None, "jv_mitt", "home"
+        self.umpire.picture = self.face("open")
+        self.balls = self.strikes = 0                  # whoever they were for isn't at bat any more
+        self.what = "Catch the ball"
         self.count()
         t = self.thief
         yield 0.2
@@ -791,14 +916,14 @@ class Catcher(Field):
         yield 1.1
         t.fast = 1
         self.sound("runners")
-        self.tell("He's stealing home! Catch it!", None, 1.5)
+        self.goal_line("He's stealing home! Catch the ball!")
         self.after(0.15, self.lightning_now)
         self.run(self.runs_round(t))
         self.pitcher.picture = "jv_mate_over"
         yield 0.35
         self.sound("whoosh")
         to = random.randint(376, 420), random.randint(76, 104)
-        slow = 1 + 0.12 * self.missed
+        slow = self.slower()
         self.result = None
         self.ball = b = Flight((MOUND[0] + 21, MOUND[1] - 74), to, 0.95 * slow)
         yield 0.16
@@ -807,7 +932,7 @@ class Catcher(Field):
         s = self.slider = hang(Actor("jv_slide", layer="air", shadow=False, flat=0), -170, 306, AIR - 8)
         self.sound("slides_home")
         self.run(self.digs())
-        self.tell("Tag him with the ball!", None, 1.6)
+        self.goal_line("Tag him with the ball!")
         long, out = 1.55 * slow, False
         for k in range(1, int(long * 60) + 1):
             f = k / (long * 60)
@@ -823,15 +948,18 @@ class Catcher(Field):
             self.burst("stars", (self.x, self.y), 12)
             self.sound("glove")
             self.shake(10, 0.35)
-            self.good((self.x, self.y - 30), 40, None)
+            self.good((self.x, self.y - 30), 40, "Got him!")
             self.out("OUT!")
-            s.turn(-16, 0.2)
-            s.glide(s.x + 16, s.y, 0.3)
+            s.turn(-28, 0.2)                           # he drops onto his back, and that has to be on the ground
+            s.glide(s.x + 16, s.y + 32, 0.25)
         else:
             self.sound("splash")
             self.shake(5, 0.2)
             self.stamp("SAFE!", RED)
+            self.got_away()
             self.bad(self.mitt, None)
+            if self.held:
+                self.why("The glove has to reach him")
             self.sound("groan")
         yield 0.95
         self.held, self.mitt.picture = None, "jv_mitt"
@@ -860,6 +988,8 @@ class Catcher(Field):
             yield 0.05
 
     def touches_him(self, s):
+        if self.wild:
+            return False
         for dx, y in ((86, 262), (30, 250), (-30, 216)):
             if math.sqrt((s.x + dx - self.x) ** 2 + (y - self.y) ** 2) < 62:
                 return True
@@ -868,12 +998,14 @@ class Catcher(Field):
     # ---- 4. number ten, and the wind of his swing
 
     def giant(self):
-        self.what = "Catch it"
+        self.what = "Catch the ball"
         self.part = "wait"
+        self.umpire.picture = self.face("open")
         b = self.batter
         b.picture, b.y, b.x = "jv_giant", 352, -190
         self.balls = self.strikes = 0
         self.count()
+        yield self.new_star()
         for k in range(4):
             self.after(k * 0.36, self.stomp)
         b.glide(96, 352, 1.45)
@@ -886,7 +1018,7 @@ class Catcher(Field):
         self.tell("On JV one extra person can bat", None, 1.8)
         b.say("Hi.", 1)
         yield 1.2
-        self.goal_line("Careful, he makes wind!")
+        self.goal_line("He makes wind. Follow the ring!")
         for n, (spot, blown) in enumerate((((-30, 30), (104, -34)), ((40, -40), (-84, 74)))):
             self.part = "wind"
             self.blown = BOX[0] + blown[0], BOX[1] + blown[1]
@@ -898,7 +1030,7 @@ class Catcher(Field):
             self.umpire.picture = "jv_ump_call"
             self.sound("board")
             if how == "caught":
-                self.good((self.x, self.y - 26), 30, None)
+                self.good((self.x, self.y - 26), 30, "Caught!")
             yield 0.6
             b.picture = "jv_giant"
             self.held, self.mitt.picture, self.pitcher.picture = None, "jv_mitt", "jv_mate_set"
@@ -994,13 +1126,13 @@ class Catcher(Field):
         yield from self.his_swing()
         yield 0.3
         self.look_up()
-        self.goal_line("It's right over you! Catch it")
+        self.goal_line("It's right over you! Follow the ring")
         return (yield from self.comes_down())
 
     def look_up(self):
         """He throws his head back, and there's nothing but rain and one white dot."""
         self.hides = True
-        self.sky = Actor("jv_up", 320, 344, layer="floor", shadow=False)
+        self.sky = Actor("jv_up", 320, 356, layer="floor", shadow=False, scale=1.06)   # a bit bigger, or you see its edge when everything shakes
         if self.dark:
             self.dark.alpha = 0
         for a in (self.pitcher, self.second, self.batter):
@@ -1072,7 +1204,7 @@ class Catcher(Field):
             yield 1 / 60
         ring.remove()
         dot.remove()
-        return math.sqrt((self.spot[0] - self.x) ** 2 + (self.spot[1] - self.y) ** 2) < CATCH + 4
+        return math.sqrt((self.spot[0] - self.x) ** 2 + (self.spot[1] - self.y) ** 2) < CATCH + 4 and not self.wild
 
     # ---- on his back in the mud
 
@@ -1088,9 +1220,10 @@ class Catcher(Field):
             self.freeze(0.12)
             self.sound("glove")
             self.burst("drops", (self.x, self.y), 20)
-            self.good((self.x, self.y - 30), 60, None)
+            self.good((self.x, self.y - 30), 60, "Caught!")
         else:
             self.sound("plop")
+            self.got_away()
             self.bad(self.mitt, None)
         self.shake(9, 0.3)
         self.umpire.glide(760, 298, 0.5)
@@ -1118,7 +1251,8 @@ class Catcher(Field):
                 self.after(random.uniform(0, 0.1), self.jumps, one)
             yield 0.42
         yield 0.9
-        self.finish("The last one's out!" if got else "The ball's in the mud!", "You got %d of %d out." % (self.outs, OUTS), stars=len([n for n in STARS if self.outs >= n]))
+        self.new_star()
+        self.finish("The last one's out!" if got else "The ball's in the mud!", "You got %d of %d out." % (self.outs, OUTS))
 
     center = False
     pals = ()
@@ -1203,6 +1337,7 @@ class Catcher(Field):
             b.step(dt)
             if self.part in ("choose",) and self.zone and not self.swung and b.far > 0.8:
                 self.swings(b)
+            self.aimed = None
             if self.part == "wind" and not self.swung and b.far > 0.46:
                 self.blows(b)
             if b.dirt and b.far >= 1:
@@ -1224,6 +1359,7 @@ class Catcher(Field):
                 self.thief.z = abs(math.sin(self.tick * 6 + 1)) * 4
         if self.batter.picture in ("jv_red", "jv_braids", "jv_short", "jv_giant") and self.batter.x > 80:
             self.batter.angle = math.sin(self.tick * 3.2) * 1.3
+        self.hints()
         glow = self.held and self.part == "frame"
         for i, c in enumerate(self.corners):
             c.alpha = 0 if self.hides else 1 if glow or c.tint else 0.55
@@ -1243,6 +1379,8 @@ class Catcher(Field):
                 to = mix(to[0], b.to[0], clamp(b.far * 2 - 0.6, 0, 1)), mix(to[1], b.to[1], clamp(b.far * 2 - 0.6, 0, 1))
             elif b.far > 0.8 and abs(b.to[0] - to[0]) < near and abs(b.to[1] - to[1]) < near:
                 to = mix(to[0], b.to[0], 0.75), mix(to[1], b.to[1], 0.75)      # he reaches for it a bit
+        if self.part == "frame" and not self.held and not self.mousing and self.cell[1] == 0 and (not b or b.over):
+            to = to[0], BOX[1] + 44                    # while he waits it hangs lower, so he sees the pitcher over it
         if self.part == "sky" and not self.mousing and abs(self.spot[0] - to[0]) < 60 and abs(self.spot[1] - to[1]) < 60:
             to = mix(to[0], self.spot[0], 0.8), mix(to[1], self.spot[1], 0.8)
         if self.center:                                # he's on his back now, and it hangs over him
@@ -1267,6 +1405,7 @@ class Catcher(Field):
 
     def press(self, key):
         """One arrow key is one step, so to the right to catch it and to the left to pull it back in."""
+        self.taps = self.taps[-5:] + [self.time]
         way = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}.get(key)
         if way:
             if self.mousing:

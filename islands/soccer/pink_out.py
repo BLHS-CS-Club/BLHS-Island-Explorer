@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Key, Line, clamp, pictures
+from minigame import Actor, Box, KeyPlate, Line, clamp, pictures
 
 from pitch import opens, ring
 from run import LANES, Run
@@ -22,8 +22,9 @@ STAND, FRONT = 153, 326                                 # where the feet of the 
 class PinkOut(Run):
     title = "Pink Out"
     how = "Our team is two goals behind. You move the ball: pass it right before somebody gets to you, and kick it in at the other end."
-    controls = [("arrows", "pass up or down"), ("space", "lift the ball, or kick it in"), ("mouse", "click on whoever should get it")]
-    goals = ("Tie the game", "Win the game", "Win by 2 goals")
+    controls = [("up down", "pass the ball"), ("space", "kick it in, or lift it over them"), ("mouse", "click on whoever should get it")]
+    arrows_by = "click"
+    goals = ("Tie the game", "Win the game", "Win by 3 goals")
     sides = ("Panthers", "Visitors")
     colors = ("#f28ab2", "#e8e4d8")
     theirs = 2
@@ -38,6 +39,8 @@ class PinkOut(Run):
         self.them, self.wets, self.flown, self.groups = [], [], [], []
         self.stand(FANS, "pink-fence", STAND, "#c9b4cc")
         self.near = [Actor("umbrella-big", 0, FRONT + 42, shadow=False, beat=random.uniform(0, 6)) for n in range(4)]
+        # the lanterns in the wet grass are pretty, but the ball has to be brighter than they are
+        self.dims = Box(320, FRONT + 40, 760, FRONT + 40 - 166, "#0d2420", layer="floor", alpha=0.42)
         self.thor = Actor("thor", 170, LANES[1], face="east")
         self.ours = [Actor("mate1_0", 170 + OFF[0], LANES[0], look="mate1"), self.thor, Actor("mate2_0", 170 + OFF[2], LANES[2], look="mate2")]
         for m in self.ours:
@@ -52,7 +55,7 @@ class PinkOut(Run):
         self.wet(self.goalie, **self.water)
         self.ball = Actor("soccer_ball", 200, LANES[1], rolls=True)
         self.tail = Line([], "#ffe3ec", 3, alpha=0.55)
-        self.mark = ring(19, "#ffd2e2", 2)
+        self.mark = ring(20, "#ffe9a8", 3)
         self.mark.layer = "floor"
         self.way = Line([(236, 53), (404, 53)], "#8f6f93", 2, layer="screen")
         self.here = Actor("soccer_ball", 236, 59, scale=0.5, layer="screen", shadow=False)
@@ -71,12 +74,18 @@ class PinkOut(Run):
         self.post, self.tied, self.runner = 1, False, None
         self.last = self.met = False
         self.trace, self.warned = [], {}
-        self.starts_at(0, 1500)
-        self.signs = [Key("up", 0, 0), Key("down", 0, 0)]
+        self.starts_at(0, 5000)
+        # whoever lost here before gets slower girls, a shorter way and a goalkeeper who's later
+        self.easy = min(3, self.lost_rounds)
+        self.help = 0.25 * self.easy
+        self.slides = 0.44 + 0.06 * self.easy
+        # how many more times he sees the key for it. after a lost ball he sees all of them again for a while
+        self.shown = {"pass": 7, "lift": 3}
+        self.again = 0
+        self.tip = KeyPlate("down", "Pass", self.thor, now=False)
         # everything is already where it belongs while he still hears 3, 2, 1
         self.goes_by()
         self.rain_falls()
-        self.signs_stay()
 
     def starts_at(self, x, long):
         """Another attack: they stand at x, and the goal is that far away."""
@@ -98,17 +107,18 @@ class PinkOut(Run):
         yield 0.5
         self.whistle()
         self.state = "runs"
-        yield 0.5
-        # the first one slips all by herself, so nothing can go wrong
-        self.comes(("slips", 0, 0), quick=60)
-        yield self.until(lambda: self.many or not self.them, 6)
-        while self.signs:
-            self.signs.pop().remove()
-        yield self.until(lambda: self.state == "box")
-        self.job("Pass, and kick it in right away!")
-        yield self.until(lambda: self.lane != 1 or self.score, 4)
-        self.run(self.shows("space", self.ours[self.lane]))
-        yield self.until(lambda: self.score, 9)
+        yield 0.3
+        # these slip all by themselves, so nothing can go wrong until he has passed it away from two of them
+        right = 0
+        for n in range(4):
+            many, r = self.many, self.comes(("slips", 0, 0), quick=40)[0]
+            yield self.until(lambda: r.beaten or r.gone, 6)
+            right += self.many > many
+            if right > 1:
+                break
+        # nobody can see the goal from here, so it can come closer
+        self.goal_further(self.far + 760 - self.goal_at)
+        yield self.until(lambda: self.score, 14)
         self.part = 2
         self.wins()
         self.clock = 82
@@ -120,19 +130,21 @@ class PinkOut(Run):
         self.part = 4
         yield self.until(lambda: (self.clock or 0) < 24 and self.state != "theirs")
         self.part = 5
-        self.news("The umbrellas fly away! Pass into one", 3)
+        self.news("Umbrellas! Pass into one and it flies", 3)
 
     def wins(self):
         """How it stands, all the time on top, and what happens when they get the ball once more."""
         need = self.theirs - self.score
+        if self.state == "box":
+            return self.job("Pass, then click to kick it in!" if self.by_mouse else "Pass, then kick it in with Space!", "Their goalkeeper follows the ball")
         if self.row and need < 1 and not self.last:
             return self.job("Pass before they get to you", "Lose the ball again and they run to our goal")
-        self.job("Pass before they get to you", "One more goal and it's tied" if need == 1 else "It's tied, so score one more" if not need else "We're %d goals behind" % need if need > 0
+        self.job("Last chance! Pass the ball early" if self.last else "Pass before they get to you", "One more goal and it's tied" if need == 1 else "It's tied, so score one more" if not need else "We're %d goals behind" % need if need > 0
                  else "We're winning %d to %d" % (self.score, self.theirs))
 
     def long_way(self):
-        """The first goal is close. After that it's a real field, and a bit shorter for somebody it goes badly for."""
-        return (FIELD + 300 * min(3, self.score)) * (1 - 0.3 * max(0, self.help))
+        """The first goal is close. After that it's a real field, longer once we're ahead, and a bit shorter for somebody it goes badly for."""
+        return (FIELD + 300 * min(3, self.score) + 1500 * (self.score > self.theirs)) * (1 - 0.1 * self.easy) * (1 - 0.3 * max(0, self.help))
 
     def storm(self):
         """The lanterns go out, and everybody only sees who wears white. That's not us."""
@@ -141,7 +153,7 @@ class PinkOut(Run):
             self.darkness = 0.86
             if not n:
                 self.sound("thunder")
-                self.news("The lights are out! Pass to where they were", 2.6)
+                self.news("The lights are out! Keep on passing", 2.6)
                 self.after(0.7, self.ours[2 if self.lane != 2 else 0].say, "Where is everybody?", 1.4)
             yield 3
             self.flashes()
@@ -153,7 +165,10 @@ class PinkOut(Run):
 
     def too_late(self):
         """The ball was gone already. With a yellow card she has to leave, and for a while there's one less of them."""
-        r = max([r for r in self.them if r.down] or self.them, key=lambda r: r.x if r.down else 0)
+        down = [r for r in self.them if r.down] or self.them
+        if not down:
+            return
+        r = max(down, key=lambda r: r.x)
         self.them.remove(r)
         self.whistle()
         r.stop()
@@ -171,7 +186,7 @@ class PinkOut(Run):
         c.remove()
         r.remove()
 
-    fewer = 0
+    fewer = easy = ones = 0
 
     def flashes(self):
         f = Box(320, 340, 740, 420, "#efe4ff", layer="screen", alpha=0.65)
@@ -182,6 +197,7 @@ class PinkOut(Run):
 
     def press(self, key):
         self.touched = key
+        self.by_mouse = False
         if key == "up":
             self.passes(-1)
         elif key == "down":
@@ -190,18 +206,27 @@ class PinkOut(Run):
             self.kicks()
 
     drag = 0
+    by_mouse = False                                    # what he used last, so the keys he sees are the ones he has
+    aims = 1                                            # who should get the ball now, for whoever clicks on her
     clicked_it = False                                  # with the mouse everything takes a little longer
 
     def click(self, x, y, thing):
         self.touched = "click"
-        self.clicked_it, self.early = True, 1.65
+        self.clicked_it, self.by_mouse, self.early = True, True, 1.65
         if self.state in ("box", "cross") and (x > self.goal_at - 110 or self.state == "cross"):
             return self.kicks()
         # it only matters how high up he clicks: 0 is as high as the one furthest away
         i = self.ours.index(thing) if thing in self.ours[:3] else 0 if y < 191 else 1 if y < 232 else 2
         if self.state == "theirs":
-            self.post = i
+            # here he clicks on the grass where she should stand, or on the ring
+            self.post = 0 if y < 208 else 1 if y < 249 else 2
             return
+        if thing not in self.ours[:3]:
+            # the ball is whoever has it, and the plate is whoever it hangs over
+            if abs(x - self.ball.x) < 18 and abs(y - self.ball.y + 10) < 16:
+                i = self.lane
+            elif self.tip.text and abs(x - self.tip.x) < 50 and -28 < y - self.tip.y < 6:
+                i = self.aims
         if i == self.lane:
             return self.kicks()
         way = 1 if i > self.lane else -1
@@ -218,6 +243,7 @@ class PinkOut(Run):
                 near = True
                 if r.kind != "between" and 0 < t < 0.36 and r.lane == self.lane:
                     r.close = True
+        near = near or [u for u in self.flown if abs(u.x - self.ball.x) < 420]
         if near or self.state != "runs" or self.last or not self.score:
             return True
         self.drag += 0.24
@@ -230,7 +256,7 @@ class PinkOut(Run):
         """Nobody even came close, and it's gone anyway. That costs a lot of ground."""
         self.drag = 0
         self.news(why, 2)
-        self.goal_further(420)
+        self.goal_further(260)
         self.loses(None)
 
     def passes(self, step):
@@ -245,6 +271,8 @@ class PinkOut(Run):
             return
         if not self.nearly():
             return
+        if self.tip.text and self.tip.now:
+            self.shown["pass"] -= 1
         self.left, self.passed, self.lane = (self.ball.x - self.far, self.ball.y), self.time, to
         self.many += 1
         self.sound("pass")
@@ -257,18 +285,96 @@ class PinkOut(Run):
             # right away, or a key and a click at the same time are two goals
             self.state = "flies"
             self.run(self.shot())
-        elif self.state == "runs" and self.time < self.lifted + 1.15:
+        elif self.state == "runs" and self.time < self.lifted + self.up + 0.5:
             # it's still up there, so whoever keeps on hammering the key trips over it
             self.drag += 0.2 if self.score else 0
             if self.drag > 0.8:
-                self.slips("One kick is enough! Wait until they're close")
+                self.slips("One kick is enough! Wait until they're near")
         elif self.state == "runs":
             if not self.nearly():
                 return
+            if "space" in self.tip.text:
+                self.shown["lift"] -= 1
             self.lifted = self.time
             self.many += 1
             self.sound("kick")
             self.burst("drops", self.ball, 6)
+
+    up = 0.74                                           # how long a lifted ball stays in the air
+
+    # ---- the key he needs next
+
+    def soon(self, lane):
+        """In how many seconds somebody gets the ball in this lane, or a puddle does."""
+        least = 9
+        for r in self.them:
+            t = self.when(r)
+            if not r.beaten and r.kind not in ("between", "back") and t > -0.05 and r.lane == lane:
+                least = min(least, t)
+        for w in self.wets:
+            t = (w.x - self.ball.x - 44) / max(60, self.pace)
+            if not w.used and w.lane == lane and t > -0.1:
+                least = min(least, t)
+        return least
+
+    def needs(self):
+        """Which key, what it does and if it's time. Nothing when he knows it already."""
+        i, more = self.lane, max(0, self.help)
+        if self.state == "theirs" and self.runner:
+            y = self.spot_there.y + 3 if self.spot_there.alpha else self.ball.y
+            to = self.aims = min(range(3), key=lambda n: abs(LANES[n] - y))
+            return (None, "", False) if to == self.post else ("down" if to > self.post else "up", "Move", True)
+        if self.state == "box":
+            if self.score > 2 and self.time > self.again:
+                return None, "", False
+            if abs(LANES[i] - self.goalie.y) > 30:
+                self.aims = i
+                return "space", "Kick it in", True
+            self.aims = i + 1 if i < 2 else 1
+            return "down" if i < 2 else "up", "Pass", True
+        if self.state != "runs":
+            return None, "", False
+        always = self.easy or self.time < self.again or self.part == 1 or self.last
+        t = self.soon(i)
+        for u in self.flown:
+            if u.lane != i and -10 < u.x - self.ball.x < 330 and t > 0.3:
+                self.aims = u.lane
+                return "down" if u.lane > i else "up", "Pass", True
+        if t > self.early + 0.8 * more or self.darkness > 0.4:
+            return None, "", False
+        # the lane where nobody comes, and rather the one next to him
+        to = max([n for n in range(3) if n != i], key=lambda n: (min(2, self.soon(n)), -abs(n - i)))
+        if self.soon(to) < t + 0.15:
+            if not always and self.shown["lift"] < 1:
+                return None, "", False
+            self.aims = i
+            return "space", "Lift it", t < self.up - 0.06
+        if not always and self.shown["pass"] < 1:
+            return None, "", False
+        # whoever stands between two lanes gets every pass that goes by her
+        blocked = [r for r in self.them if r.kind == "between" and not r.beaten and -0.05 < self.when(r) < 0.25]
+        # and whoever follows the ball only slides at the very end
+        late = self.slides + 0.15 if [r for r in self.them if r.kind == "follows" and not r.beaten and not r.down and self.when(r) < t + 0.1] else 1
+        self.aims = to
+        return "down" if to > i else "up", "Pass", t < late and not blocked
+
+    def shows_the_key(self):
+        """Over whoever has the ball, or over our goalkeeper. Whoever has the mouse sees it where he should click."""
+        if self.state in ("cross", "over"):
+            return
+        key, word, now = self.needs()
+        self.tip.who = self.keeper if self.state == "theirs" else self.ours[self.lane]
+        if self.by_mouse and key:
+            key = "click"
+            self.tip.who = None if self.state == "theirs" else self.ours[self.aims]
+            if not self.tip.who:
+                self.tip.x, self.tip.y = KEEPS + 62, LANES[self.aims] - 24
+        # Thor is a good bit taller out here than on an island, and nothing may hang in front of his ears
+        self.tip.aside = 0, 0
+        if self.by_mouse and self.tip.who is self.ours[2]:
+            # next to her, because over her head it would hang on the girl behind her
+            self.tip.aside = -78, 46
+        self.tip.show(key, word, now)
 
     # ---- everything moves
 
@@ -281,7 +387,7 @@ class PinkOut(Run):
             self.row = 0
             self.wins()
         if self.state in ("runs", "box", "carried", "cross"):
-            fast = (380 if self.last else 236 + 9 * self.part) * (1 + 0.08 * self.heat) * (1 - 0.38 * max(0, self.help))
+            fast = (236 + 9 * self.part) * (1 + 0.08 * self.heat) * (1 - 0.38 * max(0, self.help))
             if self.state == "box":
                 fast = 170
             elif self.state == "runs":
@@ -313,7 +419,7 @@ class PinkOut(Run):
             self.they_come(dt)
         self.guards(dt)
         self.keeps(dt)
-        self.signs_stay()
+        self.shows_the_key()
         self.goes_by()
         self.copies_go()
 
@@ -348,7 +454,7 @@ class PinkOut(Run):
             x, y = h.x + 28 + 6 * abs(math.sin(self.time * 8)), LANES[self.lane] + 3
             fx, fy = self.far + self.left[0], self.left[1]
             b.x, b.y = fx + (x - fx) * k, fy + (y - fy) * k
-            up = clamp((self.time - self.lifted) / 0.56, 0, 1)
+            up = clamp((self.time - self.lifted) / self.up, 0, 1)
             b.z = 190 * up * (1 - up) + 26 * k * (1 - k)
         if self.state in ("runs", "box", "flies", "cross", "carried"):
             self.trace.append((self.time, self.lane))
@@ -399,14 +505,10 @@ class PinkOut(Run):
             if one:
                 one.shines = 36 if self.darkness > 0.4 else 0
 
-    def signs_stay(self):
-        """The first time he sees up and down right over and under the ball."""
-        for s, y in zip(self.signs, (-26, 24)):
-            s.x, s.y = self.ball.x, self.ball.y + y
-
     def goes_by(self):
         """The stand is further away than the field, and the umbrellas in front of us are closer."""
         cam = self.camera
+        self.dims.x = cam + 320
         self.stand_goes()
         for n, u in enumerate(self.near):
             u.x = cam + (n * 214 + 40 * (n % 2) - cam * 1.4) % 856 - 100
@@ -422,7 +524,7 @@ class PinkOut(Run):
         if self.score > self.theirs + 1:
             # whoever is that far ahead gets all of them
             slowly *= 0.82
-        self.wait = self.pattern() * (0.8 if self.last else slowly) * (1 + (0.95 if self.help > 0 else 0.25) * self.help)
+        self.wait = self.pattern() * slowly * (1 + (0.95 if self.help > 0 else 0.25) * self.help)
 
     def pattern(self):
         many = [self.one, self.one, self.two]
@@ -430,8 +532,12 @@ class PinkOut(Run):
             many = [self.one, self.one]
         elif self.part > 2:
             many = [self.one, self.two, self.three, self.wet_one, self.tall, self.between]
-        if self.part > 4 or self.last:
-            many = [self.two, self.three, self.tall, self.follow_me, self.blows, self.blows]
+        if self.part > 4:
+            # three in a row who follow the ball are too much for the last attack
+            many = [self.two, self.three, self.tall, self.one if self.last else self.follow_me, self.blows, self.blows]
+            if self.last and self.help > 0:
+                # and whoever has lost it a lot gets the ones he only has to pass it away from
+                many = [self.one, self.one, self.two, self.blows]
         n = random.choice(many)
         if n == self.warned.get("was"):
             n = random.choice(many)
@@ -439,7 +545,13 @@ class PinkOut(Run):
         return n()
 
     def one(self):
-        self.comes((random.choice(["stays", "follows"]), 0, 0))
+        # the first few choose a lane and stay there
+        self.ones += 1
+        follows = self.ones > 4 - self.easy // 2 and random.random() < 0.5
+        if follows and not self.warned.get("follows"):
+            self.warned["follows"] = True
+            self.news("She follows the ball! Pass late", 3)
+        self.comes(("follows" if follows else "stays", 0, 0))
         return 1.25
 
     def two(self):
@@ -449,8 +561,10 @@ class PinkOut(Run):
     def three(self):
         if not self.warned.get("three"):
             self.warned["three"] = True
-            self.news("Nobody's free! Lift the ball over them", 2.4)
-            self.run(self.shows("space", self.thor))
+            self.news("Nobody's free! Click the ball to lift it" if self.by_mouse else "Nobody's free! Space lifts it over them", 3)
+            # the first three slip, so he can try it once
+            self.comes(("slips", 0, 0), ("slips", 1, 0.03), ("slips", 2, 0.06))
+            return 2
         self.comes(("stays", 0, 0), ("stays", 1, 0.03), ("stays", 2, 0.06))
         return 1.6
 
@@ -563,21 +677,22 @@ class PinkOut(Run):
         self.closes += 1
         self.heat = min(4, self.heat + 1)
         self.sound("slide_in")
-        self.float("Close!", (r.x + 40, r.y - 58), "good")
+        # over everybody's heads, because it stays with the ground while they run on
+        self.float("Just in time!", (r.x + 40, 122), "good")
         self.joy = max(self.joy, 0.5)
         self.luck(True)
         if self.closes % 5 == 0:
             r.say(random.choice(["Hey!", "Whoa.", "How?", "Bye."]), 1)
 
     def luck(self, went_well):
-        self.help = clamp(self.help + (-0.09 if went_well else 0.24), -0.35, 1)
+        self.help = clamp(self.help + (-0.09 if went_well else 0.24), -0.35 + 0.2 * self.easy, 1)
 
     tried = late = lost_at = 0
 
     def loses(self, r):
         self.losses += 1
         self.row += 1
-        self.lost_at = self.time
+        self.lost_at, self.again = self.time, self.time + 12
         self.heat = 0
         self.luck(False)
         self.state = "lost"
@@ -589,6 +704,7 @@ class PinkOut(Run):
     def lost(self, r):
         b, m = self.ball, self.ours[self.lane]
         if r:
+            self.news("Too late! Our last chance goes on" if self.last else "Too late! She got the ball", 1.8)
             m.hop(12)
             self.burst("drops", b, 10)
             b.toss(self.camera - 90, b.y - 10, 0.65, 70)
@@ -596,7 +712,7 @@ class PinkOut(Run):
             m.say("Ugh.", 1)
         yield 0.75
         self.late += 1 if self.last else 0
-        if self.late > (1 if self.losses > 25 else 4 if self.help > 0.5 else 3):
+        if self.late > (1 if self.losses > 25 else 2):
             yield from self.free_kick()
             return
         if self.row >= 2 and self.theirs <= self.score and not self.last:
@@ -605,12 +721,12 @@ class PinkOut(Run):
             return
         self.wins()
         # one of us gets it back, but the goal is 20 meters further away
-        self.goal_further(380)
+        self.goal_further(380 - 90 * self.easy)
         b.stop()
         b.x, b.y, b.z = self.camera - 30, LANES[self.lane], 0
         self.left, self.passed = (b.x - self.far, b.y), self.time
         self.state = "runs"
-        self.wait = 0.4
+        self.wait = 1.2 if self.last else 0.4
         for r in self.them:
             # whoever is on the way already comes too late for this one
             r.beaten = True
@@ -622,7 +738,7 @@ class PinkOut(Run):
         self.row, self.visits = 0, self.visits + 1
         yield from self.whips(they=True)
         self.busy = 0
-        self.job(says, "Up and down move our goalkeeper")
+        self.job(says, "Click where our goalkeeper should stand" if self.by_mouse else "Up and down move our goalkeeper")
         s, b, g, t = self.runner, self.ball, self.keeper, 0
         lane = s.lane
         # she changes her mind once on the way, and the second time she comes she kicks to another side than she runs on
@@ -727,6 +843,7 @@ class PinkOut(Run):
             self.run(self.cross())
             return
         self.state, self.since = "box", self.time
+        self.wins()
         for r in self.them:
             r.kind = "slips"
 
@@ -735,13 +852,13 @@ class PinkOut(Run):
         g = self.goalie
         if self.state == "box":
             # after every ball she got she's a little later
-            ago = self.time - (0.42 + 0.55 * max(0, self.help) + (0.5 if self.clicked_it else 0) if self.score else 1.1) - 0.3 * self.tried
+            ago = self.time - ((0.95 if self.score < 2 else 0.6 if self.score < 3 else 0.42) + 0.2 * self.easy + 0.55 * max(0, self.help) + (0.5 if self.clicked_it else 0) if self.score else 1.1) - 0.3 * self.tried
             while len(self.trace) > 1 and self.trace[1][0] < ago:
                 self.trace.pop(0)
             lane = self.trace[0][1]
             g.y += clamp(LANES[lane] - g.y, -180 * dt, 180 * dt)
-            if self.time > self.since + (2.4 if self.clock else 60):
-                self.run(self.saved("She got it first"))
+            if self.time > self.since + (3.6 + self.easy if self.clock else 60):
+                self.run(self.saved("Too slow! Their goalkeeper got it"))
         if self.state != "whips" and self.time > g.until:
             self.steps(g, ["their_keeper_%d" % n for n in range(9)], 9)
 
@@ -756,7 +873,7 @@ class PinkOut(Run):
         self.throws_herself(g, x - 26, g.y + clamp(far, -15, 15), 0.3, 12, z=6)
         yield b.toss(self.goal_at + 24, y - 6, 0.3, 16, z=26)
         if abs(y - g.y) < 19:
-            yield from self.saved("Saved!", x)
+            yield from self.saved("Saved! Kick right after the pass", x)
             return
         yield from self.scored()
 
@@ -788,7 +905,8 @@ class PinkOut(Run):
         b, g = self.ball, self.goalie
         self.state = "saved"
         self.sound("catch")
-        self.float(text, (g.x - 20, g.y - 74), "bad")
+        self.news(text, 2)
+        self.again = self.time + 12
         b.stop()
         b.x, b.y, b.z = (g.x - 40, g.y + 1, 8) if x else (g.x - 16, g.y + 1, 30)
         self.tried += 1
@@ -839,6 +957,8 @@ class PinkOut(Run):
         self.camera = to
         self.state = "theirs" if they else "runs"
         self.wait = 0.1
+        if not they:
+            self.wins()
 
     # ---- the last attack
 
@@ -852,9 +972,16 @@ class PinkOut(Run):
             self.whistle()
             yield from self.counter("Added time, and they have the ball!")
         self.last = True
-        self.goal_further(self.far + 3400 - self.goal_at)
+        self.part = 5
+        # the same speed as before, so the way is shorter. whoever is there already slips, so he has time to read that it's the last one
+        self.goal_further(self.far + 2900 - self.goal_at)
+        for r in self.them:
+            if not r.down:
+                r.kind = "slips"
+        self.wait = 0.9
         self.whistle()
-        self.news("Added time! Everybody runs forward", 3)
+        self.wins()
+        self.news("Added time! This is our last chance", 2.5)
         self.ours.append(Actor("our_keeper_0", self.camera - 60, 224, look="our_keeper", far=0, was=(0, 0), shadow=False))
         self.wet(self.ours[3], **self.water)
         self.joy = 2.5
@@ -898,7 +1025,7 @@ class PinkOut(Run):
         self.sound("kick")
         self.burst("drops", b, 8)
         self.ours[0].hop(12)
-        self.job("Press Space when the ring closes!")
+        self.job("Click when the ring closes!" if self.by_mouse else "Press Space when the ring closes!")
         self.there = self.goal_at - 104, 250
         far = 1.35
         self.meets = self.time + far
@@ -910,18 +1037,20 @@ class PinkOut(Run):
         small = ring(16, "#ffd2e2", 2)
         for one, up in zip(rings + (small,), (40, 0, 60)):
             one.x, one.y, one.z = self.there[0], self.there[1] - 62 - up, -up
-        self.sign = Key("space", self.there[0], self.there[1] - 108)
+        self.tip.show()
+        sign = KeyPlate("click" if self.by_mouse else "space", "Header", now=False, x=self.there[0], y=self.there[1] - 112)
         b.toss(self.there[0], self.there[1], far, 96, z=50)
         g.toss(g.x, 238, 0.8, 0)
         self.after(0.35, self.slow, 1.9, b, 0.4)
         self.head = None
-        while self.time < self.meets + 0.3 and self.head is None:
+        while self.time < self.meets + 0.3 + 0.05 * self.easy and self.head is None:
             opens(16 + 24 * clamp((self.meets - self.time) / far, 0, 1), *rings)
+            sign.show("click" if self.by_mouse else "space", "Header", self.meets - self.time < 0.3)
             yield
         for one in rings + (small,):
             one.remove()
-        self.sign.remove()
-        if self.head is None or self.head > 0.36:
+        sign.remove()
+        if self.head is None or self.head > 0.36 + 0.05 * self.easy:
             yield from self.no_header()
         elif abs(self.head) < 0.2:
             yield from self.smash()
@@ -933,7 +1062,7 @@ class PinkOut(Run):
 
     def header(self):
         early = self.meets - self.time
-        if self.head is None and early < 1.15:
+        if self.head is None and early < 0.75:
             self.head = early
 
     def smash(self):
@@ -1031,7 +1160,6 @@ class PinkOut(Run):
         if self.score >= self.theirs and not self.tied:
             self.tied = True
             self.earn(1)
-            self.waits_for(2.5)
 
     def result(self):
         if self.over:
@@ -1049,11 +1177,13 @@ class PinkOut(Run):
         n, close = self.many, min(self.closes, self.many)
         if n < 2:
             return "You passed the ball once." if n else "You never passed the ball."
+        if self.tied and self.score < self.theirs:
+            return "It was tied before that, so you keep the star. You passed the ball %d times." % n
         return "You passed the ball %d times, and %s really close." % (n, "%d of them were" % close if close > 1 else "one of them was" if close else "none of them was")
 
     def earned(self):
         more = self.score - self.theirs
-        return 3 if more > 1 else 2 if more > 0 else 1 if self.tied or not more else 0
+        return 3 if more > 2 else 2 if more > 0 else 1 if self.tied or not more else 0
 
     # ---- behind the start sign
 

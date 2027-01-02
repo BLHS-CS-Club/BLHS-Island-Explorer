@@ -15,16 +15,17 @@ def arriving():
         return
     new = "painted" not in (yield get("flags"))
     if new:
-        yield wait(500)
+        yield wait(200)
         yield view("island")
     for number in ROCKS:
         if new:
-            yield wait(250)
+            # quick, because nothing else works while he watches
+            yield wait(120)
             yield sound("plop")
-            yield fx("spark", anchor="block_%d" % number)
         yield show("block_%d" % number)
         yield show("light_%d" % number, False)
     if new:
-        yield wait(700)
+        yield fx("spark", anchor="block_%d" % ROCKS[-1])
+        yield wait(200)
         yield view("walk")
         yield set_flag("painted")

@@ -506,6 +506,9 @@ class WhatCanBeSeenBeforeItRuns(InAnIsland):
                 self.write("fall.py", GAME % ('        self.plum = Actor("pear", 9, 9, %s)' % wrote))
                 self.assertEqual([e["say"] for e in errors.in_the_code(self.folder)],
                                  ["fall.py line 8 writes %s in the brackets of Actor, and the game's word for that is %s." % (wrote.split("=")[0], word)])
+        # the key over somebody has a word of its own for where it hangs
+        self.write("fall.py", GAME % '        self.tip.aside = 9, 9')
+        self.assertEqual(errors.in_the_code(self.folder), [])
         # a word of their own is fine, because they look at it later
         self.write("fall.py", GAME % ('        self.plum = Actor("pear", 9, 9, lift=2, points=5)\n        self.plum.y -= self.plum.lift'))
         self.assertEqual(errors.in_the_code(self.folder), [])

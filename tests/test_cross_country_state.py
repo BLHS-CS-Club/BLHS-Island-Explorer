@@ -178,6 +178,58 @@ class State(unittest.TestCase):
         self.assertGreater(len([x for x in fans if 0 < x < 200]), 7)      # the last picture is full on both sides of the gate
         self.assertGreater(len([x for x in fans if 440 < x < 640]), 7)
 
+    def test_the_wrong_side_says_which_side_is_right_and_lies_on_nothing(self):
+        for color, text in (("yellow", "above yellow"), ("red", "below red")):
+            game = begin(4)
+            self.assertIn(text, game.told.lower())                      # it's on top from the start
+            wait(game, 0.1)
+            flag = [one for one in game.trail.flags if one.color == color][5]
+            put(game, flag.x - 3, flag.y + flag.way * 20)
+            wait(game, 0.1)
+            self.assertIn(text, game.verdict.text)
+            for n in range(5):
+                self.assertGreater(game.verdict.y, max(game.thor.y, flag.y) + 20)      # his feet and the foot of the flag stay free
+                self.assertGreater(game.verdict.x - 4.3 * len(game.verdict.text), game.camera)
+                wait(game, 0.1)
+            wait(game, 0.3)
+            self.assertGreater(game.way.alpha, 0)                       # and the dashes go to the next one
+
+    def test_a_flag_he_misses_says_why_and_brings_the_key_and_the_dashes_back(self):
+        game = begin(4)
+        wait(game, 0.1)
+        for n in (12, 13):
+            flag = game.trail.flags[n]
+            put(game, flag.x - 3, flag.y - flag.way * 48)
+            wait(game, 0.1)
+            self.assertEqual("Too far from the flag", game.verdict.text)
+            self.assertEqual(1, game.verdict.alpha)
+        wait(game, 0.5)
+        self.assertTrue(game.tip.text)                                  # which way the next flag is
+        self.assertGreater(game.way.alpha, 0.5)
+        flag = game.trail.flags[14]
+        put(game, flag.x - 3, flag.y - flag.way * 8)
+        wait(game, 1)
+        self.assertEqual(("", 0), (game.tip.text, game.missed))
+
+    def test_the_plate_says_who_is_next_and_if_he_is_ahead_or_behind(self):
+        game = begin(4)
+        wait(game, 3)
+        self.assertRegex(game.gap.text, r"^Freshman \d+ m ahead$")
+        put(game, 9000, 200)                                            # further than any of them
+        wait(game, 2.5)
+        self.assertRegex(game.gap.text, r"^\w+ \d+ m behind you$")
+
+    def test_after_a_lost_round_a_flag_is_easier_to_get(self):
+        for lost, got in ((0, 0), (2, 1)):
+            game = begin(4)
+            game._easier(lost)
+            game.start()
+            wait(game, 0.1)
+            flag = game.trail.flags[5]
+            put(game, flag.x - 3, flag.y - flag.way * 38)
+            wait(game, 0.1)
+            self.assertEqual(got, game.close)
+
     def test_nothing_gets_a_star_by_pressing_everything(self):
         for keys in ([["press", "space"]], [["press", "up"]], [["press", "down"]]):
             game, n = begin(4), 0

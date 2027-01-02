@@ -2,13 +2,13 @@
 import math
 import random
 
-from minigame import Actor, Ball, Key, Line, Words, clamp, distance, pictures
+from minigame import Actor, Ball, KeyPlate, Line, Words, clamp, distance, pictures
 
 from pitch import Soccer
 
 # measured on the painting (places12.py): where the grass is, the deck of the ship and the lanterns
 LEFT, RIGHT, UP, DOWN, MOUTH = 44, 596, 186, 282, 232
-AREA = 58, UP, 582, DOWN                                # how far the dinosaur gets
+AREA = 100, UP, 540, DOWN                                # how far the dinosaur gets, and his face never ends up behind a goal
 DECK = 114
 LAMPS = (124, 226, 328, 430, 532)
 KIDS = 8                                                # so many different ones there are, each of them in yellow and in teal
@@ -30,7 +30,7 @@ class Kid(Actor):
     def __init__(self, team, x, y, n, does="roams"):
         Actor.__init__(self, "%s_%d_0" % (team, n % KIDS), x, y)
         self.team, self.n, self.does, self.till, self.far, self.was = team, n % KIDS, does, 0, 0, (x, y)
-        self.gx, self.gy, self.fast, self.rolls = x, y, random.uniform(0.9, 1.1), 0
+        self.gx, self.gy, self.fast, self.rolls, self.pulls = x, y, random.uniform(0.9, 1.1), 0, 0
 
     def steps(self, runs=False):
         x, y = self.x - self.was[0], self.y - self.was[1]
@@ -48,7 +48,8 @@ class Halftime(Soccer):
     title = "Halftime"
     how = "You're the dinosaur. Run past the kids in yellow and they hang on to your tail. Then kick the ball in. Every kid makes the goal worth more."
     controls = [("arrows", "run"), ("space", "kick"), ("mouse", "run there, click to kick")]
-    goals = (70, 240, 450)
+    arrows_by = "mouse"
+    goals = (80, 250, 460)
     school = "At some halftimes big kids in costumes really do play against little kids from the town's soccer club."
     backs = [("harbor", -42, 0)]
     sounds_like = "kids"
@@ -73,7 +74,10 @@ class Halftime(Soccer):
         self.kids, self.teal, self.balls, self.lead = [], [], [], 30
         self.number = Words("", 0, 0, 2, "#ffe27a", plate=True, layer="air")
         self.chicken, self.line_of, self.quiet, self.keeps, self.flying = None, [], 0, False, None
-        self.speakers = [self.goal_of[1]]
+        # in the middle, or the growl hangs in front of the dinosaur's face
+        self.speakers = [Actor(None, 320, 150, shadow=False)]
+        self.tip = KeyPlate("right", "Run", self.dino, 0, 121)
+        self.help = min(1, 0.35 * self.lost_rounds)
         self.new_ball(x + 36 * self.way, MOUTH).who = self.dino
         self.grabs(self.kid("yellow", x - 40 * self.way, MOUTH), False)
 
@@ -90,24 +94,24 @@ class Halftime(Soccer):
     # ---- what happens at halftime
 
     def play(self):
-        self.call("Kick the ball into the goal over there!")
+        self.call("Kick the ball into that goal!")
         self.point(self.goal_of[self.side])
         g = self.goal_of[self.side].goalie
-        g.say("Look, a butterfly.", None)
-        self.key = Key("space", 0, 0, alpha=0)
-        yield self.until(lambda: self.made)
-        self.key.remove()
-        self.key = None
-        g.hush()
-        self.clock = 84
+        # who still hasn't got it after a while plays anyway, and the keys stay there
+        yield self.until(lambda: self.made or self.there()[2], 45)
+        # now he's there, so the bubble can take the arrow's place
+        if not self.made:
+            g.say("Look, a butterfly.", 1.5)
+        yield self.until(lambda: self.made, max(1, 45 - self.time))
+        self.started, self.clock = True, 84
         for i in range(6):
             self.comes_in("yellow", 150 + 62 * i, random.randint(UP + 6, DOWN - 8))
         yield 1.2
-        self.news("Run past the kids in yellow, and they hang on", 4)
-        yield self.until(lambda: self.before(72))
-        for x in (300, 420):
+        self.news("Run past the kids in yellow!", 3)
+        yield self.until(lambda: self.before(70))
+        for x in (300, 420)[:1 if self.lost_rounds else 2]:
             self.comes_in("teal", x, 200)
-        self.news("Kids in teal want the ball! Turn your back to them", 4)
+        self.news("Kids in teal take the ball. Turn away!", 4)
         yield self.until(lambda: self.before(56))
         yield from self.a_chicken()
         yield self.until(lambda: self.before(34))
@@ -115,8 +119,8 @@ class Halftime(Soccer):
         yield self.until(lambda: self.before(16))
         yield from self.the_whole_club()
 
-    key = None
-    made = stood = 0
+    started = False
+    made = 0
 
     def comes_in(self, team, x, y):
         """Over the railing and down onto the grass."""
@@ -133,23 +137,49 @@ class Halftime(Soccer):
             k.gx, k.gy = k.x, k.y
 
     def line(self):
-        """How many points he has, and how many are missing."""
-        if self.over or self.ends or not self.made:
+        """The one thing to do right now, and how many points are missing."""
+        if self.over or self.ends or not self.started:
             return
         n = len([g for g in self.goals if self.score >= g])
-        if n > self.stood:
-            # the line about the new star stands there first
-            self.stood = n
-            self.waits_for(2.5)
-        if n > 2:
-            self.job("Keep kicking them in!", "%d points" % self.score)
+        if self.owns(self.dino):
+            what = "Kick all of them in!" if self.keeps else "Now kick it in over there!" if len(self.tail) > 2 else "Get kids in yellow on your tail"
+        elif [k for k in self.teal if k.does == "has"] and not self.keeps:
+            what = "They have the ball! Run into them"
         else:
-            self.job("Kick it in with kids on your tail", "%d of %d points" % (self.score, self.goals[n]))
+            what = "Get a ball!" if self.keeps else "Get the ball!"
+        if what != self.what:
+            # only when it's still true a moment later, or the line jumps back and forth
+            self.what, self.since = what, self.time
+        if self.time > self.since + 0.3 or not self.now[0]:
+            self.job(what, "%d points" % self.score if n > 2 else "%d of %d points" % (self.score, self.goals[n]))
+
+    what, since = None, 0
+
+    def keys(self):
+        """The key he needs next, at his feet."""
+        d, mine = self.dino, self.owns(self.dino)
+        if self.mouse_moved:
+            self.by_mouse = True
+        elif self.arrows[0] or self.arrows[1]:
+            self.by_mouse = False
+        # the pointer is at his feet, so with the mouse it hangs behind him
+        self.tip.aside = (-96 * self.way, 60) if self.by_mouse else (0, 121)
+        if self.moved < 30 and not self.made:
+            return self.tip.show("right" if self.side > 0 else "left", "Run")
+        if mine and self.there()[2] and self.fell < self.time:
+            # after a few goals it's pale, and when he waits too long it's back
+            self.waited += self.dt_now
+            return self.tip.show("click" if self.by_mouse else "space", "Kick", now=self.made < 4 or self.waited > 1.5)
+        self.waited = 0
+        self.tip.show()
+
+    moved = waited = dt_now = fell = 0
 
     def a_chicken(self):
         """Somebody in a chicken costume who can't see where he's going, with five kids of his own."""
-        self.comes_in("teal", 360, 260)
-        self.news("The chicken has kids too! Run through his line", 4)
+        if self.lost_rounds < 2:
+            self.comes_in("teal", 360, 260)
+        self.news("Run through the chicken's kids!", 4)
         c = self.chicken = Actor("chicken", -30, 210, wide=26)
         c.spots = [(-30 - 3 * i, 210) for i in range(120)]
         self.line_of = [self.kid("yellow", -60 - 20 * i, 210, "follows") for i in range(5)]
@@ -213,22 +243,23 @@ class Halftime(Soccer):
         k.stop()
         self.tail.append(k)
         n = len(self.tail)
-        self.number.text = "%d" % worth(n)
+        self.number.text = "+%d" % worth(n)
         if loud:
             self.number.pop(1.3)
             k.pop(1.2)
             self.sound("cloth")
-            self.shouts(k, random.choice(YAY))
+            # once he's on the tail, or the bubble hangs in front of the number
+            self.after(0.4, self.shouts, k, random.choice(YAY))
 
-    def let_go(self, falls=True):
-        """All of them let go, and roll over the grass."""
-        for i, k in enumerate(self.tail):
+    def let_go(self, falls=True, stay=0):
+        """They let go and roll over the grass. The first few can stay."""
+        for i, k in enumerate(self.tail[stay:]):
             if falls:
                 self.tumbles(k)
             else:
                 k.does, k.till = "cheers", self.time + 1.2 + 0.05 * i
-        self.tail = []
-        self.number.text = "%d" % worth(0)
+        self.tail = self.tail[:stay]
+        self.number.text = "+%d" % worth(stay)
 
     def tumbles(self, k, far=46):
         k.does, k.rolls = "flies", random.choice([-1, 1])
@@ -255,7 +286,10 @@ class Halftime(Soccer):
     def shouts(self, k, text):
         """One of them at a time, or nobody can read any of it."""
         if self.time > self.quiet:
+            if self.ends:
+                return
             self.quiet = self.time + 1.4
+            self.talker = k
             k.say(text, 1)
 
     # ---- everybody else
@@ -267,7 +301,7 @@ class Halftime(Soccer):
                 if self.time > k.till and k.toward(k.gx, k.gy, 44 * k.fast * dt):
                     k.till = self.time + random.uniform(0.2, 1.4)
                     k.gx, k.gy = clamp(k.x + random.randint(-90, 90), 84, 556), clamp(k.y + random.randint(-36, 36), UP + 2, DOWN - 2)
-                if distance(k, self.dino) < 36 or self.tail and distance(k, self.tail[-1]) < 22:
+                if self.time > self.shy and (distance(k, self.dino) < 36 or self.tail and distance(k, self.tail[-1]) < 22):
                     self.grabs(k)
                     continue
             elif k.does == "cheers":
@@ -296,20 +330,32 @@ class Halftime(Soccer):
         goal = mine or (min(free, key=lambda b: abs(b.x - k.x) + abs(b.y - k.y)) if free else None)
         if not goal:
             goal = next((b for b in self.balls if b.who), self.dino)
-        fast = 104 * k.fast * (1 - 0.3 * self.help) * (1 if not free or mine else 0.85)
+        fast = 104 * k.fast * (1 - 0.4 * self.help) * (1 if not free or mine else 0.85)
         k.toward(goal.x, goal.y, fast * dt)
         for t in self.tail:
             if abs(t.x - k.x) < 15 and abs(t.y - k.y) < 11:
                 self.grabs(k)
                 self.shouts(k, "Wait, what?")
                 return
-        if goal in self.balls and abs(goal.x - k.x) < 14 and abs(goal.y - k.y) < 10 and goal.who in (None, self.dino) and self.time > self.safe:
+        near = goal in self.balls and abs(goal.x - k.x) < 14 and abs(goal.y - k.y) < 10 and goal.who in (None, self.dino) and self.time > self.safe
+        k.pulls = k.pulls + dt if near else max(0, k.pulls - 2 * dt)
+        if near and goal.who is self.dino:
+            # first they only pull at it, so there's time to turn away
+            k.lit = True
+            k.angle = 7 * math.sin(self.time * 30)
+            if k.pulls < 0.4 + 0.3 * max(0, self.help) + 0.15 * self.lost_rounds:
+                self.shouts(k, "Give me that!")
+                return
+        else:
+            k.lit, k.angle = False, 0
+        if near:
             self.steals(k, goal)
 
     safe = 0
 
     def steals(self, k, b):
         ours = b.who is self.dino
+        k.pulls, k.lit, k.angle = 0, False, 0
         b.stop()
         b.who, b.z, k.does, k.till = k, 0, "has", self.time + 0.7
         self.sound("ball")
@@ -321,7 +367,11 @@ class Halftime(Soccer):
             if self.tail:
                 self.sound("cloth")
                 self.shake(3)
-                self.let_go()
+                # half of them hang on, and he reads what it cost him
+                stay = len(self.tail) // 2
+                less = len(self.tail) - stay
+                self.float("-%d kid%s" % (less, "" if less == 1 else "s"), (self.dino.x - 74 * self.way, self.dino.y - 74), "bad")
+                self.let_go(stay=stay)
             self.dino.wiggle()
 
     def runs_off(self, k, dt):
@@ -371,7 +421,7 @@ class Halftime(Soccer):
                 gone, self.line_of = self.line_of[i:], self.line_of[:i]
                 for one in gone:
                     self.grabs(one)
-                self.float("+%d kids" % len(gone), (d.x, d.y - 96), "good")
+                self.float("+1 kid" if len(gone) < 2 else "+%d kids" % len(gone), (d.x, max(88, d.y - 122)), "good")
                 self.sound("right")
                 return
         if self.time > self.safe:
@@ -381,7 +431,7 @@ class Halftime(Soccer):
                     self.line_of += [k for k in gone if k.team == "yellow"]
                     for k in gone:
                         k.does = "follows" if k.team == "yellow" else "hunts"
-                    self.number.text = "%d" % worth(len(self.tail))
+                    self.number.text = "+%d" % worth(len(self.tail))
                     self.shouts(gone[0], "Bye, dino!")
                     self.safe = self.time + 0.6
                     break
@@ -395,13 +445,15 @@ class Halftime(Soccer):
         b.stop()
         b.who, b.z = self.dino, 0
         self.lead = clamp(b.x - self.dino.x, -30, 30)
-        self.safe = self.time + 0.25
+        self.safe = self.time + 0.8 + 0.5 * max(0, self.help)
         self.sound("ball")
 
     def rolls(self, dt):
         d = self.dino
         mine = self.owns(d)
         for b in self.balls:
+            # with nine of them on the grass he has to see which one is his
+            b.lit = self.keeps and b is mine
             if b.who is d:
                 # it goes round in front of him when he turns
                 self.lead += clamp(32 * self.way - self.lead, -260 * dt, 260 * dt)
@@ -412,11 +464,17 @@ class Halftime(Soccer):
             elif not b.who and not b.extra or not b.who and b.z < 4:
                 if b.y < UP - 8 or b.y > DOWN + 4:
                     b.y, b.vy = clamp(b.y, UP - 8, DOWN + 4), -b.vy
-                if not b.extra and not LEFT + 6 < b.x < RIGHT - 6:
-                    b.x, b.vx = clamp(b.x, LEFT + 6, RIGHT - 6), -b.vx * 0.6
+                if not b.extra and not LEFT + 28 < b.x < RIGHT - 28:
+                    b.x, b.vx = clamp(b.x, LEFT + 28, RIGHT - 28), -b.vx * 0.6
             if not b.who and not mine and b.late < self.time and b.z < 16 and abs(b.x - d.x) < 36 and abs(b.y - d.y) < 20:
                 self.takes(b)
                 mine = b
+
+    talker = None
+
+    def by_his_face(self, who):
+        """A bubble over this one would hang in front of the dinosaur's head."""
+        return abs(who.x - self.dino.x) < (90 if who is self.chicken else 56) and -20 < who.y - self.dino.y < 70
 
     def there(self):
         """How far it is to the goal, and True when he's close enough that nobody catches it."""
@@ -428,8 +486,10 @@ class Halftime(Soccer):
 
     def kicks(self):
         b = self.owns(self.dino)
-        if not b or self.ends:
+        if self.ends or self.fell > self.time:
             return
+        if not b:
+            return self.misses()
         x, far, close = self.there()
         self.sound("kick")
         self.burst("dust", b, 5)
@@ -447,6 +507,20 @@ class Halftime(Soccer):
             x, y = self.arrows if self.arrows[0] or self.arrows[1] else (self.way, 0)
             b.send(clamp(self.dino.x + x * 170, 70, 570), clamp(self.dino.y + y * 70, UP, DOWN), 0.5)
 
+    def misses(self):
+        """Once or twice is nothing. Whoever kicks the air all the time lands on his belly, and half the kids let go."""
+        self.air = [t for t in self.air if t > self.time - 2.5] + [self.time]
+        if len(self.air) < 5:
+            return
+        # and for a moment nobody wants to hang on to somebody who falls over
+        self.air, self.fell, self.shy = [], self.time + 1.3, self.time + 5
+        self.dino.angle = 80 * self.way
+        self.dino.thump(4)
+        self.sound("knock")
+        self.let_go(stay=0 if self.keeps else len(self.tail) // 2)
+        self.news("You can only kick with a ball", 2.5)
+
+    air, shy = (), 0
     trail_of = None
 
     def arrives(self, b, close):
@@ -462,7 +536,9 @@ class Halftime(Soccer):
             self.balls.append(b)
             b.late = self.time + 0.2
             b.send(clamp(self.dino.x + 60 * self.side, 120, 520), clamp(self.dino.y + random.randint(-30, 30), UP, DOWN), 0.55)
-            return self.news("Get closer to the goal before you kick", 2.5)
+            if len(self.tail) > 1:
+                self.let_go(stay=len(self.tail) - 1)
+            return self.news("Too far away! Run closer, then kick", 2.5)
         n = len(self.tail)
         points = worth(n)
         self.made += 1
@@ -472,13 +548,16 @@ class Halftime(Soccer):
         b.toss(b.x + 6 * self.side, MOUTH + 4, 0.25, 5)
         self.after(1.4, b.remove)
         self.streak = 0
-        self.good((g.x - 30 * self.side, 176), points)
+        self.good((g.x - 4 * self.side, 150), points)
         self.burst("confetti" if n > 3 else "stars", (g.x, 200), 6 + 2 * n)
         self.growl()
         self.waves()
         self.luck(True)
         if self.made == n == 1:
             self.news("1 goal and 1 kid. That's 2 points!", 2.6)
+        elif self.made < 4 and n and not self.keeps:
+            # the number over him drops now, and this is why
+            self.news("%d points! Now get new kids" % points, 2.4)
         else:
             self.line()
         if not self.keeps:
@@ -521,18 +600,28 @@ class Halftime(Soccer):
             self.swings(dt)
             self.follows_the_chicken(dt)
             self.rolls(dt)
-            if self.key:
-                x, far, close = self.there()
-                self.key.x, self.key.y, self.key.alpha = d.x, d.y + 14, 1 if close else 0
-            g = self.goal_of[self.side]
-            g.lit = bool(self.owns(d)) and self.there()[2]
+            self.dt_now = dt
+            self.keys()
+            self.line()
+            # a light edge shows which goal it is, and with lots of balls only once he's close to one
+            close = self.there()[2]
+            for way in (-1, 1):
+                self.goal_of[way].lit = way == self.side and bool(self.owns(d)) and (close or not self.keeps)
+            for who in (self.chicken, self.talker):
+                if who and self.by_his_face(who):
+                    who.hush()
         self.number.x, self.number.y = d.x, d.y - d.z - 88
+        if self.flying and self.number.y < 74:
+            # up there it would hang in front of the line on top
+            self.number.y += 110
         for i, f in enumerate(self.fans):
             f.y = f.home + (1 if math.sin(self.time * 2.2 + i * 1.3) > 0.4 else 0)
         for g in self.goal_of.values():
             g.goalie.steps()
 
     def walks(self, d, dt):
+        if self.fell > self.time:
+            return
         n = len(self.tail)
         x, y = d.x, d.y
         speed = 138 if self.owns(d) else 186
@@ -542,6 +631,7 @@ class Halftime(Soccer):
             self.way = 1 if d.x > x else -1
         d.flip = self.way < 0
         d.far = d.far + far if far > 0.1 else 0
+        self.moved += far
         d.picture = "dino_%d" % (1 + int(d.far / 8) % 8) if d.far else "dino_0"
         d.angle = 4 * math.sin(d.far / 10) if d.far else 0
         if self.keeps and n > 9 and far and random.random() < 0.04:
@@ -563,12 +653,14 @@ class Halftime(Soccer):
         d = self.dino
         self.point()
         self.job()
+        self.tip.show()
         for b in self.balls:
             b.remove()
         self.balls = []
         for k in self.kids + self.teal:
             k.stop()
             k.angle = k.z = 0
+            k.lit = False
         k = next((k for k in self.kids + self.teal if k not in self.tail), None) or self.kid("yellow", d.x - 60, d.y)
         d.angle, self.number.alpha = 0, 0
         if k.does != "hangs":
@@ -587,7 +679,7 @@ class Halftime(Soccer):
         for one in self.tail:
             one.does = "hangs"
         self.prize = 6 + len(self.tail)
-        self.number.alpha, self.number.text = 1, "%d" % self.prize
+        self.number.alpha, self.number.text = 1, "+%d" % self.prize
         self.hung = []
         spots = [(110 + 105 * (i % 5) + (50 if i > 4 else 0), (118, 78)[i % 2] + (100 if i > 4 else 0)) for i in range(10)]
         for i, (x, y) in enumerate(spots):
@@ -599,7 +691,7 @@ class Halftime(Soccer):
             self.hung.append(one)
         self.flying, self.heading, self.push, self.blown = 9.5, -math.pi / 2.6 if self.way > 0 else -math.pi + math.pi / 2.6, 0, self.time
         self.run(self.flutters())
-        self.job("Steer him through the lanterns!", "Every one counts")
+        self.job("Steer him through the lanterns!", "Use the arrows or the mouse")
         self.shake(6, 0.4)
         yield self.until(lambda: self.flying is not None and self.flying < 3.2, 14)
         self.side = 1 if d.x < 320 else -1
@@ -674,8 +766,8 @@ class Halftime(Soccer):
             if not one.lights and abs(one.x - px) < 44 and abs(one.y + 24 - (py - 38)) < 44:
                 one.lights, one.tint, one.swings = True, None, 26
                 one.pop(1.4)
-                self.prize += 5
-                self.number.text = "%d" % self.prize
+                self.prize += 3
+                self.number.text = "+%d" % self.prize
                 self.number.pop(1.4)
                 self.sound("right")
                 self.burst("sparks", (one.x, one.y + 26), 6)

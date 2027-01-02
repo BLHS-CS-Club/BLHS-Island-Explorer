@@ -71,13 +71,17 @@ class Catching(unittest.TestCase):
         seeing = __import__("seeing")
         for speed, air, rows in seeing.TESTS.values():
             for sides in rows:
-                self.assertIn(len(sides.split()), (8, 16), sides)
+                # a moment to get ready first, and never so long that nobody can keep up
+                self.assertEqual(".", sides.split()[0], sides)
+                self.assertIn(len(sides.split()), range(8, 17), sides)
                 self.assertLessEqual(set(sides), set(" .lrudLR"), sides)
 
     def test_whoever_gets_everything_has_three_stars_and_the_most(self):
         game = begin()
         self.assertTrue(on_to(game, lambda: game.part == "back", keys=catches))
-        self.assertEqual(4 + 42, game.count)
+        thrown = sum(len([c for c in row if c not in ". "]) for row in __import__("seeing").TESTS[1][2])
+        self.assertEqual(4 + thrown, game.count)
+        self.assertFalse([f.side for f in game.flies if f.got is False])
 
 
 class Fooled(unittest.TestCase):

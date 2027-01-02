@@ -53,7 +53,7 @@ T      #####
 """
 LAKE = """
 T          F
-##~~~~~~####
+##~~~~~#####
 """
 HOLE = """
 T          F
@@ -104,6 +104,8 @@ T D C  DD| F
 """
 
 NAMES = ["thor", "flag", "sky", "ground", "duck"]
+# the last year has enough to look at already
+FEW_NAMES = ["thor", "flag", "duck"]
 SIGNS = [">", "<", "==", "!=", ">="]
 NUMBERS = range(-9, 10)
 
@@ -122,14 +124,14 @@ thor.jump_power = %s
 
 if thor.near(crate):
     thor.jump()
-""", [("jump", 2, range(1, 16))],
+""", [("jump", 4, range(1, 16))],
             hint="Try a number like 8.",
             learned="He only jumps if there's a crate. That's what if is for."),
         Bug("He can't cross the water.", POND, """
 for i in range(%s):
     duck = Actor("duck")
     duck.x = 136 + i * 16
-""", [("ducks", 1, range(0, 41))],
+""", [("ducks", 2, range(0, 41))],
             hint="There's room for 6 ducks on the water.",
             learned="That's a loop. It runs the two lines under it %s times."),
         Bug("He jumps and never comes down.", CRATE, """
@@ -163,10 +165,10 @@ for i in range(3):
 for i in range(5):
     block = Actor("block")
     block.x = 80 + i * %s
-""", [("gap", 4, range(0, 161, 4))],
+""", [("gap", 0, range(0, 161, 8))],
             hint="Spread the blocks out over the water.",
             learned="One loop puts all 5 in a row. You only choose how far apart.",
-            jump=6, builds=lambda s: [(80 + i * s.gap, -22) for i in range(5)]),
+            builds=lambda s: [(80 + i * s.gap, -32) for i in range(5)]),
         Bug("He falls in the hole.", HOLE, """
 for row in range(%s):
     for column in range(%s):
@@ -240,8 +242,8 @@ gravity = %s
 if thor.near(duck):
     score += 1
     %s.remove()
-""", [("speed", 3, NUMBERS), ("jump", 1, range(1, 16)), ("gravity", 3, range(-3, 10)), ("deletes", "flag", NAMES)],
-            hint="Watch what he does, then find the line that does it.",
+""", [("speed", 3, NUMBERS), ("jump", 4, range(1, 16)), ("gravity", 3, range(-3, 10)), ("deletes", "flag", FEW_NAMES)],
+            hint="Find the line that makes him do that.",
             learned="Nobody told you which line it was, and most bugs are like that."),
         Bug("There are 3 bugs in this one.", TWO, """
 thor.speed = %s
@@ -251,8 +253,8 @@ gravity = %s
 for i in range(%s):
     duck = Actor("duck")
     duck.x = 136 + i * 16
-""", [("speed", -4, NUMBERS), ("jump", 7, range(1, 16)), ("gravity", 0, range(-3, 10)), ("ducks", 1, range(0, 41))],
-            hint="Fix the first thing that goes wrong, then see what's next.",
+""", [("speed", -2, NUMBERS), ("jump", 7, range(1, 16)), ("gravity", 0, range(-3, 10)), ("ducks", 1, range(0, 41))],
+            hint="Fix the first thing that goes wrong.",
             learned="Fix one thing, run it, and look again.", world="jungle"),
         Bug("There are 4 bugs in this one.", THREE, """
 thor.speed = %s
@@ -265,8 +267,8 @@ if thor.near(duck):
 
 if score %s 3:
     door.open()
-""", [("speed", 9, NUMBERS), ("jump", 8, range(1, 16)), ("gravity", 9, range(-3, 10)), ("deletes", "thor", NAMES), ("sign", ">", SIGNS)],
-            hint="Fix the first thing that goes wrong, then see what's next.",
+""", [("speed", 8, NUMBERS), ("jump", 8, range(1, 16)), ("gravity", 6, range(-3, 10)), ("deletes", "flag", FEW_NAMES), ("sign", ">", [">", "<", ">="])],
+            hint="Fix the first thing that goes wrong.",
             learned="That's a whole game, and you know what every line of it does.", world="harbor"),
     ],
 }

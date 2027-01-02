@@ -31,8 +31,8 @@ island(
     },
     after={
         1: ["We're out of baseballs. The people in the boats took all of them home.",
-            until("2027-03-01", "Practice starts on March 1, and you need a physical first. Next year you're our catcher in the rain.",
-                  "Practice starts in March, and you need a physical first. Next year you're our catcher in the rain.")],
+            until("2027-03-01", "Practice starts on March 1. A doctor checks you first, that's the physical. Next year you're our catcher in the rain.",
+                  "Practice starts in March. A doctor checks you first, that's the physical. Next year you're our catcher in the rain.")],
         2: ["That mud is never coming out of your uniform.",
             "On JV one extra person can bat, so more people get to play. Next year you're out in center field."],
         3: ["That really happened in April 2026. We won 12 to 2, and the last hit was a home run.",
@@ -44,7 +44,7 @@ island(
     again="Do you want to play baseball again?",
     lost="Baseball's hard, and everybody strikes out sometimes. Talk to me when you want to try again.",
     tips={
-        1: ["Keep the ring on the ball and swing when it's right in front of you.",
+        1: ["Keep your ring on the ball and swing when the big ring gets small.",
             "If you swing a little early, the ball goes left. That's how you get it to a different boat."],
         2: ["The umpire only sees where your glove is when he opens his eyes. So pull it into the box fast.",
             "When the runner goes, throw the ball to second base right after you catch it."],
@@ -57,7 +57,7 @@ island(
     board=["Baseball is a spring sport for boys, and Bonney Lake has three teams. They're called varsity, JV and C.",
            until("2027-03-01", "Practice starts on Monday, March 1, 2027. You have to try out, and not everybody makes it.",
                  "Practice starts in March. You have to try out, and not everybody makes it."),
-           "You need a physical exam before your first practice. It counts for 24 months.",
+           "You need a physical before your first practice. That's a checkup at the doctor, and it counts for two years.",
            "The head coach is {host}. He teaches math too.",
            "A pitcher can throw 105 pitches in one day. After 76 he has to rest for three days."],
     badges=["baseball-boat", "baseball-plate", "baseball-fence", "baseball-105"],

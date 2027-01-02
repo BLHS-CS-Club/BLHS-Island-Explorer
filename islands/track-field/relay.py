@@ -3,8 +3,8 @@ from minigame import Actor
 from runners import LANES, LINE, METER, STEP, STRIDE, steps
 
 # how many paws everybody runs
-HEAT = (8, 8, 8, 8)
-FINAL = (7, 7, 7, 11)
+HEAT = (5, 5, 5, 5)
+FINAL = (5, 5, 5, 8)
 # how many pixels the end of the final is, where everybody just runs as fast as they can
 KICK = 1500
 # a relay is 400 meters
@@ -105,11 +105,10 @@ def pack_up(meet):
 
 def relay_heat(meet):
     """Three teams and two places in the final. He runs first, and then he's whoever has the baton."""
-    first = meet.never("4 by 100 relay", 2)
-    yield from meet.next_up("Relay heat", "The first two teams get into the final.")
+    yield from meet.next_up("Relay heat", "You run for all four. Two teams get into the final.")
     keys, ends, far = line_up(meet, HEAT, 0, ("hero", "mate", "mate", "mate"))
-    if first:
-        meet.new = {"baton": 1}
+    if meet.never("4 by 100 relay"):
+        meet.lesson["baton"] = 1
     girl, mate, boy = meet.others
     mate.alpha = 0
     meet.teams = [Team(meet, girl, ("gold-boy", "gold-girl", "gold-boy", "gold-girl"), ends),
@@ -128,7 +127,7 @@ def relay_heat(meet):
 
 def relay_final(meet):
     """Only the two best teams are left. He runs last, and he starts behind the fastest one from Sumner."""
-    yield from meet.next_up("Relay final", "You run last, and she's fast.")
+    yield from meet.next_up("Relay final", "You run for all four, and Thor goes last.")
     keys, ends, far = line_up(meet, FINAL, KICK, ("mate", "mate", "mate", "hero"))
     girl = meet.others[0]
     for r in meet.others[1:]:

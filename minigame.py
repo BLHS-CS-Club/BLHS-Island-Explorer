@@ -83,7 +83,8 @@ _TAKEN = ("level", "settings", "score", "streak", "stars", "time", "dt", "arrows
           "holding", "over", "quit", "me", "at", "clock", "lives", "theirs", "goals", "walls", "windows", "painted", "bounds",
           "camera", "backs", "records", "instruments", "darkness", "sounds_like", "lost_rounds")
 # what can be a dict with a row for each level
-_BY_LEVEL = ("title", "how", "controls", "scene", "clock", "lives", "goals", "school", "darkness", "sounds_like")
+_NUMBERS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
+_BY_LEVEL = ("title", "how", "controls", "scene", "clock", "lives", "goals", "first_star", "school", "darkness", "sounds_like")
 # how many seconds early the notes of a song are asked for, so they come out in time
 _EARLY = 0.15
 _NOTES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
@@ -817,6 +818,9 @@ class Actor:
             self.hush()
 
 
+THOR_TALL = 67                                      # how high his ears are over the floor
+
+
 class Words(Actor):
     """Words on the screen. Change .text to change what they say.
 
@@ -866,6 +870,108 @@ class Key(Actor):
 
     def _drawn(self):
         return ["key", self.key]
+
+
+class KeyPlate(Words):
+    """A key he can read from the last row, and in a word or two what it does, like "^ Jump".
+
+    self.tip = KeyPlate("up", "Jump", self.thor)
+
+    It hangs right over his head, or over a thing, and goes where that goes. side="under", "left" or "right" hangs
+    it somewhere else. x and y move it a little from there, so KeyPlate("space", "Catch", self.ball, 0, -10) hangs
+    10 higher. The engine keeps it in the picture, off his face, off what people say and away from the pointer.
+    Without somebody, x and y are its place on the screen.
+
+    A key that comes soon is pale. When it's time it gets a frame of light and jumps once:
+
+    self.tip.show("down", "Duck", now=False)
+    self.tip.show("down", "Duck")
+
+    You can call show() in every step, and show() with nothing takes the key away. "space" says Click for somebody
+    who plays with the mouse, when a click does the same in this game.
+    """
+    HIGH = 34                                       # so far down it has to be, or the top of it is cut off
+
+    def __init__(self, key=None, word="", who=None, x=0, y=0, now=True, side=None, **settings):
+        self.who = who
+        self.aside = x, y
+        self.now = now
+        self.side = side
+        settings.setdefault("layer", "screen" if who and who.layer == "screen" else "air")
+        Words.__init__(self, "", x, y, size=2, plate=True, **settings)
+        self.show(key, word, now)
+        _game._bodies.append(self)
+        self._settle()
+
+    def show(self, key=None, word="", now=True):
+        text = ("[%s] %s" % (_check_key(key), word)).strip() if key else ""
+        if now and not self.now and text == self.text:
+            self.scale = 1.3
+        self.text = text
+        self.now = now
+        self.alpha = 0 if not key else 1 if now else 0.9
+
+    def _step(self, dt):
+        Actor._step(self, dt)
+        if self.scale > 1:
+            self.scale = 1 if self.scale < 1.02 else self.scale + (1 - self.scale) * min(1, dt * 6)
+
+    # what it says to somebody with the mouse in his hand
+    def _says(self):
+        text, by = self.text, _game.arrows_by
+        if "[space]" in text and _game._clicks_too():
+            text = "[click]".join(text.split("[space]"))
+        key = text[1:].split("]")[0]
+        if by and _game._mousy and key in _ARROWS:
+            by = by if isinstance(by, str) else by.get(key)
+            if by:
+                text = (by if "[" in by else "[%s] [%s]" % (by, key)) + text[len(key) + 2:]
+        return text
+
+    def _drawn(self):
+        who, (right, low), text = self.who, self.aside, self._says()
+        return ["tip", text, bool(self.now), who._id if who else None, round(right, 1), round(low, 1), self.side]
+
+    # where it is, more or less. the engine knows how big every picture is and everything else that's in the way, so it
+    # has the last word. this runs after everybody has moved
+    def _settle(self, *more):
+        who = self.who
+        if not who or not self.text:
+            return
+        if who.gone:
+            self.alpha = 0
+            return
+        key, _, word = self.text[1:].partition("] ")
+        half = (18 if len(key.strip("]")) == 1 or key in ("up", "down", "left", "right") else 27) + len(word) * 4.3
+        if key in _ARROWS and self._says() != self.text:
+            half += 24
+        name = who.picture or ""
+        tall = THOR_TALL if name.startswith("thor") else 70
+        for size in _sheets.values():
+            if name in size[2]:
+                tall = size[1]
+        head = who.y - who.z - tall * who.scale
+        left = 0 if who.layer == "screen" else _game.camera
+        right, low = self.aside
+        x, y = who.x + right, head - 6 + low
+        if self.side == "under":
+            y = who.y - who.z + 29 + low
+        elif self.side:
+            x = who.x + (half + 24) * (-1 if self.side == "left" else 1) + right
+            y = head + 40 + low
+        elif abs(right) >= half + 14:
+            # next to him, and on his other side when there's no room on this one
+            if not left + half <= x <= left + WIDTH - half:
+                x = who.x - right
+        else:
+            if head < y < head + 56 and (name in _people or name.startswith("thor")):
+                y = head - 6
+            if y < self.HIGH:
+                x = who.x + (half + 24 if who.x - left < WIDTH / 2 else -half - 24)
+                y = head + 40
+        if left <= who.x <= left + WIDTH:
+            x = clamp(x, left + half + 4, left + WIDTH - half - 4)
+        self.x, self.y = x, clamp(y, self.HIGH, HEIGHT - 4)
 
 
 class Board(Actor):
@@ -924,7 +1030,8 @@ class Line(Actor):
 
     points is the list of (x, y) it goes through, and a None in it is where the pen was up. wide is
     how thick it is. x and y are 0, and changing them moves all of it. It's over everybody, and
-    layer="floor" puts it under them.
+    layer="floor" puts it under them. layer=None puts it among them, where y says who it's in front of. That
+    moves all of it down too, so give it the same number as z: Line(points, y=250, z=250, layer=None).
     """
 
     def __init__(self, points, color="#ffffff", wide=3, **settings):
@@ -1354,7 +1461,9 @@ class Game:
 
     title          its name on the start sign
     how            one sentence about how you play it
-    controls       which keys do what, like [("arrows", "run"), ("space", "jump")]
+    controls       which keys do what, like [("arrows", "run"), ("space", "jump"), ("mouse", "he runs to it, click to jump")]
+    arrows_by      "mouse" when he goes where the mouse is, or "click" when he goes where somebody clicks. Then an arrow
+                   on a KeyPlate says so to whoever plays with the mouse. {"up": "[mouse] Far [up]"} says it in your own words
     scene          the place it's in: "market", "arena", "clubhouse", "deck", "world", or a painting
                    of your own in the art folder, by the name of its file. It's evening in "market-2",
                    "market-3" and "market-4", in "arena-2", "arena-3" and "arena-4", and in "deck-dusk"
@@ -1367,7 +1476,7 @@ class Game:
                    "kids", "pool" or "fair", where people get louder by themselves when it goes well, or a
                    place like "class", "field", "garden", "room" or "sea"
 
-    title, how, controls, scene, clock, lives, goals, school, darkness and sounds_like can be different every
+    title, how, controls, scene, clock, lives, goals, first_star, school, darkness and sounds_like can be different every
     year. Write a dict with a row for each level, like clock = {1: 40, 3: 30}. A year with no row has the same
     as the one before it.
 
@@ -1385,6 +1494,9 @@ class Game:
     self.lives     hearts left, or None for no hearts. The game is over when there are none left
     self.goals     the points for one, two and three stars, or three things to do, one for
                    each star. Then earn(1) gives him the first. None is a game without stars
+    self.first_star  what the first star costs after one, two and three lost rounds, like (24, 20, 18).
+                   Without it that's 80 percent of the points, and then 60. When goals are things to do, it's the easier
+                   thing to do instead, like ("Pull 5 flags", "Pull 4 flags"), and the start sign and the card say it
     self.sides     the names of the two teams, his first, for a game against somebody
     self.colors    the color of each team at the top, his first, like ("#5b9be0", "#d9594a")
     self.theirs    the other team's points
@@ -1440,6 +1552,8 @@ class Game:
     title = "A game"
     how = ""
     controls = []
+    arrows_by = None
+    bare_words = False                              # True: the small words that drift up have no dark plate
     scene = None
     clock = None
     lives = None
@@ -1447,6 +1561,7 @@ class Game:
     colors = None
     theirs = 0
     goals = (100, 200, 300)
+    first_star = None
     walls = ()
     windows = ()
     painted = ()
@@ -1507,8 +1622,11 @@ class Game:
         self._night = 0
         self._end = None
         self._before = None
+        self._had = 0                                    # the stars he won here before he came in this time
         self.records = {}
         self.lost_rounds = 0
+        self._price = None                               # what the first star costs before anybody lost
+        self._now = None                                 # and what it is now, when it's something to do and not points
         self._queue = []
         self._going = None
         self._ready = 0
@@ -1519,6 +1637,8 @@ class Game:
         self._from = (0, 0)
         self._tasks = self.goals if self.goals and isinstance(self.goals[0], str) else None
         self._done = []
+        self._missed = []
+        self._top = 0                               # the most stars he has had in this round
         self._acting = False
         self._game = self
         self._aimed = None
@@ -1528,12 +1648,16 @@ class Game:
         self._down = {}
         self._hand = None
         self._acted = False
+        self._watched = False                       # somebody with the mouse in his hand watches demo(), so the signs talk to him
         self._follows = None
         self._long = 0
         self._hits = set()
         self._signs = []
         self._rights = 0
         self._right_at = None
+        self._clicky = None
+        self._mousy = False
+        self._strolled = 0
         self._moused = None
         self._moving = _list_of(self.moves)
 
@@ -1604,10 +1728,13 @@ class Game:
         if not self.me:
             self._down["click"] = self.time + 0.2
             self._hand = (what.x, what.y - 8) if isinstance(what, Actor) else tuple(what)
+        mousy = self._mousy
         if isinstance(what, Actor):
             self._click(what.x, what.y - 8, [what._id])
         else:
             self._click(what[0], what[1], [])
+        if self.me:
+            self._mousy = mousy                     # he only walks there, and nobody sees a mouse
         return self.until(lambda: not self._queue and not (self.me and self.me._trip), 5)
 
     def hold(self, key, seconds=0.5):
@@ -1762,15 +1889,24 @@ class Game:
         self._aimed = actor
         self._fx("point", actor._id if actor else None)
 
-    def goal(self, done, of):
-        """Shows how many of how many are done."""
+    def goal(self, done, of=None):
+        """Shows how many of how many are done.
+
+        Without of it counts up to the number in the next star. With goals = ("Pull 6 flags", "Pull 9 flags", "Pull 13 flags")
+        self.goal(4) shows 4 of 6, and later 7 of 9.
+        """
         if self._goal and done > self._goal[0]:
             self._went_right()
         self._goal = (done, of)
 
     def float(self, text, at, tone="plain"):
         """Small words that drift up and fade, over an actor or at an (x, y). tone is "plain", "good" or "bad"."""
-        self._fx("float", text, tone, *_place(at))
+        if not str(text).strip():
+            return
+        place = tuple(_place(at))
+        if self.bare_words:
+            place = (place + (None,))[:3] + (True,)
+        self._fx("float", text, tone, *place)
 
     def burst(self, kind, at, count=8):
         """Bits flying out of an actor or an (x, y): "stars", "dust", "confetti", "smoke", "hearts", "drops" or "sparks"."""
@@ -1781,6 +1917,15 @@ class Game:
         if n not in self._done and not self.over:
             self._done.append(n)
             self._fx("earn", self.goals[n - 1])
+
+    def out_of_reach(self, *stars):
+        """Says that star 1, 2 or 3 can't be had any more this round, so nobody runs after it.
+
+        if self.fell: self.out_of_reach(3)      # star 3 was for not falling
+
+        The next star in the corner is then one he can still get.
+        """
+        self._missed = [n for n in (1, 2, 3) if n in stars or n in self._missed]
 
     def best(self, name, value, low=False):
         """Keeps his best at something, even for the next time he comes back. True if this one beat it.
@@ -1936,13 +2081,21 @@ class Game:
             s.lit = False
         stars = more.get("stars")
         self.stars = self._reached() if stars is None else stars
-        self._end = {"title": title or "Time!", "lines": list(lines), "stars": self.stars}
+        had = max(self._had, self._before.stars if self._before else 0)
+        if had > self.stars:
+            lines = list(lines) + ["Your best round counts, so you keep your %s." % ("star" if had == 1 else "%d stars" % had)]
+        self._end = {"title": _just_one(title or "Time!"), "lines": [_just_one(line) for line in lines], "stars": self.stars}
         if self._tasks:
             self._end["tasks"] = [[t, i + 1 in self._done] for i, t in enumerate(self._tasks)]
+            if self._cheaper_next():
+                self._end["cheaper"] = self._cheaper_next()
         elif self.goals:
-            left = [g for g in self.goals if g > self.score]
+            # the stars he has stay his, so it's about the ones after them, also when he lost points at the end
+            left = [g for g in self.goals[self.stars:] if g > self.score]
             self._end["score"] = self.score
             self._end["next"] = left[0] if left else None
+            if left and self._cheaper_next():
+                self._end["cheaper"] = self._cheaper_next()
 
     # ---- the engine's side
 
@@ -1968,21 +2121,72 @@ class Game:
         self.lost_rounds = lost
         goals = self.goals
         if lost and goals and not self._tasks and len(goals) == 3:
-            less = goals[0] * (0.8 if lost == 1 else 0.6)
-            self.goals = (max(1, int(less // 10 * 10 if less >= 100 else less)),) + tuple(goals[1:])
+            self._price = goals[0]
+            self.goals = (self._costs(goals[0], lost),) + tuple(goals[1:])
+        elif lost and self._said_easier():
+            self._price = goals[0] if goals else ""
+            self._now = self._costs(self._price, lost)
+            if goals:
+                self.goals = self._tasks = (self._now,) + tuple(goals[1:])
+
+    def _said_easier(self):
+        # the first star is something to do and not a number of points, and the game says what it is after a lost round
+        return bool(self.first_star) and isinstance(self.first_star[0], str)
+
+    def _costs(self, full, lost):
+        if not lost:
+            return full
+        if self.first_star:
+            return self.first_star[min(lost, len(self.first_star)) - 1]
+        less = full * (0.8 if lost == 1 else 0.6)
+        return max(1, int(less // 10 * 10 if less >= 100 else less))
+
+    def _cheaper_next(self):
+        """What the first star costs when he plays again, if that's less. It only gets cheaper for somebody who has no star here yet."""
+        if self.stars or self._had or self._before is not None and self._before.stars:
+            return None
+        if self._tasks:
+            now = self._said_easier() and self._costs(self._tasks[0], self.lost_rounds + 1)
+            return now if now and now != self._tasks[0] else None
+        if len(self.goals) != 3:
+            return None
+        less = self._costs(self._price or self.goals[0], self.lost_rounds + 1)
+        return less if less < self.goals[0] else None
+
+    def _new_goals(self, had):
+        # goals a game only gives itself in start() haven't got cheaper yet. one that only moved the ones it had, or made all of them cheaper, did that on purpose
+        now = self.goals
+        if self._tasks or not now or len(now) != 3 or isinstance(now[0], str):
+            return False
+        if not isinstance(had, (tuple, list)) or len(had) != 3 or isinstance(had[0], str):
+            return True
+        if now[1] == had[1] or now[2] == had[2]:
+            return now[0] == self._price and now[0] > had[0]
+        return not (now[1] < had[1] and now[2] < had[2])
 
     def _reached(self):
         if self._tasks:
             return len(self._done)
-        return len([g for g in self.goals or () if self.score >= g])
+        # a star he has stays his, even when he loses points after it
+        self._top = max(self._top, len([g for g in self.goals or () if self.score >= g]))
+        return self._top
 
     # what gets him the next star: how many points, or the thing to do
     def _next(self):
         if self._tasks:
-            left = [t for i, t in enumerate(self._tasks) if i + 1 not in self._done]
+            left = [t for i, t in enumerate(self._tasks) if i + 1 not in self._done and i + 1 not in self._missed]
         else:
-            left = [g for g in self.goals or () if g > self.score]
+            left = [g for i, g in enumerate(self.goals or ()) if g > self.score and i >= self._top and i + 1 not in self._missed]
         return left[0] if left else None
+
+    # how many of how many. a game that only said how many counts up to the number its next star is about
+    def _counts(self):
+        if not self._goal or self._goal[1] is not None:
+            return self._goal
+        for word in str(self._next() or "").lower().split():
+            if word in _NUMBERS or word.isdigit():
+                return self._goal[0], _NUMBERS.index(word) if word in _NUMBERS else int(word)
+        return None
 
     def _fx(self, *what):
         self._shows.append(what)
@@ -2077,6 +2281,8 @@ class Game:
     def _press(self, key):
         self._hits.add(key)
         self._moused = None
+        self._mousy = self._watched
+        self._strolled = 0
         if key in _USES and self.at and self.me:
             self._used(self.at)
             self._use(self.at)
@@ -2087,10 +2293,22 @@ class Game:
                 return
         _let_run(self.press(key))
 
+    # he played with the mouse last, and the start sign says that a click is good for what the key does
+    def _clicks_too(self):
+        if not self._mousy:
+            return False
+        if self._clicky is None:
+            self._clicky = False
+            for name, does in self.controls:
+                if "click" in name or ("mouse" in name or "drag" in name) and any([word in does for word in ("click", "press", "hold", "both", "all", "too")]):
+                    self._clicky = True
+        return self._clicky
+
     def _click(self, x, y, ids):
         things = [a for i in ids for a in self._all if a._id == i and a.clicks]
         thing = things[0] if things else None
         self._moused = self._rights
+        self._mousy = True
         if self.me and thing in self._spots:
             self._used(thing)
             self._queue.append(thing)
@@ -2203,7 +2421,10 @@ class Game:
             s[1] = self.time + got if isinstance(got, (int, float)) else got
 
     def _begin(self):
+        had = self.goals
         self.start()
+        if self.lost_rounds and self.goals is not had and self._new_goals(had):
+            self._easier(self.lost_rounds)
         story = self.play()
         if story is not None:
             self.run(story)
@@ -2272,10 +2493,10 @@ class Game:
                 self.clock = 0
                 self.time_up()
 
-    # everything that is fixed to something goes along with it
+    # everything that is fixed to something goes along with it, and so does a key that hangs over somebody
     def _settle(self):
         for one in self._bodies:
-            if one._parts and not one._whole:
+            if not one._whole:
                 one._settle()
 
     def _news(self):
@@ -2354,7 +2575,7 @@ class Game:
         now = {
             "score": self.score if self.sides or (self.goals and not self._tasks) else None,
             "them": self.theirs if self.sides else None, "stars": self._reached() if self.goals else None,
-            "next": self._next(), "times": self.times, "lives": self.lives, "goal": self._goal,
+            "next": self._next(), "times": self.times if self.goals and not self._tasks else 1, "lives": self.lives, "goal": self._counts(),
             "clock": None if self.clock is None else int(math.ceil(self.clock)),
         }
         hud = {k: v for k, v in now.items() if k not in self._shown or self._shown[k] != v}
@@ -2367,9 +2588,23 @@ class Game:
             out["acted"] = True
         return out
 
+    def _cheaper_now(self):
+        if self._now:
+            return self._now if self._now != self._price else None
+        return self.goals[0] if self._is_cheaper() else None
+
+    def _is_cheaper(self):
+        return bool(self._price and self.goals and not self._tasks and self.goals[0] < self._price)
+
+    def _told(self):
+        """How it's played. A number in there that is the price of the first star is the one he needs this time."""
+        if not self._is_cheaper() or not isinstance(self.how, str):
+            return self.how
+        return " ".join([str(self.goals[0]) if word == str(self._price) else word for word in self.how.split(" ")])
+
     def _card(self):
         return {
-            "kind": "minigame", "title": self.title, "how": self.how,
+            "kind": "minigame", "title": self.title, "how": self._told(), "cheaper": self._cheaper_now(),
             "controls": [list(c) for c in self.controls],
             "scene": self.scene, "sheets": _sheets, "people": _people,
             "sides": list(self.sides) if self.sides else None, "tasks": list(self._tasks) if self._tasks else None,
@@ -2383,6 +2618,34 @@ class Game:
             "bounds": None if self.bounds is Game.bounds else list(self.bounds),
             "dark": _check_dark(self.darkness),
         }
+
+
+# the word for one of them, where it isn't just the same without an s
+_ONE = {"people": "person", "loaves": "loaf", "copies": "copy", "are": "is", "were": "was"}
+_NOT_MANY = ("is", "was", "has", "this", "its", "less", "plus", "us", "yours", "times.")
+
+
+def _just_one(line):
+    """"You fed 1 people" is "You fed 1 person" on the card."""
+    if not isinstance(line, str) or "1 " not in line:
+        return line
+    words = line.split(" ")
+    for i in range(len(words) - 1):
+        if words[i] != "1" or i and words[i - 1] == "of":
+            continue
+        word = words[i + 1].rstrip(".,!?")
+        rest = words[i + 1][len(word):]
+        if word in _ONE:
+            words[i + 1] = _ONE[word] + rest
+        elif len(word) > 4 and word.endswith(("ches", "shes", "xes", "sses")):
+            words[i + 1] = word[:-2] + rest
+        elif len(word) > 3 and word.endswith("s") and not word.endswith("ss") and word not in _NOT_MANY:
+            words[i + 1] = word[:-1] + rest
+        else:
+            continue
+        if not rest and i + 2 < len(words) and words[i + 2] in ("are", "were"):
+            words[i + 2] = _ONE[words[i + 2]]
+    return " ".join(words)
 
 
 def _list_of(moves):
@@ -2653,6 +2916,10 @@ def _step(game, message):
         if me and me is game.me:
             far = 0.5 * message["n"]
             keys += [k for k, gone in (("right", me.x - x), ("left", x - me.x), ("down", me.y - y), ("up", y - me.y)) if gone > far and k not in keys]
+        if game._watched:
+            by = game.arrows_by or {}
+            mouse = [k == "space" and game._clicks_too() or k in _ARROWS and bool(by if isinstance(by, str) else by.get(k)) for k in keys]
+            keys = [k for k, his in zip(keys, mouse) if not his] + (["mouse", "click", "drag"] if True in mouse else [])
         news["keys"] = keys
         if game._hand:
             news["hand"] = [round(game._hand[0], 1), round(game._hand[1], 1), "drag" in keys or "click" in keys]
@@ -2665,6 +2932,10 @@ def _step(game, message):
     # when the view moves, a mouse that lies still is over another place, so only the spot on the glass counts
     glass = at and tuple(at[3:5] or (at[0] - game.camera, at[1]))
     game.mouse_moved = bool(glass) and glass != game._glass and game._glass is not False
+    # in many games he only moves the mouse and never clicks. a bump on the way to a key is less than that
+    if game.mouse_moved and not game._mousy:
+        game._strolled = 0 if game.holding or game.arrows != (0, 0) else game._strolled + abs(glass[0] - game._glass[0]) + abs(glass[1] - game._glass[1]) if game._glass else 0
+        game._mousy = game._strolled > 60
     game._glass = glass
     for event in message["e"]:
         if game.over:
@@ -2679,11 +2950,13 @@ def _step(game, message):
 
 
 # another copy of his game that plays itself. his own waits in _game and hears nothing of it
-def _show(game, seed):
+def _show(game, seed, mouse=False):
     random.seed(seed)
     show = type(game)(game.level, **game.settings)
     show._acting = True
+    show._mousy = show._watched = bool(mouse)
     show._game = game._game
+    show.records = dict(game._game.records)         # a game that picks something from them shows the right one
     return show, _open(show)
 
 
@@ -2714,20 +2987,23 @@ def _answer(game, message):
         _floor = message.get("floor")
         Game.name = message.get("player") or "Thor"
         if message.get("show") is not None:
-            return _show(game, message["show"])
+            return _show(game, message["show"], message.get("mouse"))
         return game, _open(game)
     if do == "show":
-        return _show(game, message["seed"])
+        return _show(game, message["seed"], message.get("mouse"))
     if do == "start":
         random.seed(message["seed"])
+        game._game._mousy = bool(message.get("mouse"))
         return game._game, _open(game._game)
     if do == "again":
         best = _best(game)
-        records, lost = game.records, 0 if best.stars else best._lost
+        records, lost, had = game.records, 0 if best.stars or game._had else best._lost, game._had
         game = type(game)(game.level, **game.settings)
         game.records = records
         game._easier(lost)
         game._before = best if best.over else None
+        game._had = had
+        game._mousy = bool(message.get("mouse"))
         return game, _open(game)
     if do == "leave":
         game = game._game

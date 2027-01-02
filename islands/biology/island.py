@@ -22,7 +22,7 @@ island(
     hello={
         1: ["Hi, I'm {host} and this is Biology. We learn about living things, and we start with tiny cells.",
             "We put one drop of Lake Tapps under the microscope. It looks empty, but it's full of life.",
-            "You're one single cell in there. Eat, split in two, and don't get eaten. Can you get to 160 cells?"],
+            "You're one single cell in there. Eat, split in two, and don't get eaten. Can you get to 150 cells?"],
         2: ["This is the octopus from Marine Biology, our class about the ocean. Tonight he wants to go home.",
             "You're the octopus. Get out of the school without being seen, and eat everything you find on the way."],
         3: ["This is Biotechnology. We work with DNA, the plan that's inside every living thing.",

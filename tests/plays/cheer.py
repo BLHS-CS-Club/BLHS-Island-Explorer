@@ -22,12 +22,13 @@ def stand(me, game):
     coming = [w for w in game.words if w.beat > game.beat - 0.5]
     if coming:
         word = min(coming, key=lambda w: w.beat)
-        if me.thinks(("sees", word.beat), 0.12):
+        # the three spots of BUILD THE HILL are there together, so he looks once and runs along
+        if me.thinks(("sees", word.row), 0.12):
             far = word.x - game.thor.x
             if me.clicks:
                 me.aim(word.x, 200)
             elif abs(far) > 14:
-                me.hold("right" if far > 0 else "left", ("run", word.beat), till=abs(far) / SPEED)
+                me.hold("right" if far > 0 else "left", ("run", word.turn), till=abs(far) / SPEED)
     if game.quiet:
         me.then = None
         return
@@ -95,9 +96,9 @@ def one_dot(me, game):
     view.me = him
     if game.part in ("line", "team"):
         name = game.row[0]
-        if game.beat < game.ready - 1 and name not in ("shark", "back"):
+        if game.beat < game.ready - 1 and name not in ("shark", "back") and not game.ghost.alpha:
             return
-        # he looks at the picture until he sees what's missing, or until it glows
+        # he looks at the picture until he sees what's missing, or until the white ring is there
         if not (game.ghost.alpha and me.thinks(("glows", name), 0.15) or me.thinks(("hole", name), 0.8)):
             return
         x, y = game.hole
@@ -113,8 +114,8 @@ def one_dot(me, game):
         elif abs(y - game.py) > 9:
             me.hold("down" if y > game.py else "up", "rope", till=abs(y - game.py) / 118)
         for p in game.puddles:
-            into = (p.x - game.px + 18) / 330 - 0.375
-            if not p.done and into < 1:
+            into = (p.x - game.px + 18) / 330 - 0.5
+            if not p.done and into < 1.5:
                 me.press("space", p, into=into)
         if game.last_call:
             me.press("space", "rope")

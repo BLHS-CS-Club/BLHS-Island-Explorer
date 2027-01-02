@@ -3,7 +3,7 @@ import math
 import random
 
 from aloft import Swing
-from minigame import Actor, Game, Line, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 
 pictures("kites.png", 108, 144, "k-butterfly k-parrot k-star k-six k-square k-violet k-long k-round k-green k-panther", whole=True)
 pictures("hostess.png", 48, 66, "hostess", turns=True)
@@ -21,7 +21,11 @@ ROOFS = [(-30, 226, 172), (486, 238, 560)]
 TREE = (640, 246, 84, 60)
 BOW = [(64, 166), (92, 124), (149, 90), (228, 67), (319, 60), (411, 67), (490, 90), (547, 124), (575, 166)]
 UP, HALF, TIRES, WEAK, DIVE = -math.pi / 2, math.pi, 40, 152, 170
-LONG, CALM, GUST, SINK, BASE, REACH, TUG, LAST, HOLD, LOOSE, LITTLE = 74, 54, 62, 26, 147, 46, 1.1, 8, 1.5, 2.2, 0.4
+LONG, CALM, GUST, SINK, BASE, REACH, TUG, LAST, HOLD, LOOSE, LITTLE = 70, 51, 59, 22, 147, 46, 1.1, (5, 20), 2.5, 1.4, 0.55
+# how far one of his pulls goes, how much a slow touch lifts a kite, and how many good ones it takes until he knows the key
+NEAR, TOUCH, KNOWS = 150, 0.2, 5
+# the same after 0, 1, 2 and 3 lost rounds: how fast they come down, how much wider his wind is, and how many have to be up for a star
+EASIER = [(1., 0, 7), (0.74, 8, 6), (0.56, 14, 5), (0.5, 16, 5)]
 
 
 def off(a, b):
@@ -31,10 +35,12 @@ def off(a, b):
 
 class Kites(Game):
     title = "Nine Kites"
-    how = "Nine kites, and they all want to come down. Dive past one and it goes up again. Get all nine up at the same time."
-    controls = [("arrows", "fly"), ("mouse", "flies too"), ("space", "pull the string")]
+    how = "Nine kites, and they all want to come down. Fly into one and it goes up again. Get all nine up at the same time."
+    controls = [("arrows", "fly"), ("mouse", "he flies to it, click a kite to push it up"), ("space", "push a kite up when you're close")]
+    arrows_by = "mouse"
     scene = "morning"
-    goals = ("Eight kites up at once", "All nine up at once", "All nine up for 8 seconds")
+    goals = ("Seven kites up at once", "All nine up for 5 seconds", "All nine up for 20 seconds")
+    first_star = ("Six kites up at once", "Five kites up at once")
     sounds_like = "school"
     moves = []
 
@@ -42,6 +48,10 @@ class Kites(Game):
         self.mode, self.went, self.auto = "keep", None, False
         self.x, self.y, self.a, self.v, self.dash, self.rest, self.bent = 288., 176., UP, 120., 0., 0., 0.
         self.loose, self.tugged, self.empty = 0., False, 0
+        self.slower, self.wider, self.enough = EASIER[min(3, self.lost_rounds)]
+        self.misses, self.hasty, self.pressed = 0, 0, -9.
+        self.meant, self.meant_for = None, 0.                       # the kite he clicked on, and for how long he still flies there to push it
+        self.touched, self.shows, self.next_, self.pushed, self.last_good, self.warned = False, False, None, 0, 0., False
         self.want, self.chases, self.eaten, self.lazy, self.tumble = None, False, 0, 0, 0
         self.wind, self.most, self.nine, self.held_for, self.heavy, self.news = 1., 0, 0., [0.] * 10, None, -9
         self.streak_ = []
@@ -66,12 +76,17 @@ class Kites(Game):
             k = Actor(SAME.get(word) or looks.pop(), x, home, joint="middle", shadow=False, alpha=0)
             k.i, k.word, k.home, k.sky, k.seen, k.speed_ = i, word, (x, home), (u, v), 0., 0.
             k.h, k.up, k.lift, k.calm, k.here, k.pace, k.gull = 0., False, 0., 0., False, random.uniform(0.9, 1.12), None
+            k.slows, k.soft, k.turned = 0, False, 45 if k.picture == "k-square" else 0          # the square one flies with a corner up
+            k.angle, k.scale = k.turned, 0.86 if k.turned else 1
             self.nines.append(k)
             one = Actor(who, x, y, face="north" if y > 290 else "south", shadow=y > 290, alpha=1 if i in (0,) else 0, tint="#d9b4c0" if y > 290 else "#f6d3c4")
             k.who = one
             self.owners.append(one)
         self.petals = [Actor("petal", random.uniform(0, 640), random.uniform(0, 290), joint="middle", shadow=False, angle=random.uniform(0, 360)) for _ in range(6)]
-        self.dial = Words("8:30", 320, 40, size=1, plate=True)
+        self.dial = Words("8:30", 618, 30, size=1, plate=True)               # under the sign in the corner, where no kite flies
+        self.tip = KeyPlate("space", "Push", self.nines[0], 0, 74)
+        self.tip.show()
+        self.mark, self.marked = Actor("petal", 320, 66, joint="middle", shadow=False, alpha=0), False
         self.comes(self.nines[0], 0.42)
 
     # ---- his kite
@@ -101,7 +116,12 @@ class Kites(Game):
         elif not self.chases:
             self.want = None
         if self.chases and self.mouse and not (across or down):
-            dx, dy = self.mouse[0] - self.x, self.mouse[1] - self.y
+            to = self.mouse
+            for k in [self.meant] if self.meant else self.nines:                                    # a pointer that's nearly on a kite means that kite
+                if k.here and k.calm <= 0 and abs(k.x - to[0]) < 48 and abs(k.y - to[1]) < 48 and (self.mode == "pull" or not k.up or k.h < 0.75):
+                    to = k.x, k.y
+                    break
+            dx, dy = to[0] - self.x, to[1] - self.y
             d = math.sqrt(dx * dx + dy * dy)
             self.want = math.atan2(dy, dx) if d > 12 else None
             turn += clamp((90 - d) / 30, 0, 3)                      # close to the pointer it turns tighter, or it flies in circles round it
@@ -142,15 +162,87 @@ class Kites(Game):
             self.swing.on = True
         if self.rest <= 0 and self.loose <= 0 and not self.eaten > 0 and self.mode != "ride":
             self.dash, self.rest, self.tugged = 0.35, TUG, True
+            k = self.close()
+            if k:                                                   # close counts, so it goes at the one he means
+                self.a = math.atan2(k.y - self.y, k.x - self.x)
             self.sound("whoosh")
             self.thor.hop(8)
+            self.hasty = 0
+        elif self.mode == "keep" and self.went is not None:         # somebody who only hammers on the key never gets a good one
+            self.rest = max(self.rest, 0.5)
+            self.hasty = self.hasty + 1 if self.time - self.pressed < 0.45 else 1
+            if self.hasty >= 4:                                     # the string is all tangled up until he stops
+                self.loose = max(self.loose, 1.)
+            if self.hasty % 10 == 4:
+                self.float("Press it once, then wait", (self.x, self.y - 24), "bad")
 
     def press(self, key):
         if key == "space":
             self.tug()
+            self.pressed = self.time
 
     def click(self, x, y, thing):
-        self.tug()
+        """A click on a kite that's still too far away counts when he gets there."""
+        k = min(self.nines, key=lambda k: (k.x - x) ** 2 + (k.y - y) ** 2 if k.here else 1e6)
+        quick = self.time - self.pressed < 0.45
+        if self.mode == "keep" and not quick and abs(k.x - x) < 48 and abs(k.y - y) < 48 and self.loose <= 0 and k.calm <= 0 and self.close() is not k:
+            self.meant, self.meant_for, self.pressed, self.chases = k, 2.5, self.time, True
+            return
+        self.meant = None
+        self.press("space")
+
+    def gets_there(self, dt):
+        """He's on his way to the kite he clicked on, and pushes it when he's close."""
+        k = self.meant
+        self.meant_for -= dt
+        if self.meant_for <= 0 or self.mode != "keep" or k.calm > 0 or self.loose > 0 or self.arrows != (0, 0):
+            self.meant = None
+        elif self.rest <= 0 and self.close() is k:
+            self.meant = None
+            self.tug()
+
+    def close(self, far=NEAR):
+        """The kite a pull would get to from here, and it has to be about where he's flying, or right next to him."""
+        best = None
+        for k in self.nines:
+            if k.here and (k.h < 0.75 or k is self.heavy or not k.up) and (k.calm <= 0 or k.soft):
+                d = math.sqrt((k.x - self.x) ** 2 + (k.y - self.y) ** 2)
+                if d < far and (d < 75 or abs(off(self.a, math.atan2(k.y - self.y, k.x - self.x))) < 1.1) and (best is None or d < best[0]):
+                    best = d, k
+        return best and best[1]
+
+    def helps(self):
+        """The arrow is on the one that needs him next, and it turns into the key when he's close to it."""
+        if self.mode != "keep":
+            if self.marked:
+                self.marked = False
+                self.point()
+            return self.tip.show()
+        k = self.next_
+        if self.went is not None:
+            if not k or k.up and k.h > 0.34 and k is not self.heavy:
+                some = [k for k in self.nines if k.here and (not k.up or k.h < 0.26 or k is self.heavy)]
+                k = min(some, key=lambda k: math.sqrt((k.x - self.x) ** 2 + (k.y - self.y) ** 2) + (70 if k.up else 0)) if some else None
+            if k is not self.next_:
+                self.next_ = k
+        else:
+            k = self.nines[1] if self.shows else self.nines[0]
+        near = None
+        if self.shows and not (self.pushed >= KNOWS and self.time - self.last_good < 4):
+            near = self.close() or self.close(NEAR + 90)
+            if near is not k and self.went is None:                 # he learns the key at the second one, so it never hangs at the first
+                near = None
+        if near:                                                    # close to one the arrow turns into the key
+            self.tip.who, self.tip.aside = near, (0, 140 if near.y < 92 or near is self.heavy and near.y < 170 else 50)     # over the kite, or under it when the signs at the top or the gull are in the way
+            self.tip.show("space", "Push", now=self.rest <= 0 and self.loose <= 0 and self.close() is near)
+        else:
+            self.tip.show()
+        k = None if k is near else k
+        if k:                                                       # low enough that the signs at the top don't hide the arrow
+            self.mark.x, self.mark.y = k.x, max(k.y - 38, 66)
+        if bool(k) != self.marked:
+            self.marked = bool(k)
+            self.point(self.mark if k else None)
 
     def wish(self):
         """Where he'd fly if he did it by himself, for the start sign."""
@@ -175,13 +267,14 @@ class Kites(Game):
         if self.tugged and self.dash <= 0:                          # he pulled and nobody was there, so the string hangs loose for a moment
             self.tugged = False
             if self.mode == "keep" and self.went is not None:
-                self.loose = LOOSE
+                self.misses += 1
+                self.loose = LOOSE * min(3, self.misses)            # one is nothing, but pulling all the time doesn't get anybody anywhere
                 self.sound("plop")
-                if self.empty < 4:
+                if self.empty < 6:
                     self.empty += 1
-                    self.float("Missed", (self.x, self.y - 24), "bad")
+                    self.float("Too far away", (self.x, self.y - 24), "bad")
         t = self.time_()
-        pace = (1. if t > 20 else 0.8) * (0.75 + 0.5 * min(1, t / LONG)) * (1.8 if CALM < t < GUST else 1)
+        pace = self.slower * (1. if t > 20 else 0.8) * (0.75 + 0.5 * min(1, t / LONG)) * (1.8 if CALM < t < GUST else 1)
         missing = sum(1 for k in self.nines if k.here and not k.up)
         if missing:                                                 # the last ones are the hardest, so they get a little more time
             pace *= 0.72 if missing < 4 else 0.85
@@ -194,7 +287,7 @@ class Kites(Game):
                     k.h = min(1, k.h + 2.2 * dt)
                     k.lift -= 2.2 * dt
                 else:
-                    k.h -= dt / (SINK * k.pace) * pace * (3 if k is self.heavy else 1)
+                    k.h -= dt / (SINK * k.pace) * pace * (2.5 if k is self.heavy else 1)
                 if k.h <= 0:
                     self.down(k)
             k.speed_ += ((k.h - k.seen) * 90 - k.speed_ * 9) * dt       # it swings a little past its place and back
@@ -206,28 +299,41 @@ class Kites(Game):
             k.x = hx + (u - hx) * s + math.sin(w) * 5 * min(1, s * 2)
             k.y = hy + (v - hy) * s + math.cos(w * 1.4) * 3
             if self.mode == "keep":
-                k.angle = (math.sin(self.time * 9 + k.i) * 24 if bad else math.sin(w * 1.2) * 7) if k.up else 0
-            if self.mode != "ride" and k.calm <= 0 and self.eaten <= 0 and self.tumble <= 0 and (k.x - self.x) ** 2 + (k.y - self.y) ** 2 < REACH * REACH:
+                k.angle = k.turned + ((math.sin(self.time * 9 + k.i) * 24 if bad else math.sin(w * 1.2) * 7) if k.up else 0)
+            reach = REACH + self.wider
+            if self.mode != "ride" and (k.calm <= 0 or k.soft and self.dash > 0) and self.eaten <= 0 and self.tumble <= 0 and (k.x - self.x) ** 2 + (k.y - self.y) ** 2 < reach * reach:
                 self.push(k)
 
     def push(self, k):
-        flat = abs(math.sin(self.a)) < 0.3                          # from the side there's hardly any wind, no matter how hard he pulls
-        go = self.v + (200 if self.dash > 0 and self.bent < 0.8 and not flat else 0)
+        go = self.v + (200 if self.dash > 0 else 0)
         if self.mode == "pull":
             return self.pull(k)
         if self.loose > 0:
             return
-        self.tugged = False
+        self.touched = True
+        self.tugged = k.soft = False
+        self.misses = 0
         k.calm = 0.8
-        if go < WEAK and self.went is not None:                                             # hardly any wind, so it only shakes a little
-            k.lift, k.calm = 0.1 if k.up else 0, 0.5
+        if go < WEAK and self.shows:                                # hardly any wind, so it only goes up a little
+            k.calm, k.soft = 0.9, True
             k.pop(1.08)
-            if self.slow_ones < 3 and self.time > self.told:
-                self.slow_ones, self.told = self.slow_ones + 1, self.time + 5
-                self.float("From above!" if flat else "Too slow", (k.x, k.y - 20), "bad")
-                self.news = self.time + 3
-                self.call("From the side it only shakes. Dive at it!" if flat else "Too slow! Come from above, or press Space.")
+            self.last_good = -9.                                    # the key comes back
+            if self.slow_ones < 5 and self.time > self.told and (self.went is not None or k is self.nines[1]):
+                self.slow_ones, self.told = self.slow_ones + 1, self.time + 4
+                self.float("Only a little", (k.x, k.y - 46), "bad")
+            if self.went is None:                                   # the second one is there to learn the key
+                return
+            k.slows += 1
+            if k.slows > 1:                                         # flying past holds it up once, and then it wants a real push
+                if k.slows == 2 and self.time > self.told - 2:
+                    self.float("It needs a push", (k.x, k.y - 46), "bad")
+                return
+            k.lift = max(k.lift, TOUCH)
+            if not k.up:
+                k.up = True
+                k.who.hop(8)
             return
+        self.pushed, self.last_good, k.slows = self.pushed + 1, self.time, 0
         new, low = not k.up, k.h < 0.3
         k.lift, k.up = LITTLE if self.v < WEAK else 0.7 if go < 190 else 0.9 if go < 240 else 1., True   # a pull only gets it halfway up, a dive all the way
         self.sound("whoosh")
@@ -238,8 +344,6 @@ class Kites(Game):
             k.who.hop(12)
         if k is self.heavy:
             self.shoo(k)
-        if self.went is None:
-            self.went = self.time
 
     def down(self, k):
         k.h, k.up = 0., False
@@ -272,6 +376,9 @@ class Kites(Game):
         g = Actor("gull-flap", 320 + side * 360, clamp(self.y, 50, 236), shadow=False, flip=side < 0, joint="middle")
         self.sound("gull")
         hit = False
+        if not self.warned:
+            self.warned, self.news = True, self.time + 3
+            self.call("Get out of the gull's way!")
         while -60 < g.x < 700:
             g.x -= side * 250 * self.dt
             g.y += clamp(self.y - g.y, -22, 22) * self.dt * (0 if hit else 1)
@@ -306,6 +413,8 @@ class Kites(Game):
             yield
         k.attach(g, 0, -22)
         k.gull, self.heavy = g, k
+        self.news = self.time + 3.5
+        self.call("A gull sits on a kite! Push it up.")
         self.sound("tap")
 
     # ---- what you see
@@ -391,6 +500,8 @@ class Kites(Game):
                 k.who.face = ("north" if k.who.y > 290 else "south") + side
 
     def update(self, dt):
+        if self.meant:
+            self.gets_there(dt)
         self.fly(dt)
         self.sink(dt)
         self.show(dt)
@@ -402,34 +513,40 @@ class Kites(Game):
                 if n > self.most and self.held_for[n] > HOLD:
                     self.most = n
             self.nine = max(self.nine, self.held_for[9])
-            for n, there in ((1, self.most >= 8), (2, self.most >= 9), (3, self.nine >= LAST)):
+            for n, there in ((1, self.most >= self.enough), (2, self.nine >= LAST[0]), (3, self.nine >= LAST[1])):
                 if there and self.given < n:
                     self.given = n
                     self.earn(n)
             t = self.time_()
             now = 30 + int(t * 30 / 100)
             self.dial.text = "8:%d" % min(59, now)
+        self.helps()
 
     given, odd, up, knot, slow_ones, told, swing = 0, 0, 0, (320, 262), 0, 0, None
 
     # ---- how the morning goes
 
     def play(self):
-        self.point(self.nines[0])
-        self.call("Fly past her kite!")
+        self.call("Fly into her kite!")
         self.every(0.12, self.look)
-        yield self.until(lambda: self.went is not None, 15)
-        if self.went is None:
+        yield self.until(lambda: self.touched, 12)
+        if not self.touched:
             self.push(self.nines[0])
-        self.point()
+        # the second one only goes up with the key, and nothing comes down until he has done that
+        k = self.nines[1]
+        self.comes(k)
+        self.sound("pop")
+        self.shows = True
+        self.call("Press Space close to this one!")
+        yield self.until(lambda: k.up, 14)
+        self.went = self.time
         self.run(self.alarm())
         self.say_now()
-        yield 5
-        self.comes(self.nines[1])
-        self.sound("pop")
-        yield 4
+        yield 2
         self.comes(self.nines[2])
         self.sound("pop")
+        self.news = self.time + 4
+        self.call("From above they go up the highest!")
         self.run(self.first())
         for k in self.nines[3:]:
             yield 4.6
@@ -443,7 +560,8 @@ class Kites(Game):
         yield from self.together()
 
     def say_now(self, text=None):
-        self.call(text or "Keep them all up!", "%d of %d are up" % (self.up, sum(1 for k in self.nines if k.here)) if not text else None)
+        n = int(self.held_for[9])
+        self.call(text or "Keep them all up!", None if text else "All nine are up! %d seconds" % n if n > 1 else "%d of %d are up" % (self.up, sum(1 for k in self.nines if k.here)))
 
     def first(self):
         """The first time one's nearly down, everything goes slower and the arrow shows it."""
@@ -453,11 +571,10 @@ class Kites(Game):
         if not low:
             return
         k = low[0]
-        self.point(k)
-        self.call("It's coming down! Fly past it again.")
+        self.news = self.time + 3
+        self.call("This one's falling! Push it up again.")
+        self.next_ = k
         self.slow(1.4, None, 0.45)
-        yield self.until(lambda: k.h > 0.5 or not k.up, 5)
-        self.point()
 
     def alarm(self):
         """The two lowest ones get shouted for, and every little while there's a gull."""
@@ -478,9 +595,9 @@ class Kites(Game):
                 passes += random.uniform(5.5, 7.5)
                 self.run(self.crosses())
             here = sum(1 for k in self.nines if k.here)
-            if self.time > self.news and (shown != (self.up, here) or self.news > 0):
+            if self.time > self.news and (shown != (self.up, here, int(self.held_for[9])) or self.news > 0):
                 self.news = 0
-                shown = self.up, here
+                shown = self.up, here, int(self.held_for[9])
                 self.say_now()
             yield 0.15
 
@@ -517,11 +634,11 @@ class Kites(Game):
         self.mode, self.pulls, self.clock_ = "pull", 0, 0
         if self.heavy:
             self.shoo(self.heavy)
-        self.call("Pull up the big one! Fly past every kite.")
+        self.call("Pull up the big one! Hit every kite.")
         self.big = Actor("big_kite", 320, 440, joint="middle", layer="floor", shadow=False)
         order = sorted(self.nines, key=lambda k: k.x)
         for k, (x, y) in zip(order, BOW):
-            k.up, k.h, k.lift, k.home, k.sky, k.angle = True, 1., 0, (k.x, k.y), (x, y), (x - 320) * 0.06
+            k.up, k.h, k.lift, k.home, k.sky, k.angle = True, 1., 0, (k.x, k.y), (x, y), k.turned + (x - 320) * 0.06
             k.seen, k.speed_ = 0., 0.
         self.sound("rope")
         n = 0

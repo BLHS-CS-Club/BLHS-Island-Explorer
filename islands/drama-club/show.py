@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Words, clamp, people, pick, pictures
+from minigame import Actor, Box, Game, Key, KeyPlate, Words, clamp, people, pick, pictures
 
 from script import SCENES, read
 
@@ -26,6 +26,8 @@ INSIDE = ["boy-letterman", "girl-headscarf", "boy-green-hoodie"]    # who's been
 LEFT, RIGHT, FLOOR = 85, 554, 137              # the sides of the stage, and where people stand on it
 TURNS = 12                                     # how often he turns the wheel until the curtain is open
 STRIP, LINE, FAST = 230, 320, 105              # where the cards slide along, where they get hit, and how far they go in a second
+OVER = 0                                       # a key hangs right over its card
+HIGHER = 168                                   # where a sign goes so that it's over the card from the left and over its key
 SIT = 209                                      # how low the people in the seats are, so their heads are right under the stage
 KEYS = ["left", "up", "down", "right"]
 # which switch is where. The theater in Seattle has them in a different order
@@ -44,8 +46,14 @@ SHOWS = {
 NO_LIGHT = {"day": "Um. Lights?", "night": "Pretend it's night.", "red": "Pretend that's fire.", "pink": "Pretend it's pink.",
             "dark": "Pretend it's dark.", "flash": "Flash."}
 # what the actors do just before a cue
-SIGNS = {"thunder": "When he lifts his sword, he wants thunder.", "lights": "When she lifts the sun, she wants lights.",
-         "ropes": "When he pulls a rope, you pull yours.", "curtain": "They're ready. Open the curtain."}
+SIGNS = {"thunder": "He lifts his sword. Do the thunder!", "lights": "She lifts the sun. Turn on the lights!",
+         "ropes": "He pulls a rope. Pull your ropes!", "curtain": "They're ready. Open the curtain."}
+# the line on top at the beginning, and what it says for a moment when something went wrong
+JOBS = {1: "Press the key when it's in the gold box", 2: "Press the key when it's in the gold box",
+        3: "Press the switch with that picture", 4: "Watch the sword, sun and ropes"}
+WHY = {"early": "Wait until it's in the gold box", "late": "Press when it's in the gold box", "wrong": "Press the key that's on the card"}
+WHYS = {1: WHY, 2: WHY, 3: dict(WHY, wrong="Find the same picture on the desk"),
+        4: {"early": "Wait for the sign", "late": "Watch the actors and press right away", "wrong": "Only press when an actor shows you"}}
 # what he could do better next time
 TIPS = {"early": "Wait till the card's all the way in the gold box.", "late": "Keep an eye on the card that comes next.",
         "wrong": "Look at the picture before you press.", "sign": "Just watch the sword, the sun and the ropes."}
@@ -63,11 +71,12 @@ SETS = {
 
 class Show(Game):
     title = {1: "The Knight, the Queen and the Dragon", 2: "The Dragon Goes to Homecoming", 3: "The Dragon Wants to Sing", 4: "The last night"}
-    how = {1: "You run the lights, thunder, curtain and castle for a play. Press the key on each card right when it's in the gold box.",
-           2: "You run the booth for a new play. Press each card in the gold box, and when two come together, press both keys.",
-           3: "You run the booth at the state festival. The switches are in a different order here, so look at the pictures.", 4: "There are no cards tonight. Watch the actors, because they show you when they need thunder, lights or the castle."}
-    controls = [("arrows", "the four switches"), ("mouse", "or click on them")]
-    goals = {1: (18, 33, 42), 2: (26, 48, 60), 3: (22, 42, 53), 4: (22, 40, 49)}
+    how = {1: "You run the lights, thunder, curtain and castle for a play. Press the key on each card right when it's in the gold box. Extra presses cost points.",
+           2: "You run the booth for a new play. Press each card in the gold box, and when two come together, press both keys. Extra presses cost points.",
+           3: "You run the booth at the state festival. The switches are in a different order here, so look at the pictures. Extra presses cost points.", 4: "There are no cards tonight. Watch the actors, because they show you when they need thunder, lights or the castle. Extra presses cost points."}
+    controls = [("arrows", "the four switches"), ("mouse", "click on a switch")]
+    arrows_by = "click"
+    goals = {1: (18, 33, 42), 2: (26, 49, 62), 3: (22, 42, 53), 4: (22, 40, 51)}
     called = "the show"
     begins = 0.4                               # how easy it is at the beginning
     scene = {1: "stage", 3: "stage_seattle", 4: "stage"}
@@ -91,6 +100,10 @@ class Show(Game):
         self.hits, self.wrong, self.row, self.hinted = 0, 0, 0, None
         self.job = None                        # what the line on top says while the show goes on
         self.known = []                        # which switches he has found on his own
+        self.taught = set()                    # what he has done once. The first card of every kind waits for him
+        self.frozen, self.telling, self.why = False, 0, None    # until when the line on top says what went wrong
+        self.showing, self.beside = {}, 0      # the signs the actors give on the last night, and on which side of them the key hangs
+        self.asked, self.asker = None, None    # a key that isn't on a card, and the actor who wants something on the last night
         self.book, self.cues, end = [], [], 0
         for name in SHOWS[self.level]:
             if name not in SCENES:
@@ -103,7 +116,7 @@ class Show(Game):
         self.of = len(self.cues) + {1: 5, 2: 6, 3: 12, 4: 9}[self.level]
         self.help = 0                          # how many times the arrow still shows him the switch on the last night
         # 1 when it goes badly for him, 0 when it goes well, and why he lost the ones he lost
-        self.ease, self.lost = Show.begins, {}
+        self.ease, self.lost = min(1, max(Show.begins, 0.4 + 0.2 * self.lost_rounds)), {}
         self.said = None                       # the sign over the cards
         self.build_desk()
         self.build_stage()
@@ -126,6 +139,7 @@ class Show(Game):
                 name, y, scale, angle = POSTED[kind]
                 self.legend.append(Actor(name, x - 9 * side, y, scale=scale, angle=angle, shadow=False))
         self.thor = Actor("thor", LINE, 300, face="north")
+        self.tips = [KeyPlate(y=OVER), KeyPlate(y=OVER)]
 
     def build_stage(self):
         behind = dict(layer="behind", shadow=False)
@@ -272,6 +286,7 @@ class Show(Game):
         card, end = self.add_card(kind, what, self.now), self.time + seconds
         card.signed = True
         self.hint(kind)
+        self.asker = kind
         while card in self.cards and self.time < end:
             self.give_sign(kind)
             yield self.until(lambda: card not in self.cards, 2.2 if self.level == 4 else seconds)
@@ -294,7 +309,7 @@ class Show(Game):
         self.dragon.say("Um. Hi.", 3)
         yield from self.wait_for("curtain", "shut", "His head fell off. Close the curtain!", 6)
         yield 1
-        self.call("They're taping it back on. Open it again when the helper is gone.")
+        self.call("They tape it on. Then open it again.")
         self.after(6.6, self.call)
         self.head_on, self.head.flip = True, True
 
@@ -303,7 +318,7 @@ class Show(Game):
         self.light = "day"
         self.do_ropes_away()
         self.set, hand, self.star = "castle", self.hand, self.hand
-        self.call("The castle comes down in three parts. Don't drop it on him.")
+        self.call("Pull the ropes when he walks away")
         self.knight.go_to(144, FLOOR)
         self.queen.go_to(496, FLOOR)
         self.dragon.go_to(720, FLOOR)
@@ -317,9 +332,12 @@ class Show(Game):
             self.pieces += part
             self.part = (x, part)
             walk = self.run(self.wander(hand, x))
-            self.hint("ropes")
-            yield self.until(lambda: not self.part, 7)
-            self.hint()
+            # the key only gets bright when nobody is under it
+            end = self.time + 7
+            while self.part and self.time < end:
+                self.asked = "ropes", "Ropes", abs(hand.x - x) > 34
+                yield
+            self.asked = None
             if self.part:
                 self.run(self.land(part))
                 self.part = None
@@ -379,10 +397,9 @@ class Show(Game):
         self.light = "day"
         for who, x in ((self.knight, 236), (self.queen, 316), (self.dragon, 396)):
             who.go_to(x, FLOOR)
-        self.call("They want pictures. Turn on the lights when the queen says cheese.")
+        self.call("Flash the lights on Cheese!")
         yield 1
         self.queen.face = "south"
-        self.hint("lights")
         yield from self.count([(self.queen, "Three!"), (self.queen, "Two!"), (self.queen, "One!"), (self.queen, "Cheese!")], 0.75)
         self.dragon.say("I think I blinked.", 1.5)
         self.head.flip = not self.head.flip
@@ -390,19 +407,23 @@ class Show(Game):
         # the dragon can't wait
         yield from self.count([(self.queen, "Three!"), (self.queen, "Two!"), (self.dragon, "Cheese!"), (self.queen, "Not yet!"), (self.queen, "One!"),
                                (self.queen, "Cheese!")], 0.65)
-        self.call("One more. Turn on the lights when they jump.")
+        self.call("Now flash the lights when they jump!")
         yield 0.6
         self.posing, self.shot = True, None
+        self.asked = "lights", "Lights", False
         for i in range(5):
             if self.shot is None:
                 self.up = self.time
                 for who in (self.knight, self.queen, self.dragon):
-                    self.bounce(who, 44, 0.6)
+                    self.bounce(who, 44, 0.8)
                 self.sound("whoosh")
-                yield self.until(lambda: self.shot, 1.2)
-        yield from self.develop(self.shot is not None and 0.08 < self.shot - self.up < 0.62)
+                self.asked = "lights", "Lights", True
+                yield self.until(lambda: self.shot, 0.8)
+                self.asked = "lights", "Lights", False
+                yield self.until(lambda: self.shot, 0.6)
+        # a moment after they've landed is still close enough
+        yield from self.develop(self.shot is not None and 0.05 < self.shot - self.up < 1)
         self.queen.face = None
-        self.hint()
         self.call()
 
     def count(self, words, seconds):
@@ -413,12 +434,14 @@ class Show(Game):
                 who.say(word, seconds)
                 self.sound("tap")
                 moment = self.time
-                yield self.until(lambda: self.shot, 1 if (who, word) == words[-1] else seconds)
+                last = (who, word) == words[-1]
+                self.asked = "lights", "Lights", last
+                yield self.until(lambda: self.shot, 1.2 if last else seconds)
         yield from self.develop(self.shot is not None and (who, word) == words[-1] and self.shot >= moment)
 
     def develop(self, good):
         """The picture comes out, and it's a nice one or it isn't."""
-        self.posing = False
+        self.posing, self.asked = False, None
         self.sound("shutter")
         self.white.alpha = 1
         frame = Box(346, 141.5, 380, 126, None, line="#ffffff", layer="behind", z=3)
@@ -437,10 +460,17 @@ class Show(Game):
         self.light = "day"
         self.dragon.go_to(720, FLOOR)
         self.knight.go_to(140, FLOOR)
-        self.call("You've got the spotlight. Keep it on the queen.")
+        self.call("Keep the spotlight on the queen!")
         self.aim = 400
-        dark = [Box(0, 141.3, 440, 134, "#05070c", alpha=0.88, layer="behind", z=1) for _ in range(2)]
-        beam = Box(0, 141.3, 96, 134, "#fff0b0", alpha=0.16, layer="behind", z=1)
+        # the light gets wider on its way down, and next to it it's only half dark, so it has no hard edge
+        dark, beam = [], []
+        for n in range(17):
+            row, half = dict(layer="behind", z=1 + 8 * n), 62 - 2 * n
+            for side in (-1, 1):
+                dark += [(Box(0, 141.3, 440, 8, "#05070c", alpha=0.76, **row), side * (half + 230)),
+                         (Box(0, 141.3, 5, 8, "#05070c", alpha=0.5, **row), side * (half + 7.5)),
+                         (Box(0, 141.3, 5, 8, "#05070c", alpha=0.25, **row), side * (half + 2.5))]
+            beam.append((Box(0, 141.3, half * 2, 8, "#fff0b0", alpha=0.16, **row), 0))
         keys = Words("[left] [right] or the mouse moves the light", LINE, STRIP - 4, size=2, plate=True, layer="air")
         self.aiming, self.ring.alpha, self.star = True, 0, self.queen
         began = self.time
@@ -452,7 +482,8 @@ class Show(Game):
                 mouse = self.mouse
                 self.aim += clamp(mouse[0] - self.aim, -500 * self.dt, 500 * self.dt)
             self.aim = clamp(self.aim, LEFT + 30, RIGHT - 30)
-            dark[0].x, beam.x, dark[1].x = self.aim - 268, self.aim, self.aim + 268
+            for box, side in dark + beam:
+                box.x = self.aim + side
             inside = abs(self.queen.x - self.aim) < 50
             if inside and not self.queen.bubble:
                 self.queen.say(random.choice(["La la la!", "Laaaa!"]), 1)
@@ -468,8 +499,9 @@ class Show(Game):
             yield
         self.cancel(walk)
         self.aiming, self.ring.alpha = False, 1
-        for thing in dark + [beam, keys]:
-            thing.remove()
+        keys.remove()
+        for box, _ in dark + beam:
+            box.remove()
         self.queen.hush()
         self.call()
         self.after(1.8, self.sound, "laugh")
@@ -481,15 +513,16 @@ class Show(Game):
 
     def stuck_curtain(self):
         """The curtain in Seattle gets stuck, so he has to turn the wheel himself."""
-        yield from self.wait_for("curtain", "shut", "The next scene is in the forest. Close the curtain.", 6)
+        yield from self.wait_for("curtain", "shut", "New scene. Close the curtain!", 6)
         self.do_ropes()
         yield 1
         self.queen.say("Hello? It's stuck.", 3)
-        self.call("The curtain's stuck. Turn the wheel as fast as you can!")
+        self.call("It's stuck. Keep tapping the key!")
         self.hint("curtain")
         self.turns = 0
+        self.asked = "curtain", "Tap it fast", True
         yield self.until(lambda: self.turns >= TURNS, 10)
-        self.turns = None
+        self.turns, self.asked = None, None
         self.queen.hush()
         self.hint()
         self.call()
@@ -518,7 +551,7 @@ class Show(Game):
         self.phoning = with_phones[:4]
         self.tried, self.trying = [], True
         self.dragon.say("Is that supposed to happen?", 2.4)
-        self.call("The power's out. Try all four switches.")
+        self.call("Power's out. Try all four switches!")
         self.after(1.6, self.queen.say, "Nobody move.", 2.4)
         yield self.until(lambda: len(self.tried) == 4, 12)
         self.trying = False
@@ -561,7 +594,7 @@ class Show(Game):
         self.cheer([])                                 # nobody jumps, you only hear them
         self.burst("confetti", (320, 40), 50)
         self.dancing = True                    # nothing can go wrong any more, so from now on he can press anything
-        self.call("They're bowing. Press whatever you want.")
+        self.call("They're bowing. Press anything!")
         for who in self.cast:
             self.run(self.bow(who))
         for i in range(8):
@@ -576,7 +609,7 @@ class Show(Game):
         if self.level == 4:
             yield from self.come_down()
         # everybody has bowed, and then they all dance one more time, like the cast of Mamma Mia! did
-        self.call("One more time. Press whatever you want.")
+        self.call("One last dance. Press anything!")
         began, beat, places = self.time, 0, {who: who.x for who in self.cast}
         while beat < (12 if self.level < 3 else 20):
             if self.time >= began + 0.4 * beat:
@@ -594,7 +627,7 @@ class Show(Game):
         told = "You hit %d of %d cues" % (self.hits, self.of)
         if self.wrong > 1 and self.score < self.goals[2]:
             # each of those took a point away, and without this line nobody knows where the third star went
-            told += ", but you pressed %d times when nobody asked" % self.wrong
+            told += ", and %d extra presses cost points" % self.wrong
         self.finish("Superior!" if best else "The show's over", told + ".", self.advice())
 
     def throw_flower(self):
@@ -626,7 +659,7 @@ class Show(Game):
         self.do_lights("day")
         self.call("Everybody's waiting. Walk out there.")
         self.star = self.thor
-        keys = Words("[right] or a click on the stage", LINE, 286, size=2, plate=True, layer="air")
+        keys = Words("[right] or a click on the stage", LINE, STRIP + 4, size=2, plate=True, layer="air")
         walk, end, passed = None, self.time + 6, []
         for who in self.crowd:
             self.after(random.random(), self.turn, who, "north")
@@ -751,7 +784,9 @@ class Show(Game):
         for thing, who, side in ((self.sword, knight, 17 * way), (self.sun, self.queen, -17)):
             # when it's a sign on the last night it's in front of the light, so he can see it in the dark too
             bright = 3.4 if self.level == 4 and thing.up > 0.9 else 0
-            thing.x, thing.y, thing.z = who.x + side, who.y + 1 + bright, 8 + 34 * thing.up + bright
+            thing.scale = 1.35 if bright else 1
+            # and a bit lower and further out, where nobody's words are in front of it
+            thing.x, thing.y, thing.z = who.x + side * (1.5 if bright else 1), who.y + 1 + bright, 8 + (22 if bright else 34) * thing.up + bright
         self.wear(self.helmet, knight, -3 * way, 29)
         if self.head_on:
             self.wear(self.head, self.dragon, 0, 22)
@@ -803,17 +838,84 @@ class Show(Game):
     # ---- the cards
 
     def say_job(self):
-        """In the beginning it says what he has to do, and after that how many cues he has hit."""
-        job = "You hit %d of %d cues" % (self.hits, self.of)
-        if self.now < 9:
-            job = "Watch the sword, the sun and the ropes" if self.level == 4 else "Press when a card is in the gold box"
+        """In the beginning it says what he has to do, and later only when something went wrong. The rest of the time nothing's over the stage."""
+        pair = [c for c in self.cards if c.pair and c.at - self.now < 2]
+        job = None
+        if self.time < self.telling:
+            job = self.why
+        elif pair and "pair" not in self.taught:
+            job = "Two cards! Press both keys"
+        elif self.now < 11:
+            job = JOBS[self.level]
         if job != self.job:
             self.job = job
             self.call(job)
 
+    def tell(self, why):
+        self.telling, self.why = self.time + 3.5, WHYS[self.level][why]
+
+    def wait_a_bit(self, dt):
+        """The first card of every kind stands still in the gold box until he has pressed it, and so does the first pair."""
+        for card in self.cards:
+            if self.level < 4 and card.at <= self.now and card.stood < 6 and ("pair" if card.pair else card.kind) not in self.taught:
+                for other in self.cards:
+                    other.stood += dt * (other.at == card.at)
+                return True
+        return False
+
+    def learn(self, card):
+        """He has done one of those now, so the next one doesn't wait for him. A pair counts when both are gone."""
+        self.taught.add(card.kind)
+        if card.pair and not any(c.at == card.at for c in self.cards):
+            self.taught.add("pair")
+
+    def show_keys(self):
+        """The key for the next card hangs over it, pale while it's coming and bright when it's time."""
+        first, second = self.tips
+        for tip in self.tips:
+            tip.who = None
+        if self.asked:
+            kind, word, now = self.asked
+            first.x, first.y = LINE, STRIP - 40
+            first.show(self.switch[kind].key, word, now)
+            return second.show()
+        cards = [c for c in self.cards if c.at == self.cards[0].at]
+        if self.level == 4:
+            # it's next to whoever gives the sign, on the side where the sword and the sun aren't
+            if cards and self.asker == cards[0].kind and cards[0].signed:
+                kind = self.asker
+                who = {"thunder": self.knight, "ropes": self.hand}.get(kind, self.queen)
+                first.who, first.aside = who, (self.free_side(who), 44)
+                return first.show(self.switch[kind].key, kind[0].upper() + kind[1:])
+            self.beside = 0
+            return first.show()
+        for tip, card in zip(self.tips, cards + [None, None]):
+            # on the festival's desk he has to find the switches himself, so it only helps until he has found one
+            if not card or self.level == 3 and card.kind in self.known:
+                tip.show()
+                continue
+            tip.who = card
+            word = "" if card.pair or card.kind in self.known else card.kind[0].upper() + card.kind[1:]
+            tip.show(self.switch[card.kind].key, word, card.at - self.now < self.near())
+
+    def free_side(self, who):
+        """How far next to him the key hangs. It's not in front of the sword or the sun, and not on somebody's face."""
+        if who is self.hand:
+            return 66 - who.x                  # where he pulls, also while he's still walking in, or it jumps onto the knight
+        best = -80 if who is self.knight and who.face == "south-east" else 80
+        for side in (self.beside, best, -best):
+            # over there it goes a bit further out, because that's where he holds the sword
+            far = side if side in (0, best) else side * 1.1
+            if side and all(other is who or abs(who.x + far - other.x) > 66 for other in self.cast):
+                self.beside = side
+                return far
+        return best
+
     def update(self, dt):
+        self.frozen = not self.waiting and self.wait_a_bit(dt)
         if not self.waiting:
-            self.now += dt
+            if not self.frozen:
+                self.now += dt
             self.say_job()
         stop = next((at for at, who, _ in self.book if who == "stop"), 999)
         while self.cues and self.cues[0][0] < min(stop, self.now + 3.3) and not self.waiting:
@@ -829,19 +931,19 @@ class Show(Game):
                 self.give_sign(card.kind)
             if left < -max(card.late, self.near()):
                 self.miss(card)
+        if self.said and self.level < 4 and self.said.y > HIGHER and any(c.side < 0 and c.x > 40 for c in self.cards):
+            self.said.glide(self.said.x, HIGHER, 0.1)      # a card comes from the left, and the sign would be in its way
         self.watch()
-        card = self.cards[0] if self.cards else None
-        if self.level == 3 and card and not card.shown and card.kind not in self.known:
-            card.shown = True
-            self.hint(card.kind)
+        self.show_keys()
         self.shine(dt)
         self.dress()
 
     def add_card(self, kind, what, at):
         """The second of two cards that come together slides in from the left."""
         twin = next((c for c in self.cards if c.at == at), None)
-        card = Actor("card_" + kind, -60 if twin else 700, STRIP - 1, shadow=False, layer="air", kind=kind, what=what, at=at, late=0,
-                     side=-1 if twin else 1, pair=1 if twin else 0, signed=False, shown=False)
+        picture = "card_curtain_purple" if self.level == 3 and kind == "curtain" else "card_" + kind
+        card = Actor(picture, -60 if twin else 700, STRIP - 1, shadow=False, layer="air", kind=kind, what=what, at=at, late=0,
+                     side=-1 if twin else 1, pair=1 if twin else 0, signed=False, stood=0)
         if twin:
             twin.pair = 1
         card.key = Key(self.switch[kind].key, 700, STRIP + 4, layer="air", alpha=1 if self.level < 3 else 0)
@@ -867,19 +969,46 @@ class Show(Game):
         """What the actors do just before a cue. On the last night there's nothing else to go by."""
         if self.level == 4 and self.help:
             self.help -= 1
-            self.hint(kind)
+            self.asker = kind
+        if kind in self.showing:
+            self.cancel(self.showing.pop(kind))
         if kind == "thunder":
-            self.run(self.lift(self.sword))
+            self.showing[kind] = self.run(self.lift(self.sword))
         elif kind == "lights":
-            self.run(self.lift(self.sun))
+            self.showing[kind] = self.run(self.lift(self.sun))
         elif kind == "ropes":
-            self.run(self.pull_rope())
+            self.showing[kind] = self.run(self.pull_rope())
         elif self.closing:
             self.sound("knock")
             self.queen.say("We're ready!", 1.6)
         elif not self.waiting:
             for who in self.cast:
                 self.run(self.bow(who))
+
+    def put_down(self, kind):
+        """He did it, so on the last night the sign for it goes away at once. What's still up is what's still missing."""
+        if kind in self.showing:
+            self.cancel(self.showing.pop(kind))
+        if kind == "ropes":
+            self.hand.y, self.hand.z = FLOOR, 0
+            self.hand.go_to(60, FLOOR)
+        elif kind == "curtain":
+            self.queen.hush()
+        else:
+            self.run(self.lower_arm(self.sword if kind == "thunder" else self.sun))
+        if kind != "curtain" and self.still_asked(kind):
+            self.run(self.once_more(kind))
+
+    def once_more(self, kind):
+        """The same sign was asked for twice, so it goes up again for the second one."""
+        yield 0.25
+        if self.still_asked(kind):
+            self.give_sign(kind)
+
+    def lower_arm(self, thing):
+        thing.up = 0.4
+        yield 0.06
+        thing.up = 0
 
     def bow(self, who):
         for angle in (8, 16, 22):
@@ -892,14 +1021,26 @@ class Show(Game):
         for up in (0.4, 0.8, 1):
             thing.up = up * high
             yield 0.04
-        yield 0.7 if self.level < 4 else 1.1
+        yield 0.7 if self.level < 4 else 1.4
+        while high == 1 and self.still_asked("thunder" if thing is self.sword else "lights"):
+            thing.up = 1
+            yield
         thing.up = 0
 
+    def still_asked(self, kind):
+        """On the last night the sign stays there until he did it, because there's nothing else he could go by."""
+        return self.level == 4 and any(c.kind == kind and c.signed for c in self.cards)
+
     def pull_rope(self):
-        yield self.hand.go_to(146, FLOOR)
-        for i in range(3):
+        # on the last night he's in front of the colored light, so he's bright too
+        self.hand.y, self.hand.z = (FLOOR + 4.4, 4.4) if self.level == 4 else (FLOOR, 0)
+        yield self.hand.go_to(146, self.hand.y)
+        pulls = 3 if self.level < 4 else 4
+        while pulls > 0 or self.still_asked("ropes"):
+            pulls -= 1
             self.hand.hop(8)
             yield 0.3
+        self.hand.y, self.hand.z = FLOOR, 0
         self.hand.go_to(60, FLOOR)
 
     # ---- the switches
@@ -947,7 +1088,7 @@ class Show(Game):
             self.point_for(s.x, s.y - 30)
             return self.hold_up_phone(self.phoning.pop())
         card = next((c for c in self.cards if c.kind == s.kind), None)
-        if self.waiting and not card:
+        if (self.waiting or self.frozen) and not card:
             # only one thing helps now, so it shows him where that is
             for other in self.cards:
                 self.switch[other.kind].pop(1.3)
@@ -959,7 +1100,7 @@ class Show(Game):
             self.hit(card)
         elif s.kind in self.gags:
             self.make_good(s.kind)
-            self.float("Finally", s, "plain")
+            self.put_up("Late, but it helped", card, "good")
         elif s.done > self.time:
             s.wiggle()
         else:
@@ -967,6 +1108,7 @@ class Show(Game):
             if off < 0.8:
                 self.worse("early")
                 self.put_up("Too early", card, "bad")
+                self.tell("early")
                 self.drop_card(card)
             else:
                 due = [c for c in self.cards if abs(c.at - self.now) < 0.3]
@@ -976,16 +1118,27 @@ class Show(Game):
                 for kind, sign, only in (("thunder", self.sword, "He's just waving"), ("lights", self.sun, "She's just yawning")):
                     if self.level == 4 and s.kind == kind and 0.3 < sign.up < 0.9:
                         why = only
-                self.wrong += 1
-                self.cost(s, why)
+                # one slip is free, and right after it he knows
+                if self.time < self.slipped:
+                    self.wrong += 1
+                    self.cost(s, why)
+                else:
+                    self.worse("wrong")
+                    self.put_up(why, None, "bad")
+                    self.telling, self.why = self.time + 3.5, "Extra presses cost a point"
+                self.slipped = self.time + 8
             self.run(getattr(self, "oops_" + s.kind)())
             self.laugh()
+
+    slipped = -1                               # until when one more wrong press costs a point
 
     def cost(self, at, why):
         """What nobody asked for makes the show worse, so it costs him one that he had."""
         self.worse("wrong")
         self.score = max(0, self.score - 1)
-        self.float(why + " -1", at, "bad")
+        self.put_up(why + " -1", None, "bad")
+        if at.kind != "ropes" or not self.part:
+            self.tell("wrong")
 
     def worse(self, why):
         """Something went wrong. When that happens a lot he gets more time for every card, and nobody tells him."""
@@ -1029,10 +1182,14 @@ class Show(Game):
             if other.at == card.at:
                 other.late = 1                 # with the mouse nobody can click on two things at once
         self.drop_card(card)
+        self.asker = None
         if card.kind not in self.known:
             self.known.append(card.kind)
+        self.learn(card)
         self.hint(None, card.kind)
-        self.switch[card.kind].done = self.time + 0.4
+        self.switch[card.kind].done = self.time + 0.8
+        if self.level == 4:
+            self.put_down(card.kind)
         getattr(self, "do_" + card.kind)(card.what)
         for who in pick(self.crowd, len(self.crowd) // 5):
             who.hop(4)
@@ -1043,15 +1200,15 @@ class Show(Game):
         return (card.x, STRIP - high) if self.level < 4 else (s.x, s.y - 24 - high)
 
     def put_up(self, text, card, tone):
-        """How that one went, on a dark sign over the cards. In front of the gold box nobody could read it."""
-        if self.level == 4 and card:
-            return self.float(text, self.above(card, 20 if tone == "good" else 0), tone)
+        """How that one went, on a dark sign to the left of the gold box, or in the second row on the last night."""
         if self.said:
             self.said.remove()
-        x = clamp(card.x, 60, 580) if card else LINE
-        self.said = sign = Words(text, x, STRIP - 42, plate=True, layer="air", color="#c8f5cf" if tone == "good" else "#ffd9c9")
-        sign.glide(x, STRIP - 50, 0.3)
-        self.after(1.1, sign.remove)
+        x, y = (LINE - 140, STRIP - 6) if self.level < 4 else (LINE, STRIP + 4)
+        if self.level < 4 and any(c.side < 0 for c in self.cards):
+            y = HIGHER
+        self.said = sign = Words(text, x, y + (6 if y > HIGHER else -6), size=2, plate=True, layer="air", color="#c8f5cf" if tone == "good" else "#ffb9a0")
+        sign.glide(x, y, 0.2)
+        self.after(1.1 if tone == "good" else 1.8, sign.remove)
 
     def point_for(self, x, y):
         self.hits += 1
@@ -1063,15 +1220,17 @@ class Show(Game):
             self.put_up("%d in a row" % self.row, None, "good")
 
     def miss(self, card):
-        self.put_up("Too late", card, "bad")
-        self.help = 2
+        self.put_up("Too late" if self.level < 4 else "Too late for the " + card.kind, card, "bad")
+        self.tell("late")
+        self.help, self.asker = 2, None
         self.worse("late")
         self.drop_card(card)
+        if card.kind in self.known:
+            self.known.remove(card.kind)       # so its name is there again next time
+        self.learn(card)
         if card.kind in self.gags:
             self.make_good(card.kind)
         self.switch[card.kind].wanted = card.what
-        if not any(c.at - self.now < 1.2 for c in self.cards):
-            self.hint(card.kind)                   # it still helps when he does it now
         self.gags[card.kind] = self.run(self.gag(card.kind, card.what))
         self.laugh()
 
@@ -1081,7 +1240,6 @@ class Show(Game):
         self.make_good(kind)
 
     def make_good(self, kind):
-        self.hint(None, kind)
         self.cancel(self.gags.pop(kind))
         self.switch[kind].done = self.time + 0.8
         getattr(self, "do_" + kind)(self.switch[kind].wanted)
@@ -1178,41 +1336,48 @@ class Show(Game):
 
     # ---- what goes wrong when he misses one
 
+    def mutter(self, who, text, seconds):
+        """Somebody on the stage says something about it. Two of them next to each other can't talk at once, or one bubble covers the other."""
+        for other in (self.knight, self.queen, self.dragon):
+            if other is not who and other.bubble and abs(other.x - who.x) < 150:
+                other.hush()
+        who.say(text, seconds)
+
     def no_lights(self, what):
         yield 0.4
         if self.light == "dark":
             self.sound(random.choice(["parts", "bottle", "metal"]))
-            self.knight.say(random.choice(["Ow, that was my foot.", "Who's holding my hand?", "I think I found the wall."]), 2)
+            self.mutter(self.knight, random.choice(["Ow, that was my foot.", "Who's holding my hand?", "I think I found the wall."]), 2)
         else:
-            random.choice([self.knight, self.queen]).say(NO_LIGHT[what], 2)
+            self.mutter(random.choice([self.knight, self.queen]), NO_LIGHT[what], 2)
         yield 2.2
 
     def no_thunder(self, what):
         yield 0.5
         self.sound("coo")
-        self.knight.say(random.choice(["Boom.", "Boom, I guess.", "That was thunder, by the way."]), 1.8)
+        self.mutter(self.knight, random.choice(["Boom.", "Boom, I guess.", "That was thunder, by the way."]), 1.8)
         yield 1.8
 
     def no_curtain(self, what):
         if what == "open":
             self.sound("knock")
-            self.knight.say("Hello? It's dark back here.", 2)
+            self.mutter(self.knight, "Hello? It's dark back here.", 2)
             # somebody walks along behind it and looks for the way out
             for strip in self.cloth:
                 strip.wiggle()
                 yield 0.2
         else:
-            self.queen.say("Is it over?", 1.4)
+            self.mutter(self.queen, "Is it over?", 1.4)
             yield 1.4
-            self.knight.say("I think so. You guys can go home.", 1.6)
+            self.mutter(self.knight, "I think so. You guys can go home.", 1.6)
             yield 1
         yield 0.4
 
     def no_ropes(self, what):
         here, there = ("forest", "castle") if self.set == "forest" else ("castle", "forest")
-        self.queen.say("What a nice %s." % there, 2)
+        self.mutter(self.queen, "What a nice %s." % there, 2)
         yield 1.2
-        self.knight.say("That's a %s." % here, 1.6)
+        self.mutter(self.knight, "That's a %s." % here, 1.6)
         yield 1.2
 
     # ---- what happens when he pulls one at the wrong time
@@ -1223,7 +1388,7 @@ class Show(Game):
         self.sound("breaker")
         yield 0.5
         self.sound("bottle")
-        self.queen.say(random.choice(["Hey! I can't see!", "I was standing there."]), 1.6)
+        self.mutter(self.queen, random.choice(["Hey! I can't see!", "I was standing there."]), 1.6)
         yield 0.4
         if self.light == "dark":
             self.light = was
@@ -1231,15 +1396,15 @@ class Show(Game):
 
     def oops_thunder(self):
         self.do_thunder()
-        self.knight.say(random.choice(["Not now!", "That wasn't me.", "Not yet!"]), 1.4)
+        self.mutter(self.knight, random.choice(["Not now!", "That wasn't me.", "Not yet!"]), 1.4)
         yield 0.1
 
     def oops_curtain(self):
         was, self.closing = self.closing, 1 - self.closing
         self.sound("cloth")
-        yield 0.45
+        yield 0.2                              # only a bit, or he can't see what they want next
         self.closing = was
-        random.choice([self.knight, self.queen]).say(random.choice(["Hey!", "We're not done!"]), 1.4)
+        self.mutter(random.choice([self.knight, self.queen]), random.choice(["Hey!", "We're not done!"]), 1.4)
 
     def oops_ropes(self):
         for high in (10, 24, 34, 38, 30, 14, 0):
@@ -1249,4 +1414,4 @@ class Show(Game):
         self.sound("crate")
         self.shake(3)
         self.burst("dust", (320, FLOOR), 12)
-        self.queen.say(random.choice(["Watch out!", "Leave it down there!"]), 1.4)
+        self.mutter(self.queen, random.choice(["Watch out!", "Leave it down there!"]), 1.4)

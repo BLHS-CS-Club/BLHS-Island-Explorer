@@ -1,14 +1,14 @@
 """Year 4: state. On Friday he does the vault for all six of them, and only the best five count. On Saturday it's all four events in one run."""
 import math
 
-from minigame import Actor, Game, Line, Words
+from minigame import Actor, Game, Line, Words, clamp
 
 from garden import Garden
 from parrots import Parrot, hand
 from saturday import EVENTS, Saturday
 from vault import GROUND, LOWS, Vault
 
-POINTS = (31, 41)                                       # what the first two stars are for, out of about 48
+POINTS = (32, 40)                                       # what the first two stars are for, out of about 48
 STRING = (14, 44)                                       # where the string with the cards hangs
 UP_THERE = (26, -40)                                    # where his paw is when he cheers
 PEEK = 184                                              # halfway up. A close up of somebody on the ground cuts off the top, and that's where the flips are
@@ -68,9 +68,11 @@ class Cards:
 
 class SixGo(Game):
     title = "Six Go, Five Count"
-    how = "Friday: six vaults. Press Space on every paw, then hold it to flip. Saturday: all four events in one run."
-    controls = [("space", "step, jump, hold to flip"), ("left right", "steer and lean on Saturday")]
+    how = "Friday: six vaults. Press Space on every paw, hold it from the board on to flip, and let go to land. Saturday: all four events in one run."
+    controls = [("space", "step, hold to flip, let go to land"), ("left right", "steer and lean on Saturday"),
+                ("click", "hold it or press it like Space")]
     goals = ("%d points for the team on Friday" % POINTS[0], "%d points for the team on Friday" % POINTS[1], "All four events on Saturday without a fall")
+    first_star = ("%d points for the team on Friday" % (POINTS[0] - 1),)
     backs = [("six_garden_floor", 240, 1)]
     bounds = (0, 250, 12000, 290)
     sounds_like = "gym"
@@ -79,6 +81,10 @@ class SixGo(Game):
 
     def start(self):
         self.camera, self.goal_x, self.by_mouse = 600, 600, False
+        self.needs = POINTS[0] - (self.lost_rounds > 0), POINTS[1]         # after a lost round the first star costs less, and the runs are slower too
+        self.sure, self.said = 0, None                   # how many paws in a row he got, and what the line on top says
+        self.why = Words("", 0, 0, 2, "#ffe08a", plate=True, alpha=0)
+        self.why_till = 0
         self.garden = Garden(self)
         self.cards = Cards(self)
         self.birds = [Parrot(self, 740), Parrot(self, 480, "#ffb0a0")]
@@ -115,10 +121,21 @@ class SixGo(Game):
         if self.garden.night < min(1, (len(self.team) - 1) / 4):
             self.garden.late(min(1, self.garden.night + dt * 0.12))
         if self.now:
+            if self.said and self.said[1] != self.so_far():
+                self.tells(self.said[0])               # a new score on the line of cards is in the sum right away
             self.now.update(dt)
+            if self.now.state == "flies" and not self.sat:
+                self.tells("Hold to flip, let go to land!")
+            elif self.now.teaches and self.now.state == "runs" and self.now.i == len(self.now.spots):
+                self.tells("Hold Space on the board!")
         if self.sat:
             self.sat.update(dt)
+            self.garden.down = self.sat.on and (self.sat.part == "bounces" or self.sat.part == "flies" and self.sat.then == "floor")
         self.look(dt)
+        if self.why.alpha and self.time > self.why_till:
+            self.why.alpha = 0
+        if self.why.alpha:
+            self.why_stays()
         body = self.sat.body if self.sat and self.sat.on else self.now and self.now.body
         if body:
             self.peek.x = body.mx
@@ -155,6 +172,28 @@ class SixGo(Game):
         elif self.sat and self.sat.on:
             self.sat.press()
 
+    # ---- what he reads
+
+    def tells(self, line):
+        """The one thing to do right now, and under it how it's going."""
+        under = self.so_far()
+        if (line, under) != self.said:
+            self.said = line, under
+            self.call(line, under)
+
+    def reads(self, text, x, y, good=False):
+        """Why it was worth that much, big enough to read it."""
+        self.why.text, self.why.alpha, self.why.color, self.why_till = text, 1, "#ffe08a" if good else "#ffb39a", self.time + 2
+        self.why_at, self.why.y = x, y
+        self.why_stays()
+        self.why.pop(1.15)
+
+    def why_stays(self):
+        """In the picture, also when the view moves on."""
+        half = 20 + 4.5 * len(self.why.text)
+        left = 56 if self.sat else 0                     # on Saturday the lanterns hang there
+        self.why.x = clamp(self.why_at, self.camera + left + half, self.camera + 640 - half)
+
     # ---- what the vault tells us
 
     def flies(self, v):
@@ -163,7 +202,8 @@ class SixGo(Game):
 
     def flipped(self, v):
         self.sound("flip")
-        self.float(str(v.flips), (v.body.mx + 34, v.body.my + 4), "good")
+        high = 4 if self.sat else max(4, 128 - v.body.my)                     # behind her, away from the key, and on Friday under the cards
+        self.float(str(v.flips), (v.body.mx - (84 if v is self.sat else 44), v.body.my + high), "good")
 
     def landed(self, v):
         if self.sat:
@@ -171,8 +211,7 @@ class SixGo(Game):
         how = v.how
         self.saw.append(round(v.number, 1))
         self.flipped_all.append((v.flips, how, round(v.good(), 2)))
-        if v.flips and how != "sits":
-            self.float("%d flip%s" % (v.flips, "" if v.flips == 1 else "s"), (v.x, GROUND - 96), "good")
+        self.reads(v.why(), v.x - 20, GROUND - 124, how == "stuck" and v.flips > 0)
         if how == "stuck":
             self.cheer(self.garden.fans, 1.2)
         elif how == "towel":
@@ -187,8 +226,8 @@ class SixGo(Game):
         yield card.glide(x, y, 0.3)
         card.remove()
         self.cards.shows(round(v.number, 1))
-        if self.now is v:
-            self.call(self.line, self.so_far())
+        if self.now is v and v.n < 5:
+            self.tells(self.line)
 
     def claps(self, v):
         """The whole balcony claps when her foot is on a paw."""
@@ -207,8 +246,9 @@ class SixGo(Game):
     def friday(self):
         for n in range(6):
             v = self.now
-            self.line = ("Press Space on every paw!", None, None, "Snow! Listen to the claps.", "Three giant leaps", "Your turn. Only the paws glow.")[n] or "Space on every paw, then hold"
-            self.call(self.line, self.so_far())
+            self.line = ("Press Space on every paw!", None, None, "Snow on the paws! Space on every pile.", "Three giant steps! Space on every paw.",
+                         "Your turn! Space on each glowing paw.")[n] or "Space on every paw, hold on the board!"
+            self.tells(self.line)
             if n == 5:
                 self.darkness, v.body.shines = 0.8, 74
                 for paw in v.glow:
@@ -225,6 +265,8 @@ class SixGo(Game):
         yield 0.9
 
     def so_far(self):
+        if self.sat:
+            return "%d of 4 events without a fall" % sum([1 for one in self.sat.lamps.lit if one])
         return "%.1f points" % sum(self.cards.numbers)
 
     def clap(self, v, after):
@@ -271,6 +313,7 @@ class SixGo(Game):
         thor.shines = 0
         thor.face = "south"
         self.call("Six go, and five count.")
+        yield self.until(lambda: not self.why.alpha, 1.6)                   # first he reads what his own vault was worth
         self.sound("paper")
         for k in range(1, 31):                           # the string comes down to where everybody is
             e = k / 30 * k / 30 * (3 - 2 * k / 30)
@@ -308,7 +351,7 @@ class SixGo(Game):
 
     def earn_points(self):
         self.sum = sum(self.cards.best())
-        for i, needs in enumerate(POINTS):
+        for i, needs in enumerate(self.needs):
             if self.sum >= needs:
                 self.earn(i + 1)
 
@@ -381,12 +424,10 @@ class SixGo(Game):
         thor.face = "east"
         thor.be(thor.mx, GROUND - 34)
         sat.go()
-        said = None
         while sat.part != "over" or sat.t < 0.4:
             now = sat.says()
-            if now and now != said:
-                said = now
-                self.call(now)
+            if now:
+                self.tells(now)
             want = (400, 128) if sat.part in ("tips", "leaps", "over") else (320, 128) if sat.jumps else (470, 180)
             x, y = self.garden.sun_at
             self.garden.sun_at = (x + (want[0] - x) * min(1, self.dt * 2), y + (want[1] - y) * min(1, self.dt * 1.2))

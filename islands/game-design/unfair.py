@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, crowd, people
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, crowd, people
 
 from kraken import Arm, Face, pulls
 from places import GILT, QUICK
@@ -31,8 +31,19 @@ MATES = ("boy-teal-hat", "girl-braids", "boy-backpack")
 # so many hearts are worth one star, two or three. FIRST is also how many he has to take for the first one
 FIRST, SECOND, THIRD = NEEDS = (8, 14, 20)
 DAWN = 58
+# where the row of hearts hangs, right under the line that says what to do
+ROW = 84
+# and where it hangs in the last fight: on the left under the stars, so nobody who stands on his head is behind it
+ASIDE = (44, 68)
+IN_A_ROW = 15
+# less warning than this is no warning, in tenths of a second
+SHORT = 5
+# he plays Thor, so the others are a little darker in the last fight
+SHADE = "#a3a8c4"
 # how fast he runs up an arm, in pieces of the arm a second
 UP = 8
+# how long a jump on his arm takes
+HOP = 0.72
 # where he gets on the arm that's a bridge
 BRIDGE = (398, 246)
 
@@ -63,6 +74,7 @@ class Runner:
         self.flat = 0
         self.spin = 0
         self.slow = 0
+        self.shade = None
         # a throw: from, to, how high, how long, how far along
         self.arc = None
         self.body = Actor(name, x, y)
@@ -113,7 +125,7 @@ class Runner:
             one.face = None
         one.x, one.y, one.z = self.x, self.y, self.z
         one.angle = -900 * (0.4 - self.spin) if self.spin else 0
-        one.tint = "#6a6090" if self.slow else None
+        one.tint = "#6a6090" if self.slow else self.shade
 
     def squash(self, seconds=1.1):
         self.flat = seconds
@@ -181,7 +193,9 @@ class Unfair(Game):
 
     title = "The Unfair Boss"
     how = "Nobody can beat this boss because he isn't fair. Change him, and then beat him with your class."
-    controls = [("arrows", "run"), ("space", "jump and hit back"), ("e", "hold it to change him")]
+    controls = [("arrows", "run"), ("space", "jump and hit back"), ("e", "hold it to change him"),
+                ("mouse", "hold it where he should go, a short click jumps")]
+    arrows_by = "click"
     goals = ("Take 8 of his hearts", "Give him 14 hearts and beat him", "Give him 20 hearts and beat him")
     scene = "storm"
     moves = []
@@ -242,9 +256,14 @@ class Unfair(Game):
         self.halt = Stop(self)
         self.wave = None
         self.class_ = crowd("hall", x=92, wide=150, layer="screen")
-        self.count = Words("999", 172, 68, size=2, align="right", alpha=0)
+        self.count = Words("999", 172, ROW + 2, size=2, align="right", alpha=0)
         self.row = []
         self.marks = []
+        self.pins = []
+        # what he just lost, on his forehead. it's on a plate because he turns red when it hurts
+        self.minus = Words("", HEAD[0], 116, size=2, color="#ffe28a", layer="air", plate=True, alpha=0)
+        self.minus_at = -9
+        self.minus_many = 0
         self.darkness = 0.34
         self.fight = False
         self.bridge = False
@@ -253,6 +272,145 @@ class Unfair(Game):
         self.asleep = 0
         self.rope_shown = Line([], "#c98b4a", 5)
         self.jumped = [0, 0, 0, 0]
+        # the key he needs next, and the arrow at the arm he can run up
+        self.tip = KeyPlate(None, "", self.thor, 0, 0)
+        self.foot = Actor(None, 0, 0)
+        self.foot_shown = False
+        # how well he knows each part. from 3 on the key is only pale
+        self.knows = {"light": 0, "arm": 0, "ink": 0, "rope": 0, "bump": 0}
+        self.still = 0
+        self.waited = 0
+        self.line = None
+
+    # ---- what he has to do now
+
+    def learns(self, what, much=1):
+        self.knows[what] = clamp(self.knows[what] + much, 0, 4)
+
+    def in_light(self):
+        """The arm that's about to hit him, or None."""
+        for i in (0, 1):
+            what, gone, (x, y) = self.does[i]
+            if what == "warn" and abs(self.hero.x - x) < 50 and abs(self.hero.y - y) < 32:
+                return i
+
+    def next_key(self):
+        """(key, word, what it's about, is it time) for what he should do right now, or None."""
+        hero = self.hero
+        if self.climb:
+            i, s, way = self.climb
+            if way or self.hump is None or self.lift or not -1 < s - self.hump < 12:
+                return None
+            return "space", "Jump", "bump", s - self.hump < 8
+        if self.bridge:
+            if self.does[1][1] < 0.3:
+                return None
+            far = BRIDGE[0] - hero.x
+            return ("right" if far > 0 else "left") if abs(far) > 50 else "up", "To his arm", "bridge", True
+        if self.rope is not None:
+            turn = self.rope % 6.283
+            return "space", "Jump", "rope", (6.283 - turn) / 6.283 * self.round_ < 0.56 and hero.z <= 0
+        if self.fight and 0 < self.dizzy < 50:
+            far = HEAD[0] - hero.x
+            if abs(far) < 80:
+                return "space", "Jump", "head", True
+            return "right" if far > 0 else "left", "To his head", "head", True
+        i = self.in_light()
+        if i is not None:
+            x = self.does[i][2][0]
+            return "right" if hero.x >= x and x < 545 or x < 190 else "left", "Run", "light", True
+        spot = self.way_up()
+        if spot:
+            dx, dy = spot[0] - hero.x, spot[1] + 6 - hero.y
+            key = ("down" if dy > 0 else "up") if abs(dx) < 16 < abs(dy) else "right" if dx > 0 else "left"
+            return key, "Up his arm", "arm", True
+        balls = [one for one in self.inks if one.back is None and one.gone > 0]
+        if balls:
+            one = max(balls, key=lambda ball: ball.gone)
+            if self.can_hit(one):
+                return "space", "Hit it", "ink", True
+            far = one.to[0] - hero.x
+            if abs(far) > 40:
+                return "right" if far > 0 else "left", "Under it", "ink", True
+            return "space", "Hit it", "ink", False
+
+    def way_up(self):
+        """The spot where he gets on the arm that's lying there, the one that's closest to him."""
+        spots = []
+        for i in (0, 1):
+            if self.does[i][0] == "stuck" and 0.06 < self.does[i][1] < self.stuck_for - 0.3:
+                spots += self.arms[i].spots[7:13]
+        if spots:
+            return min(spots, key=lambda s: abs(s[0] - self.hero.x) + abs(s[1] + 6 - self.hero.y))
+
+    def can_hit(self, ball):
+        hero = self.hero
+        return ball.back is None and ball.gone > 0.39 * ball.seconds and abs(ball.ball.x - hero.x) < 52 and abs(ball.to[1] - hero.y) < 34 and ball.ball.z < 104
+
+    def hints(self, dt):
+        """The key over his head, the arrow at the arm, and the line on top."""
+        hero = self.hero
+        self.still = 0 if self.arrows != (0, 0) or self.held("space") or self.mouse_down else self.still + dt
+        quiet = self.shows or not self.free or self.halt.on or self.waits() or self.back is not None or self.dawn or self.rang
+        now = None if quiet or hero.flat or hero.arc else self.next_key()
+        if now:
+            key, word, what, soon = now
+            if self.knows.get(what, 0) >= 3 and self.still < 3:
+                # he knows that one
+                now = None if not soon or key != "space" and what != "light" else (key, word, False)
+            else:
+                now = key, word, soon
+        if now:
+            self.tip.show(now[0], now[1], now=now[2])
+        else:
+            self.tip.show()
+        if self.bridge:
+            return
+        up = None if quiet or self.climb or hero.arc or self.dizzy or self.knows["arm"] >= 3 and self.still < 3 else self.way_up()
+        if up and abs(up[0] - hero.x) < 46:
+            # he's nearly there, and it would hang right in front of him
+            up = None
+        if up:
+            self.foot.x, self.foot.y = up[0], up[1] - 4
+        if bool(up) != self.foot_shown:
+            self.foot_shown = bool(up)
+            self.point(self.foot if up else None)
+        if self.lesson and not quiet:
+            self.say_line("Run up his arm!" if self.climb or self.way_up() else "Get out of the light!" if self.in_light() is not None else "Watch for the light on the sand.")
+
+    def no_line(self):
+        """Nothing hangs in front of Thor while he's on the boss's head. He did what the line said anyway."""
+        if self.fight:
+            self.line = None
+            self.call()
+
+    def still_dizzy(self):
+        if self.fight and self.dizzy > 0.6 and self.hearts > 1 and self.line is None:
+            self.say_line("He's dizzy! Jump on his head!")
+
+    def say_line(self, text):
+        if text != self.line:
+            self.line = text
+            self.call(text)
+
+    # he's learning the arms, and the first light waits for him
+    lesson = False
+    patient = False
+    round_ = 1
+
+    def too_long(self, dt):
+        """Somebody who never pulls on anything gets help after a while, so the game always goes on."""
+        self.waited = self.waited + dt if self.waits() else 0
+        if self.waited > (70 if self.halt.on else 40):
+            self.waited = 0
+            one = self.halt.handle
+            one.value = one.right()
+            one.put(one.value)
+            if one.high > 40:
+                # the hearts are what the stars are for, so he has to pick them himself
+                self.class_.say("I'll take %d hearts. Next time you pick." % self.hearts, 2.4)
+            else:
+                self.class_.say("I'll do that part.", 1.6)
 
     # ---- what the arms do
 
@@ -304,7 +462,7 @@ class Unfair(Game):
             pose = self.idle(i)
         elif what == "warn":
             pose = bent(self.idle(i), self.rear(i, min(1, self.warning / 1.4)), min(1, gone / 0.18))
-            if gone >= self.warning and not self.waits():
+            if gone >= self.warning and not self.waits() and not (self.patient and gone < 4 and self.in_light() is not None):
                 self.does[i] = ["slam", 0, spot]
         elif what == "slam":
             pose = bent(self.rear(i, min(1, self.warning / 1.4)), self.lying(i), min(1, gone / 0.1) ** 2)
@@ -318,6 +476,7 @@ class Unfair(Game):
             order, low = (HEAD_ORDER + 2, None) if self.bridge and i else (spot[1] - 1, WATER - 1)
             if gone > self.stuck_for and not (self.climb and self.climb[0] == i):
                 self.does[i] = ["back", 0, spot]
+                self.learns("arm", -1)
         else:
             pose = bent(self.lying(i), self.idle(i), min(1, gone / 0.4))
             if gone >= 0.4:
@@ -348,11 +507,15 @@ class Unfair(Game):
         self.shake(8, 0.35)
         self.sound("crate")
         self.burst("dust", (x, y), 16)
+        if abs(self.hero.x - x) < 130:
+            self.learns("light")
         for one in [self.hero] + self.mates:
             if abs(one.x - x) < 42 and abs(one.y - y) < 26 and one.z < 26 and not one.flat and not one.arc:
                 one.squash(1.3 if one is self.hero else 1.0)
                 if one is self.hero:
                     self.gets_one_back()
+                    self.knows["light"] = 0
+                    self.float("Too slow!", (one.x, one.y - 30), "bad")
                 self.sound("wrong" if one is self.hero else "drop")
 
     # ---- the wave
@@ -371,6 +534,8 @@ class Unfair(Game):
     def morning(self):
         """Behind the storm there's the same beach in the sun."""
         self.dawn = 0.001
+        for one in self.mates:
+            one.shade = None
         self.scene_ = Actor("morning", 320, 342, layer="floor", shadow=False)
         for n, (ring, x, y) in enumerate(RINGS["storm"]):
             one = Actor("storm-r%d" % n, x, 400 + ring, layer="floor", shadow=False)
@@ -504,17 +669,26 @@ class Unfair(Game):
         self.hero.squash(9)
         self.class_.say("That's not fair!", 1.8)
         yield 1.15
-        yield from self.rewind(1.0, "Nobody can see that coming. Give him a warning.")
+        yield from self.rewind(1.0, "Give him a longer warning.", "If it's short, your hits take more hearts.")
         self.does[1] = ["warn", 0, (x, y)]
         self.warning = 0
-        halt.handle = Handle(0, 0, 20, "x", lambda: (432, 150), self.warn, lambda v: "%.1f s warning, your hit takes %d hearts" % (int(v + 0.5) / 10, self.counts(int(v + 0.5) / 10)), tap=1, fast=13, px=9,
-                             needed=lambda: self.warning < 0.25, right=lambda: 8)
+        halt.handle = Handle(0, 0, 20, "x", lambda: (432, 150), self.warn, self.how_long, tap=1, fast=13, px=9,
+                             needed=lambda: self.warning < SHORT / 10, right=lambda: 8)
+        halt.handle.good = lambda: self.warning >= SHORT / 10
         # the world waits for him
-        self.wait_for = lambda: self.warning < 0.25
-        yield self.until(lambda: self.warning >= 0.25 and not halt.on)
+        self.wait_for = lambda: self.warning < SHORT / 10
+        yield self.until(lambda: self.warning >= SHORT / 10 and not halt.on)
         self.does[1][1] = 0
-        self.call("Get out of the light!")
+        # this first time the arm waits until he's out of there
+        self.patient = self.lesson = True
+        self.stuck_for = 9
         yield self.until(lambda: self.does[1][0] == "stuck")
+        self.patient = False
+
+    def how_long(self, value):
+        """The sign on his warning."""
+        n = int(value + 0.5)
+        return "%.1f s, %s" % (n / 10, "too short" if n < SHORT else "hard for you" if n <= 6 else "good" if n <= 10 else "easy for you")
 
     def warn(self, value):
         self.warning = int(value + 0.5) / 10
@@ -526,7 +700,7 @@ class Unfair(Game):
     def counts(self, warning):
         return 4 if warning <= 0.6 else 3 if warning <= 1 else 2
 
-    def rewind(self, seconds, line):
+    def rewind(self, seconds, line, sub=None):
         """The game runs backward: the rain goes up, the arm goes up, and he pops up again."""
         self.back = len(self.tape) - 1
         self.sound("whoosh")
@@ -539,7 +713,7 @@ class Unfair(Game):
         self.hero.flat = 0
         self.hero.arc = None
         self.hero.z = 0
-        self.call(line)
+        self.call(line, sub)
 
     def play_back(self, n):
         hero, poses, drop = self.tape[n]
@@ -551,8 +725,6 @@ class Unfair(Game):
 
     def arms_go(self):
         """Left, right, and then both at once."""
-        first = self.taken
-        said = False
         turn = 0
         since = self.t
         while self.t - since < 24 and turn < 4:
@@ -564,13 +736,16 @@ class Unfair(Game):
             elif turn:
                 self.aims(side, self.hero.x, self.hero.y)
             yield self.until(lambda: self.does[side][0] == "stuck", 4)
-            if not said:
-                self.call("Run up his arm!")
-                said = True
+            if not turn:
+                # the first one stays down until he's on it
+                yield self.until(lambda: self.climb, 8)
+                self.stuck_for = 2.4
             yield self.until(lambda: self.does[side][0] == "idle", 5)
             yield self.until(lambda: not self.climb and not self.hero.arc and not self.hero.flat, 3)
             yield 0.35
             turn += 1
+        self.lesson = False
+        self.line = None
 
     def too_much(self):
         """So much ink that nobody sees anything."""
@@ -590,7 +765,7 @@ class Unfair(Game):
             self.lamp.shines = 0
             self.class_.say("I can't see anything!", 1.6)
             yield 1.5
-            yield from self.rewind(0.6, "That's too much. Take some away.")
+            yield from self.rewind(0.6, "That's too much ink. Take some away.")
             self.darkness = 0.34
             self.black = False
             self.volley(40, 0)
@@ -599,8 +774,9 @@ class Unfair(Game):
                 one.ball.alpha = 1
                 one.spot.alpha = 0.3
                 one.hang()
-            halt.handle = Handle(40, 1, 40, "x", lambda: (268, 246), self.less, lambda v: "ink %d" % (v + 0.5), tap=1, fast=26, px=6,
+            halt.handle = Handle(40, 1, 40, "x", lambda: (268, 246), self.less, self.how_much, tap=1, fast=26, px=6,
                                  needed=lambda: self.ink > 12, right=lambda: 6)
+            halt.handle.good = lambda: 3 < self.ink <= 12
             self.wait_for = lambda: self.ink > 12
             while True:
                 yield self.until(lambda: self.ink <= 12 and not halt.on)
@@ -612,14 +788,22 @@ class Unfair(Game):
                 halt.handle.value = self.ink = 13
                 self.less(13)
             break
-        self.call("Hit the ink back with Space.")
+        self.call("Hit the ink back at him!")
         for one in self.inks:
             one.remove()
         self.inks = []
-        self.volley(self.ink)
-        yield 0.6
-        yield self.until(lambda: not self.inks, 12)
+        self.flies = 1.5
+        self.volley(self.ink, 0.6)
+        yield 0.8
+        yield self.until(lambda: not self.inks, 16)
         yield 0.3
+
+    # how long a ball of ink is in the air
+    flies = 1.15
+
+    def how_much(self, value):
+        n = int(value + 0.5)
+        return "%d ball%s, %s" % (n, "" if n == 1 else "s", "too many" if n > 12 else "good" if n > 3 else "too few")
 
     def less(self, value):
         self.ink = int(value + 0.5)
@@ -646,11 +830,12 @@ class Unfair(Game):
         far = random.uniform(30, 105)
         x = hero.x + random.choice((-1, 1)) * far
         x = 2 * hero.x - x if not 170 <= x <= 590 else x
-        self.inks.append(Ink(self, clamp(x, 170, 590), clamp(hero.y + random.uniform(-16, 16), 246, 288)))
+        self.inks.append(Ink(self, clamp(x, 170, 590), clamp(hero.y + random.uniform(-16, 16), 246, 288), seconds=self.flies))
 
     def lands(self, ink):
         x, y = ink.to
         self.sound("splash")
+        self.learns("ink", -1)
         self.burst("drops", (x, y - 4), 6)
         up = Actor("ink-splash", x, y, shadow=False)
         up.pop(1.15)
@@ -679,14 +864,16 @@ class Unfair(Game):
         """He has 999 hearts."""
         halt = self.halt
         self.count.alpha = 1
-        self.row = [Actor("heart", 190 + 14.5 * i, 66, layer="screen", shadow=False) for i in range(32)]
-        self.marks = [Actor("goal-star", self.row[need - 1].x, 52, layer="screen", shadow=False) for need in NEEDS]
+        self.row = [Actor("heart", *self.place(i), layer="screen", shadow=False) for i in range(32)]
+        self.marks = [Actor("goal-star", self.row[need - 1].x, ROW - 14, layer="screen", shadow=False) for need in NEEDS]
+        self.pins = [[need - 1, need - 1, 0] for need in NEEDS]
         self.class_.say("That takes forever!", 2)
-        self.call("He has %d hearts. How many should he have?" % self.hearts, "More hearts give you more stars.")
+        self.call("How many hearts should he have?", "More hearts give you more stars.")
         self.free = True
-        halt.handle = Handle(self.hearts, 1, self.hearts, "x", lambda: (360, 102), self.fewer, self.priced, tap=1, fast=700, px=0.8,
-                             needed=lambda: self.hearts > 30, right=lambda: SECOND)
+        halt.handle = Handle(self.hearts, 1, self.hearts, "x", lambda: (360, 122), self.fewer, self.priced, tap=1, fast=700, px=0.8,
+                             needed=lambda: self.hearts > 30, right=lambda: FIRST - 1)
         halt.handle.grows = 40
+        halt.handle.good = lambda: FIRST <= self.hearts <= 30
         self.wait_for = lambda: self.hearts > 30
         yield self.until(lambda: self.hearts <= 30 and not halt.on)
         self.full = self.hearts
@@ -702,22 +889,42 @@ class Unfair(Game):
         stars = sum(many >= need for need in NEEDS)
         return "%d heart%s" % (many, "" if many == 1 else "s") + (", %s" % ("no star", "1 star", "2 stars", "3 stars")[stars] if many < 100 else "")
 
+    # how far the row is on its way to the left, and the stars on theirs to the hearts they're for
+    aside = 0
+    moved = 0
+
+    def place(self, i):
+        """Where heart number i hangs right now."""
+        k = self.aside * self.aside * (3 - 2 * self.aside)
+        return mix(190 + 14.5 * i, ASIDE[0] + 13 * (i % IN_A_ROW), k), mix(ROW, ASIDE[1] + 28 * (i // IN_A_ROW), k)
+
     def stars_move(self):
         """Each star goes to the heart it's for: one where the eighth is gone, the others on his very last heart."""
-        ends = []
+        pins, marks = [], []
         for i, (one, need) in enumerate(zip(self.marks, NEEDS)):
             if self.full < need:
                 one.gone or one.remove()
             else:
-                ends.append((one, one.x, self.row[self.full - FIRST].x if not i else self.row[0].x + (0, -8, 8)[i] * (self.full >= THIRD)))
-        self.marks = [one for one, _, _ in ends]
-        gone = 0
+                marks.append(one)
+                pins.append([need - 1, self.full - FIRST if not i else 0, (0, -8, 8)[i] * (self.full >= THIRD)])
+        self.marks, self.pins = marks, pins
+        yield from self.row_goes(1)
+
+    def row_goes(self, to):
+        """The whole row goes to the left for the fight, or back to the middle."""
+        start, gone = self.aside, 0
         while gone < 0.5:
             yield
             gone += self.dt
-            k = min(1, gone / 0.5)
-            for one, start, end in ends:
-                one.x = mix(start, end, k * k * (3 - 2 * k))
+            self.aside = mix(start, to, min(1, gone / 0.5))
+            self.moved = max(self.moved, self.aside)
+            for i, heart in enumerate(self.row):
+                heart.x, heart.y = self.place(i)
+            for one, (old, new, x) in zip(self.marks, self.pins):
+                a, b = self.place(old), self.place(new)
+                one.x, one.y = mix(a[0], b[0] + x, self.moved), mix(a[1], b[1], self.moved) - 14
+            x, y = self.place(0)
+            self.count.x, self.count.y = x - mix(18, 14, self.aside), y + 2
 
     def fewer(self, value):
         now = int(value + 0.5)
@@ -740,7 +947,7 @@ class Unfair(Game):
             return
         one = self.spare.pop() if self.spare else Actor("heart", x, 260, shadow=False)
         one.x, one.y, one.alpha = x, random.uniform(244, 294), 1
-        one.z = one.y - 66
+        one.z = one.y - ROW
         self.fallen.append([one, random.uniform(-50, 50), random.uniform(20, 130), 0])
 
     def hearts_fall(self, dt):
@@ -767,9 +974,9 @@ class Unfair(Game):
         """Every time Thor gets squashed the kraken feels better. He never has more hearts than in the beginning, and at the end he's too tired for it."""
         if self.fight and 5 < self.hearts < self.full:
             self.hearts += 1
-            x = 190 + 14.5 * len(self.row)
-            self.row.append(Actor("heart", x, 66, layer="screen", shadow=False))
-            self.float("+1", (x, 48), "bad")
+            x, y = self.place(len(self.row))
+            self.row.append(Actor("heart", x, y, layer="screen", shadow=False))
+            self.float("+1 heart", (x, y + 22), "bad")
             self.show_hearts()
 
     def show_hearts(self):
@@ -784,6 +991,12 @@ class Unfair(Game):
             for one, need in zip(self.marks, NEEDS):
                 one.tint = None if self.hearts >= need else "#3c4668"
 
+    def says_minus(self, many):
+        """When two of them get him at nearly the same moment it's one number."""
+        self.minus_many = many + (self.minus_many if self.time - self.minus_at < 0.8 else 0)
+        self.minus_at = self.time
+        self.minus.text = "-%d heart%s" % (self.minus_many, "" if self.minus_many == 1 else "s")
+
     def loses(self, many, x, y):
         """Somebody got him."""
         many = min(many, self.hearts - 1) if self.fight else many
@@ -791,14 +1004,16 @@ class Unfair(Game):
         self.taken += many
         if self.fight and self.taken >= FIRST and self.stars_ < 1:
             self.stars_ = 1
-            self.earn(1)
+            # a moment later, because the sign for it hangs right where Thor is on his head
+            self.after(0.7, self.earn, 1)
             if self.marks:
                 one = self.marks.pop(0)
-                self.burst("stars", (one.x, 46), 10)
+                self.pins.pop(0)
+                self.burst("stars", (one.x, one.y - 6), 10)
                 one.remove()
         self.burst("hearts" if many else "stars", (x, y), 5 + 2 * many)
         if many:
-            self.float("-%d" % many, (x + 20, y - 20), "good")
+            self.says_minus(many)
         self.show_hearts()
 
     def bonk(self, who, many):
@@ -807,7 +1022,7 @@ class Unfair(Game):
         self.sound("right")
         self.ouch = 0.8
         if who is self.hero:
-            self.thrown = 0
+            self.thrown = max(0, self.thrown - 1)
         self.head.ouch(True)
         self.shake(6, 0.25)
         self.freeze(0.06)
@@ -828,6 +1043,7 @@ class Unfair(Game):
             one.fly(330 + 62 * i, 252 + 14 * i, 0, 130, 0.7)
             one.n = i
             one.wants = None
+            one.shade = SHADE
             self.mates.append(one)
             self.sound("whoosh")
             yield 0.15
@@ -838,14 +1054,18 @@ class Unfair(Game):
         self.fight = True
         self.taken = 0
         self.call("Beat him before the sun comes up!")
-        self.clock = DAWN
-        self.quick = 1
+        lost = min(3, self.lost_rounds)
+        # whoever lost here has a longer night, and his arms and his ink are slower
+        self.clock = DAWN + 8 * lost
+        self.quick = 1 - 0.1 * lost
+        self.flies = 1.15 + 0.15 * lost
+        yield 1.6
         while self.hearts > 1:
             for part in (self.hit_left, self.hit_right, self.some_ink, self.skip_rope):
                 yield from part()
                 if self.hearts <= 1:
                     break
-            self.quick = min(1.4, self.quick + 0.1)
+            self.quick = min(1.4, self.quick + (0.1 if not lost else 0.05))
         yield from self.last_heart()
 
     def one_arm(self, side):
@@ -854,6 +1074,7 @@ class Unfair(Game):
             who = random.choice(self.mates)
             x, y = mix(x, who.x, 0.5), who.y
         self.stuck_for = 2 / self.quick
+        self.say_line("Dodge his arm, then run up it!")
         self.aims(side, x, y)
         yield self.until(lambda: self.does[side][0] == "idle", 6)
         yield self.until(lambda: not self.climb and not self.hero.arc, 2)
@@ -866,18 +1087,19 @@ class Unfair(Game):
         yield from self.one_arm(1)
 
     def some_ink(self):
+        self.say_line("Hit the ink back at him!")
         self.volley(self.ink, 0.38 / self.quick)
         yield 0.5
         yield self.until(lambda: not self.inks, 9)
 
     def skip_rope(self):
         """He swings a rope, faster and faster, until he's all tangled up."""
-        self.call("Jump over the rope!")
+        self.say_line("Jump over the rope!")
         self.jumped = [0, 0, 0, 0]
         self.rope = 3.14
         every = [1.25, 1.1, 0.95, 0.82]
         for n in range(4):
-            seconds = every[n] / self.quick
+            seconds = self.round_ = every[n] / self.quick
             start, gone = self.rope, 0
             while gone < seconds:
                 yield
@@ -889,10 +1111,10 @@ class Unfair(Game):
                     return
         self.rope = None
         self.rope_shown.points = []
-        self.dizzy = 2.6
-        self.call("He's dizzy! Jump on his head!")
+        self.dizzy = 3.2
+        self.say_line("He's dizzy! Jump on his head!")
         self.does = [["stuck", 0, (300, 270)], ["stuck", 0, (470, 268)]]
-        self.stuck_for = 2.6
+        self.stuck_for = 3.2
         self.sound("crate")
         self.shake(5, 0.3)
         # they only follow him when he jumped too
@@ -903,8 +1125,7 @@ class Unfair(Game):
                 break
             one.fly(HEAD[0] + 24 * (one.n - 1), 262, 262 - CROWN, 90, 0.42)
             self.after(0.42, self.bonk, one, 1)
-        yield self.until(lambda: self.dizzy <= 0 and not self.climb, 4)
-        self.call("Beat him before the sun comes up!")
+        yield self.until(lambda: self.dizzy <= 0 and not self.climb, 4.6)
 
     def last_heart(self):
         """One heart is left. An arm falls across to the lighthouse, and up there is a bell."""
@@ -942,16 +1163,21 @@ class Unfair(Game):
     def sunrise(self, won):
         self.sound("bell") if won else None
         self.freeze(0.16)
+        if self.stars_:
+            self.earn(1)
         self.fight = False
-        self.call("You beat him!" if won else "The sun comes up. He has to go home.", seconds=4)
+        self.call("You beat him!" if won else "The sun is up. He goes home.", seconds=4)
         self.color("sun", 560, 70)
         self.morning()
         self.dizzy = 0
         self.bridge = False
         self.does = [["back", 0, (300, 262)], ["back", 0, (420, 262)]]
+        if not won:
+            # one of the three swings on his left arm now, right where the hearts are
+            self.run(self.row_goes(0))
         if won:
             for one in self.marks:
-                self.burst("stars", (one.x, 46), 10)
+                self.burst("stars", (one.x, one.y - 6), 10)
                 one.remove()
             self.marks = []
             for n, need in enumerate(NEEDS, 1):
@@ -1024,19 +1250,23 @@ class Unfair(Game):
     def leaps(self):
         """Space jumps, and when a ball of ink is close he spins and hits it back with his tail."""
         hero = self.hero
+        if self.puffs() or self.useless():
+            return
         if self.climb:
             if self.climb[2] == 0 and self.lift == 0:
                 self.lift = 0.001
                 self.sound("whoosh")
             return
-        if 0 < self.dizzy < 3 and self.fight and self.hearts > 1 and not hero.arc and not hero.flat and abs(hero.x - HEAD[0]) < 84:
+        if 0 < self.dizzy < 50 and self.fight and self.hearts > 1 and not hero.arc and not hero.flat and abs(hero.x - HEAD[0]) < 84:
             # while he's dizzy one jump next to his head is enough. his friends do it the same way
             self.leapt = self.time
             self.sound("whoosh")
             hero.fly(HEAD[0], 262, 262 - CROWN, 90, 0.42)
+            self.no_line()
             self.after(0.42, self.bonk, hero, self.worth())
+            self.after(1, self.still_dizzy)
             return
-        near = [i for i in self.inks if i.back is None and i.gone > 0.45 and abs(i.ball.x - hero.x) < 52 and abs(i.to[1] - hero.y) < 34 and i.ball.z < 104]
+        near = [i for i in self.inks if self.can_hit(i)]
         if self.inks and self.time - self.missed_at < 0.7:
             # he just swung at nothing
             near = []
@@ -1046,12 +1276,39 @@ class Unfair(Game):
             self.missed_at = self.time
         if near and not hero.flat:
             near[0].hit()
+            self.learns("ink", 2)
             hero.spin = 0.4
             self.sound("racket")
             self.burst("stars", (near[0].ball.x, near[0].ball.y - near[0].ball.z), 5)
         if hero.jump():
             self.leapt = self.time
             self.sound("whoosh")
+
+    # how many times in a row he pressed Space for nothing. it goes away by itself in a few seconds
+    wild = 0
+    puffed = -9
+
+    def puffs(self):
+        """Somebody who only hits the key all the time is out of breath, and then he can't jump or run up an arm."""
+        if self.wild < 4:
+            return False
+        self.wild = min(6, self.wild + 0.5)
+        if self.time - self.puffed > 2:
+            self.puffed = self.time
+            self.float("Out of breath!", (self.hero.x, self.hero.y - self.hero.z - 60), "bad")
+        return True
+
+    def useless(self):
+        """Counts a jump nobody needs. The jump itself still happens, only not the one too many."""
+        hero = self.hero
+        if self.bridge or hero.flat or self.climb and self.hump is not None or any(self.can_hit(one) for one in self.inks):
+            return False
+        if self.rope is not None:
+            # in the air already, or the rope is still far away
+            self.wild += 1 if hero.z > 0 else 0.5 if (6.283 - self.rope % 6.283) / 6.283 * self.round_ > 0.85 else 0
+        elif not self.dizzy or not hero.arc and abs(hero.x - HEAD[0]) >= 84:
+            self.wild += 0.5 if self.inks or self.dizzy else 1
+        return self.puffs()
 
     lift = 0
     leapt = -9
@@ -1089,6 +1346,8 @@ class Unfair(Game):
         halt.step(dt)
         step = 0 if self.back is not None else dt * halt.flow
         self.t += step
+        self.wild = max(0, self.wild - 0.4 * dt)
+        self.minus.alpha = clamp((1.3 - self.time + self.minus_at) / 0.3, 0, 1)
         if step and self.back is None:
             dx, dy = self.ways()
             if self.climb:
@@ -1128,6 +1387,8 @@ class Unfair(Game):
             hero.show()
         for one in self.mates:
             one.show()
+            if self.swings is None:
+                one.body.alpha = 0.45 if self.fight and one.y > hero.y and abs(one.x - hero.x) < 30 and not one.arc else 1
         if self.swings is not None:
             self.swings += dt
             for i in (0, 1):
@@ -1138,6 +1399,8 @@ class Unfair(Game):
                     one.angle = 16 * math.sin(self.swings * 3.4 + i * 2 - 0.6)
         if self.fallen:
             self.hearts_fall(dt)
+        self.too_long(dt)
+        self.hints(dt)
         self.face(dt, step)
         self.weather(dt)
         self.spread(dt)
@@ -1232,7 +1495,7 @@ class Unfair(Game):
     def mounts(self):
         """Whoever runs into an arm that's stuck runs up on it."""
         hero = self.hero
-        if hero.flat or hero.arc or hero.z > 30 or not self.free:
+        if hero.flat or hero.arc or hero.z > 30 or not self.free or self.wild >= 4 and not self.bridge:
             return
         for i in (0, 1):
             if self.does[i][0] != "stuck" or self.does[i][1] < 0.06:
@@ -1247,13 +1510,14 @@ class Unfair(Game):
                 if abs(x - hero.x) < 20 and abs(y + 6 - hero.y) < 20:
                     self.climb = [i, float(n), 0]
                     self.runs += 1
+                    self.learns("arm", 2)
                     # he jumps off where the arm is highest
                     self.leaves = max(1.2, min(range(1, 14), key=lambda k: self.arms[i].spots[k][1]) - 0.8)
                     # the bump meets him shortly before that, and he always has time to see it come.
                     # whoever was thrown off twice gets up there the third time
                     meets = self.leaves + 1.2
                     sees = (n - meets) / UP
-                    self.hump = meets - 4.5 * sees if not self.dizzy and self.thrown < 2 and sees > 0.6 else None
+                    self.hump = meets - 4.5 * sees if not self.dizzy and self.runs > 1 and self.thrown < 2 and self.lost_rounds < 2 and sees > 0.6 else None
                     self.lift = 0
                     self.sound("whoosh")
                     return
@@ -1272,6 +1536,9 @@ class Unfair(Game):
         """He runs along the arm. One way goes to the head, and at the end the other way goes to the bell."""
         hero, (i, s, way) = self.hero, self.climb
         spots = self.arms[i].spots
+        if self.hump is not None and self.knows["bump"] < 2:
+            # the first bumps are slow
+            step *= 0.7
         s += (11 if way else -UP) * step
         if way and s >= 13 or not way and s <= self.leaves:
             self.climb = None
@@ -1281,6 +1548,7 @@ class Unfair(Game):
                 self.rings_bell()
             else:
                 hero.fly(HEAD[0], 262, 262 - CROWN, 46, 0.34)
+                self.no_line()
                 self.after(0.34, self.bonk, hero, self.worth())
                 if not self.arms[i].ready and not self.fight:
                     self.paints(i)
@@ -1291,15 +1559,17 @@ class Unfair(Game):
         (x0, y0, _), (x1, y1, _) = spots[n], spots[min(13, n + 1)]
         if self.lift:
             self.lift += step
-            if self.lift > 0.5:
+            if self.lift > HOP:
                 self.lift = 0
-        up = 44 * 4 * (self.lift / 0.5) * (1 - self.lift / 0.5) if self.lift else 0
+        up = 44 * 4 * (self.lift / HOP) * (1 - self.lift / HOP) if self.lift else 0
         hero.x = mix(x0, x1, k)
         hero.y = self.arms[i].order + 1
         hero.z = hero.y - (mix(y0, y1, k) - 8) + up
         self.climb[1] = s
         if self.hump is not None:
-            self.hump += 4.5 * step
+            was, self.hump = self.hump, self.hump + 4.5 * step
+            if was <= s < self.hump and up >= 12:
+                self.learns("bump")
             if self.hump > 13:
                 self.hump = None
             elif abs(self.hump - s) < 0.8 and up < 12:
@@ -1309,6 +1579,7 @@ class Unfair(Game):
                 self.thrown += 1
                 self.sound("wrong")
                 hero.spin = 0.4
+                self.float("You hit the bump!", (hero.x, hero.y - hero.z - 50), "bad")
                 hero.fly(clamp(hero.x + 90, LEFT, RIGHT), 268, 0, 70, 0.6)
 
     def rings_bell(self):
@@ -1359,8 +1630,13 @@ class Unfair(Game):
             for n, one in enumerate([self.hero] + self.mates):
                 if one.z > 5 and (n or self.time - self.leapt < 0.9):
                     self.jumped[n] += 1
+                    if not n:
+                        self.learns("rope")
                 elif one.z <= 5 and not one.flat and not one.arc:
                     one.squash(0.55)
+                    if not n:
+                        self.learns("rope", -2)
+                        self.float("Too late!" if self.time - self.leapt > 1 else "Too early!", (one.x, one.y - 30), "bad")
                     self.sound("drop")
 
     rope_was = 0
@@ -1377,6 +1653,9 @@ class Unfair(Game):
             home = 316 + 66 * one.n + (60 if one.n == 2 else 0)
             if abs(one.x - home) > 8:
                 way = (1 if home > one.x else -1, 0)
+            if abs(home - self.hero.x) < 46:
+                # not where he's jumping
+                home += (-62, 56, 62)[one.n]
             late = 5.25 + 0.12 * one.n - 0.2 * (self.quick - 1)
             if turn > late and one.wants != int(self.rope / 6.283):
                 one.wants = int(self.rope / 6.283)
@@ -1384,6 +1663,9 @@ class Unfair(Game):
                     one.jump(230)
         elif way == (0, 0) and not self.dawn and random.random() < 0.02:
             one.stroll = [random.choice((-1, 0, 0, 1)), 0.5]
+        if self.fight and not self.dawn and self.rope is None and way == (0, 0) and abs(one.x - self.hero.x) < 56:
+            # they leave him some room, and nobody runs in front of him
+            way = ((1 if one.x >= self.hero.x else -1) * (-1 if one.x < LEFT + 20 or one.x > RIGHT - 20 else 1), -1 if one.y > self.hero.y - 6 else 0)
         if self.dawn and abs(one.x - self.hero.x) < 64:
             # nobody stands in front of Thor in the last picture
             right = one.x >= self.hero.x

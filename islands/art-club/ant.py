@@ -3,7 +3,7 @@ import math
 import random
 
 from edges import EDGES, LOW, RAIL, SIZES, SPANS
-from minigame import Actor, Game, Line, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, clamp, people, pictures
 from moment import becomes, spray
 
 ROWS, STEP = 12, 6
@@ -20,6 +20,7 @@ THOR = 526, 292
 # how the ribbon's winner is called on the last card
 WINS = {"cactus": "your cactus", "walrus": "the captain", "dragon": "the dragon", "artist_up": "the artist", "together": "all three of them"}
 ROPE = 604                                     # where the rope comes down that he pulls his pictures in with
+LOW_SIGN = 318                                 # while he steers the line stands down at the table, the ant walks where it usually is
 MIDDLE, HOOK = 122, -8                         # how low the pictures hang in the end, and where their rope runs
 GOLD = "#ffd968"
 # what the others say when they look at his paper, and he can't
@@ -194,9 +195,9 @@ class NoPeeking(Game):
     title = "No peeking"
     how = ("You can't see your paper, but your pencil goes where the ant goes. The closer the ant stays to the edge, the more points you get. "
            "It still comes out crooked, and that's the fun.")
-    controls = [("arrows", "steer the ant"), ("mouse", "or show it where to go"), ("space", "pull the chain and the rope")]
+    controls = [("arrows", "steer the ant"), ("mouse", "or show it where to go, click to pull"), ("space", "pull the chain and the rope")]
     scene = "art_room"
-    goals = (330, 500, 605)
+    goals = (330, 520, 640)
     called = "the pictures"
     moves = [("flow", 452, 74, 104, 162), ("dust", 280, 112, 140, 150)]
     school = "Art Club meets on {days} from {time} in {where}."
@@ -219,7 +220,7 @@ class NoPeeking(Game):
         self.easel_light = Actor(None, 540, 250, shines=78, shadow=False)
         self.pencil = Actor("pencil", 520, 349, joint="bottom", shadow=False)
         self.trail, self.glow = Line([], GOLD, 3, layer="screen"), Line([], "#ffae42", 9, layer="screen", alpha=0.22)
-        self.hints = Line([], "#fff3c4", 2, layer="screen", alpha=0.6)
+        self.under, self.hints = Line([], "#17131c", 5, layer="screen", alpha=0.75), Line([], "#a5ecff", 3, layer="screen")
         self.thread = Line([], "#d8d2e0", 1, layer="screen")
         self.ant = Actor("ant_0", 0, 300, joint=(19, 34), layer="air", shadow=False, shines=26)
         self.pictures = []
@@ -235,6 +236,8 @@ class NoPeeking(Game):
         self.three = []                        # the ones who sit there together in the end
         self.mouse_leads = False
         self.vx = self.vy = self.turn = self.walked = 0
+        self.dashes = None
+        self.stands, self.was_at = 0, 0        # how long the ant hasn't come any further
         self.bend = None
         self.sits("cactus")
 
@@ -243,15 +246,17 @@ class NoPeeking(Game):
     def sits(self, name, slow=44, fast=70, up=4, low=0, y=None):
         """Something is on the table, and the ant starts at its left foot."""
         self.way = Way(name, TABLE[0], y or TABLE[1], low)
-        self.slow_, self.most, self.up = slow, fast, up
+        # after a lost round it never gets that fast again
+        self.slow_, self.most, self.up = slow, max(slow, fast * (1 - 0.09 * self.lost_rounds)), up
         self.fast = slow
         self.x, self.y = self.way.dots[0]
         self.vx = self.vy = 0
         self.turn = -90
         self.late = False
-        self.ticks = 0
-        for line in (self.trail, self.glow, self.hints):
+        self.ticks = self.stands = self.was_at = 0
+        for line in (self.trail, self.glow, self.hints, self.under):
             line.points = []
+        self.dashes = None
 
     def update(self, dt):
         self.rested = 0 if self.mouse_moved else self.rested + dt
@@ -267,6 +272,7 @@ class NoPeeking(Game):
         self.shine.x = TABLE[0] - math.sin(turn) * 150
         if self.state == "walk":
             self.walks(dt)
+            self.guides(dt)
         self.show()
 
     def wants(self):
@@ -331,6 +337,28 @@ class NoPeeking(Game):
         elif way.at >= len(way.dots) - 4:
             self.state = "done"
 
+    def guides(self, dt):
+        """Little dashes show where the edge goes on: at the start of everything, and when the ant got lost."""
+        at = self.way.at
+        self.stands = 0 if at != self.was_at or self.careful else self.stands + dt
+        self.was_at = at
+        if at < 14:
+            first, last = 4, 34
+        elif self.stands > 1 or far(self.x - self.way.dots[at][0], self.y - self.way.dots[at][1]) > (9 if self.hints.points else 13):
+            first, last = at + 3, at + 24
+        elif at > 30 or self.stands > 0.5:
+            first = last = 0
+        else:
+            return
+        if (first, last) != self.dashes:
+            self.dashes, way = (first, last), self.way
+            spots = []
+            for n in range(first, min(last, len(way.dots) - 2), 5):
+                # a bit outside, or nobody sees them on a white shoe
+                nx, ny = way.across(n + 1)
+                spots += [(x + nx * 4, y + ny * 4) for x, y in (way.dots[n], way.dots[n + 2])] + [None]
+            self.hints.points = self.under.points = spots
+
     def draws_on(self, x, y, off):
         """The gold line stays where the ant was close to the edge."""
         if abs(off) <= 6:
@@ -393,23 +421,23 @@ class NoPeeking(Game):
         self.late = True
 
     def asks(self, text, sub):
-        """The line on top. It comes back after everything he has to hold still for."""
+        """What to walk around now. It comes back after everything he has to hold still for."""
         self.wanted = text, sub
-        self.call(text, sub)
+        self.call(text, sub, over=LOW_SIGN)
 
     def hold_still(self, text, sub):
         """Something's about to happen. The sign says so, the ant is scared, and somebody next to it says it too."""
         self.cues += 1
         self.careful = self.cues
-        self.call(text, sub)
+        self.call(text, sub, over=LOW_SIGN)
 
     def goes_on(self):
         self.careful = 0
         if self.state in ("walk", "falls"):
-            self.call(*self.wanted)
+            self.asks(*self.wanted)
 
     def a_voice(self, who, x, y):
-        """What somebody says comes from beside his head, or the sign on top covers it."""
+        """What somebody says comes from beside his head, or it covers the ant."""
         who.voice = Actor(None, who.x, who.y, shadow=False)
         who.attach(who.voice, x, -y)
         return who
@@ -425,7 +453,7 @@ class NoPeeking(Game):
     def goes_around(self, seconds):
         """Until the ant is on the other side, or the time is over."""
         self.state = "walk"
-        self.clock = seconds and max(5, seconds * self.hurry)
+        self.clock = seconds and max(5, (seconds + 2 * self.lost_rounds) * self.hurry)
         yield self.until(lambda: self.state == "done" or self.late)
         self.clock = None
         self.state = "rest"
@@ -436,7 +464,7 @@ class NoPeeking(Game):
     def lamp_off(self):
         self.light(False)
         self.push += 40
-        for line in (self.trail, self.glow):
+        for line in (self.trail, self.glow, self.hints, self.under):
             line.points = []
         if self.shown:
             self.shown.remove()
@@ -515,14 +543,13 @@ class NoPeeking(Game):
 
     def the_cactus(self):
         self.state = "ready"
-        self.call("Walk the ant around the cactus", "arrows or mouse, along the edge")
-        self.hints.points = [spot for n in range(4, 34, 5) for spot in (self.way.dots[n], self.way.dots[n + 2], None)]
+        self.asks("Walk around the cactus", "steer with arrows or mouse")
+        self.guides(0)
         yield self.until(lambda: self.wants() != (0, 0), 12)
         self.run(self.talk("cactus"))
         self.run(self.goes_around(None))
         self.state = "walk"
         yield self.until(lambda: self.way.at > 30 or self.state == "rest", 12)
-        self.hints.points = []
         yield self.until(lambda: self.state == "rest", 16)
         if self.state != "rest":
             self.late = True
@@ -556,7 +583,7 @@ class NoPeeking(Game):
             yield self.until(lambda: way.at > len(way.dots) * part or way is not self.way)
             if way is not self.way or self.state not in ("walk", "falls"):
                 return
-            self.hold_still("Let go!", "don't move until it's over")
+            self.hold_still("Let go!", "until it's over")
             who.voice.say("Aah...", 0.55, big=True)
             who.wiggle()
             if who.picture == "artist_low":
@@ -589,7 +616,7 @@ class NoPeeking(Game):
                     self.run(self.falls(a, b))
             elif not moved:
                 self.score += 20
-                self.float("Good hold!", (self.x + 60, max(104, self.y - 20)), "good")
+                self.float("Good hold!", (self.x + (60 if self.x > self.thing.x else -60), max(104, self.y - 20)), "good")
             self.goes_on()
 
     def sneezes(self, who):
@@ -609,7 +636,7 @@ class NoPeeking(Game):
         self.thing.remove()
         self.thing = Actor("dragon", *TABLE, shadow=False)
         self.high = 44
-        self.call("Walk around it in the dark", "the ant has a little light")
+        self.asks("Walk around it", "the ant has a little light")
         yield 0.8
         self.sits("dragon", 44, 80, 5)
         self.ant.shines = 44
@@ -676,7 +703,7 @@ class NoPeeking(Game):
         cake = Actor("cake", TABLE[0] + 30, TABLE[1], shadow=False)
         self.x, self.y, self.turn = TABLE[0] - 40, TABLE[1], 0
         self.state = "ready"
-        self.call("The ant ate the cake", "hold on, it's fast now")
+        self.call("The ant ate the cake", "now it's faster, steer it the same way")
         for n in range(26):
             self.x += 1.6
             self.walked += 2
@@ -697,10 +724,16 @@ class NoPeeking(Game):
             self.thing.pop()
             self.sound("whoosh")
             self.sits(name, 84, 130, 14)
-            self.call("Hold on!", "all the way around")
-            yield from self.goes_around(7)
+            self.asks("Around the %s!" % name, "stay on the edge")
+            # a moment to see where the ant starts again
+            self.state = "ready"
+            self.ant.pop(1.8)
+            self.guides(0)
+            yield 0.5
+            yield from self.goes_around(8)
             three.append(self.way)
             spray(self, TABLE[0], 180, GOLD, 5)
+            self.call()
             self.thing.fly_into(self.thor, 0.3)
             yield 0.25
         self.worth = 1
@@ -740,7 +773,7 @@ class NoPeeking(Game):
         self.high = 36
         self.thing = self.a_voice(Actor("artist_down", TABLE[0], 240, z=8, shadow=False), 96, 106)
         self.thing.pop()
-        self.asks("Now draw each other", "hold still when he looks up")
+        self.asks("Now draw each other", "stop when he looks up")
         yield 1
         self.sits("artist_up", 46, 80, 5, 12, 232)
         self.spikes = 0
@@ -771,9 +804,9 @@ class NoPeeking(Game):
             self.thing.picture = "artist_up"
             self.thing.voice.say("Hold still.", 1.2, big=True)
             self.sound("tap")
-            yield 0.4
+            yield 0.85                         # everybody needs a moment to see it and to let go
             moved = False
-            for k in range(random.randint(45, 80)):
+            for k in range(random.randint(40, 65)):
                 moved = moved or self.state == "walk" and self.wants() != (0, 0)
                 yield
             self.looks = False
@@ -788,6 +821,7 @@ class NoPeeking(Game):
                 self.thing.voice.say("You moved!", 1, big=True)
             elif way.at > was + 5:
                 self.score += 16
+                self.float("Good hold!", (self.x + (60 if self.x > self.thing.x else -60), max(104, self.y - 20)), "good")
 
     def everybody(self):
         """All three of them want to be in one picture. By now everybody has the captain's cold."""
@@ -819,7 +853,7 @@ class NoPeeking(Game):
         self.three = [captain, artist, dragon]
         self.thing = captain
         self.sits("together", 54, 96, 6, 12, low)
-        self.asks("Walk around all three at once", "let go when somebody sneezes")
+        self.asks("Walk around all three", "let go at every sneeze")
         self.run(self.talk("together"))
         self.run(self.cold(self.way, [(0.16, captain, True), (0.46, dragon, True), (0.78, artist, True)]))
         yield from self.goes_around(26)
@@ -851,7 +885,8 @@ class NoPeeking(Game):
         # the rest stays dark, so every picture comes out of the dark into the light
         self.darkness, self.shine.shines = 0.62, 0
         spots = [Actor(None, x, y, shines=far, shadow=False) for x, y, far in ((320, 118, 215), (66, 246, 84), (268, 292, 84))]
-        self.call("Pull your pictures in!", "Space, or click")
+        self.call("Pull your pictures in!", "Space or click, and take your time")
+        self.tip = KeyPlate("space", "Pull", x=ROPE - 52, y=170)
         self.line, self.runs, self.tug = 0, 0, 9
         # one of the fast ones hangs behind the winner, or that side of the wall is empty in the end
         fast = max([bent for bent in self.pictures if bent.name in ("hat", "mitten", "sneaker")], key=lambda bent: bent.crooked())
@@ -891,6 +926,7 @@ class NoPeeking(Game):
             dt = self.dt
             idle += dt
             left = bent.home - self.line
+            self.tip.show("space", "Pull", now=left > 64 and self.tug > 0.34)
             # a pull in the last bit is kept for the next one, or whoever hammers pulls everything past its place
             if left > 64 and (self.pulled or idle > 1.3):
                 self.runs = min(760, self.runs + (kick if self.pulled else 700))
@@ -949,10 +985,11 @@ class NoPeeking(Game):
 
     def pins_it(self, best, rope, dragon, captain):
         """The ribbon swings over the picture, and where he presses, it stays."""
-        self.call("Pin the ribbon on it!", "Space, or click")
+        self.call("Pin the ribbon on it!", "Space or click, it looks good anywhere")
         ribbon = Actor("ribbon", 320, 290, z=290 - MIDDLE, joint="middle", layer="air", shadow=False, scale=1.2)
         ribbon.pop(1.5)
         self.sound("whoosh")
+        self.tip.show("space", "Pin it")
         across, down, t = best.across * 0.4, best.down * 0.32, 0
         self.pulled = False
         while not self.pulled and t < 5:
@@ -961,6 +998,7 @@ class NoPeeking(Game):
             ribbon.angle = 26 * math.sin(3.1 * t + 1)
             self.all_hang(rope, best.home, self.dt)
             yield
+        self.tip.show()
         for n in range(6):
             ribbon.scale = 1.9 - 0.15 * n
             yield

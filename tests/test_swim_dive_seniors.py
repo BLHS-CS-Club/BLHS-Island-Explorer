@@ -109,6 +109,18 @@ class SeniorNight(unittest.TestCase):
         self.assertEqual(0, sum(fan.wet for fan in game.fans))
         until(game, lambda: len(game.mates) == 8, most=4)
 
+    def test_nobody_talks_under_the_leave_button(self):
+        game = begin(4)
+        for row in (3, 4):
+            game.sit(row, False)
+            for n in range(20):
+                game.shout("EVERYBODY AGAIN!")
+                for fan in game.fans:
+                    if fan.bubble:
+                        self.assertEqual(row, fan.row)
+                        self.assertTrue(480 < fan.by < 530, fan.by)     # the line on top ends left of it, the button starts right of it
+                        fan.hush()
+
     def test_whoever_is_wet_has_his_arms_up_and_is_brighter_than_before(self):
         game = begin(4)
         fan = game.fans[0]

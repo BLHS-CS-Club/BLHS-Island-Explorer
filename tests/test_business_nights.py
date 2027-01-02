@@ -61,8 +61,14 @@ class Boats(unittest.TestCase):
         game = night(3)
         until(game, lambda: game.boats[0].guests and game.boats[0].guests.there)
         step(game, 0.4, h=("space",))
-        self.assertTrue(until(game, lambda: game.tower and game.clock, 12))
-        step(game, 0.05, h=("space",))
+        self.assertTrue(until(game, lambda: game.crew[0].waits, 12))
+        game.thor.x = game.crew[0].x                   # he came down next to the boat and wants to be picked up
+        self.assertTrue(until(game, lambda: game.tower and game.clock, 5))
+        step(game, 0.05, h=("space",))                 # a tap throws nobody
+        step(game, 0.5)
+        self.assertEqual((1, 1, 0), (len(game.tower), game.thrown, game.fell))
+        game.thor.x = 250                              # and here's only water
+        step(game, 0.6, h=("space",))
         step(game, 0.1)
         self.assertEqual(game.fell, 1)
         self.assertTrue(until(game, lambda: game.crew[0].waits, 8))

@@ -33,6 +33,9 @@ def until(game, test, seconds=60, each=None):
     return test()
 
 
+WAYS = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
+
+
 class TravelClub(unittest.TestCase):
     def test_nothing_goes_wrong_before_somebody_does_something(self):
         for year in (1, 2):                            # the other two have tests of their own
@@ -93,9 +96,51 @@ class TravelClub(unittest.TestCase):
         lines = []
         call = game.call
         game.call = lambda text=None, *more, **others: (lines.append(text), call(text, *more, **others))
-        self.assertTrue(until(game, lambda: "It's falling over!" in lines, 20))
+        self.assertTrue(until(game, lambda: "It's falling over! Keep digging!" in lines, 20))
         wait(game, 2.3)
         self.assertEqual("Get everybody's passport out!", lines[-1])
+
+    def test_the_key_over_him_leads_to_the_first_passport(self):
+        """Somebody who only does what the key says gets the first one."""
+        for seed in range(8):
+            random.seed(seed)
+            pump.load("travel-club")
+            game = pump.begin(__import__("island").trip(1))
+            until(game, lambda: game.passes and game.tip.text)
+            for _ in range(60):
+                if game.held_now:
+                    break
+                key = game.tip.text[1:].split("]")[0]
+                if key == "space":
+                    game.press("space")
+                    wait(game, 0.3)
+                else:
+                    wait(game, 0.2, m=WAYS.get(key, (0, 0)))
+            self.assertEqual(1, len(game.held_now), seed)
+
+    def test_in_the_sky_the_arrows_hang_there_until_he_flies(self):
+        game = self.in_the_sky()
+        self.assertIn("Fly", game.tip.text)
+        self.assertEqual("0 of 8 back", game.told[1])
+        for key in ("left", "right", "left", "right"):
+            wait(game, 0.3, m=WAYS[key])
+        self.assertEqual("", game.tip.text)
+
+    def test_nobody_thinks_he_is_done_before_the_passports_fly_away(self):
+        game = self.in_the_suitcase()
+        for dug, more in ((4, False), (5, True), (7, True), (8, False)):
+            game.held_now = list(range(dug))
+            self.assertEqual(more, "fly away" in game.so_far(), dug)
+        self.assertTrue(all("at the end" in goal for goal in game.goals))
+
+    def test_after_two_lost_rounds_four_are_enough(self):
+        game = begin(1)
+        self.assertEqual(5, game.need)
+        game = __import__("island").trip(1)
+        game._easier(2)
+        pump.begin(game)
+        self.assertEqual(4, game.need)
+        self.assertIn("4", game.goals[0])
 
     def test_the_alarm_clock_is_quiet_when_somebody_kicks_it_out(self):
         game = self.in_the_suitcase()
@@ -108,6 +153,20 @@ class TravelClub(unittest.TestCase):
         self.assertTrue(clock.gone)
         self.assertIsNone(game.ringer)
         self.assertFalse([thing for row in game.cells for thing in row if thing is clock])
+
+    def test_next_to_the_alarm_clock_space_always_hits_it(self):
+        """He looks the other way, and it still flies out."""
+        game = self.in_the_suitcase()
+        game.run(game.wakes_up())
+        wait(game, 0.5)
+        clock = game.ringer
+        game.c, game.r = game.c2, game.r2 = (clock.c - 1 if clock.c else 1), clock.r
+        game.faces, game.busy = (0, -1), 0
+        wait(game, 0.05)
+        self.assertIn("Kick", game.tip.text)
+        game.press("space")
+        wait(game, 3)
+        self.assertTrue(clock.gone)
 
     def test_the_alarm_clock_gives_up_when_nobody_comes(self):
         game = self.in_the_suitcase()
@@ -251,6 +310,54 @@ class TravelClub(unittest.TestCase):
         game.stood = 0
         game.press("space")
         self.assertTrue(until(game, lambda: row.up, 1))
+
+    def test_the_sloth_waits_until_he_has_caught_one(self):
+        game = begin(2)
+        self.assertTrue(until(game, lambda: game.stage == "jump"))
+        wait(game, 6)
+        self.assertTrue(game.learning)
+        self.assertEqual([], [r for r in game.rows if r.up])
+        game.thor.x = game.rows[0].x
+        game.press("space")
+        self.assertTrue(until(game, lambda: game.rows[0].up, 1))
+        def under():
+            game.thor.x = next((r.x for r in game.rows if r.up), game.thor.x)
+        self.assertTrue(until(game, lambda: not game.learning, 6, under))
+        self.assertEqual(1, game.good)
+
+    def test_the_toss_key_hangs_over_somebody_he_can_really_toss(self):
+        game = self.in_the_air((56, 0))
+        row = game.rows[0]
+        row.up, row.h, row.vh = False, 0, 0.0
+        wait(game, 0.1)
+        self.assertIn("Toss", game.tip.text)
+        self.assertIs(row.who[0], game.tip.who)
+        game.press("space")
+        self.assertTrue(until(game, lambda: row.up, 1))
+
+    def test_after_a_lost_round_they_stay_up_longer(self):
+        times = []
+        for lost in (0, 2):
+            game = begin(2)
+            game.lost_rounds = lost
+            game.start()
+            game.friends[0].i = 0
+            row = __import__("jump").Row(game.friends[0], 400)
+            game.throws(row, game.here.high)
+            times.append(game.comes_down(row)[0])
+        self.assertGreater(times[1], times[0] + 0.1)
+
+    def test_in_the_last_picture_everybody_waits_for_his_space(self):
+        game = begin(2)
+        game.place, game.here = 4, __import__("jump").PLACES[4]
+        before = game.score
+        job = game.one_more()
+        game.run(job)
+        self.assertTrue(until(game, lambda: game.stage == "together" and "Jump" in game.tip.text and game.tip.now, 5))
+        wait(game, 1.0)
+        game.press("space")
+        wait(game, 0.3)
+        self.assertEqual(before + 10, game.score)
 
 
 if __name__ == "__main__":

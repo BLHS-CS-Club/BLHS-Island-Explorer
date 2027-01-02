@@ -150,14 +150,20 @@ class Coin(Prop):
 
 
 class Counter:
-    """How many coins he has, at the top on the left."""
+    """How many coins he has, at the top on the left, under the list of keys from the start."""
 
     def __init__(self, game):
-        self.coin = Actor("coin-0", 20, 40, layer="screen", shadow=False)
-        self.text = Words("0", 33, 40, size=2, align="left", layer="screen")
+        self.coin = Actor("coin-0", 20, 74, layer="screen", shadow=False)
+        self.text = Words("0", 33, 74, size=2, align="left", layer="screen")
         self.many = 0
 
     def more(self):
         self.many += 1
         self.text.text = str(self.many)
         self.coin.pop(1.3)
+
+    def make_room(self, bodies, dt):
+        """A friend up there would hang right over the number, so it goes to the right of him until he's gone."""
+        x = max([20] + [b.x + 34 for b in bodies if b.alpha and -14 < b.x < 70 and 64 < b.y - b.z < 164])
+        self.coin.x += clamp(x - self.coin.x, -500 * dt, 500 * dt)
+        self.text.x = self.coin.x + 13

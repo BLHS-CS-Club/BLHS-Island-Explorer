@@ -2,8 +2,8 @@
 import math
 import random
 
-from hints import Hint, tell
-from minigame import Actor, Box, Game, Line, Words, clamp, people, pictures, shuffled
+from hints import tell
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 
 LINE = people("boy-knit-hat girl-goggles boy-gray-jersey girl-red-braids boy-green-hoodie girl-rain-jacket boy-red-hair girl-curls")
 STRANGERS = people("neighbor counselor")
@@ -28,8 +28,11 @@ SEES, LOSES, BITES = 96, 140, 26                      # from how far they notice
 
 #        the picture behind it, how many of them got off, for how long, which door has the light one after the other, and where it is.
 #        it's the real line to Seattle: through the Rocky Mountains, past the little town with the snowy roofs, and then along the water
-STOPS = [("night_rockies", 4, 17, (320, 520), "Whitefish, Montana"), ("night_town", 6, 18, (120, 520, 320), "Leavenworth, Washington"),
-         ("night_bay", 8, 21, (520, 120, 320), "Edmonds, Washington")]
+#        at the first stop the light stays where it is, so he can learn how it works
+STOPS = [("night_rockies", 4, 20, (320,), "Whitefish, Montana"), ("night_town", 6, 21, (120, 520, 320), "Leavenworth, Washington"),
+         ("night_bay", 8, 27, (520, 120, 320), "Edmonds, Washington")]
+HANGS = 212                                          # how low the pretzel hangs. Under it they still have a face
+WHICH = {120: "left", 320: "middle", 520: "right"}
 
 SEA, WHEELS, START, CLOSE = 274, 184, 150, 392        # the water he skis on, the tracks behind it, where he starts, and where the balcony is
 BALCONY = 392                                        # and there it is again when he lands on it
@@ -41,14 +44,25 @@ THINGS = {"buoy": (14, 30), "log": (24, 15), "seals": (31, 22), "pier": (32, 0)}
 class NightTrain(Game):
     title = "Count the Heads"
     how = "Your friends got off for a snack and the train's about to leave. Hang a pretzel in front of them and lead them to the door with the light."
-    controls = [("left", "move the pretzel"), ("right", ""), ("space", "pull it up")]
-    goals = ("Everybody back in at one stop", "7 of 8 back in at the last stop", "Get back on without falling in")
+    controls = [("left right", "move the pretzel"), ("space", "pull it up at the door"),
+                ("mouse", "the pretzel follows it, click to pull it up")]
+    arrows_by = "mouse"
+    goals = ("4 friends back in at one stop", "All 8 back in at the last stop", "Get back on without falling in")
+    first_star = ("3 friends back in at one stop", "2 friends back in at one stop")
     backs = [("night_rockies", -42, 0), ("night_town", -42, 0), ("night_bay", -42, 0), ("shore_bank", 164, 0.8), ("sea_1", 232, 0.9), ("sea_2", 262, 1)]
     bounds = (0, 0, 99999, 300)
     sounds_like = "plaza"
 
     def start(self):
         self.told = None
+        # after a lost round the star costs fewer friends, and everything gives him more time
+        self.ease = min(3, self.lost_rounds)
+        self.need = (4, 3, 2, 2)[self.ease]
+        self.wide = 42 + 4 * self.ease                 # how far beside the light still counts
+        self.sure = 0                                  # how often he got somebody in, and with every time he needs the keys less
+        self.oops = ""
+        self.still = self.news = 0                     # how long he hasn't done anything, and until when the line on top tells him what went wrong
+        self.ramp_near = False
         self.tip = self.hangs = 200                    # the end of the rod, and where the pretzel is under it
         self.swings_by = self.up = self.pulled = 0
         self.left_over, self.new = 3, 0                # bites until it's gone, and how long until there's a new one
@@ -74,10 +88,10 @@ class NightTrain(Game):
         # between two stations there's only the tracks
         banks = [Actor("shore_bank", 320, 304, layer="floor", shadow=False) for i in range(4)]
         self.stuff = [self.floor, self.light, self.roof] + banks
-        self.thor = Actor("fishes-0", 150, SEAT, layer="air", shadow=False)
+        self.thor = Actor("fishes-0", 255, SEAT, layer="air", flip=True, shadow=False)
         self.line = Line([], "#efe3c2", 1, layer="air")
         self.pretzel = Actor("pretzel", 200, 250, layer="air", shadow=False)
-        self.hint = Hint("space")
+        self.plate = KeyPlate(None, "", self.pretzel, 0, -32)      # in front of the roof, so nobody in a window is behind it
         self.set_up(0)
         self.moves_pretzel(0)
 
@@ -90,7 +104,7 @@ class NightTrain(Game):
     def set_up(self, n):
         """Puts the things and the people of a stop on the platform. slip is how far all of it is off to the side."""
         self.stop, (self.place, self.many, self.seconds, self.lit, self.town) = n, STOPS[n]
-        self.lit_now = 0
+        self.lit_now, self.moves_soon = 0, 0
         for it in self.stuff[7:] + self.friends + self.gulls:
             it.remove()
         del self.stuff[7:]
@@ -116,9 +130,9 @@ class NightTrain(Game):
             who.state, who.v, who.full, who.lost, who.close, who.mad, who.late = "snacks", 0, 0, 0, 0, 0, random.uniform(0.92, 1.12)
             who.holds = random.choice(("taco", "lemonade", "fries", "bread")) if not odd else None
             self.friends.append(who)
-            who.waits = 0.6                            # for so long he only looks at it
+            who.waits = self.patient()                 # for so long he only looks at it
         if n == 0:                                     # the first one stands right next to the pretzel and looks up for a while, so everybody sees how it works
-            self.friends[0].home, self.friends[0].waits = 262, 2.8
+            self.friends[0].home, self.friends[0].waits = 262, 4
             for who, home in zip(self.friends[1:], (118, 436, 548)):       # the others are a bit further away, so he has to go and get them
                 who.home = home + random.randint(-14, 14)
         self.slips(0)
@@ -130,6 +144,10 @@ class NightTrain(Game):
         for who in self.friends:
             if who.state != "in":
                 who.x = who.home + far
+
+    def patient(self):
+        """How long they look up at the pretzel before they bite. At the first stop it's the longest."""
+        return (1.3, 0.95, 0.75)[self.stop] + 0.2 * self.ease
 
     def door(self):
         return self.lit[self.lit_now]
@@ -146,41 +164,87 @@ class NightTrain(Game):
 
     def told_count(self, do=None):
         self.do = do or self.do
-        tell(self, self.do, "%d of %d are back in" % (self.count, self.many))
+        if self.time >= self.news:
+            tell(self, self.do, "%d of %d are back in" % (self.count, self.many))
+
+    def tells_why(self, text, seconds=2.2):
+        """Something went wrong, so for a moment the line on top says what it was."""
+        self.news = self.time + seconds
+        tell(self, text, "%d of %d are back in" % (self.count, self.many))
 
     def fish(self):
         """One stop. The door with the light changes, and at the end it whistles."""
-        self.count, self.left_over = 0, 3
+        self.count, self.left_over, self.news, self.still = 0, 3, 0, 0
         self.pretzel.picture, self.pretzel.alpha = "pretzel", 1
         self.fishing = True
-        self.told_count("Lead them to the door with the light!")
-        since, whistled = 0, False
-        nasty = [self.after(4, self.cart)] if self.stop == 1 else [self.every(4.4, self.gull)] if self.stop == 2 else []
-        while self.count < self.many and (since < self.seconds or since < self.seconds + 3 and self.behind()):
-            since += self.dt
-            now = min(len(self.lit) - 1, int(since / self.seconds * len(self.lit)))
-            if now != self.lit_now:
-                self.lit_now = now
-                self.opens()
-            if since > self.seconds - 3.2 and not whistled:
+        self.told_count(self.where())
+        since, lit, whistled, waited = 0, 0, False, 0
+        seconds = self.seconds + 2 * self.ease
+        each = seconds / len(self.lit)
+        nasty = [self.after(4, self.cart)] if self.stop == 1 else [self.every(4.4 + self.ease, self.gull)] if self.stop == 2 else []
+        while self.count < self.many and (since < seconds or since < seconds + 3 and self.behind()):
+            # at the first stop the train waits until he got the first one in, but not forever
+            if self.stop or self.count or waited > 10:
+                since, lit = since + self.dt, lit + self.dt
+            waited += self.dt
+            # nobody takes the light away while he's leading somebody right to it, but not forever
+            if self.lit_now < len(self.lit) - 1 and lit > each and (self.moves_soon or not self.leads() or lit > each + 3):
+                self.moves_soon += self.dt
+                if self.moves_soon == self.dt:
+                    self.next_light()
+                if self.moves_soon > 1.5:
+                    self.lit_now, self.moves_soon, lit = self.lit_now + 1, 0, 0
+                    self.opens()
+                    self.told_count(self.where())
+            if since > seconds - 4 and not whistled:
                 whistled = True
                 self.sound("whistle")
+                self.news = 0
                 self.told_count("The train's leaving! Hurry!")
+            self.told_count()
             yield
         for it in nasty:
             self.cancel(it)
         self.fishing = False
-        self.counts.append(self.count)
-        if self.count >= self.many:
-            self.earn(1)
-        if self.stop == 2 and self.count >= 7:
-            self.earn(2)
+        self.plate.show()
         yield 0.5
+        self.counts.append(self.count)
+        n = self.count
+        if n >= self.many:
+            self.call("Everybody's back in!", "%d of %d" % (n, self.many))
+        else:
+            self.call("You got %d of %d back in." % (n, self.many), "The others had to run.")
+        self.told = None
+        if self.stop == 2 and n >= 8:
+            self.earn(2)
         for who in list(self.friends):                 # whoever's still outside runs, but only the ones he fished count
             if not who.odd and who.state != "in":
                 self.run(self.gets_in(who, False))
                 yield 0.12
-        yield 0.7
+        yield 1.4
+
+    def where(self):
+        return "Lead them to the %s door!" % WHICH[self.door()]
+
+    def leads(self):
+        return self.up > 0 or abs(self.hangs - self.door()) < 190 and any(who.state == "runs" and not who.odd and abs(who.x - self.hangs) < 100 for who in self.friends)
+
+    def next_light(self):
+        """Before the light moves, the next door already shows it."""
+        x = self.lit[self.lit_now + 1]
+        soon = Actor("door_light", x, 312, layer="floor", shadow=False, alpha=0.3)
+        word = Words("This door next!", x, 171, plate=True, size=2, layer="air")
+        self.sound("pick")
+
+        def blinks():
+            while self.moves_soon:
+                soon.alpha = 0.65 if int(self.time * 6) % 2 else 0.25
+                self.light.alpha = 0.35 if int(self.time * 6) % 2 else 1
+                yield
+            self.light.alpha = 1
+            soon.remove()
+            word.remove()
+        self.run(blinks())
 
     def behind(self):
         """The conductor waits a little longer when somebody is already running after the pretzel."""
@@ -224,33 +288,55 @@ class NightTrain(Game):
             frame = 3 + int(clamp((0.55 - self.up) / 0.55 * 6, 0, 5))
         elif self.fishing and int(self.time * 1.5) % 3 == 1:
             frame = 1
+        # on the left he sits to the right of his pretzel, so he never covers the sign with the town, and nowhere he leaves the picture
+        if self.taken or not self.fishing and self.stop == 2 and self.counts or self.tip > 400:
+            self.thor.flip = False
+        elif self.tip < 230:
+            self.thor.flip = True
         side = -1 if self.thor.flip else 1
         tx, ty = TIPS[frame]
         # he sits so that the end of the rod is over the place he wants, and when that's too far he scoots over the roof
-        if (self.tip - self.thor.x) * side < 8 and dt:
-            self.thor.flip = not self.thor.flip
-            side = -side
-        self.thor.x += clamp(self.tip - TIPS[0][0] * side - self.thor.x, -330 * dt, 330 * dt) if dt else self.tip - TIPS[0][0] - self.thor.x
+        far = self.tip - TIPS[0][0] * side - self.thor.x
+        self.thor.x += clamp(far, -330 * dt, 330 * dt) if dt else far
         self.thor.picture = "fishes-%d" % frame
-        high = 90 * math.sin(clamp((0.55 - self.up) / 0.55, 0, 1) * math.pi) if self.up > 0 else 0
+        high = 70 * math.sin(clamp((0.55 - self.up) / 0.55, 0, 1) * math.pi) if self.up > 0 else 0
         if self.taken:
             x, y = self.paw()
             end = self.thor.x + tx * side, SEAT + ty
             self.pretzel.x, self.pretzel.y, self.pretzel.angle = x, y + 26, 0
             self.line.points = [end, ((end[0] + x) / 2, (end[1] + y) / 2 + self.slack), (x, y)]
             return
-        self.pretzel.x, self.pretzel.y = self.hangs, 236 - high
+        self.pretzel.x, self.pretzel.y = self.hangs, HANGS - high
         self.pretzel.angle = clamp((self.tip - self.hangs) * 0.5, -40, 40)
         end = self.thor.x + tx * side, SEAT + ty
-        self.line.points = [end, ((end[0] * 2 + self.hangs) / 3 + self.swings_by * 0.02, end[1] + (190 - high - end[1]) * 0.4), (self.hangs, 194 - high)] if self.pretzel.alpha else []
+        self.line.points = [end, ((end[0] * 2 + self.hangs) / 3 + self.swings_by * 0.02, end[1] + (HANGS - 46 - high - end[1]) * 0.4), (self.hangs, HANGS - 42 - high)] if self.pretzel.alpha else []
         if self.new > 0:
             self.new -= dt
             if self.new <= 0:
                 self.left_over, self.pretzel.alpha, self.pretzel.picture = 3, 1, "pretzel"
                 self.pretzel.pop(1.4)
                 self.sound("pick")
-        ready = self.fishing and abs(self.hangs - self.door()) < 32 and any(who.state == "runs" and abs(who.x - self.hangs) < 80 for who in self.friends)
-        self.hint.at(self.hangs, 176 - high, ready and sum(self.counts) + self.count < 6, self.by_mouse)
+        self.shows_key(dt)
+
+    def shows_key(self, dt):
+        """The key he needs now hangs at the pretzel. When he can do it, it only comes back if he stands still or somebody took a bite."""
+        if not self.fishing or self.new > 0 or self.up > 0:
+            return self.plate.show()
+        door = self.door()
+        after = [who for who in self.friends if who.state == "runs" and not who.odd and abs(who.x - self.hangs) < 110]
+        self.still = 0 if self.arrows[0] or self.by_mouse and abs(self.tip - self.hangs) > 12 else self.still + dt
+        if after and abs(self.hangs - door) < self.wide - 4:
+            return self.plate.show("click" if self.by_mouse else "space", "Pull up!")
+        if after:
+            goal, word = door, "To the light"
+        else:
+            out = [who for who in self.friends if not who.odd and who.state in ("snacks", "chews", "sulks")]
+            if not out:
+                return self.plate.show()
+            goal, word = min(out, key=lambda who: abs(who.x - self.hangs)).x, "Get a friend"
+        if abs(goal - self.hangs) < 26 or self.sure >= 3 and self.still < 3 and self.time >= self.news:
+            return self.plate.show()
+        self.plate.show("mouse" if self.by_mouse else "right" if goal > self.hangs else "left", word)
 
     def press(self, key):
         if key == "space":
@@ -270,19 +356,25 @@ class NightTrain(Game):
             return
         self.up, self.pulled = 0.55, 0
         self.sound("whoosh")
-        after = [who for who in self.friends if who.state == "runs" and abs(who.x - self.hangs) < 84]
-        if abs(self.hangs - self.door()) < 34 and after:
+        after = [who for who in self.friends if who.state == "runs" and abs(who.x - self.hangs) < 84 + 6 * self.ease]
+        beside = self.hangs - self.door()
+        if abs(beside) < self.wide and after:
             for k, who in enumerate(sorted(after, key=lambda who: abs(who.x - self.hangs))):
                 self.run(self.gets_in(who, True, k * 0.11))
             good = [who for who in after if not who.odd]
             if good:
+                self.sure += 1
                 self.good((self.hangs, 170), 10 * len(good), "%d at once!" % len(good) if len(good) > 2 else None)
+            return
+        if after and abs(beside) < self.wide + 40:      # close counts: they stay with him, and he reads what was off
+            self.locked = self.time + 0.7
+            self.float("Too far left" if beside < 0 else "Too far right", (self.hangs, 150), "bad")
             return
         # pulled up for nothing: the salt flies off, they jump, and the second time they've had enough
         self.locked = self.time + 1.3
-        if abs(self.hangs - self.door()) >= 34:
-            self.burst("dust", (self.hangs, 190), 6)
-            self.loses(2.4)
+        if abs(beside) >= self.wide:
+            self.burst("dust", (self.hangs, HANGS - 46), 6)
+            self.loses(2.4, "Only pull at the door with the light!")
         for who in after:
             who.jump(34, 0.5)
             who.mad += 1
@@ -316,7 +408,6 @@ class NightTrain(Game):
             if who.close > 0.14:
                 who.state, who.lost, who.close = "runs", 0, 0
                 who.holds = None
-                self.tells_us(who, "!", 0.5, matters=0)
                 who.hop(12, 0.2)
             return
         # they run after it, and the closer it is the faster
@@ -338,7 +429,7 @@ class NightTrain(Game):
         self.looks(who, near < 62)
         who.close = who.close + dt if near < BITES and there else max(0, who.close - dt * 1.5)
         if who.close > who.waits:
-            who.waits = 0.6
+            who.waits = self.patient()
             self.bites(who)
 
     def looks(self, who, up):
@@ -357,18 +448,18 @@ class NightTrain(Game):
         self.burst("hearts", (who.x, who.y - 74), 4)      # no box, it would lie on the face of whoever is behind
         self.sound("crate")
         self.streak = 0
-        self.loses(1.3)
+        self.loses(1.3, "Somebody took a bite! Pull up sooner.")
 
-    def loses(self, wait):
-        """A piece of it is gone, and after the third one he needs a new pretzel."""
-        self.left_over -= 1
-        self.pretzel.picture = "bitten"
+    def loses(self, wait, why):
+        """A piece of it is gone, and after the third one he needs a new pretzel. Before the first one is in, nothing can go wrong."""
         self.pretzel.wiggle()
+        if self.stop or self.count:
+            self.left_over -= 1
+            self.pretzel.picture = "bitten"
         if self.left_over <= 0:
             self.new, self.pretzel.alpha = wait, 0
-            # next to his head, because over it is the line that says what to do
-            one = Words("I need a new one!", self.thor.x + (-100 if self.thor.x > 250 else 116), 54, plate=True, layer="air")
-            self.after(1.3, one.remove)
+            why = "Pretzel's gone! A new one's coming."
+        self.tells_why(why)
 
     def gets_in(self, who, counts, wait=0):
         """Through the door, and then there's a head in a window."""
@@ -398,6 +489,8 @@ class NightTrain(Game):
         if counts:
             self.count += 1
             self.told_count()
+            if self.count >= self.need:
+                self.earn(1)
 
     # ---- what gets in the way ----------------------------------------------------------------------------------------
 
@@ -429,12 +522,12 @@ class NightTrain(Game):
         else:
             it.picture = "gull" if int(self.time * 8) % 2 else "gull-flap"
             it.x += it.v * dt
-            goal = 212 if not it.got else 60
+            goal = HANGS - 24 if not it.got else 60
             it.y += clamp(goal - it.y, -90 * dt, 70 * dt)
-            if not it.got and abs(it.x - self.hangs) < 18 and abs(it.y - 212) < 26 and self.up <= 0 and self.new <= 0:
+            if not it.got and abs(it.x - self.hangs) < 18 and abs(it.y - HANGS + 24) < 26 and self.up <= 0 and self.new <= 0:
                 it.got = True
                 self.sound("gull")
-                self.loses(1.3)
+                self.loses(1.3, "A gull took a bite! Pull up to dodge.")
         if abs(it.x - 320) > 420:
             self.gulls.remove(it)
             it.remove()
@@ -489,7 +582,7 @@ class NightTrain(Game):
         self.open.alpha = self.light.alpha = 1
         self.opens()
         self.tip = self.hangs = 200
-        self.thor.x, self.thor.flip = 145, False
+        self.thor.x, self.thor.flip = 255, True
         self.thor.alpha = self.pretzel.alpha = 1
         self.thor.pop(1.15)
 
@@ -521,6 +614,7 @@ class NightTrain(Game):
     def nobody_left(self):
         """She counts nine heads, so the train leaves. Only the ninth one isn't Thor."""
         self.call("Is everybody in?", "8 heads")
+        self.tip = max(self.tip, 140)
         yield 0.6
         free = [w for w in WINDOWS if w not in [head.home for head in self.heads]]
         her = ([head for head in self.heads if head.picture == "head-1"] or self.heads)[0]
@@ -602,7 +696,9 @@ class NightTrain(Game):
         self.heads = [Actor("head-%d" % i, 900, WHEELS + 15, z=82, shadow=False) for i in (1, 6)]
         self.heads[0].home, self.heads[1].home = 62, 6
         self.gull_x, self.gull_y = self.gull.x, self.gull.y
-        self.go = Hint("right", None)
+        self.plate.remove()
+        self.plate = KeyPlate(None, "", self.thor, 0, 0)
+        self.call("Hold on!")
         self.car_x, self.near, self.air, self.on_water = CAR + 520, x, SEA - SEAT, True
         self.sound("whoosh")
         since = 0
@@ -615,7 +711,8 @@ class NightTrain(Game):
             self.leans = 360 * t
             self.car_x = CAR + 520 * (1 - t) ** 2
             yield
-        self.leans, self.speed = 0, 270
+        self.calm = 1 - 0.08 * self.ease
+        self.leans, self.speed = 0, 270 * self.calm
         self.falls_in(True)
         while self.under > 0:
             yield
@@ -623,21 +720,21 @@ class NightTrain(Game):
             it.remove()
         self.stuff, self.friends = [], []
         self.steers = True
-        since, wait, n, was = 0, 1.1, 0, None
+        since, wait, n, was = 0, 2.2, 0, None
         self.heave = self.every(6, self.heaves_ho)
         while since < RIDE:
             since += self.dt
-            self.speed = 270 + 170 * since / RIDE
+            self.speed = (270 + 170 * since / RIDE) * self.calm
             left = max(0, RIDE - since)
             self.to_ramp = left * (440 + self.speed) / 2 + 300
             wait -= self.dt
             if wait <= 0:
                 kind = ("log", "buoy", "log", "pier")[n] if n < 4 else random.choice([k for k in ("buoy", "log", "seals", "pier") if k != was])
                 self.floats_by(kind)
-                if n > 6 and kind == "log" and random.random() < 0.5:      # two of them, for one long jump
+                if n > 6 and not self.ease and kind == "log" and random.random() < 0.5:      # two of them, for one long jump
                     self.floats_by("log", 104)
                 was, n = kind, n + 1
-                wait = 2 - 0.75 * since / RIDE
+                wait = 2 - 0.75 * since / RIDE + 0.25 * self.ease
             self.tells()
             yield
         self.cancel(self.heave)
@@ -650,7 +747,7 @@ class NightTrain(Game):
     def tells(self):
         """The ramp comes at the same time for everybody, and until then he should be as close as he can."""
         feet = 20 * max(1, math.ceil(self.to_ramp / 260))
-        tell(self, "Get close to the train!" if self.near < 300 else "Stay right behind the train!", "%d feet to the ramp" % feet)
+        tell(self, self.oops if self.time < self.news else ("Point at the train to get closer!" if self.by_mouse else "Hold right to get close to the train!") if self.near < 300 else "Stay right behind the train!", "%d feet to the ramp" % feet)
 
     def heaves_ho(self):
         """The sloth helps. He's just not in a hurry."""
@@ -665,7 +762,7 @@ class NightTrain(Game):
         it.what, it.done = kind, False
         self.floating.append(it)
         if kind == "pier" and self.jumped < 9:
-            self.heads[0].say("Stay down!", 1.1)
+            self.heads[0].say("Don't jump here!", 1.3)
         return it
 
     def skis(self, dt):
@@ -680,7 +777,7 @@ class NightTrain(Game):
                 self.burst("drops", (self.camera + self.near, SEA - 8), 12)
         elif self.air > 0 and not self.on_ramp and (self.steers or self.rises):
             high = self.held("space") or self.by_mouse and self.mouse_down
-            self.rises -= (780 if high and self.rises > 0 else 1150) * dt
+            self.rises -= (780 if high and self.rises > 0 else 1000 - 80 * self.ease) * dt
             self.air += self.rises * dt
             if self.air <= 0:
                 self.air = self.rises = 0
@@ -715,7 +812,7 @@ class NightTrain(Game):
         self.leans += (lean - self.leans) * min(1, dt * 9)
 
     def jumps(self):
-        if self.on_ramp:
+        if self.on_ramp or self.ramp_near:
             self.boost = True
         elif self.steers and self.under <= 0:
             if self.air > 0:
@@ -737,6 +834,8 @@ class NightTrain(Game):
                     it.done = True
                     if it.what == "pier":
                         self.sound("knock")
+                    self.oops, self.news = ("You hit the pier! Don't jump there." if it.what == "pier" else "You fell in! Jump over the %s." % it.what if self.air <= 0 else
+                                            "You fell in! Jump a bit sooner." if self.rises > 0 else "You fell in! Jump a bit later."), self.time + 2
                     self.falls_in()
                     it.wiggle()
             elif not it.done and far < -wide:
@@ -761,6 +860,7 @@ class NightTrain(Game):
         self.shake(5 if big else 3, 0.25)
         if self.steers:
             self.falls += 1
+            self.out_of_reach(3)
             self.back = 46
             self.streak = 0
             self.star.alpha = 1
@@ -817,9 +917,25 @@ class NightTrain(Game):
         else:
             for line in self.wake:
                 line.points = []
-        soon = [it for it in self.floating if not it.done and it.what != "pier" and 0 < it.x - me < 150]
-        self.hint.at(me + 2, SEA - self.air - 72, self.on_ramp or self.steers and bool(soon) and self.jumped < 3 and self.air <= 0, self.by_mouse)
-        self.go.at(me + 44, SEA - 36, self.steers and not soon and self.near < START + 30 and not self.by_mouse and self.wants <= 0)
+        self.shows_way(dt, me)
+
+    def shows_way(self, dt, me):
+        """Space gets bright when it's time to jump over something, and the arrow comes when he isn't climbing."""
+        if self.on_ramp or self.ramp_near:
+            return self.plate.show("click" if self.by_mouse else "space", "Jump!", now=self.on_ramp or not self.boost)
+        if not self.steers or self.under > 0:
+            return self.plate.show()
+        self.still = 0 if self.wants > 0 else self.still + dt
+        soon = [it for it in self.floating if not it.done and it.x > me - 10]
+        first = min(soon, key=lambda it: it.x) if soon else None
+        far = (first.x - me) / max(60, self.speed) if first else 9
+        if first and far < 1.3 and self.air <= 0 and (self.jumped < 6 or self.ease or self.falls):
+            if first.what != "pier":
+                return self.plate.show("click" if self.by_mouse else "space", "Jump", now=far < 0.62)
+            return self.plate.show()
+        if self.near + self.pan < 330 and self.wants <= 0 and (self.near < START + 40 or self.still > 2):
+            return self.plate.show("mouse" if self.by_mouse else "right", "Get closer")
+        self.plate.show()
 
     to_ramp = 9999
     on_board = False
@@ -837,11 +953,12 @@ class NightTrain(Game):
             self.riders.append(head)
         ramp = Actor("sea_ramp", self.camera + 730, SEA + 12, layer="air", shadow=False)
         while ramp.x - self.camera - self.near > 56 or self.under > 0 or self.air > 30:
-            tell(self, "Take the ramp!", "Jump at the top")
-            step = min(120 * self.dt, 120 - self.pan)              # the view moves over, so he flies right in front of the sun
+            tell(self, "Take the ramp, and jump at the top!", "Click on the ramp" if self.by_mouse else "Press Space on the ramp")
+            self.ramp_near = ramp.x - self.camera - self.near < 170 and self.under <= 0 and self.air <= 30
+            step = min(120 * self.dt, 120 - self.pan, max(0, self.near - 50))              # the view moves over, so he flies right in front of the sun
             self.pan, self.car_x, self.near = self.pan + step, self.car_x - step, self.near - step
             yield
-        self.steers, self.on_ramp = False, True
+        self.steers, self.on_ramp, self.ramp_near = False, True, False
         self.slow(0.5, speed=0.5)
         self.sound("step_wood")
         up = 0
@@ -985,7 +1102,11 @@ class NightTrain(Game):
         yield 1.2
         how = {"car": "You landed right on the train", "rail": "You hung on the railing", "sea": "The sloth had to pull you out"}[self.lands]
         wet = "and you never fell in." if not self.falls else "and you fell in once." if self.falls == 1 else "and you fell in %d times." % self.falls
-        self.finish("Ten heads!", "You got %d of 8 back in at the last stop." % self.counts[-1], "%s, %s" % (how, wet))
+        best = max(self.counts)
+        if best < self.need:
+            self.finish("Ten heads, but it took too long", "The most you got back in at one stop was %d. You need %d for a star." % (best, self.need))
+        else:
+            self.finish("Ten heads!", "You got %d of 8 back in at the last stop." % self.counts[-1], "%s, %s" % (how, wet))
 
     def demo(self):
         """Behind the start sign he fishes the first one back in."""

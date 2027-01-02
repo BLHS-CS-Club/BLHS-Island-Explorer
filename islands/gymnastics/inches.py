@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Words, clamp, people, pictures
+from minigame import Actor, KeyPlate, Words, clamp, people, pictures
 
 from hall import Hall
 from ship import FLOOR, ROOF, Loose, Ship, put
@@ -14,9 +14,12 @@ pictures("inches_cone.png", 150, 250, "inches_cone", whole=True)
 UP, SLOPE, PUSH, DRAG, STEADY, FALLS = 1.9, 2.7, 190, 2.1, 4.2, 40            # what tips him, what the ship does to him, what he can do, and when it's too late
 OURS, SUMNER = ("team_braids", "team_curls", "team_red_braids"), ("sumner_one", "sumner_two", "sumner_three")
 CLOUDS = 1006                                          # how wide the sky is until it starts again
-WORTH = 0, 1, 2, 3                                       # what a second of every pose counts
+WORTH = 0, 0.5, 2.1, 3.1                                       # what a second of every pose counts
 GOLD = "#ffd23f"
 DARK = "#12232b"
+LEANS = 18                                               # the arrow keys alone never lean him further than this, only a wave does
+SIDE = {-1: "left", 1: "right"}
+STARS = 5.0, 8.8, 9.9
 
 
 def eased(k):
@@ -30,6 +33,7 @@ class Wave:
 
     def __init__(self, game, side, high, long):
         self.game, self.side, self.high, self.long, self.t, self.hit = game, side, high, long, 0, False
+        self.LEAD = game.warning()
         self.body = Actor("inches_wave", 320, 6, layer="floor", flip=side > 0, shadow=False)
         self.spray = Actor("inches_spray", 320, 7, layer="floor", joint="bottom", flip=side < 0, shadow=False, alpha=0)
         self.step(0)
@@ -66,7 +70,7 @@ class Balance:
         self.game, self.ship, self.thor = game, ship, Actor("thor", 320, 290, joint="bottom", face="south", shadow=False)
         self.tilt, self.fast, self.side, self.by_mouse = 3, 0, 0, False
         self.state, self.t, self.pose, self.falls, self.safe = "on", 0, 0, 0, True
-        self.help = 1                                  # it gets easier for somebody who falls a lot
+        self.help = 1 - 0.13 * min(3, game.lost_rounds)   # it gets easier for somebody who falls a lot, and after a lost round
         self.turned = 0                                # how far he has flipped when he jumps off
         self.push = 0                                  # a gull on his head, or the ship while she goes over
 
@@ -105,8 +109,13 @@ class Balance:
     def tips(self, dt):
         ship, wild = self.ship, (1, 1.6, 2.2, 2.9)[self.pose] * self.help
         self.side = self.leans_to()
-        push = self.side * PUSH * (1 if self.side * self.tilt < 0 else 0.45)
-        self.fast += (UP * wild * self.tilt + SLOPE * ship.tips + push + self.push) * dt
+        push, falls = self.side * PUSH, UP * wild * self.tilt
+        far = self.side * self.tilt
+        if far > 0:
+            push *= 0.45 * clamp(1 - far / LEANS, 0, 1)
+            if not self.pose and far > LEANS * 0.7:
+                falls = -self.side * clamp(far - LEANS, 0, 6) - 5 * self.fast   # whoever holds the key a moment too long is still up there
+        self.fast += (falls + SLOPE * ship.tips + push + self.push) * dt
         self.fast += (random.random() + random.random() - 1) * 7 * wild
         # the less you push, the more he steadies himself
         self.fast -= self.fast * (STEADY + (DRAG - STEADY) * abs(self.side)) * dt
@@ -118,7 +127,7 @@ class Balance:
         if abs(self.tilt) > FALLS:
             self.state, self.t, self.to = "hangs" if ship.over else "down", 0, 1 if self.tilt > 0 else -1
             self.falls += 1
-            self.help = max(0.7, self.help - 0.06)
+            self.help = max(0.55, self.help - 0.06)
             self.game.fell()
         else:
             self.looks()
@@ -185,7 +194,7 @@ class Gull:
             if self.t > 1.4:
                 self.state, self.t = "sits", 0
                 self.game.sound("gull")
-                self.game.tells("A handstand gets rid of the gull!")
+                self.game.tells("Hold Space! Handstands scare the gull!")
         elif self.state == "sits":
             pulls = self.t % 1.4 < 0.8
             self.body.picture, self.body.flip = "inches_gull_flaps" if pulls else "inches_gull", self.side > 0
@@ -209,14 +218,17 @@ class Gull:
 class FourInches(Hall):
     title = "Four Inches"
     how = "Lean toward every wave. When it's calm, hold Space for a pose. A long pose counts more, and a 10 is the most."
-    controls = [("left right", "lean"), ("space", "hold a pose"), ("mouse", "lean and hold")]
-    goals = ("Get a 5.0", "Get an 8.5", "Get a 9.6")
+    controls = [("left right", "lean"), ("space", "hold a pose"), ("mouse", "lean, press for a pose")]
+    arrows_by = "mouse"
+    goals = ("Get a 5.0", "Get an 8.8", "Get a 9.9")
     school = "A real beam is four inches wide, and ten points are the most you can get."
     scene = "inches_sky"
     sounds_like = "sea"
-    worth = 28
+    worth = 29
 
     def start(self):
+        lost = min(3, self.lost_rounds)
+        self.worth = 29 - 5 * lost                     # after a lost round every pose counts more
         self.paints_the_sea()
         self.ship = Ship(self)
         self.ship.tips = 0
@@ -226,7 +238,10 @@ class FourInches(Hall):
         self.plus, self.popped = Words("", 380, 100, size=2, plate=True, alpha=0), 0
         self.twice = Words("x2", 330, 230, size=2, color=GOLD, plate=True, alpha=0)
         self.waves, self.held_for, self.open, self.banked = [], 0, 0, 0
-        self.level_sea, self.sea, self.wild, self.rocks, self.big = 292, 292, 1.0, -9, None
+        self.tip, self.need, self.need_at, self.hints = KeyPlate("left", "Lean", self.thor, -72), None, 0, False
+        self.tip.show()
+        self.news, self.news_ends, self.storm, self.oops, self.turning, self.teaches = None, 0, False, -9, None, None
+        self.level_sea, self.sea, self.wild, self.rocks, self.big = 292, 292, 1 - 0.12 * lost, -9, None
         self.line, self.lamp_on, self.wants_a_pose, self.ends = "Lean toward the wave!", False, False, False
         # everybody is where they belong before the first second, because that's what's behind the 3, 2, 1
         for _ in range(3):
@@ -289,6 +304,10 @@ class FourInches(Hall):
 
     # ---- the waves
 
+    def warning(self):
+        """How long he sees a wave before it's there. It gets shorter in the storm."""
+        return 1.9 - 0.4 * clamp(self.time / 60, 0, 1) + 0.15 * min(3, self.lost_rounds)
+
     def wave(self, side, high, long):
         self.waves.append(Wave(self, side, high, long))
         self.sound("wave")
@@ -309,23 +328,24 @@ class FourInches(Hall):
             last = last + 1 if side == getattr(self, "waves_side", 0) else 1
             self.waves_side = side
             self.wave(side, high, long)
-            if self.time > 60 and random.random() < 0.5:
+            if self.time > 60 and random.random() < 0.5 and not self.lost_rounds:
                 yield long * 0.62
                 self.wave(-side, high * 0.85, 2)
                 long = 2
-            yield long + random.uniform(2.2, 4.4) * (1 - 0.25 * k)
+            yield long + random.uniform(2.9, 4.6) * (1.1 - 0.35 * k) + 0.4 * self.lost_rounds
 
     # ---- the round
 
     def play(self):
         yield from self.learns()
+        self.hints = self.storm = True
         self.run(self.weather())
         self.run(self.storms())
         self.run(self.chats())
         yield self.until(lambda: self.time > 27)
         self.table.grip, self.table.pace = 2, 40
         self.table.home = 0
-        self.tells("Her lamp makes a pose count double!", 5)
+        self.tells("Her lamp makes a pose count double!", 7)
         self.sound("crate")
         yield self.until(lambda: self.time > 45)
         yield from self.strikes()
@@ -335,12 +355,9 @@ class FourInches(Hall):
         yield from self.goes_over()
         yield from self.jumps_off()
 
-    def tells(self, text, seconds=None):
-        """Something new, for a few seconds or until it's over, and then the line says again what always holds."""
-        self.line = text
-        self.shows_line()
-        if seconds:
-            self.after(seconds, self.tells_again)
+    def tells(self, text, seconds=99):
+        """Something new. He reads it whenever there's no wave, for a few seconds or until it's over."""
+        self.news, self.news_ends = text, self.time + seconds
 
     def chats(self):
         """Every wave brings the two teams a little closer together."""
@@ -357,14 +374,85 @@ class FourInches(Hall):
         self.ours[1].say("No.", 1.4)
 
     def tells_again(self):
-        self.line = "Hold a pose while it's calm!"
-        self.shows_line()
+        self.news = None
+
+    def next_wave(self):
+        """The side the next wave comes from, or 0 when it's calm."""
+        for wave in self.waves:
+            if wave.t < wave.LEAD + wave.long * 0.65:
+                return wave.side
+        return 0
+
+    def needs(self):
+        """What he has to do right now: -1 or 1 to lean there, 0 for a pose, None for nothing."""
+        him, tips = self.him, self.ship.tips
+        if him.state != "on" or self.ends or self.wants_a_pose:
+            return None
+        if self.teaches:
+            return self.teaches
+        soon = him.tilt + him.fast * 0.3 + tips * 0.3
+        # a wave comes first, and only when he leans way too far it's the other key. she only ever turns over one way
+        side = 1 if self.ship.over else self.next_wave()
+        if side:
+            return -side if soon * side > 27 else side
+        if abs(soon) > (7 if self.need else 14):
+            return -1 if soon > 0 else 1
+        return 0
+
+    def shows_key(self):
+        """The key he needs next, over his head, and on the side he has to lean to. The line on top says the same."""
+        him = self.him
+        need = self.needs()
+        if need != self.need and (self.time > self.need_at + 0.4 or need is None):
+            self.need, self.need_at = need, self.time
+        need = self.need
+        if need:
+            tip = self.hangs_at(72 * need, 23)
+            tip.show(SIDE[need], "Lean", now=him.side * need <= 0)
+        elif need == 0:
+            # the gull sits where the key would be
+            tip = self.hangs_at(-88, 23) if self.gull else self.hangs_at(0, -10)
+            tip.show("space", "Hold", now=not self.held_for)
+            if self.held_for and self.banked > 2:
+                tip.show()
+        else:
+            self.tip.show()
+        if not self.storm:
+            return
+        if self.news and self.time > self.news_ends:
+            self.news = None
+        if self.turning:
+            # the line names the same key as the plate, also when he leans too far
+            line = "%s Lean %s!" % (self.turning if need != -1 else "Too far!", SIDE[need or 1])
+        elif him.state != "on":
+            line = self.why
+        elif need and self.next_wave():
+            line = ("Too far! Lean %s!" if need != self.next_wave() else "A wave! Let go and lean %s!" if self.held_for else "A wave! Lean %s!") % SIDE[need]
+        elif need and not self.held_for:
+            line = "You're tipping! Lean %s!" % SIDE[need]
+        elif self.news:
+            line = self.news
+        elif self.held_for > 0.6 or need:
+            # in a pose he wobbles left and right all the time. one line for all of it, or nobody could read it
+            line = "Keep holding! Lean if an arrow shows!"
+        else:
+            line = "It's calm! Hold Space for a pose!"
+        if line != self.line:
+            self.shows_line(line)
+
+    def hangs_at(self, x, y):
+        """The key on another side of him is a new one, because the old one would slide across his face."""
+        if self.tip.aside != (x, y):
+            self.tip.remove()
+            self.tip = KeyPlate("left", "", self.thor, x, y)
+        return self.tip
 
     def shows_line(self, *new):
         if new:
             self.line = new[0]
         if self.line:
-            self.call(self.line, "%.1f" % self.number if self.banked else None)
+            more = [star for star in STARS if star > self.number]
+            self.call(self.line, ("%.1f, next star at %.1f" % (self.number, more[0]) if more else "%.1f" % self.number) if self.banked or self.storm else None)
         else:
             self.call()
 
@@ -372,21 +460,23 @@ class FourInches(Hall):
         """The first wave can't throw him off, and the first pose can't go wrong."""
         self.shows_line()
         yield 0.5
-        self.wave(-1, 10, 2.6)
-        key = Words("[left]", 246, 136, size=2, plate=True)
-        yield self.until(lambda: self.him.side < 0, 4)
-        yield 0.6
-        key.remove()
-        yield self.until(lambda: not self.waves, 5)
-        self.line = "Now it's calm. Hold Space!"
-        self.shows_line()
-        key = Words("[space]", 320, 78, size=2, plate=True)
-        yield self.until(lambda: self.held_for > 0.9, 7)
-        key.remove()
+        self.hints, leaned = True, False
+        for side in (-1, 1, -1):
+            self.shows_line("A wave! Lean %s, toward it!" % SIDE[side])
+            self.wave(side, 10, 2.4)
+            self.teaches = side                        # the key and the line stay the same until this wave is all the way gone
+            while self.waves:
+                leaned = leaned or self.him.side * side > 0
+                yield
+            if leaned:
+                break
+        self.storm, self.teaches = True, None
+        self.tells("Now it's calm. Hold Space!")
+        yield self.until(lambda: self.held_for > 0.9, 12)
         if self.held_for:
-            self.line = "Let go, and it counts!"
-            self.shows_line()
+            self.tells("Let go, and it counts!")
             yield self.until(lambda: self.banked, 4)
+        self.tells_again()
         self.him.safe = False
         self.tells_again()
 
@@ -420,7 +510,7 @@ class FourInches(Hall):
             one = Loose(self.ship, "inches_barrel", side * 118, lane=2, wide=40, grip=3, drag=0.7, pace=0)
             one.up, one.rises, one.rams = 120, -10, self.rams_the_leg
             self.casks.append(one)
-        self.tells("The barrels are loose! Hang on!", 4)
+        self.tells("Barrels! Lean when you tip over!", 4)
         self.after(0.75, self.shake, 4)
         self.after(0.75, self.sound, "crate")
 
@@ -458,7 +548,11 @@ class FourInches(Hall):
                 self.banks()
             self.held_for, self.open, him.pose = 0, 0, 0
         self.plus.alpha = 1 if self.open > 0.05 else 0
-        put(self.plus, self.thor.x + (62 if self.thor.x < 400 else -62), max(66, self.thor.y - self.thor.z - 46))
+        if self.time < self.oops and not self.open:
+            self.plus.text, self.plus.color, self.plus.alpha = "No points!", "#ffa08c", 1
+            put(self.plus, 320, 124)
+            return
+        put(self.plus, self.thor.x + (62 if self.thor.x < 400 else -62), max(66, self.thor.y - self.thor.z - 46) + 32)     # lower than the arrow
 
     def poses_on(self, pose):
         """The next pose is harder, and it counts more."""
@@ -474,7 +568,7 @@ class FourInches(Hall):
         self.banked += 1
         text = self.gains(self.open)
         self.count(self.open)
-        self.lands(text, (self.plus.x, 150))
+        self.lands(text, (self.thor.x - 62 * self.need if self.need else self.plus.x, 150))       # never where the arrow is, or it lands on his face
         self.sound("stamp")
         self.card_for = 1.6
         self.shows_line()
@@ -497,14 +591,16 @@ class FourInches(Hall):
     def count(self, much):
         self.raw = max(0, self.raw + much)
         self.number = int(10 * self.out_of_ten(self.raw)) / 10
-        for i, needs in enumerate((5.0, 8.5, 9.6)):
-            if self.number >= needs:
+        for i, star in enumerate(STARS):
+            if self.number >= star:
                 self.earn(i + 1)
 
     def fell(self):
         self.sound("gasp")
+        self.why = "You fell! Lean when an arrow shows!"
         if self.open > 0.3:
-            self.float("No points!", (self.thor.x, 100), "bad")
+            self.oops = self.time + 1.5
+            self.why = "You fell! Let go sooner next time!"
         self.wild = max(0.75, self.wild - 0.08)
 
     # ---- the end
@@ -512,7 +608,10 @@ class FourInches(Hall):
     def goes_over(self):
         """A wave that's higher than the ship. She turns all the way around, and for two seconds she stands on her head."""
         ship, him = self.ship, self.him
-        self.shows_line("That one's higher than the ship!")
+        if self.gull and self.gull.state != "goes":
+            self.gull.goes()
+        self.tells("A giant wave! One more pose, quick!")
+        shaky, him.help = him.help, him.help * 0.5     # he stands still right before it hits, so there's really time for a pose
         self.wild, self.level_sea = 0.3, 316
         self.ours[2].say("What is that?", 2)
         yield 1
@@ -521,28 +620,30 @@ class FourInches(Hall):
         self.level_sea = 214
         self.sound("wash")
         self.shake(3, 2)
-        if self.gull:
-            self.gull.goes()
         for step in range(126):
             k = eased(step / 118)
             put(big, 760 - 236 * k, 520 - 316 * k)
             yield
         # it breaks, and nobody sees anything for a moment
+        him.help = shaky
         self.sound("splash_big")
         self.sound("hull")
         self.shake(9, 0.6)
         if self.open > 0.15:
+            self.open = min(self.open, 6)              # he didn't let go himself, so somebody who only ever holds Space gets no star for it
             self.banks()
         self.held_for, self.open, him.pose, self.plus.alpha = 0, 0, 0, 0
         self.card_for = self.card_up = 0                # she has other things to do now
         ship.over = True
         self.run(self.sweeps())
-        self.shows_line("She's going over! Lean against it!")
+        self.turning, self.need_at = "She's going over!", -9
         yield from self.turns(0, 3.4)
+        self.turning, self.storm, self.news = None, False, None
         self.shows_line(None)
         yield from self.on_her_head()
-        self.shows_line("She's coming up! Lean against it!")
+        self.turning, self.storm = "She's coming up!", True
         yield from self.turns(-180, 3.4)
+        self.turning, self.storm = None, False
         self.shows_line(None)
         ship.over, ship.roll, ship.tips, him.push = False, 0, 0, 0
         ship.lamps[0].on = 1
@@ -591,7 +692,7 @@ class FourInches(Hall):
         sign = Words("[space] HANDSTAND!", 320, 44, size=2, plate=True)
         held, done, t = 0, False, 0
         self.wants_a_pose = True
-        while t < 2.4:
+        while t < 3:
             t += 1 / 60
             if him.state == "on" and self.hands():
                 held += 1 / 60
@@ -619,7 +720,7 @@ class FourInches(Hall):
             one.home, one.pace, one.grip = home, 90, 9
         yield 1.4
         self.line = "Hold Space to flip off the beam!"
-        self.call(self.line)
+        self.shows_line()
         key = Words("[space]", 320, 78, size=2, plate=True)
         self.wants_a_pose = True
         yield self.until(lambda: self.hands() and him.state == "on", 7)
@@ -662,6 +763,7 @@ class FourInches(Hall):
         self.cheer(self.ours, 2)
         self.cheer(self.others, 2)
         self.burst("confetti", (320, 90), 26)
+        self.call("The judge gives you %s %.1f!" % ("an" if int(self.number) == 8 else "a", self.number))
         thor.play("cheers", 0.05, stay=True)
         for _ in range(3):
             thor.hop(16)
@@ -709,20 +811,22 @@ class FourInches(Hall):
         him.update(dt)
         self.lamp_on = self.table.grip < 90 and abs(self.table.dx) < 46 and not ship.over
         self.poses(dt)
+        if self.hints:
+            self.shows_key()
         table = self.table
         put(self.judge, table.x - 12, table.y - table.z - 9, table.angle * 0.5)
         self.holds_it_up(dt)
         put(self.cone, table.x + 10, table.y - table.z - 74, 180)
         self.cone.alpha += ((0.5 if self.lamp_on else 0) - self.cone.alpha) * min(1, 6 * dt)
-        put(self.twice, table.x + 2, table.y - table.z - 20)       # a sign on the front of her table
-        self.twice.alpha = 0 if self.ends else self.cone.alpha * 2
+        put(self.twice, him.thor.x + (-66 if him.thor.x < 400 else 66), max(66, him.thor.y - him.thor.z - 46) + 32)       # right under what he gets for the pose
+        self.twice.alpha = 0 if self.ends or him.state != "on" else self.cone.alpha * 2
 
     def holds_it_up(self, dt):
         """The judge has a card with his number on it."""
         self.card_for -= dt
         self.card_up = clamp(self.card_up + (6 if self.card_for > 0 else -6) * dt, 0, 1)
         judge = self.judge
-        x, y = judge.x - 27, judge.y - judge.z - 22 - 34 * eased(self.card_up)
+        x, y = judge.x - 27, judge.y - judge.z - 22 - (60 if self.ends else 34) * eased(self.card_up)     # in the end he stands right in front of it
         put(self.card, x, y)
         put(self.says_it, x, y - 6)
         self.card.alpha = self.says_it.alpha = 1 if self.card_up > 0.3 else 0
@@ -730,7 +834,7 @@ class FourInches(Hall):
 
     def demo(self):
         yield 1.2
-        yield self.hold("left", 1.1)
+        yield self.hold("left", 2)
         yield 2.4
         yield self.hold("space", 2.6)
         yield 1.5

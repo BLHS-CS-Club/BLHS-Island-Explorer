@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, chance, clamp, people, pictures, shuffled
 
 SHORT, STEP, MANY, TIPS = 38, 8, 13, 34                  # the sticks come in 13 lengths, because one that points away from us looks shorter. the tips go on to 302
 pictures("spoons.png", 232, 100, ["spoon%d" % n for n in range(9)], whole=True)      # the last ones are nearly under the soup
@@ -16,7 +16,8 @@ pictures("sticks.png", 302, 7, ["stick%d" % n for n in range(MANY)] + ["tip%d" %
 
 SX, SY, SW, SD = 318, 211, 279, 55                       # the middle of the soup, and half of how wide and deep it looks
 FAST, LOADED, HOT = 185, 160, 300                        # how fast the spoon sails, with something on the sticks, and on a chili
-CLOSES, OPENS, PATIENCE = 1.2, 2.0, 0.4                  # seconds from open to shut and back, and how long the wrong grip is still fine
+CLOSES, OPENS, PATIENCE = 1.2, 2.0, 0.55                 # seconds from open to shut and back, and how long the wrong grip is still fine
+SOFTLY = 0.55                                            # around something soft they close slower, so there's time to see the needle
 LONG, CARRY, REACH, BITE = 122, 86, 134, 26              # his paws to the tips, the same with food in them, how far he can reach a mouth, how close is a bite
 FLIES = 385                                              # how fast an egg leaves the sticks
 NEAR, FAR = 30, 172                                      # how close and how far food can be
@@ -28,8 +29,9 @@ SPOTS = {"girl-curls": (112, 143), "boy-teal-shirt": (236, 127), "girl-headscarf
 FOODS = {"dumpling": ("Dumpling", 0.25, 9), "tofu": ("Tofu", 0.15, 0.7), "tofu_half": ("Tofu", 0.12, 0.75), "gimbap_one": ("Gimbap", 0.3, 0.8),
          "egg_one": ("Egg", 0.45, 0.7), "noodle_nest": ("Noodles", 0.5, 9), "gimbap_ring": ("Gimbap", 0.25, 0.85), "chili_one": ("Chili", 0.5, 9)}
 JOB = "Feed the open mouths!"
-CHILIES, MOUTHS = (1, 1, 2, 3), (2, 2, 2, 3)              # how many chilies swim around and how many mouths are open, a bit more in every part
+CHILIES, MOUTHS = (1, 2, 3), (2, 2, 3)                    # how many chilies swim around and how many mouths are open, a bit more in every part
 CALM, NEXT_TO, SHY, CHEWS, COSTS = 110, 26, 30, 3, 3     # the fastest he can pick up something, how far off the line it may lie, and what a chili costs
+FREE = 2                                                 # so many drops in a row cost nothing
 
 
 def side(way):
@@ -39,10 +41,11 @@ def side(way):
 class Spoon(Game):
     title = "The Long Chopsticks"
     how = "Nobody can reach their own mouth, so you feed each other. Hold Space to squeeze, and bring the food to whoever has their mouth open."
-    controls = [("arrows", "sail the spoon"), ("space", "squeeze the chopsticks"), ("drag", "does both")]
+    controls = [("arrows", "sail the spoon"), ("space", "squeeze the chopsticks"), ("drag", "the spoon sails to it, hold the button to squeeze")]
+    arrows_by = "mouse"
     scene = "clouds_night"
     sounds_like = "summit"
-    goals = (35, 47, 58)
+    goals = (33, 48, 60)
     school = "In International Club you meet the exchange students, and everybody shares food."
     moves = []
     darkness = 0.25
@@ -50,7 +53,7 @@ class Spoon(Game):
     def start(self):
         self.vx, self.vy, self.way, self.turning, self.grip, self.aimed = 0, 0, -1, -1.0, 0, 202
         self.carry, self.loose, self.tight, self.squeaks, self.part, self.job, self.long, self.behind = None, 0, 0, 0, "soup", None, LONG, 1
-        self.shut, self.had, self.stuck, self.slips, self.steps, self.hints = False, None, 0, 0, 0, 0
+        self.shut, self.had, self.stuck, self.slips, self.steps, self.hints, self.obeyed = False, None, 0, 0, 0, 0, None
         self.given, self.gotten, self.many, self.hot, self.deep, self.rocks, self.pull_x, self.waves = 0, 0, 1, 0, 0, 0, None, 0
         self.fog, self.eater, self.mousing, self.chilies, self.go = 0, None, False, 0, (0, 0)
         self.foods, self.named, self.offers, self.lamps, self.full_at, self.wish = [], [], [], [], 0, 4
@@ -80,12 +83,14 @@ class Spoon(Game):
             f.wide_open = Actor("open_" + name.replace("-", "_"), x, y, shadow=False, alpha=0)
             f.arm, f.reaches, f.way = Actor("arm_" + name.replace("-", "_"), x, y, shadow=False, joint="left", alpha=0), 0, 1
             self.friends.append(f)
+        self.plate, self.idle = KeyPlate(x=190, y=272), 0
+        self.calm, self.waiting = CALM + 30 * self.lost_rounds, PATIENCE + 0.25 * self.lost_rounds
         self.her, self.letterman = self.friends[0], self.friends[5]
         self.own = [Actor("stick12", 0, 0, joint="left", shadow=False) for i in range(2)]
         self.his = None
         first = self.float_in("dumpling", 190, 228)
         first.vx = first.vy = 0
-        self.float_in("tofu", 520, 214)
+        self.float_in("dumpling", 520, 214)
         self.float_in("dumpling", 96, 208)
         self.sails(0)
         self.holds(0)
@@ -95,42 +100,43 @@ class Spoon(Game):
     def play(self):
         self.opens(self.her, 9999)
         self.call("Pick up the dumpling", "Hold Space to squeeze.")
-        key = Key("space", 190, 262)
         yield self.until(lambda: self.carry, 45)
         self.may_sail = True
-        key.remove()
         self.call("Sail to her, and don't let go", "She has her mouth open.")
-        key = Key("left", 262, 262)
         yield self.until(lambda: self.given, 45)              # who's still looking for the keys gets a round anyway
-        key.remove()
         self.her.wants = min(self.her.wants, 8)
         self.clock = 100
         self.many = 2
         self.tell()
-        self.run(self.throws())
-        yield from self.late(89)
-        self.chilies = CHILIES[0]
-        self.hint("Nobody wants a red chili!", "Sail over it and eat it yourself. It makes you fast.", 7)
-        yield from self.late(72)
-        self.chilies, self.many = CHILIES[1], MOUTHS[1]
-        self.hint("Pull the noodles out of the soup!", "Hold on, and sail away with them.")
+        self.run(self.throws())                                 # only dumplings at first, and one new thing every quarter of a minute
+        yield from self.late(84)
+        self.hint("Pull the noodles out of the soup!", "Grab them, then sail away.")
         self.float_in("noodle_nest", 220, 230, True)
         self.float_in("noodle_nest", 430, 200, True)
-        yield from self.late(55)
-        self.chilies, self.many = CHILIES[2], MOUTHS[2]
+        yield from self.late(68)
+        for x in (210, 420):
+            self.float_in("tofu", x, random.uniform(200, 232), True)
+        yield from self.late(52)
+        self.chilies, self.many = self.spicy(0), MOUTHS[0]
+        self.hint("Nobody wants a red chili!", "Sail over it and eat it yourself. It makes you fast.", 7)
+        yield from self.late(38)
+        self.chilies, self.many = self.spicy(1), MOUTHS[1]
         self.hint("Eggs fly when you squeeze too hard!", "Let one fly into an open mouth.")
         for x in (180, 330, 470):
             self.float_in("egg_one", x, random.uniform(196, 236), True)
             yield 0.4
-        yield from self.late(38)
-        self.chilies, self.many = CHILIES[3], MOUTHS[3]
-        self.hint("The soup boils! Watch the bubbles.", None)
+        yield from self.late(29)
+        self.chilies, self.many = self.spicy(2), MOUTHS[2]
+        self.hint("The soup boils! Watch the bubbles.", None, 4)
         self.shake(3, 0.6)
         self.sound("bubbles")
         self.run(self.boils())
         self.run(self.lights_up())
         yield from self.late(21)
         yield from self.their_turn()
+
+    def spicy(self, n):
+        return max(1, CHILIES[n] - self.lost_rounds)
 
     def late(self, seconds):
         """Until there's only so much time left, or none at all."""
@@ -140,14 +146,16 @@ class Spoon(Game):
         self.job, self.more = text or JOB, sub
         self.show()
 
-    def hint(self, text, sub=None, seconds=6):
-        """Says something new for a while, and then what he always does stands there again."""
+    def hint(self, text, sub=None, seconds=6, obeyed=None):
+        """Says something new for a while, or until he did it, and then what he always does stands there again."""
         self.hints += 1
+        self.obeyed = obeyed
         self.tell(text, sub)
         self.after(seconds, self.back_to_it, self.hints)
 
     def back_to_it(self, n):
         if n == self.hints and self.part == "soup":
+            self.obeyed = None
             self.tell()
 
     def show(self):
@@ -187,10 +195,12 @@ class Spoon(Game):
     def next_food(self):
         if sum(1 for f in self.foods if f.kind == "chili_one") < self.chilies and chance(0.45):
             return "chili_one"
-        kinds = ["dumpling", "tofu", "gimbap_one"]
-        if self.clock and self.clock < 72:
+        kinds, left = ["dumpling"], self.clock or 100
+        if left < 84:
             kinds += ["noodle_nest", "dumpling"]
-        if self.clock and self.clock < 55:
+        if left < 68:
+            kinds += ["tofu", "gimbap_one"]
+        if left < 38:
             kinds += ["egg_one", "egg_one"]
         here = [f.kind for f in self.foods]
         fresh = [k for k in kinds if k not in here]
@@ -226,8 +236,8 @@ class Spoon(Game):
 
     # ---- mouths
 
-    def opens(self, f, seconds=8):
-        f.wants = seconds
+    def opens(self, f, seconds=9):
+        f.wants = seconds + 2 * self.lost_rounds
         f.hop(10)
 
     def shuts(self, f, why="sigh"):
@@ -259,6 +269,7 @@ class Spoon(Game):
             f.x, f.angle = round(x + lean * 0.5), round(lean + (math.sin(self.time * 22) * 3 if f.chews else 0))
             wide = f.wants > 0 or f.burning                     # only somebody hungry, or nobody knows who to feed
             o = f.wide_open
+            o.lit = bool(self.carry) and f is self.eater        # the sticks point at this one
             o.x, o.y, o.angle, o.alpha, f.alpha = f.x, f.y, f.angle, 1 if wide else 0, 0 if wide else 1
         if self.part == "soup" and self.clock and sum(1 for f in self.friends if f.wants) < self.many:
             free = [f for f in self.friends if not f.wants and not f.rests and not f.chews and not f.burning and (f is not self.letterman or self.many > 2)]
@@ -329,16 +340,17 @@ class Spoon(Game):
         if self.job == JOB:
             self.show()
 
-    def oops(self, at):
-        """Dropped or squashed, and that's one bite less."""
+    def oops(self, at, why):
+        """Dropped or squashed. He reads what was wrong, and only somebody who keeps on doing it loses a bite."""
         if self.part != "soup" or not self.clock:
             return
         self.streak = 0
         self.slips = min(5, self.slips + 1)                     # whoever drops a lot gets a bit more time for it
         self.sound("huh")
-        if self.score:
+        costs = self.score and self.slips > FREE
+        self.float("%s -1" % why if costs else why, (clamp(at[0], 90, 550), at[1]), "bad")
+        if costs:
             self.score -= 1
-            self.float("-1", at, "bad")
             if self.job == JOB:
                 self.show()
 
@@ -357,7 +369,7 @@ class Spoon(Game):
     def holds(self, dt):
         """Hold Space and they close, let go and they open slowly. What's between them gets squashed."""
         squeezes = (self.held("space") or self.mouse_down) and self.part == "soup"
-        self.grip = min(1, self.grip + dt / CLOSES) if squeezes else max(0, self.grip - dt / OPENS)
+        self.grip = min(1, self.grip + dt / CLOSES * (SOFTLY if self.carry and FOODS[self.carry.kind][2] < 1 else 1)) if squeezes else max(0, self.grip - dt / OPENS)
         food = self.carry
         # sticks that are still shut can't take anything, so he has to let go once in between
         self.shut = squeezes and (self.shut or self.had and not food)
@@ -386,6 +398,8 @@ class Spoon(Game):
             out = -self.aimed - (wide if n == 0 else -3 * (1 if math.cos(a) >= 0 else -1))
             back = math.radians(out)
             self.lays(s, "stick", px + self.long * math.cos(back), py + self.long * math.sin(back) + (2 if n else -4), out, self.long + self.behind * max(0, 134 - self.long))
+        for s in self.sticks:
+            s.lit = not food and self.part == "soup"                                    # dark sticks on dark soup, and the tips are what he grabs with
         for f in self.foods:
             f.lit = f is it
         if food:
@@ -395,12 +409,14 @@ class Spoon(Game):
                 self.stuck += dt
                 if self.stuck > 1:
                     self.stuck = -9
-                    self.hint("Let go first, then grab the next one.", None, 4)
+                    self.hint("Let go first, then grab the next one.", None, 4, lambda: not self.shut)
             elif self.grip >= FOODS[it.kind][1] and abs(self.tip[0] - it.x) + abs(self.tip[1] - it.y + 9) < 22:
-                if abs(self.vx) < CALM:
+                if abs(self.vx) < self.calm:
                     self.takes(it)
                 elif self.time > self.skids:
                     self.knocks(it)
+        if self.obeyed and self.obeyed():
+            self.back_to_it(self.hints)                         # an old line never says something else than the key under him
         self.shows_grip(food)
         self.shows_flight(food)
 
@@ -412,7 +428,7 @@ class Spoon(Game):
         food.hop(12)
         self.splash(food.x, food.y, 5)
         if self.fast_ones in (1, 4):
-            self.hint("Too fast! Let go of the arrow and glide." if not self.mousing else "Too fast! Wait until the spoon is slow.", None, 3)
+            self.hint("Too fast! Stop sailing, then grab it." if not self.mousing else "Too fast! Wait until the spoon is slow.", None, 3, lambda: self.carry or self.shut)
 
     def in_front(self):
         """What the sticks reach for: whatever's closest in front of him. Only when there's nothing it can be behind him."""
@@ -461,9 +477,9 @@ class Spoon(Game):
         self.pull_x = food.x if food.kind == "noodle_nest" else None
         self.pull_y = food.y
         if food.kind == "tofu" and not self.steps_with("tofu"):
-            self.hint("Tofu is soft! Don't squeeze too hard.", "Tap Space, and stay in the green.", 5)
+            self.hint("Tofu is soft! Don't squeeze too hard.", "Tap it, and keep the needle in the green.", 5)
         elif food.kind == "chili_one":
-            self.hint("Drop that chili!", "Let go of Space.", 3)
+            self.hint("Drop that chili!", "Let go of Space.", 3, lambda: self.carry is not food)
 
     def steps_with(self, kind):
         """True when he had one of these before."""
@@ -484,9 +500,9 @@ class Spoon(Game):
         if wrong and self.time > self.squeaks:
             self.squeaks = self.time + 0.16
             self.sound("squeak")
-        if self.loose > PATIENCE + self.slips * 0.1:
+        if self.loose > self.waiting + self.slips * 0.1:
             self.lets_go(food)
-        elif self.tight > PATIENCE + self.slips * 0.1:
+        elif self.tight > self.waiting + self.slips * 0.1:
             self.bursts(food)
         else:
             for f in self.friends:
@@ -513,7 +529,7 @@ class Spoon(Game):
             t.points = [(self.pull_x - 8 + 8 * n, self.pull_y - 3), ((self.pull_x + food.x) / 2 + sag, (self.pull_y + food.y) / 2 + 8 - n * 3), (food.x - 4 + 4 * n, food.y - 6)]
         if self.grip < FOODS["noodle_nest"][1]:
             self.loose += dt
-            if self.loose > PATIENCE + self.slips * 0.1:
+            if self.loose > self.waiting + self.slips * 0.1:
                 self.lets_go(food)
         elif far > 74:
             self.pull_x = None
@@ -528,7 +544,7 @@ class Spoon(Game):
     def lets_go(self, food):
         """Too loose, and it falls back into the soup. Nobody minds that with a chili."""
         if food.kind != "chili_one":
-            self.oops((food.x, food.y - 20))
+            self.oops((food.x, food.y - 20), "Dropped it!")
         self.carry = None
         self.no_threads()
         self.run(self.falls(food, food.x, self.boat.y))
@@ -550,7 +566,7 @@ class Spoon(Game):
         self.shake(2, 0.15)
         x, y = food.x, food.y
         if kind in ("tofu", "gimbap_one"):
-            self.oops((x, y - 20))
+            self.oops((x, y - 20), "Too hard!")
         if kind in ("tofu_half", "gimbap_ring"):
             food.remove()
             self.burst("smoke", (x, y), 6)
@@ -616,7 +632,7 @@ class Spoon(Game):
             yield
         x, y = self.into(clamp(egg.x, 90, 550), clamp(egg.y, 180, 250))
         egg.remove()
-        self.oops((x, y - 20))
+        self.oops((x, y - 20), "Missed!")
         self.float_in("egg_one", x, y, True).vx = clamp(vx * 0.3, -90, 90)
 
     def shows_grip(self, food):
@@ -632,6 +648,60 @@ class Spoon(Game):
         for g, (a, b) in zip(self.gauge, ((-0.02, 1.02), (0, low), (low, min(1, high)), (min(1, high), 1))):
             g.points = [spot(a + (b - a) * n / 8) for n in range(9)] if b > a else []
         self.needle.points = [spot(self.grip, r - 7), spot(self.grip, r + 5)]
+
+    def helps(self, dt):
+        """The key he needs next, under the spoon or under the food. Once he knows it, only when he waits or it goes wrong."""
+        b, food, part = self.boat, self.carry, self.part
+        squeezes, sails = self.held("space") or self.mouse_down, self.go[0] or self.go[1]
+        self.idle = 0 if sails or squeezes and not food and not self.shut else self.idle + dt
+        new, key, word, now = self.given < 4 or self.lost_rounds and self.given < 8, None, "", True
+        squeeze = "mouse" if self.mousing else "space"
+        x, y = b.x, max(b.y + 46, 272)                          # down there it covers nothing he wants
+        if part == "soup" and food and food.kind == "chili_one":
+            key, word = squeeze, "Let go"
+        elif part == "soup" and food:
+            low, high = FOODS[food.kind][1:]
+            soft = high < 1
+            if squeezes and soft and self.grip > low + (high - low) * 0.6:
+                key, word = squeeze, "Let go"
+            elif not squeezes and self.grip < low + (min(high, 1) - low) * 0.35:
+                key, word = squeeze, "Hold on"
+            elif self.pull_x is not None and food.kind == "noodle_nest":
+                key, word = "right" if self.pull_x < 320 else "left", "Pull"
+            elif self.eater and (new or self.idle > 1.5) and not self.mousing:
+                across = self.eater.home[0] - b.x
+                if abs(across) > 80:
+                    key, word, now = "right" if across > 0 else "left", "Sail", not sails
+                elif self.long < CARRY + 10:
+                    key, word = "up", "Sail"
+        elif part == "soup":
+            it = next((f for f in self.foods if f.lit), None)
+            if self.shut:
+                key, word = squeeze, "Let go"
+            elif it and (new or self.idle > 1.5) and it.kind != "chili_one":
+                key, word, now = squeeze, "Hold", abs(self.vx) < self.calm
+                x, y = it.x, it.y + 36
+            elif not it and self.may_sail and (new or self.idle > 1.5) and not self.mousing:
+                good = self.good_ones()
+                if good:
+                    f = good[min((abs(f.x - b.x) + 2 * abs(f.y - b.y), n) for n, f in enumerate(good))[1]]
+                    if abs(f.y - b.y) >= NEXT_TO and abs(f.x - b.x) < FAR:
+                        key = "down" if f.y > b.y else "up"
+                    else:
+                        key = "right" if f.x > b.x else "left"
+                    word, now = "Sail", not sails
+                    if abs(f.x - x) < 64 and abs(f.y - y) < 24:       # not on top of the food it's about
+                        x = f.x + (80 if f.x < 320 else -80)
+        elif part == "mouth" and not self.mousing:
+            good = [o for o in self.offers if o.kind != "chili_one"]
+            if good and (self.gotten < 3 or self.idle > 1.5):
+                o = good[min((abs(o.spot[0] - b.x), n) for n, o in enumerate(good))[1]]
+                if abs(o.spot[0] - b.x) > 26:
+                    key, word = "right" if o.spot[0] > b.x else "left", "Sail"
+                elif abs(o.spot[1] - b.y) > 15:
+                    key, word = "down" if o.spot[1] > b.y else "up", "Sail"
+        self.plate.x, self.plate.y = clamp(x, 60, 580), clamp(y, 200, 300)
+        self.plate.show(key, word, now)
 
     # ---- the spoon
 
@@ -1084,6 +1154,7 @@ class Spoon(Game):
         self.drifts(dt)
         self.leaves_a_wake(dt)
         self.hungry(dt)
+        self.helps(dt)
         for n, b in enumerate(self.banks):
             b.x = round(320 + 688 * n - self.time * 7 % 688)
         self.fog -= dt

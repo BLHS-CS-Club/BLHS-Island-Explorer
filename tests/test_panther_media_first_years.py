@@ -29,7 +29,7 @@ class Chase(unittest.TestCase):
         game.call = lambda text=None, *more, **how: said.append(text)
         for i in range(30):
             step(game)
-        self.assertEqual(["Keep the girl in the picture"], said)
+        self.assertEqual(["Keep the girl inside the corners"], said)
 
     def test_he_only_looks_torn_while_he_is_torn(self):
         game, looks = begin(1), []
@@ -113,17 +113,70 @@ class Answers(unittest.TestCase):
         return game
 
     def test_whoever_holds_it_into_the_picture_loses_a_word(self):
-        game = self.ready()
-        game.score = 5
-        frame = game.frames[0]
-        for i in range(90):
-            game.tx, game.ty = frame.x, frame.y
+        """The first answer is free, and after that it costs."""
+        for tapes, less in (([], False), ([0], True)):
+            game = self.ready()
+            game.score, game.tapes = 5, tapes
+            game.air.clear()
+            frame = game.frames[0]
+            for i in range(90):
+                game.tx, game.ty = frame.x, frame.y
+                step(game)
+                if not game.frames or game.frames[0] is not frame:
+                    break
+            self.assertEqual(less, game.score < 5)
+
+    def test_the_teal_circle_hangs_where_the_next_word_flies_by(self):
+        """Whoever only follows it gets the first two stars, and it gets pale when he has it."""
+        game, pale = begin(2), False
+        while not game.over:
+            if game.spot.alpha > 0:
+                game.tx, game.ty = game.goal_x, game.goal_y
+                self.assertFalse(game.sees(game.goal_x, game.goal_y) and game.air and game.time < 3)
+            pale = pale or 0 < game.spot.alpha < 1
             step(game)
-        self.assertLess(game.score, 5)
+        self.assertTrue(pale)
+        self.assertGreater(game.score, game.goals[0])
+
+    def test_the_first_word_waits_for_him(self):
+        game = self.ready()
+        for i in range(240):
+            game.tx, game.ty = 560, 100
+            step(game)
+        self.assertEqual("I LIVE", game.air[0].text)
+        self.assertTrue(game.air[0].waits)
+
+    def test_the_sign_and_the_key_never_lie_on_a_word_or_on_each_other(self):
+        """He stands left of the circle and then under it, and nothing hides the word he has to get."""
+        for away in ((-58, 8), (58, 0), (0, 60), (0, -50)):
+            game, signs = self.ready(), 0
+            game.used = "keys"
+            for i in range(240):
+                if game.spot.alpha:
+                    game.tx, game.ty = game.goal_x + away[0], game.goal_y + away[1]
+                step(game)
+                key = (game.mic.x + game.tip.aside[0], game.mic.y + game.tip.aside[1] - 45)
+                sign, word = (game.here.x, game.here.y - 9), [(w.x, w.y - 9) for w in game.air if w.waits and w.t > 0]
+                if game.here.alpha:
+                    signs += 1
+                    for x, y in word + ([key] if game.tip.alpha else []):
+                        self.assertTrue(abs(x - sign[0]) > 68 or abs(y - sign[1]) > 20, away)
+                if game.tip.alpha:
+                    for x, y in word:
+                        self.assertTrue(abs(x - key[0]) > 20 or abs(y - key[1]) > 20, away)
+            self.assertGreater(signs, 10)
+
+    def test_there_is_no_sign_at_the_bell(self):
+        game = begin(2)
+        game.evening, game.missed, game.tapes = 1, 9, []
+        game.talks(game.thor, "HI MOM", lambda i, t: (200 + 60 * i, 150), 3, 0.2)
+        for i in range(60):
+            game.guides(1 / 60)
+            self.assertEqual(0, game.here.alpha)
 
     def test_a_noise_right_at_the_microphone_hurts(self):
         game = self.ready()
-        game.score, spot = 9, (560, 120)
+        game.score, game.hits, spot = 9, 1, (560, 120)      # the first time is free
         for i in range(60):
             game.tx, game.ty = spot
             step(game)

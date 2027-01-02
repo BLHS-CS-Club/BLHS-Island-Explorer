@@ -53,16 +53,16 @@ def take(me, game):
         d = o.x - x
         if d * speed < 0:
             coming.append((abs(d) / abs(speed), o.y, o.big, o))
-    if game.loose:
+    if game.loose and game.going:
         for px in (game.loose[0], game.loose[0] - 78):
-            speed = 260 if game.loose[0] < 780 and game.dragon[1].x > game.dragon[0].x and game.going > 0 else -0.8 * v
+            speed = 260 if game.going > 0 else -0.8 * v
             d = px - tx
             if d * speed < 0:
                 coming.append((abs(d) / abs(speed), game.loose[1], True, "loose"))
     holes = [((a - x) / v, a, b) for a, b in game.holes if b > x]
     lane = game.lane
     if holes and holes[0][0] < 0.5:
-        me.press("space", ("hole", holes[0][1]), into=holes[0][0] - 0.13)
+        me.press("space", ("hole", holes[0][1]), into=holes[0][0] - 0.3)
         coming = []
     soon = sorted([c for c in coming if c[0] < 1.3 and me.thinks(id(c[3]), 0.12)], key=lambda c: c[0])
     lanes = (246, 266, 286)
@@ -76,7 +76,7 @@ def take(me, game):
             if not me.clicks:
                 me.press("down" if best[0] > lane else "up", ("lane", id(first[3])))
         elif not first[2]:
-            me.press("space", ("jump", id(first[3])), into=first[0] - 0.33)
+            me.press("space", ("jump", id(first[3])), into=first[0] - 0.55)
     if me.clicks:
         goal = far + game.hx + 173 + 0.1 * v            # the street moves away under the mouse
         n = lane
@@ -89,9 +89,12 @@ def take(me, game):
 
 
 def words(me, game):
-    """He goes to where the next word comes out of the picture, and stays out of it himself."""
+    """He goes to the teal circle, or to where the next word comes out of the picture, and stays out of it himself."""
     best = None
-    for w in game.air:
+    shown = game.spot.alpha > 0.4
+    if shown and me.thinks((id(game.next), int(game.goal_x / 30), int(game.goal_y / 30)), 0.1):
+        best = (0, game.spot.x, game.spot.y)
+    for w in () if shown else game.air:
         if w.t < -0.25 or not me.thinks((w.n, w.text, id(w)), 0.1):
             continue
         for k in range(24):

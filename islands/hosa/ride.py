@@ -4,7 +4,7 @@ import math
 import random
 
 from giant import Face, Leg, soft
-from minigame import Actor, Box, Key, Line, clamp
+from minigame import Actor, Box, Line, clamp
 
 LONG, HILL = 25, 4                    # so many seconds, and so many degrees the mountain goes down
 X, Y = 236, 247                       # the middle of the bear. any higher, and the sign on top covers his foot
@@ -25,7 +25,6 @@ class Ride:
         self.pitch = self.high = self.nod = self.jump = 0
         self.goose = self.hut = None
         self.sits = self.rises = 0
-        self.key = None
         self.edges = [-900, -900]
         self.hops = [0] * 4
         self.night = False
@@ -73,7 +72,6 @@ class Ride:
         self.spray.spray(300, 250, 281, 24, 420, 330, size=1.6)
         self.face.feels("shut", 0.5)
         game.call("ELEVATION.  Keep his foot up", "0 of 20 seconds")
-        self.keys()
         yield game.until(lambda: self.t > GOOSE)
         yield from self.lands_on_it()
         yield game.until(lambda: self.t > CRACK)
@@ -83,9 +81,20 @@ class Ride:
         yield game.until(lambda: self.t > LONG)
         yield from self.stops()
 
-    def keys(self):
-        self.game.show_key("left", self.thor)
-        self.game.show_key("right", self.thor)
+    def tells(self):
+        """The key that helps right now. It's pale while the leg stands well, and gone once he has done it for a while."""
+        shows, thor = self.game.shows, self.thor
+
+        def show(key=None, word="", now=True):
+            shows(key, word, now, thor, 0, -32)
+        if self.fell > 0:
+            return show("space", "Pull it up")
+        lean = self.a + self.spin * 0.4
+        if self.sits:
+            return show("left" if self.sits > 0 else "right", "Pull away from the goose")
+        if abs(lean) < 0.1 or self.rises > 0:
+            return show()
+        show("left" if lean > 0 else "right", "Pull", now=abs(lean) > 0.2)
 
     def lands_on_it(self):
         """A goose sits down on one side of his toes. Lean the other way for a second, and she leaves."""
@@ -154,9 +163,9 @@ class Ride:
         self.hut = Actor("hut", 860, 249, z=-15, joint="bottom", shadow=False)
         self.window = Actor(None, 860, 249, shines=90)
         self.fell = self.pull = 0
-        self.no_key()
+        game.shows(who=self.thor)
         self.ends = 1
-        game.call("There's a hut. Up on the roof with it!")
+        game.call("The hut! His foot can rest there")
         game.sound("sand")
         speed = self.fast
         for i in range(80):
@@ -209,14 +218,15 @@ class Ride:
             yield 0.1
         yield 1.3
         lines = ["You kept his foot up for %d of 20 seconds." % self.up]
-        game.finish("His foot is higher than his heart", *lines)
+        won = game.score >= game.goals[0]
+        game.finish("His foot is higher than his heart" if won else "His ankle is still too big", *lines)
 
     # ---- his hands
 
     def heave(self):
         """Every press helps when the leg lies in the snow."""
-        self.busy = 3
         if self.fell > 0.1:
+            self.busy = 1.2
             self.fell = max(0.05, self.fell - 0.42)
             self.a -= self.way * 0.07
             self.game.sound("rope")
@@ -253,6 +263,7 @@ class Ride:
             self.pull = self.leans()
             self.leg_moves(dt)
             self.counts(dt)
+            self.tells()
         self.place()
         self.ground()
         x, y = self.mast.spot(0, 60)
@@ -302,7 +313,6 @@ class Ride:
             self.a = soft(self.a, self.way * 1.12, dt, 10)
             if self.fell <= 0:
                 self.fell, self.spin, self.rises = 0, 0, 0.55
-                self.no_key()
                 self.game.sound("whoosh")
             return
         if self.rises > 0:
@@ -311,15 +321,16 @@ class Ride:
             self.a = soft(self.a, self.way * 0.07, dt, 8)
             return
         a, dt = self.a, dt * (0.6 if self.jump else 1)
-        goose = self.sits * 0.8
-        self.spin += (3.8 * math.sin(a) + 3.9 * self.pull + self.kick + goose - 0.75 * self.spin) * dt
+        # it falls over slowly at first. there's time to see where it leans and to find the key
+        heavy = clamp(0.3 + self.t / 30, 0.3, 1) * (1 - 0.15 * self.game.lost_rounds)
+        goose = self.sits * 0.8 * heavy
+        self.spin += (3.8 * heavy * math.sin(a) + 3.9 * (0.4 + 0.6 * heavy) * self.pull + self.kick * heavy + goose - (2.25 - 1.5 * heavy) * self.spin) * dt
         self.a += self.spin * dt
         if abs(self.a) > 0.87 and self.spin * self.a > 0:
             self.way = 1 if self.a > 0 else -1
-            self.fell, self.row, self.spin = 2.8, 0, 0
+            self.fell, self.row, self.spin = 2.4, 0, 0
             self.falls += 1
             game = self.game
-            game.score = max(0, game.score - 10)
             game.shake(6)
             if self.way < 0:
                 self.face.feels("shut", 1.6)
@@ -328,14 +339,7 @@ class Ride:
             else:
                 game.sound("sand")
             self.spray.spray(338 + self.way * 190, 220, 281, 14, 200, 220, size=1.5)
-            game.float("Pull it up!" if self.falls < 3 else "Pull!", (338, 120), "bad")
-            if self.falls < 3 and not self.key:
-                self.key = Key("space", layer="air")
-
-    def no_key(self):
-        if self.key:
-            self.key.remove()
-            self.key = None
+            game.float("His foot fell down", (338, 120))
 
     def counts(self, dt):
         if self.fell > 0 or self.t < 0.6 or self.t > LONG or not self.busy:
@@ -346,7 +350,7 @@ class Ride:
             self.tired += dt
         if int(self.up) > int(was):
             game = self.game
-            game.score += 4 + 3 * min(6, int(self.row))
+            game.score += 4 * min(5, int(self.row))
             game.call("ELEVATION.  Keep his foot up", "%d of 20 seconds" % self.up)
             if int(self.row) in (5, 10, 15):
                 game.cheer(self.friends)
@@ -385,9 +389,6 @@ class Ride:
         hop = 26 * (1 - self.at * self.at)
         self.thor.x, self.thor.z, self.thor.flip = x, 257 - y + hop + 10 * self.jump, self.side < 0
         self.thor.angle = clamp(self.pull * 20, -20, 20) + deck
-        if self.key:
-            # next to him, like all the other keys
-            self.key.x, self.key.y, self.key.z = self.thor.x + 40, self.thor.y, self.thor.z + 22
         x2, y2 = self.mast.spot(0, 30)
         self.rope.points = [(x2, y2), (x + 26 * -self.side, y - hop - 46)] if self.t > 0.3 else []
         for i in range(4):

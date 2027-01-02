@@ -78,6 +78,22 @@ class SomebodyWhoKeepsLosing(unittest.TestCase):
         self.assertEqual(len(only(seen, "minigame")), 1)
         self.assertIsNone(only(seen, "guide_to")[-1]["anchor"])
 
+    def test_the_pretend_player_tries_again_twice_and_then_he_moves_on(self):
+        # every program that plays an island by itself answers the question this way, so none of them plays forever
+        for island, rank in (("asb", {}), ("spanish", {"course": "spanish-1"})):
+            with self.subTest(island=island):
+                engine, rounds, out = answering(stars=0, rank=dict({"taken": 0, "picked": True}, **rank)), [], []
+                for _ in range(6):
+                    seen = self.talks(island, engine)
+                    rounds.append(len(only(seen, "minigame")))
+                    out += [i for i in only(seen, "award") if i.get("move_on")]
+                    if out:
+                        break
+                self.assertEqual(rounds, [1, 1, 1, 1, 0] if rank else [1, 3])
+                self.assertEqual(len(out), 1)
+                # it's behind him now, so he plays again without a question
+                self.assertEqual(only(self.talks(island, engine), "choose"), [])
+
     def test_nobody_gets_asked_again_when_it_is_behind_him(self):
         run = {"flags": ["tried:y1", "tried:y1:2"], "rank": {"taken": 0, "picked": True, "done": True}}
         self.assertEqual(only(self.talks("key-club", answering(stars=0, **run)), "choose"), [])

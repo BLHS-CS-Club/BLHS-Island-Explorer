@@ -5,7 +5,7 @@ k is the kitchen. An order is the names of dishes in a row, like "tomato_soup gr
 import random
 
 from menu import THANKS
-from minigame import Actor, Words, chance, people
+from minigame import Actor, chance, people
 
 STUDENTS = ("girl-braids boy-red-hair girl-headscarf boy-letterman girl-curls boy-backpack boy-black-hoodie boy-teal-sweater girl-goggles "
             "girl-red-braids boy-gray-jersey girl-black-headscarf boy-blond-letterman girl-blond-curls boy-teal-shirt boy-hoodie boy-sweater").split()
@@ -44,9 +44,11 @@ def guest(k, line, order, patience):
     line.remove(name)
     line.append(name)                                  # next time everybody else comes first
     who = Actor(name, -40, BACK, layer="behind", shadow=False, speed=280 + 140 * (line is CHEF), hops=line is CHEF,
-                wants=order.split(), cards={}, plates=[], points=0)
+                wants=order.split(), cards={}, plates=[])
     who.place = 320 if line is CHEF else next(x for x in PLACES if x not in [g.place for g in k.guests])
     k.guests.append(who)
+    if line is CHEF:
+        k.last_guest = who
     k.here.append(who)
     yield who.go_to(who.place, BACK)
     yield who.go_to(who.place, 192)
@@ -54,8 +56,8 @@ def guest(k, line, order, patience):
     lay_the_table(k, who)
     k.spot(who, Actor.wiggle, stand=(0, k.thor.y - who.y), space=False, room=(26, 60, 20))
     while who.wants and who.bar > 0 and (line is CHEF or not k.closing):
-        who.hush() if k.dark else who.say(None, None, who.wants[0])
-        who.bar -= k.dt / patience * (0.5 if k.ahead() < 0 else 1) if patience else 0
+        who.hush() if k.dark or k.closed else who.say(None, None, who.wants[0])
+        who.bar -= k.dt / patience / k.easier() * (0.5 if k.ahead() < 0 else 1) if patience else 0
         hand_over(k, who)
         yield
     k.no_spot(who)
@@ -80,14 +82,12 @@ def can_have(k, who):
 
 
 def lay_the_table(k, who):
-    """A small dim picture on the counter for everything somebody still wants. For the judges the numbers say what comes first."""
-    dishes = [s.dish for s in k.stoves]
+    """A small dim picture on the counter for everything somebody still wants. For the judges the first one on the left comes first."""
+    dishes = who.wants if k.level == 3 else [s.dish for s in k.stoves]
     cards = [d for i, d in enumerate(dishes) if d in who.wants and d not in dishes[:i]]
     for i, dish in enumerate(cards):
         x = who.place + (i - (len(cards) - 1) / 2) * 27
         who.cards[dish] = [Actor(dish, x, 188, scale=0.5, alpha=0.6, shadow=False)]
-        if k.level == 3:
-            who.cards[dish].append(Words(str(who.wants.index(dish) + 1), x, 198, plate=True))
 
 
 def clear(who, dish):
@@ -106,26 +106,25 @@ def no_toast(k):
 
 
 def hand_over(k, who):
-    """He puts it on the counter when he runs past with it. The hotter it is, the more points the order is worth."""
+    """He puts it on the counter when he runs past with it. The hotter it is, the more points he gets, and he gets them right away."""
     for plate in k.thor.carrying:
         if plate.picture in can_have(k, who) and abs(who.x - k.thor.x) < 36:
-            k.thor.drop(plate)
+            k.give(plate)
             plate.scale = 0.9
             plate.toss(who.cards[plate.picture][0].x, 190, 0.2, 10)
             who.plates.append(plate)
             who.wants.remove(plate.picture)
             clear(who, plate.picture)
             who.bar = 1
-            who.points += max(4, 10 - int((k.time - plate.since) / 2))
-            k.burst("stars", who, 4)
+            k.good(who, max(4, 10 - int((k.time - plate.since) / 2)))
             k.sound("plate")
             k.last, k.served = k.time, k.served + 1
             return
 
 
 def eat(k, who, line):
-    """An order only pays when all of it is there. The judges and the chef eat right here, and everybody else takes it along."""
-    k.good(who, who.points)
+    """The judges and the chef eat right here, and everybody else takes it along."""
+    who.hop()
     k.fed.append(who)
     who.hush()
     if line is CHEF:
@@ -183,7 +182,7 @@ def the_bell(k, who):
 
 def give_up(k, who):
     """Nobody waits forever, and every dish they didn't get costs ten points."""
-    k.lose(10 * len(who.wants), who, "", "Look who's been waiting the longest.")
+    k.lose(10 * len(who.wants), who, "Waited too long", "Look who's been waiting the longest.")
     for dish in who.wants:
         clear(who, dish)
     who.hush()

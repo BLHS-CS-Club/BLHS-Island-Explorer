@@ -206,6 +206,7 @@ class GameDesign(unittest.TestCase):
         # he reads the line for ten seconds first, and it's still there
         game = play(2, "good", lambda g: g.bridge)
         self.assertTrue(game.bridge)
+        game.hero.x, game.hero.y, game.hero.z, game.hero.arc = 200, 285, 0, None
         step(game, 10)
         self.assertEqual("stuck", game.does[1][0])
         self.assertFalse(game.rang)
@@ -221,6 +222,7 @@ class GameDesign(unittest.TestCase):
 
     def test_whoever_already_stands_at_the_bridge_gets_on_it(self):
         game = play(2, "good", lambda g: g.bridge)
+        game.hero.x, game.hero.y, game.hero.z, game.hero.arc = 200, 285, 0, None
         step(game, 3)
         self.assertFalse(game.climb or game.hero.arc)
         game.hero.x, game.hero.y = BRIDGE[0] + 7, BRIDGE[1] + 13
@@ -261,14 +263,75 @@ class GameDesign(unittest.TestCase):
 
     def test_nobody_reads_minus_nothing(self):
         game = play(2, "normal", lambda g: g.fight)
-        said = []
-        game.float = lambda text, *rest: said.append(text)
+        game.minus.text, game.minus_at = "", -9
         game.hearts = 1
         game.loses(3, 268, 100)
-        self.assertEqual([], said)
-        game.hearts = 5
+        self.assertEqual("", game.minus.text)
+        game.hearts = 6
         game.loses(3, 268, 100)
-        self.assertEqual(["-3"], said)
+        self.assertEqual("-3 hearts", game.minus.text)
+        # a friend lands on him right after that
+        game.loses(1, 268, 100)
+        self.assertEqual("-4 hearts", game.minus.text)
+
+    def test_nothing_hangs_in_front_of_him_on_the_head(self):
+        for who in ("normal", "good"):
+            game = play(2, who, lambda g: g.fight and g.hero.arc and g.hero.arc[1][0] == HEAD[0])
+            self.assertTrue(game.fight)
+            self.assertIsNone(game.line)
+            for heart in game.row:
+                self.assertLess(heart.x + 10, HEAD[0] - 18)
+            self.assertLess(min(one.y for one in game.marks), 60)
+
+    def test_thirty_hearts_fit_on_the_left_too(self):
+        game = play(2, "normal", lambda g: g.fight)
+        spots = [game.place(i) for i in range(30)]
+        self.assertEqual(30, len(set(spots)))
+        self.assertLess(max(x for x, _ in spots), HEAD[0] - 28)
+        self.assertLess(max(y for _, y in spots), 100)
+
+    def test_the_boss_shows_the_key_for_everything(self):
+        seen = {}
+        game = play(2, "normal", lambda g: seen.setdefault(g.tip.text, g.tip.alpha) and False or g.dawn)
+        self.assertTrue(game.dawn)
+        for word in ("Run", "Up his arm", "Jump", "Hit it", "Under it"):
+            self.assertTrue([text for text in seen if text.endswith("] " + word)], word)
+
+    def test_the_first_light_waits_until_he_is_out(self):
+        game = play(2, "normal", lambda g: g.patient)
+        game.warning = 0.5
+        game.halt.on = False
+        x = game.does[1][2][0]
+        game.does[1] = ["warn", 1, (x, game.hero.y)]
+        game.hero.x = x
+        game.swing(1, 0.01)
+        self.assertEqual("warn", game.does[1][0])
+        game.hero.x = x + 70
+        game.swing(1, 0.01)
+        self.assertEqual("slam", game.does[1][0])
+
+    def test_whoever_does_nothing_still_gets_to_the_end_of_the_boss(self):
+        game = begin(2)
+        step(game, 300)
+        self.assertTrue(game.over)
+        self.assertEqual(0, len(game._done))
+        self.assertEqual(7, game.full)
+
+    def test_whoever_only_hits_space_gets_out_of_breath(self):
+        game = play(2, "normal", lambda g: g.fight)
+        game.bridge = False
+        for n in range(60):
+            game.leaps()
+        self.assertGreaterEqual(game.wild, 4)
+        self.assertTrue(game.puffs())
+        # and a few seconds later he can jump again
+        game.wild = max(0, game.wild - 0.4 * 6)
+        self.assertFalse(game.puffs())
+
+    def test_the_signs_of_the_boss_say_what_is_enough(self):
+        game = begin(2)
+        self.assertEqual(["0.4 s, too short", "0.6 s, hard for you", "0.9 s, good", "1.5 s, easy for you"], [game.how_long(n) for n in (4, 6, 9, 15)])
+        self.assertEqual(["40 balls, too many", "6 balls, good", "1 ball, too few"], [game.how_much(n) for n in (40, 6, 1)])
 
     def test_nobody_stands_in_front_of_him_in_the_last_picture(self):
         game = play(2, "good", lambda g: g.dawn)
@@ -467,6 +530,101 @@ class GameDesign(unittest.TestCase):
         # flash() is always white in the browser, and a white cloud in the middle of the picture looks like a mistake
         game = play(1, "good", lambda g: g.wave and g.wave[0] > 0.3)
         self.assertTrue([bit for paper in game.papers for bit in paper.bits if "-g" in bit[0].picture])
+
+    def test_a_friend_in_the_air_never_covers_the_coins(self):
+        """He flies right through the corner where the number is, so it goes out of his way and comes back."""
+        game = begin(1)
+        body = type(game.many.coin)("coin-0", 34, 236)
+        body.z = 236 - 120
+        for _ in range(30):
+            game.many.make_room([body], 1 / 60)
+        self.assertGreater(game.many.coin.x - 9, body.x + 22)
+        self.assertEqual(game.many.coin.x + 13, game.many.text.x)
+        body.z = 0
+        for _ in range(30):
+            game.many.make_room([body], 1 / 60)
+        self.assertEqual(20, game.many.coin.x)
+
+    def test_nobody_runs_past_the_button(self):
+        game = play(1, "good", lambda g: g.wall == 1280 and g.legs.on is g.floor or g.pushed)
+        game = begin(1) if game.floor is None else game
+        game.legs.x, game.legs.on, game.pushed = 1310, game.floor, 0
+        step(game, 2, "right")
+        self.assertLess(game.legs.x, game.top.x)
+        self.assertIn("space", game.tip.text)
+        game.press("space")
+        step(game, 1.2, "right")
+        self.assertIs(game.top, game.legs.on)
+        self.assertEqual(1, game.pushed)
+
+    def test_the_first_rock_stops_where_it_is_right(self):
+        game = play(1, "good", lambda g: g.halt.on, 30)
+        step(game, 2.5, "e", "left")
+        self.assertIn("Let go", game.halt.sign.text)
+        step(game, 4)
+        self.assertIs(game.second, game.legs.on)
+
+    def test_the_number_on_the_moon_is_never_behind_the_others(self):
+        game = play(1, "normal", lambda g: g.wall == 2560 and g.halt.handle and g.legs.on)
+        game.legs.x = game.eye + 50
+        step(game, 0.5, "e")
+        self.assertIn("gravity", game.halt.sign.text)
+        self.assertLess(game.halt.sign.y, 230)
+
+    def test_the_key_over_his_head_leaves_the_coins_alone(self):
+        game, seen = None, []
+
+        def look(game):
+            tip, coins = game.tip, game.many.text
+            if tip.text and tip.alpha and tip.y > coins.y - 8 and tip.y - 30 < coins.y + 8:
+                seen.append(tip.x - 26)
+            return False
+        play(1, "normal", look)
+        self.assertTrue(seen)
+        self.assertGreater(min(seen), 70)
+
+    def test_when_the_yellow_bar_is_empty_his_arrow_does_not_make_him_run(self):
+        game = play(1, "normal", lambda g: g.halt.limit and g.halt.on)
+        self.assertEqual("time left", game.halt.rest_says.text)
+        self.assertEqual(1, game.halt.rest_says.alpha)
+        while not game.halt.tired:
+            step(game, 1 / 60, "e", "left")
+        for n in range(20):
+            step(game, 1 / 60, "left")
+            self.assertEqual(0, 0 if game.legs.on else game.where())
+        # and whoever just keeps holding it doesn't stand there forever
+        gone = 0
+        while not game.where() and gone < 4:
+            step(game, 1 / 60, "left")
+            gone += 1 / 60
+        self.assertEqual(-1, game.where())
+
+    def test_when_he_lets_go_the_line_says_again_that_he_has_to_jump_first(self):
+        said = []
+
+        def listen(game):
+            if not said:
+                call = game.call
+                game.call = lambda text=None, *rest, **more: said.append(text) or call(text, *rest, **more)
+                said.append("")
+            return game.halt.limit and game.halt.on
+        game = play(1, "normal", listen)
+        self.assertEqual("Pull it before the yellow bar is empty.", said[-1])
+        step(game, 0.3)
+        self.assertEqual("Jump! Then pull the rock to them.", said[-1])
+
+    def test_whoever_fell_with_him_gets_another_try(self):
+        game = play(1, "good", lambda g: g.goal_ledge and g.goal_ledge.wide == 132 and not g.legs.on)
+        # nobody pulls on the rock, so all of them fall
+        ticks = 0
+        while "whale" not in [m.does for m in game.mates] and ticks < 900:
+            step(game, 0.02)
+            ticks += 1
+        step(game, 4)
+        self.assertEqual(["own"] * 3, [m.does for m in game.mates])
+        # all of them can still get onto the ship, only the third star is gone
+        self.assertTrue(game.fell)
+        self.assertIsNotNone(game.legs.on)
 
     def test_the_island_is_fine(self):
         self.assertEqual([], manifest.faults(os.path.abspath(ISLE)))

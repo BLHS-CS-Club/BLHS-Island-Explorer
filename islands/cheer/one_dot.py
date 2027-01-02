@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, pictures
 from spots import BODY, EYE, HEART, LEGS, PEOPLE, RUN, SHOW, where
 
 LOOKS = 8                                              # so many different people are on the team
@@ -24,15 +24,16 @@ pictures("parade_phone.png", 46, 37, "parade_phone", whole=True)
 pictures("parade_front.png", 688, 118, "parade_front_a parade_front_b", whole=True)
 UNDER, MINE = 61, 68                                   # so much of the picture is only what the wet street shows of them
 HIGH = 65                                              # and so high over the feet is the pom
-LEAP = 0.75                                            # how long a leap takes
+LEAP = 1.0                                             # how long a leap takes
 RISES = (8, 20, 31, 38)                                # how high the four pictures of it are
 
 # between two songs a marching band only has this: left, left, left right left
 MARCH = {"snare": "x x x/2 x/2 x"}
 
-WAITS = {"line": -9, "donut": -1, "heart": 0.2, "smile": 0.8}      # after how many counts the hole starts to glow
-SAYS = {"wave": "Surf on it", "shark": "Swim away from it", "back": "Swim to the other side"}
-STARS = {6: 1, 12: 2, 15: 3}
+SAYS = {"wave": "Ride on top of the wave", "shark": "Stay in front of the shark", "back": "Get on the other side of the shark"}
+FIND, STAY, ROPE = "Run to the hole", "Stay in it when it moves", "Follow the end of the rope"
+ROUND = [(math.sin(k * math.pi / 12), -math.cos(k * math.pi / 12)) for k in range(25)]      # a circle that begins at the top
+STARS = (7, 14, 16)                                    # how many pictures each star costs, and after a lost round the first one costs less
 
 
 DEEP = 400                                             # the sidewalk belongs to the street, so whoever stands there is under everybody who runs or flies over it
@@ -106,9 +107,11 @@ class Dot(Actor):
 
 class OneDot(Game):
     title = "One Dot"
-    how = "Your team is one big picture, and you're the dot that's missing. Find the hole and stay in it when it moves."
-    controls = [("arrows", "run"), ("mouse", "run there"), ("space", "jump")]
-    goals = ("Fill 6 pictures", "Fill 12 pictures", "Fill 15 pictures")
+    how = "Your team is one big picture, and you're the dot that's missing. Run to the hole with the white ring and stay in it when it moves."
+    controls = [("arrows", "run"), ("mouse", "he runs to it, click to jump over puddles"), ("space", "jump over puddles")]
+    arrows_by = "mouse"
+    goals = tuple(["Fill %d pictures" % n for n in STARS])
+    first_star = tuple(["Fill %d pictures" % (STARS[0] - lost) for lost in (1, 2, 3)])
     scene = "parade_avenue"
     bounds = (40, 113, 600, 294)
     instruments = "snare"
@@ -124,7 +127,10 @@ class OneDot(Game):
         self.missed = self.said = False
         self.gone_by = []                              # the pictures that nobody could guess
         self.row, self.frame = None, 0
-        self.ready, self.wait, self.whole_time, self.need = 0, -9, 0, 0.5
+        self.ready, self.whole_time, self.need, self.lit_from = 0, 0, 0.5, 0
+        self.easier = min(3, self.lost_rounds)
+        self.star_at = (STARS[0] - self.easier,) + STARS[1:]
+        self.line_now, self.pointed, self.ran_at, self.axis, self.was_in = None, False, 0, 0, False
         self.voices = [Actor(None, x, 292, layer="air", shadow=False) for x in (92, 548)]
         self.night = Actor("parade_avenue_night", 320, 342, layer="floor", alpha=0, shadow=False)
         self.glow = Actor("parade_glow", 479, 122, layer="floor", alpha=0.7, scale=1.2, shadow=False)
@@ -135,15 +141,21 @@ class OneDot(Game):
         self.near_ones = [Actor("parade_heads_b", 320, 324, layer="air", shadow=False), Actor("parade_heads_a", 312, 334, layer="air", shadow=False)]
         self.dots = [Dot(n) for n in range(PEOPLE)]
         self.ghost = Actor("parade_ghost", 320, 150, layer="air", alpha=0, shadow=False)
+        # the ring around the hole, and how long he has been in it
+        self.ring = [Line([(16 * a, 16 * b) for a, b in ROUND], color, wide, layer="air", alpha=0) for color, wide in (("#0a0612", 7), ("#ffffff", 3))]
+        self.fills = [Line([], color, wide, layer="air") for color, wide in (("#0a0612", 7), ("#ffd23e", 4))]
+        self.filled_to = 0
         self.thor = Actor("dotme_teal0", 200, 290 + MINE, shadow=False)
         self.low = Actor("dotlow_teal0", 200, 290 + MINE, shadow=False)
         self.px, self.py, self.vx, self.vy, self.pz = 196.0, 286.0, 0.0, 0.0, 0.0
         self.hops_since = None
         self.mousy = False
         self.last_call, self.caught, self.pressed, self.roped, self.rest = 0, False, False, False, 0
+        self.hint = KeyPlate(None, "", self.thor)
+        self.why, self.why_ends = Words("", 0, 0, size=2, color="#ffc08a", plate=True, layer="air", alpha=0), 0
         self.leaves = [Actor(name, 90 + 210 * k, 100, shadow=False) for k, name in enumerate(("maple-leaf", "yellow-leaf", "curled-leaf"))]
         self.birds = [Actor("pigeon", 74, 128), Actor("pigeon", 112, 134, flip=True)]
-        self.count_in = Words("", 320, 92, size=3, color="#ffe9a8", alpha=0)
+        self.count_in = Words("", 320, 70, size=3, color="#ffe9a8", alpha=0, plate=True)
         self.hole = self.hole_was = self.hole_next = (0, 0)
         self.hole_begins = self.hole_ends = 0
         self.takes(SHOW[0], 0)
@@ -161,11 +173,17 @@ class OneDot(Game):
 
     def show(self):
         self.drums = self.music(MARCH, self.speed, 0.5, again=True)
-        self.tells("Fill the hole in the line")
-        self.point(self.ghost)
-        yield self.until(lambda: self.guessed, 9)
-        self.point()
-        yield self.until(self.on_beat(2))
+        practice = "This one is only for practice"
+        self.call("Run to the hole in the line", practice)
+        yield self.until(lambda: self.guessed, 14)
+        if self.guessed:
+            # and right away what every hole does later
+            yield 0.7
+            self.call("Now it moves. Stay in it", practice)
+            for k in range(3):
+                self.moves_over()
+                yield self.until(lambda: self.beat > self.hole_ends and self.fits, 4)
+        yield self.until(self.on_beat(1))
         self.part = "team"
         for row in SHOW[1:-1]:
             name, life = row[0], row[3]
@@ -176,13 +194,14 @@ class OneDot(Game):
             counts = 3 if name in ("shark", "back") else 4
             self.faster(name)
             self.takes(row, counts)
-            self.tells(SAYS.get(name, "Find the hole"))
+            self.tells(SAYS.get(name, FIND))
             yield from self.counts_in(counts, name in ("donut", "heart", "smile", "clock", "blhs", "paw"))
             yield self.until(self.on_beat(life))
             self.missed = not self.guessed
             if self.missed:
                 self.gone_by.append(name)
                 self.sound("pom")
+                self.says_why(self.what_was_off())
         yield from self.chase()
 
     def on_beat(self, more):
@@ -191,11 +210,37 @@ class OneDot(Game):
         return lambda: self.beat >= then
 
     def faster(self, name):
-        self.speed = {"clock": 122, "snow": 126, "wave": 128, "shark": 132, "back": 138, "paw": 128}.get(name, self.speed)
+        self.speed = {"clock": 122, "snow": 126, "wave": 128, "shark": 132, "back": 138, "paw": 128}.get(name, 118) * (1 - 0.06 * self.easier)
         self.drums.speed = self.speed
 
     def tells(self, text):
-        self.call(text, "%d of 16 pictures" % self.filled)
+        if self.line_now != (text, self.filled):
+            self.line_now = text, self.filled
+            self.call(text, "%d of 16 pictures" % self.filled)
+
+    def says_why(self, text):
+        """A word right at him, big enough to read it, and it goes where he goes."""
+        self.why.text, self.why.alpha, self.why_ends = text, 1, self.time + 1.5
+
+    def what_was_off(self):
+        """One short reason why this picture didn't count."""
+        if self.whole_time or self.fits:
+            return "Stay in the hole longer"
+        x, y = self.hole[0] - self.px, self.hole[1] - self.py
+        if abs(x) + abs(y) > 110:
+            return "Too far away"
+        if abs(x) > abs(y):
+            return "Too far left" if x > 0 else "Too far right"
+        return "Too low" if y < 0 else "Too high"
+
+    def moves_over(self):
+        """In the first line the one next to the hole takes one step into it, and then the hole is where she was."""
+        x, y = self.hole
+        d = min(self.dots, key=lambda d: abs(d.end_at[0] - x - 32) + abs(d.end_at[1] - y))
+        self.frame = 1
+        self.hole_was, self.hole_next = self.hole, d.end_at
+        self.hole_begins, self.hole_ends = self.beat, self.beat + 1
+        d.off_to(x, y, d.pom, self.beat, self.beat + 1, "step")
 
     def counts_in(self, counts, aloud):
         for k in range(counts):
@@ -223,9 +268,11 @@ class OneDot(Game):
             d.off_to(x, y, pom, now + random.random() * 0.3, now + counts * clamp(0.5 + far / 900 + random.random() * 0.12, 0.5, 0.95), "run")
         self.hole = self.hole_was = self.hole_next = hole[0] + self.aside, hole[1]
         self.whole_time = 0
-        self.need = 0.4 if row[0] == "line" else life * 60 / self.speed * 0.4
-        self.guessed = self.said = False
-        self.wait = WAITS.get(row[0], 1.6) - (1.2 if self.missed else 0)
+        self.need = 0.4 if row[0] == "line" else life * 60 / self.speed * (0.4 - 0.06 * self.easier)
+        self.guessed = self.said = self.was_in = False
+        # the first ones, the one after a miss and all of them after a lost round have their ring as soon as the team starts to run
+        self.helped = self.filled < 3 or self.missed or self.easier > 0
+        self.lit_from = now + 0.5 if self.helped and counts else self.ready - 1.5
 
     def next_frame(self, n):
         row = self.row
@@ -271,6 +318,10 @@ class OneDot(Game):
             self.ending(dt)
         elif self.part == "home":
             return
+        if self.time > self.why_ends:
+            self.why.alpha = 0
+        elif self.why.alpha:
+            self.why.x, self.why.y = clamp(self.px, 90, 550), min(286, self.py + 14)
         self.places()
         self.shines_on(dt)
         self.drifts(dt)
@@ -340,11 +391,53 @@ class OneDot(Game):
         elif there and not self.guessed and not self.said and self.beat > self.ready + 1.2 and self.part == "team":
             self.said = True
             self.shouts(self.row[1], False)
-        glows = not self.fits and self.beat > self.ready + self.wait
-        self.ghost.x, self.ghost.y = self.hole[0], self.hole[1] - HIGH + 11
-        self.ghost.alpha = 0.42 + 0.3 * math.sin(self.time * 9) if glows else 0
+        if self.part == "team" and there and not self.guessed and self.row[0] not in SAYS and self.row[0] != "runs":
+            if self.fits:
+                self.tells(STAY)
+            elif self.was_in:
+                self.tells(FIND)
+        self.was_in = self.fits
+        self.rings()
         if self.row[0] in ("shark", "back") and there and not self.fits:
             self.gulp()
+
+    def rings(self):
+        """A white ring and an arrow where the hole is. Once he's in it, a yellow one grows around his pom until the picture counts."""
+        x, y = self.hole[0], self.hole[1] - HIGH
+        glows = not self.fits and self.beat > self.lit_from
+        bright = 0 if not glows else 0.4 if self.guessed else 0.8 + 0.2 * math.sin(self.time * 9)
+        self.ghost.x, self.ghost.y, self.ghost.alpha = x, y + 11, bright
+        for one in self.ring:
+            one.x, one.y, one.alpha = x, y, bright
+        k = 0 if self.guessed or not self.fits else int(24 * clamp(self.whole_time / self.need, 0, 1))
+        if k != self.filled_to:
+            self.filled_to = k
+            for one in self.fills:
+                one.points = [(20 * a, 20 * b) for a, b in ROUND[:k + 1]] if k else []
+        for one in self.fills:
+            one.x, one.y = self.px, self.py - self.pz - HIGH
+        points = glows and not self.guessed and (self.helped or self.beat > self.ready + 1)
+        if points != self.pointed:
+            self.pointed = points
+            self.point(self.ghost if points else None)
+        # and the key that gets him there, in the first line and when he stands still
+        if abs(self.vx) + abs(self.vy) > 25:
+            self.ran_at = self.time
+        if glows and not self.guessed and not self.mousy and (self.part == "line" or self.time - self.ran_at > 2.5):
+            far = self.hole[0] - self.px, self.hole[1] - self.py
+            if abs(far[self.axis]) < 12:
+                self.axis = 1 - self.axis
+            # on the side where the hole isn't
+            self.hint.aside = -62 if far[0] > 0 else 62, 62
+            self.hint.show((("left", "right"), ("up", "down"))[self.axis][far[self.axis] > 0], "Run")
+        else:
+            self.hint.show()
+
+    def no_rings(self):
+        for one in self.ring + self.fills + [self.ghost]:
+            one.alpha = 0
+        self.point()
+        self.hint.show()
 
     def ripples(self):
         """It goes out from him through everybody, like a ring in water."""
@@ -359,9 +452,10 @@ class OneDot(Game):
             self.sound("right")
             return self.shouts(self.row[2])
         self.filled += 1
-        self.tells(SAYS.get(self.row[0], "Stay in it when it moves"))
-        if self.filled in STARS:
-            self.earn(STARS[self.filled])
+        self.tells(SAYS.get(self.row[0], "You filled the picture"))
+        self.float("+1 picture", (self.px, self.py - 92), "good")
+        if self.filled in self.star_at:
+            self.earn(self.star_at.index(self.filled) + 1)
             self.cheer([])
         self.shouts("S!" if self.row[0] == "blhs" else self.row[2])
         self.louder = self.time + 1.6
@@ -477,6 +571,9 @@ class OneDot(Game):
         elif key == "space" and self.part == "runs" and self.leapt is None:
             self.leapt = self.time
             self.sound("whoosh")
+            for p in self.puddles:
+                if not p.done:
+                    p.tried = "Too late" if p.x - p.half < self.px - 18 else "Too early"
 
     def click(self, x, y, thing):
         if self.part in ("runs", "end"):
@@ -489,7 +586,6 @@ class OneDot(Game):
         self.drums.loud = 0
         self.fits = False
         self.takes(SHOW[-1], 4)
-        self.wait = 0.5
         self.part = "team"
         self.big = Actor("panther_6", 700, 96, hovers=6, shadow=False)
         self.big.glide(566, 108, 1.6)
@@ -499,6 +595,7 @@ class OneDot(Game):
         yield self.until(lambda: self.fits, 2.5)
         self.sound("gasp")
         self.sound("whoosh")
+        self.no_rings()
         self.gets_loose()
         yield self.until(lambda: self.caught, 26)
         yield from self.high_five()
@@ -523,7 +620,7 @@ class OneDot(Game):
         self.began, self.leapt = self.time, None
         self.gap, self.sway, self.caught = 96.0, 0.0, False
         self.puddles = []
-        self.next_puddle, self.many = self.time + 2.6, 0
+        self.next_puddle, self.many = self.time + 2.2, 0
         self.rope = Line([], "#f1e3c4", 2, layer="air")
         nx, ny, wide, tall = RUN
         spots = [(x, y, None) for x, y in BODY] + [(x, y, k) for k, (x, y) in enumerate(LEGS)]
@@ -532,7 +629,7 @@ class OneDot(Game):
             d.slot = min(spots, key=lambda s: (s[0] - u) ** 2 + (s[1] - v) ** 2)
             d.wet, d.over_it = -9, None
         self.shouts("The balloon's loose!")
-        self.call("Everybody follows you now", "Stay behind the rope")
+        self.tells(ROPE)
 
     def goes_by(self, went):
         """The whole street with everybody who stands there. What nobody can see doesn't have to move."""
@@ -608,13 +705,29 @@ class OneDot(Game):
             p.x -= went
             if not p.done and p.x + p.half < self.px - 20:
                 p.done = True
-                self.jumped(p.dry)
+                self.jumped(p.dry, p.tried)
             if p.x < -200:
                 self.puddles.remove(p)
                 p.remove()
         self.rope_and_balloon(dt)
+        self.shows_keys()
         if self.time > self.next_puddle and self.many < 3:
             self.puddle()
+
+    def shows_keys(self):
+        """Space for a puddle and for the rope, and the arrow that gets him to the rope."""
+        self.hint.aside = 0, 0
+        for p in self.puddles:
+            into = (p.x - self.px + 18) / max(60, self.pace)
+            if not p.done and -0.1 < into < 2.5:
+                return self.hint.show("space", "Jump", now=into < 1.05 and self.leapt is None)
+        far = self.hook[1] - (self.py - HIGH)
+        if self.last_call:
+            self.hint.show("space", "Jump")
+        elif self.mousy or abs(far) < (8 if self.hint.text else 16):
+            self.hint.show()
+        else:
+            self.hint.show("down" if far > 0 else "up", "Follow")
 
     def rocks(self, sx):
         """A running cat goes up in front when it goes down behind, and its back bends."""
@@ -624,19 +737,20 @@ class OneDot(Game):
         self.many += 1
         self.next_puddle = self.time + 3.5
         long = (0.5, 0.6, 0.68)[self.many - 1]
-        p = Actor("parade_puddle", 640 + 125, 292, layer="floor", scale=0.12 + long, shadow=False)
-        p.half = 125 * long
-        p.dry, p.done = True, False
+        p = Actor("parade_puddle", 640 + 125 + 330, 292, layer="floor", scale=0.12 + long, shadow=False)
+        p.half = 125 * long * (0.8 - 0.08 * self.easier)      # a foot on the edge of it is still dry
+        p.dry, p.done, p.tried = True, False, None
         self.puddles.append(p)
-        self.call("Jump over the puddle", "[space]" if self.many == 1 else "%d of 16 pictures" % self.filled)
+        self.tells("Jump over the puddle")
 
-    def jumped(self, dry):
+    def jumped(self, dry, tried):
         """The photographers got it, or everybody has wet feet."""
         if dry:
             self.filled += 1
-            if self.filled in STARS:
-                self.earn(STARS[self.filled])
+            if self.filled in self.star_at:
+                self.earn(self.star_at.index(self.filled) + 1)
             self.sound("shutter")
+            self.float("+1 picture", (self.px, self.py - 92), "good")
             self.louder = self.time + 1.4
             for _ in range(5):
                 self.burst("sparks", (random.randint(30, 610), 288), 3)
@@ -644,8 +758,9 @@ class OneDot(Game):
         else:
             self.gone_by.append("puddle")
             self.sound("step_water")
+            self.says_why("Jump with Space" if tried is None else tried)
             self.gap += 16
-        self.tells("Stay behind the rope")
+        self.tells(ROPE)
 
     def rope_and_balloon(self, dt):
         """The rope swings over the street. As long as he's right behind it he gets closer."""
@@ -655,7 +770,7 @@ class OneDot(Game):
         near = abs(y - (self.py - HIGH)) < 15
         self.gap = max(12, self.gap - dt * (13 if near else 2) - (dt * 40 if late else 0))
         x = self.px + self.gap
-        self.rope.color, self.rope.wide = ("#ffd977", 3) if near else ("#cdb58c", 2)
+        self.rope.color, self.rope.wide = ("#ffd977", 5) if near else ("#fff3d0", 4)
         if self.gap <= 12:
             y -= 22 * min(1, max(0, self.sway - 12) / 1.5) if late else 0
         self.big.x = x + 26 + 5 * math.sin(self.sway * 2)
@@ -667,7 +782,7 @@ class OneDot(Game):
         if late and self.many >= 3 and not self.puddles:
             if not self.last_call:
                 self.last_call = self.time
-                self.call("Jump and grab the rope", "[space]")
+                self.call("Jump and grab the rope")
                 self.slow(1.2, None, 0.5)
             up = self.leapt is not None and self.time - self.leapt > LEAP * 0.35
             if up or self.time > self.last_call + 3.5:
@@ -709,6 +824,7 @@ class OneDot(Game):
     def high_five(self):
         """He flies up with it, forty people pull it down again, and it gives him five."""
         self.part, self.roped, self.leapt, self.pz = "end", True, None, 0
+        self.hint.show()
         self.hops_since = None
         for p in self.puddles:
             p.remove()
@@ -724,7 +840,8 @@ class OneDot(Game):
         wings = [54 + 27 * k for k in range(7)] + [424 + 27 * k for k in range(7)]
         self.gather([(204, wings), (231, wings), (258, wings)], 1.6, ["down"])
         yield from self.slides(330, 226, 1.2)
-        self.call("Pull it down", "[space]")
+        self.call("Pull it down")
+        self.hint.show("space", "Pull")
         for k in range(3):
             self.pressed = False
             yield self.until(lambda: self.pressed, 1)
@@ -734,10 +851,13 @@ class OneDot(Game):
             for d in self.dots:
                 d.bump = self.time + 0.02 * (d.n % 5)
             yield from self.slides(330 - 9 * (k + 1), 226 + 19 * (k + 1), 0.22)
+        self.hint.show()
         yield self.until(lambda: self.rest < 1, 3)
         self.roped = self.pressed = False
-        self.call("High five", "[space]")
+        self.call("High five")
+        self.hint.show("space", "Jump")
         yield self.until(lambda: self.pressed, 1.6)
+        self.hint.show()
         self.sound("whoosh")
         began = self.time
         while self.time < began + 0.26:
@@ -812,7 +932,7 @@ class OneDot(Game):
         phone.say("Grandma, did you see us?", 2.2, big=True)
         yield 2.4
         # she has pom-poms too
-        self.cheers = True
+        self.cheers = self.time
         self.granny.hop(10, 0.32)
         self.granny.say("I saw you! Who was the eye?", 4, big=True)
         self.sound("pom")
@@ -837,7 +957,7 @@ class OneDot(Game):
             self.tv.picture = "parade_tv%d" % (8 + (0, 1, 2, 3)[int(t * 7) % 4] if self.waves else int(t * 10) % 8)
             self.cold.alpha = 0.2 + 0.05 * math.sin(t * 13) + 0.04 * math.sin(t * 5)
             # her slipper goes along with the music
-            self.granny.picture = "parade_granny%d" % (3 + int(t * 9) % 4 if self.cheers else (1, 2, 1, 0)[int(beat * 4) % 4])
+            self.granny.picture = "parade_granny%d" % (3 + int((t - self.cheers) * 9) % 4 if self.cheers else (1, 2, 1, 0)[int(beat * 4) % 4])
             yield
 
     def demo(self):

@@ -7,13 +7,14 @@ import minigame
 from tests import pump
 
 
-def begin(year, name="Thor", play=None):
+def begin(year, name="Thor", play=None, lost=0):
     random.seed(4)
     pump.load("panther-media")
     minigame.Game.name = name
     game = __import__("island").show(year)
     if play:
         game.play = lambda: play(game)
+    game.lost_rounds = lost
     pump.begin(game)
     return game
 
@@ -60,7 +61,7 @@ class PantherMedia(unittest.TestCase):
             return {"keys": [key for key, on in (("right", x > 22), ("left", x < -22), ("down", y > 16), ("up", y < -16)) if on]}
         whole(game, hands)
         self.assertEqual({True, False}, free)
-        self.assertGreaterEqual(game.told, game.goals[1])
+        self.assertGreaterEqual(game.told, 9)
         self.assertGreaterEqual(game.stars, 2)
 
     def test_nobody_else_hangs_over_the_sea_in_the_last_jump(self):
@@ -95,6 +96,39 @@ class PantherMedia(unittest.TestCase):
         self.assertGreater(gone, 130)
         self.assertTrue(goose)
 
+    def test_the_first_crate_waits_until_he_has_gone_around_it(self):
+        """He sees the key for it over his head, nothing happens to him while he looks for it, and then it goes on."""
+        game = begin(1)
+        while not (game.lies and game.lies[0].x - game.far - game.tx < 90):
+            step(game)
+            self.assertLess(game.time, 20)
+        for i in range(4 * 60):
+            step(game)
+        self.assertEqual(game.down, 0)
+        self.assertIn("Go around", game.tip.text)
+        step(game, press="up")
+        for i in range(150):
+            step(game)
+        self.assertEqual(game.down, 0)
+
+    def test_a_jump_that_is_too_early_still_gets_him_over(self):
+        for early in (0.3, 0.6, 0.85):
+            game = begin(1, play=lambda g: iter(()))
+            game.fast = game.v = 180
+            game.lay("nets", game.lane, game.far + game.tx + 180 * early)
+            step(game, press="space")
+            for i in range(90):
+                step(game)
+            self.assertEqual(game.down, 0, early)
+
+    def test_a_full_bar_is_a_moment_on_film_right_away(self):
+        game = begin(1, play=lambda g: iter(()))
+        game.rolling = True
+        for i in range(int(60 * game.need()) + 5):
+            step(game)
+        self.assertTrue(game.got)
+        self.assertEqual(game.score, 1)
+
     def test_there_is_air_after_a_fall(self):
         """Nothing knocks him over again for more than three seconds, and only one thing at a time lies on the pier before the boats."""
         game, falls = begin(1), []
@@ -109,10 +143,11 @@ class PantherMedia(unittest.TestCase):
         while game.stage < 4 and not game.over:
             step(game)
             if game.stage in (1, 2):
-                most = max(most, len({round(one.x / 40) for one in game.lies if not one.kicked and 0 < one.x - game.far - game.tx < 230}))
+                there = [one.x for one in game.lies if not one.kicked and 0 < one.x - game.far - game.tx < 230]
+                most = max(most, max(there) - min(there) if there else 0)
         self.assertGreater(len(falls), 1)
         self.assertGreater(min(b - a for a, b in zip(falls, falls[1:])), 3)
-        self.assertLessEqual(most, 1)
+        self.assertLessEqual(most, 12)                  # the three nets lie a little beside each other
 
     def test_only_a_few_people_you_can_see_say_something_about_the_lamps(self):
         game = begin(1, play=lambda g: g.lights())
@@ -149,7 +184,7 @@ class PantherMedia(unittest.TestCase):
         for text, seconds, share, wide, tall in STORIES:
             self.assertLessEqual(len(text), 46, text)            # one line on the band under the picture
             self.assertFalse("-" in text or not text.endswith((".", "?")), text)
-            self.assertTrue(0.3 <= share <= 0.9 and 2 <= seconds <= 15, text)
+            self.assertTrue(0.3 <= share <= 0.9 and 2 <= seconds <= 15 or text == STORIES[0][0], text)     # the first one waits for him
             self.assertTrue(80 <= wide <= 400 and 60 <= tall <= 300, text)
         self.assertLessEqual(len(LAST), 46)
 
@@ -176,7 +211,49 @@ class PantherMedia(unittest.TestCase):
                 n[0] += 1
                 return {"at": (x + (n[0] % 7 if n[0] < 300 else 0), y)}
             whole(game, hands)
-            self.assertLess(game.told, game.goals[0], (x, y))
+            self.assertLess(game.score, game.goals[0], (x, y))
+
+    def test_the_first_story_waits_and_shows_the_key(self):
+        """The picture stays to his right until he's in it, and the key over there says how he gets there."""
+        game, said = begin(3), set()
+        for i in range(60 * 9):
+            step(game)
+            if game.up and game.text and game.tip.text:
+                said.add(game.tip.text)
+        self.assertIn("[right] Right", said)
+        self.assertEqual((0, 0), (game.k, game.said))
+        self.assertGreater(game.fx, 320)
+
+    def test_the_line_on_top_changes_as_soon_as_the_corners_turn_red(self):
+        game = begin(3)
+        game.text, game.k, game.t, game.done, game.near = "HELLO.", 1, 5, False, True
+        game.line_, game.out_, game.line_at = None, 0, -1
+        game.says_line(1 / 60)
+        self.assertIn("tay in", game.line_[0])
+        game.near = False
+        for i in range(8):
+            game.says_line(1 / 60)
+        self.assertIn("into the corners", game.line_[0])
+
+    def test_a_story_that_is_half_told_gets_more_time(self):
+        game = begin(3)
+        game.k, game.done, game.need, game.said = 4, False, 5, 2
+        short = game.ends()
+        game.said = 3
+        self.assertGreater(game.ends(), short)
+
+    def test_the_picture_gets_bigger_after_a_lost_round(self):
+        wide = []
+        for lost in (0, 2):
+            random.seed(4)
+            pump.load("panther-media")
+            game = __import__("island").show(3)
+            game._easier(lost)
+            pump.begin(game)
+            for i in range(60 * 5):
+                step(game)
+            wide.append(game.wide_)
+        self.assertGreater(wide[1], wide[0] * 1.15)
 
     # ---- year 4
 
@@ -223,6 +300,56 @@ class PantherMedia(unittest.TestCase):
         self.assertEqual([30], [len(c) for (cols, last), c in cells.items() if last])
         self.assertGreaterEqual(game.score, game.goals[2])
         self.assertEqual(3, game.stars)
+
+    def until(self, game, there, most=40):
+        for i in range(most * 60):
+            if there():
+                return
+            step(game)
+        raise AssertionError("that never happened, it's still %r at %d seconds" % (game.title, game.time))
+
+    def on_four(self, lost=0):
+        """everybody goes with him through the six places, and now there are four screens"""
+        game = begin(4, lost=lost)
+        for i in range(60 * 60):
+            if game.cols == 2 and game.jumps:
+                return game
+            step(game, press=game.go if game.go and not game.cut else None)
+        raise AssertionError("the four screens never came")
+
+    def test_the_dog_waits_at_the_start_and_the_key_hangs_over_him(self):
+        game = begin(4)
+        self.until(game, lambda: game.go)
+        for i in range(5 * 60):
+            step(game)
+        self.assertEqual("[right] Follow", game.tip.text)
+        self.assertTrue(0 < game.dog.x < 640)
+        self.assertEqual(0, game.cell[0])
+        step(game, press="right")
+        self.until(game, lambda: game.got == 1, 1)
+
+    def test_he_sits_down_until_somebody_who_lost_him_is_there(self):
+        game = self.on_four()
+        self.until(game, lambda: game.k == 1)
+        for i in range(3 * 60):
+            step(game)
+        self.assertEqual(1, game.k)
+        self.assertEqual("[right] Follow", game.tip.text)
+        step(game, press="right")
+        self.until(game, lambda: game.k == 2, 3)
+
+    def test_the_first_wrong_screen_is_free_and_a_row_of_them_is_not(self):
+        game = self.on_four()
+        had = game.got
+        step(game, press="up")
+        self.assertEqual(had, game.got)
+        game.move((0, 1))
+        game.wrongs = 1
+        step(game, press="up")
+        self.assertEqual(had - 1, game.got)
+
+    def test_the_dog_is_slower_after_a_lost_round(self):
+        self.assertGreater(self.on_four().calm, self.on_four(2).calm)
 
     # ---- both
 

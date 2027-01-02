@@ -48,7 +48,8 @@ class Flag:
         self.light.y = self.y + 38
         self.flare = max(0, self.flare - 1.3 * dt)                      # the lantern flares up when somebody runs past right next to it, most of all in the dark
         big = self.flare * self.flare * max(0, bright - 0.3)
-        self.light.alpha = min(1, bright * (0.86 + 0.14 * math.sin(game.time * 5 + self.x)) + 0.6 * big)
+        near = clamp(1.4 - abs(self.x - game.thor.x) / 100, 0, 1)       # the light lies over everything, so next to it you couldn't see him or his key
+        self.light.alpha = min(1, bright * (0.86 + 0.14 * math.sin(game.time * 5 + self.x)) + 0.6 * big) * (1 - 0.5 * near)
         self.light.scale = 1 + big
         self.light.y += 86 * big
 

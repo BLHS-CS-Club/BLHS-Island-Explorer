@@ -3,11 +3,14 @@ import math
 import random
 
 from golf import FINISH, FLAT, FOG, HALF, LAST, MIDDLE, SLALOM, SUN, Pack, Scenery, Trail
-from minigame import Actor, Game, Line, Words, clamp, crowd, people, pictures
-from younger import COLORS, NAMES, TIMES, Younger
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, crowd, people, pictures
+from younger import COLORS, NAMES, Younger
 
 FAST, STEER = 282, 165                                   # how fast he runs, and how fast he gets up and down
 CLOSE, NEAR, FADE = 60, 22, 300                          # how many pixels a flag is worth when he's right next to it or nearly, and how fast that's used up
+HARD = 12                                                # the junior is that much harder to beat, and only somebody right next to him feels it
+SIDES = "Above yellow flags, below red ones"
+LEAN = 0.6                                               # so many seconds before the line he may already lean
 TEN = 10                                                 # a second in the game is ten on the clock
 METERS = 5000 / FINISH                                   # the race is 5 kilometers long
 GATE = FINISH + 330                                      # where everybody stands after the race
@@ -51,8 +54,9 @@ class Shade(Actor):
 
 class State(Game):
     title = "State"
-    how = "Run close to every flag, that's the shortest way. Get in before the three younger versions of you."
-    controls = [("up down", "steer"), ("mouse", "steer"), ("space", "lean over the line")]
+    how = "Run close to every flag, above the yellow ones and below the red ones. Get in before the three younger versions of you."
+    controls = [("up down", "steer"), ("mouse", "steer, click at the end to lean"), ("space", "lean over the line")]
+    arrows_by = "mouse"
     goals = ("Beat yourself as a freshman", "Beat yourself as a sophomore", "Beat yourself as a junior")
     # the blue morning lies on top of the golden one, and goes away when the sun comes
     backs = [("state_sky_gold", -30, 0.005), ("state_sky_blue", -30, 0.005), ("state_trees_gold", -74, 0.3), ("state_trees_blue", -74, 0.3),
@@ -66,10 +70,10 @@ class State(Game):
         self.runs = self.leans = self.in_goal = self.by_mouse = False
         self.ran = self.vy = self.climb = self.boost = self.stands = self.slip = self.chain = self.speed = 0
         self.next_flag = self.next_breath = self.next_told = self.kicks = self.loud = self.mood_till = 0
-        self.close = self.wrong = self.bumps = 0
+        self.close = self.wrong = self.bumps = self.low = 0
         self.herd, self.mood = [], None
         self.day, self.dim, self.haze = 0, 0, 0                         # how far the morning is, and how much fog there is
-        self.told, self.goose, self.light, self.lamps = "Run close to the flags", None, DAWN, "#ffffff"
+        self.told, self.goose, self.light, self.lamps = SIDES, None, DAWN, "#ffffff"
         self.trail, self.pack, self.scenery, self.fans = Trail(), Pack(self), Scenery(self), []
         self.thor = Actor("thor", 290, MIDDLE + 6, face="east")
         self.old = [Younger(self, 1, 520, 4), Younger(self, 2, 446, 32), Younger(self, 3, 372, -24)]
@@ -80,7 +84,16 @@ class State(Game):
         self.banks = [Actor("fog_bank_%d" % (n % 2 + 1), 320, 0, layer="screen", shadow=False, alpha=0) for n in range(3)]
         self.sun = Actor("glow_sun", 500, 10, layer="floor", shadow=False, alpha=0)             # behind everybody, so nobody gets pale in it
         self.watch = Words("0:00", 556, 46, 2, layer="screen", color="#ffe9a8", plate=True, alpha=0)
-        self.gap = Words("Junior 10 m", 556, 77, 2, layer="screen", color="#f4efe0", plate=True, alpha=0)
+        self.gap = Words("", 556, 78, 2, layer="screen", color="#f4efe0", plate=True, alpha=0)           # how far he's away from the next younger one
+        self.about, self.about_till = None, 0
+        self.verdict = Words("", 0, 0, 2, layer="air", plate=True, alpha=0)                     # what the last flag was worth, under his feet
+        self.tip, self.missed, self.praised = KeyPlate("up", "Higher", self.thor), 0, 0         # and over his head the key that takes him to the next flag
+        self.tip.show()
+        self.dashes, self.dashed, self.new_dash = [], 336, False
+        # after a lost round a flag is easier to get, the wrong side costs less, and the dashes stay longer
+        lost = min(3, self.lost_rounds)
+        self.wide, self.waits_for, self.legs = 1 + 0.25 * lost, 0.62 - 0.12 * lost, FAST - HARD + 3 * lost
+        self.helped = (7, 20, 99, 99)[lost]                             # how many flags he gets the dashes for
         self.grass = [Actor("state_grass", 0, 350, layer="air", shadow=False) for n in range(2)]
         self.set_up()
         for n in range(20):
@@ -124,10 +137,7 @@ class State(Game):
         put(FINISH - 170, 252, "boy-red-hair", face="south-west", fan=True, yells=True)        # he's the last one in every year, and today he yells
         self.scenery.ready()
         Line([(FINISH + 3, MIDDLE - HALF + 2), (FINISH - 3, MIDDLE + HALF - 2)], "#d9d6bd", 5, layer="floor", alpha=0.75)
-        way = []
-        for x in range(336, int(self.trail.flags[3].x) + 20, 26):       # small dashes show him the shortest way past the first four flags
-            way += [(x, self.line_at(x, 10)), (x + 6, self.line_at(x + 6, 10)), (x + 12, self.line_at(x + 12, 10)), None]
-        self.way = Line(way[:-1], "#ffe9a8", 2, layer="floor", alpha=0.7)
+        self.way = Line([(0, 0), (1, 0)], "#ffe9a8", 2, layer="floor", alpha=0)
         self.tape = Line([(FINISH, MIDDLE - HALF - 30), (FINISH, MIDDLE + HALF - 26)], "#3cc4b4", 4)
 
     # ---- the story
@@ -136,21 +146,18 @@ class State(Game):
         self.runs, self.watch.alpha, self.gap.alpha = True, 1, 1
         self.cheer([])
         self.shouts("The golden one is you as a junior", 2.4)
-        yield self.until(lambda: self.next_flag > 3)
-        while self.way.alpha > 0:
-            self.way.alpha -= 0.02
-            yield
-        self.way.remove()
+        yield self.until(lambda: self.next_flag > 8)                    # by then he knows which side it is
+        self.told = "Run close to the flags"
         yield self.until(lambda: self.thor.x > FOG)
         self.dim = 1
-        self.told = "Only the flags that glow"
+        self.told = "Run to the flags that glow"
         yield self.until(lambda: self.thor.x > FOG + 1000)
         self.run(self.golf_flag(FOG + 1900))
         yield self.until(lambda: self.thor.x > FOG + 3150)
-        self.told, self.dim = "Run with the deer", 0.4                  # it gets thinner for a moment
+        self.told, self.dim = "Run next to the deer to go faster", 0.4                  # it gets thinner for a moment
         self.run(self.deer())
         yield self.until(lambda: self.thor.x > FOG + 5200)
-        self.told, self.dim = "Only the flags that glow", 0.9
+        self.told, self.dim = "Run to the flags that glow", 0.9
         yield self.until(lambda: self.thor.x > SUN - 150)
         yield from self.sun_comes()
         yield self.until(lambda: self.thor.x > SUN + 1930)
@@ -176,7 +183,7 @@ class State(Game):
         if abs(self.old[2].far - self.thor.x) < 420:                    # now he runs as fast as he can
             self.old[2].body.say("Here I come!", 1.6, big=True)
         yield self.until(lambda: self.thor.x > FINISH - 1100)
-        self.told = "Press [space] right at the line"
+        self.told = "Press Space right at the line"
 
     def deer(self):
         """A herd comes out of the fog behind him. They're faster than anybody here, and the biggest one jumps right over him."""
@@ -267,8 +274,8 @@ class State(Game):
             if close == 1:
                 break
             yield
-        if lost[0] in self.pack.all:
-            lost[0].say("That's the golf flag!", 1.8, big=True)
+        if lost[4] in self.pack.all:                                    # not the first one, because over the first one hangs the watch
+            lost[4].say("That's the golf flag!", 1.8, big=True)
         self.sound("laugh")
         yield 0.35
         for n, one in enumerate(lost):                                  # and back
@@ -407,7 +414,10 @@ class State(Game):
             self.move(dt)
             for one in self.old:
                 one.run(self.ran, dt)
+                if one.far >= FINISH and not self.in_goal:              # he's in already, so that star is gone
+                    self.out_of_reach(one.year)
             self.tell()
+            self.helps()
             if self.ran > OVER and not self.in_goal:
                 self.runs = False
                 self.finish("The race is over!", "All three of them were faster than you.", stars=0)
@@ -437,10 +447,10 @@ class State(Game):
         off = abs(him.y - self.trail.middle(him.x)) > HALF + 5
         # behind the junior he has less wind in his face, and in front of him he has all of it. So the two of them stay close
         lead = him.x - self.old[2].far
-        wind = 0 if self.ran < 5 else min(28, -0.07 * lead) if lead < 0 else -min(60, 0.085 * lead + 0.0007 * lead * lead)
+        wind = 0 if self.ran < 5 else min(28 + HARD, -(0.07 + HARD / 400) * lead) if lead < 0 else -min(60, 0.085 * lead + 0.0007 * lead * lead)
         if lead > 0 and him.x > SLALOM:                                          # and at the end it's all up to him
             wind *= clamp(1.2 - (him.x - SLALOM) / 2500, 0.2, 1)
-        fast = (FAST + wind + self.boost + (60 if self.goose else 0)) * (0.62 if off else 1)
+        fast = (self.legs + wind + self.boost + (60 if self.goose else 0)) * (0.62 if off else 1)
         self.climb += (self.vy - self.climb) * min(1, dt * 2.6)                  # small taps don't cost much, a big detour does
         ahead = math.sqrt(max(900, fast * fast - (self.climb / FLAT) ** 2))
         if self.stands > 0:
@@ -461,20 +471,22 @@ class State(Game):
 
     def passes(self, flag):
         """The closer the better, but on the wrong side of it somebody blows a whistle."""
-        him, room = self.thor, 1 if self.by_mouse else 1.2             # with keys it's harder to be exact
+        him, room = self.thor, self.wide * (1 if self.by_mouse else 1.4)             # with keys it's harder to be exact
         gap = (flag.y - him.y) * flag.way
         if flag.color == "blue":
             gap = abs(gap)
+        self.low = 0 if flag.color == "blue" else flag.y + 14
         if gap < -9:
-            self.chain, self.stands, self.boost = 0, 0.62, 0
+            self.chain, self.stands, self.boost = 0, self.waits_for, 0
             self.wrong += 1
             self.sound("whistle")
-            self.float("Wrong side!", him, "bad")
-            self.feels("bad", 1.2)
+            self.feels("bad", "Wrong side! Go %s flags" % ("above yellow" if flag.way > 0 else "below red"), 1.6)
+            self.missed = max(2, self.missed)                                   # and the key shows him the way to the next one
             him.glide(flag.x - 4, flag.y - flag.way * 12, 0.5)
         elif gap < 0:
             flag.swing, flag.hit, self.chain = 26, 0, 0
             self.sound("pin")
+            self.feels("fine", "You hit the flag")
         elif gap < 27 * room:
             close, later = gap < 15 * room, self.next_flag + 1                  # a flag before a long bend is worth more
             far = self.trail.flags[later].x - flag.x if later < len(self.trail.flags) else 300
@@ -487,20 +499,59 @@ class State(Game):
                 self.burst("sparks", (flag.x + 24, flag.y - 66), 5)
                 flag.flare = 1
                 self.whirl(him.x, him.y)
-                self.feels("good", 0.8)
+                self.praised += 1
+                self.feels("good", "Close! That's fast!" if self.praised < 4 else "Close!")
+            else:
+                self.feels("fine", "A bit closer")
             if self.chain % 10 == 0:
                 self.shouts("%d flags in a row!" % self.chain)
                 self.cheer([])
         else:
             self.chain = 0
-            self.float("Too far away", him, "bad")
-            self.feels("bad", 0.9)
+            self.feels("bad", "Too far from the flag", 1.1)
 
-    def feels(self, mood, seconds):
-        """The plate with the meters turns green or red, so he sees what the last flag was worth."""
+    def feels(self, mood, text, seconds=0.8):
+        """A word under him and the flag says what that flag was worth. After two bad ones he gets the key and the dashes again."""
         self.mood, self.mood_till = mood, self.time + seconds
-        self.gap.color = "#9df0b0" if mood == "good" else "#ff9c8c"
-        self.gap.pop(1.18)
+        self.missed = self.missed + 1 if mood == "bad" else 0
+        self.verdict.text, self.verdict.color = text, {"good": "#9df0b0", "bad": "#ffab9c"}.get(mood, "#ffe9a8")
+        self.verdict.pop(1.2)
+
+    def helps(self):
+        """The dashes on the trail, the key over his head, and the word under his feet."""
+        him, n = self.thor, self.next_flag
+        late = self.missed > 1 and him.x < LAST
+        while self.dashed < self.camera + 700:                          # new dashes come in on the right, and the old ones go on the left
+            x, self.dashed = self.dashed, self.dashed + 26
+            self.dashes.append([(x, self.line_at(x, 11)), (x + 6, self.line_at(x + 6, 11)), (x + 12, self.line_at(x + 12, 11)), None])
+            while self.dashes and self.dashes[0][0][0] < self.camera - 40:
+                self.dashes.pop(0)
+            self.new_dash = True
+        seen = 0.75 if (n < self.helped or late) and him.x < LAST else 0
+        if self.new_dash and (seen or self.way.alpha):                  # only when somebody can see them, that's quicker
+            self.new_dash = False
+            self.way.points = [point for dash in self.dashes for point in dash][:-1]
+        self.way.alpha += clamp(seen - self.way.alpha, -0.02, 0.05)
+        left = (FINISH - him.x) / max(120, self.speed)
+        off = self.line_at(him.x + 50, 11) - him.y
+        if left < 1.3 and not self.leans:
+            self.tip.show("space", "Lean", now=left < LEAN)
+        elif (n < 5 + 4 * self.lost_rounds or late) and n < len(self.trail.flags) and self.stands <= 0 and abs(off) > (7 if self.tip.text else 14):
+            key = "up" if off < 0 else "down"
+            self.tip.show("mouse" if self.by_mouse else key, "Higher" if off < 0 else "Lower")
+        else:
+            self.tip.show()
+        self.tip.aside = (72, 49) if self.loud > self.time and him.y < 170 else (0, 0)          # not on the big words at the top
+        if self.mood and self.time > self.mood_till:
+            self.mood = None
+        self.verdict.alpha = 1 if self.mood else max(0, self.verdict.alpha - 0.1)
+        if not self.verdict.alpha:
+            return
+        # low enough that you see his feet and the foot of the flag, because that's what he has to compare
+        half = 4.3 * len(self.verdict.text)
+        self.verdict.x, self.verdict.y = max(him.x, self.camera + half + 14), min(288, max(him.y, self.low) + 38)
+        if him.y > 252:                                                 # there's no room under him, so it's next to his feet
+            self.verdict.x = him.x + 34 + half
 
     def whirl(self, x, y):
         """He's so fast that the leaves fly up behind him."""
@@ -548,7 +599,6 @@ class State(Game):
         if self.time - one.beaten > 5:
             self.sound("whoosh")
             self.shouts("The junior is past you!")
-            self.feels("bad", 1.2)
 
     def answers(self, one):
         """He says something as soon as the words don't lie on Thor any more."""
@@ -605,7 +655,7 @@ class State(Game):
             return
         self.leans = True
         him = self.thor
-        if left < 0.38:
+        if left < LEAN:
             him.turn(30, 0.1)
             self.speed += 170
             self.boost = 200
@@ -616,7 +666,8 @@ class State(Game):
             him.angle = 0
             him.play("slide", 0.35, stay=True)
             self.sound("splash")
-            self.float("Too early!", him, "bad")
+            self.low = 0
+            self.feels("bad", "Too early!", 1.2)
 
     # ---- what it looks like
 
@@ -627,14 +678,21 @@ class State(Game):
         self.next_told = self.time + 0.1
         self.call(self.told)
         self.watch.text = clock(int(self.ran * TEN))
-        ahead = [one for one in self.old if one.far > self.thor.x]
-        if ahead:
-            first = min(ahead, key=lambda one: one.far)
-            self.gap.text = "%s %d m" % (first.title, int((first.far - self.thor.x) * METERS) + 1)
-        else:
-            self.gap.text = "You lead %d m" % (int((self.thor.x - max(one.far for one in self.old)) * METERS) + 1)
-        if self.mood and self.time > self.mood_till:
-            self.mood, self.gap.color = None, "#f4efe0"
+        # the next one to beat comes first, and that's what the next star is for. Only somebody right behind him is more important
+        if self.time > self.about_till:
+            x = self.thor.x
+            ahead = [one for one in self.old if one.far > x]
+            close = [one for one in self.old if 0 <= x - one.far < 700]
+            new = ahead[0] if ahead else None
+            if close and (not new or new.far - x > 2100):
+                new = close[-1]
+            if new != self.about:
+                self.about, self.about_till = new, self.time + 2
+        one = self.about or self.old[2]
+        gap = one.far - self.thor.x
+        self.gap.text = "%s %d m %s" % (one.title, int(abs(gap) * METERS) + 1, "ahead" if gap > 0 else "behind you")
+        self.gap.color = COLORS[one.year - 1]
+        self.gap.x = 625 - 4.3 * len(self.gap.text)
 
     def look(self, dt):
         him = self.thor
@@ -695,7 +753,7 @@ class State(Game):
                 continue
             high, wide = words.y, 26 + 5 * len(words.text)
             if abs(words.x - him.x) < wide and -26 < him.y - high < 72:
-                high = him.y - 76
+                high = him.y - (98 if self.tip.text else 76)
             for x, y in used:
                 if abs(words.x - x) < wide + 34 and abs(high - y) < 27:
                     high = y - 27
@@ -705,7 +763,7 @@ class State(Game):
             at = words.x - self.camera
             if self.cart and self.cart.bubble and abs(words.x - self.cart.x) < 130:       # he's saying sorry there
                 words.alpha = 0
-            if words.y < 102 and (at > 470 or self.loud > self.time and at > 110) or words.y < 62:
+            if words.y < 102 and (at > 400 or self.loud > self.time and at > 110) or words.y < 62:
                 words.alpha = 0
 
     def throw_shades(self):
@@ -744,14 +802,16 @@ class State(Game):
         him, ran = self.thor, self.ran
         self.runs = False
         self.call()
-        beaten = sum(ran < than for than in TIMES)
-        mine = max([int(ran * TEN)] + [int(than * TEN) + 1 for than in TIMES if than <= ran])      # nobody loses with the same time
+        times = [one.seconds for one in self.old]
+        beaten = sum(ran < than for than in times)
+        mine = max([int(ran * TEN)] + [int(than * TEN) + 1 for than in times if than <= ran])      # nobody loses with the same time
         self.best("state", mine, low=True)
         self.cheer([])
         self.sound("win")
         self.burst("confetti", (him.x, him.y - 30), 26)
         self.shake(4, 0.3)
-        self.watch.alpha = self.gap.alpha = 0
+        self.watch.alpha = self.gap.alpha = self.verdict.alpha = self.way.alpha = 0
+        self.tip.show()
         self.heads.wave(2)
         self.run(self.tears(him))
         self.run(self.others_come_in())

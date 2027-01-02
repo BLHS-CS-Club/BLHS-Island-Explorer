@@ -2,7 +2,6 @@
 import math
 import random
 
-from boats import NEAR, REACH, WAY
 from chips import END, FRONT, PILE, ROWS
 from ladder import BOARDS, FAST, PLACES, PUSH
 from lot import PLAN, SEWS
@@ -185,9 +184,13 @@ def lot(me, game):
     elif game.big and game.pumped < game.air:               # his neighbor pays for the lights now
         aim = "big"
     elif parts:
-        aim = parts[0].name
+        aim = game.next_part().name               # it has a frame around it, and before the storm that's the beams
     else:
         aim = "machine"
+    if game.poor > 1.6 and game.asked == "machine" and me.knows("the line says the pig is empty", 0.9):
+        aim = "machine"                                # the line on top and the arrow both say it
+    if aim == "machine" and game.inside > 100 and game.asked in game.parts and me.knows("the arrow is on the plan", 0.9):
+        aim = game.asked                               # the pig is full, and the line and the arrow are on the next part
     if getattr(me, "obeys", False):
         aim = game.asked
     if aim == "loose" and not game.loose or aim == "bag" and not game.bag or aim in game.parts and game.parts[aim].done:   # it's over, and nothing says yet what's next
@@ -251,12 +254,14 @@ def boats(me, game):
     need = [boat for boat in game.boats if boat.guests and boat.guests.there and not boat.crew]
     if game.judge and game.judge.visits and getattr(game.judge.visits, "checks", False) and not game.judge.visits.crew and me.knows("the light", 0.8):
         need = [game.judge.visits]
+    elif game.wanted in need:
+        need = [game.wanted]                           # the key hangs there
     if game.reach:
-        x, y = game.where()
         boat = game.goes_to
         # the light has to be on the row of the boat, and he runs a little when it isn't over it
-        left = (NEAR - (boat.y - 7)) / WAY * REACH - game.reach
-        me.hold(key, game.thrown, till=left if game.thrown or not boat.lit else -9)
+        # it waits there for a moment, so he lets go when he has seen that
+        me.lit = boat.lit and (getattr(me, "lit", None) or me.now)
+        me.hold(key, game.thrown, till=me.lit + me.sees - me.now if boat.lit else 9)
         return run(me, game, boat.x - game.gust)
     if game.tower and need:
         boat = min(need, key=lambda b: (b.guests.people[0].bar if b.guests and b.guests.people[0].bar is not None else 1) + abs(b.x - game.thor.x) / 300)
@@ -264,7 +269,7 @@ def boats(me, game):
         if not me.thinks(boat.guests or boat, 0.35):
             return
         if abs(boat.x - game.gust - game.thor.x) < (24 if me.clicks else 42):
-            return me.hold(key, game.thrown, till=(NEAR - (boat.y - 7)) / WAY * REACH)
+            return me.hold(key, game.thrown, till=9)
         return run(me, game, boat.x - game.gust)
     if waiting and len(game.tower) < 3 and me.thinks(waiting[0], 0.1):
         return run(me, game, min(waiting, key=lambda who: abs(who.x - game.thor.x)).x)

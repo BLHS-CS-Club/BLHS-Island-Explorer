@@ -4,7 +4,7 @@ import math
 import random
 
 from giant import Bits, Face, soft
-from minigame import Actor, Box, Game, Line, Words, clamp, pictures
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, clamp, pictures
 from places import Eye, Heart, Lungs
 
 ABC = "abcdefghijklmnopqrstuvwxyz"
@@ -24,20 +24,21 @@ WORDS = {
 MORE = {"PNEUMONIA": (46, "ASTHMA"), "RHYTHM": (56, "CARDIOLOGIST")}
 # what you find out when a word is done, and which of its letters light up in teal for that
 LEARN = {
-    "FEVER": ("Every right letter cools him down", ()),
+    "FEVER": ("Now find them before they turn gold", ()),
     "COUGH": ("The G and the H sound like an F", (3, 4)),
     "PNEUMONIA": ("You can't hear the P", (0,)),
     "ASTHMA": ("You can't hear the T and the H", (2, 3)),
     "RHYTHM": ("The Y is the only vowel in it", (2,)),
-    "CARDIOLOGIST": ("cardio = heart", (0, 1, 2, 3, 4, 5)),
+    "CARDIOLOGIST": ("cardio means heart", (0, 1, 2, 3, 4, 5)),
     "OPHTHALMOLOGIST": ("The P and the H sound like an F", (1, 2)),
 }
 # half of the longest one, and what it means
-HALVES = {("PNEUMONIA", 6): "pneumo = lungs", ("OPHTHALMOLOGIST", 9): "ophthalmo = eye"}
+HALVES = {("PNEUMONIA", 6): "pneumo means lungs", ("OPHTHALMOLOGIST", 9): "ophthalmo means eye"}
 HOT, FINE = 104.0, 98.6
 FAST = 250
 BED = 272       # that's where his head is on the pillow
-HELP = 2.9      # so long he has to find a letter by himself, and then it glows
+HELP = 2.9, 2.3, 1.7, 1.2       # so long he has to find a letter by himself, and then it turns gold. it's shorter after a lost round
+EASIER = 1, 1.05, 1.09, 1.15    # and every letter cools the bear down more then
 WAITS = 8.5     # so long nobody helps him with one letter. till then the white cells come to the edge one by one
 # when a word should be through. after that the cells don't wait that long anymore, so nobody is in here for five minutes
 DUE = {"FEVER": 24, "COUGH": 45, "PNEUMONIA": 80, "ASTHMA": 66, "RHYTHM": 92, "CARDIOLOGIST": 96, "OPHTHALMOLOGIST": 105}
@@ -81,6 +82,8 @@ class Rack:
         self.game, self.word, self.many, self.empty = game, word, len(word), len(word) - given
         self.board = Actor("rack-%d" % self.many, 320, 300, joint="top", layer="screen", shadow=False)
         self.here = Actor("soft_glow", 0, 301, joint="middle", tint="#ffe080", scale=0.55, alpha=0, layer="screen", shadow=False)
+        # the letter he's looking for, once it's gold in there too
+        self.next = Actor(None, 0, 301.5, joint="middle", alpha=0, layer="screen", shadow=False)
         self.tiles, self.falls = [], []
         self.high, self.fast, self.tilt, self.spin, self.leaves, self.t = -96, 0, 0, 0, False, 0
         # how it sounds stands in the empty slots till he has the first letter
@@ -160,6 +163,9 @@ class Rack:
         if n < self.empty:
             x, y = self.slot(n)
             self.here.x, self.here.z = x, 301 - y
+            self.next.picture = "gold-" + self.word[n].lower()
+            self.next.x, self.next.z, self.next.angle = x, 301.5 - y, self.tilt
+        self.next.alpha = soft(self.next.alpha, 0.6, dt, 9) if wants and self.game.told else 0
         for it in self.falls[:]:
             tile, x, y, vx, vy, stays = it
             if stays > 0:
@@ -174,7 +180,7 @@ class Rack:
                 tile.remove()
 
     def go(self):
-        for thing in [self.board, self.here] + self.tiles + self.given + [it[0] for it in self.falls] + ([self.sounds] if self.sounds else []):
+        for thing in [self.board, self.here, self.next] + self.tiles + self.given + [it[0] for it in self.falls] + ([self.sounds] if self.sounds else []):
             thing.remove()
 
 
@@ -182,7 +188,7 @@ class Germ(Actor):
     """It's after the last letter on his string."""
 
     def __init__(self, x, y):
-        Actor.__init__(self, "germ", x, 206, z=206 - y, joint="middle", shadow=False)
+        Actor.__init__(self, "germ", x, 198, z=198 - y, joint="middle", shadow=False)
         self.loot = None
 
 
@@ -227,7 +233,7 @@ class Cells:
                 game.sound("plop")
                 if not self.asked:
                     self.asked = True
-                    cell.say("Need help?", 1.6)
+                    cell.say("I can bring it to you", 1.8)
 
     def sees(self):
         """The letter he needs, and where it is right now, also when a germ has it."""
@@ -295,9 +301,10 @@ class Cells:
 
 class Fever(Game):
     title = "Open Wide"
-    how = "The bear has a fever of 104. Fly through him and pick up the letters in the right order. Every word cools him down."
-    controls = [("arrows", "fly"), ("space", "dash")]
-    goals = ("Get his fever under 102", "Get it under 100.4, then it isn't a fever anymore", "Get it down to 98.6, that's normal")
+    how = "The bear has a fever of 104. Fly through him and pick up the letters in the right order. One you find before it turns gold cools him down more."
+    controls = [("arrows", "fly"), ("space", "dash"), ("mouse", "he flies to it, click to dash")]
+    arrows_by = "mouse"
+    goals = ("Get his fever under 102", "Get it under 100.4", "Get it down to a normal 98.6")
     scene = "bed"
     school = "At state in 2025 our school was 2nd in Medical Spelling."
     sounds_like = "room"
@@ -317,7 +324,8 @@ class Fever(Game):
         self.string, self.free, self.germs, self.done = [], [], [], []
         self.thread = Line([], "#e6d8f4", 1, layer="floor")
         self.temp, self.drawn, self.cooled = HOT, None, []
-        self.says = Words("104.0", 0, 0, size=2, color="#ffd6c0")
+        self.says = Words("104.0", 0, 262, size=2, color="#ffd6c0", plate=True)
+        self.space, self.puffed = None, 0       # the key that hangs at a germ till he has gotten rid of two
         self.fluff = Bits("fluff", 22, 60)
         self.white = Box(320, 900, 760, 420, "#ffffff", z=555, layer="screen", alpha=0)
         self.light = 0
@@ -326,7 +334,8 @@ class Fever(Game):
         self.follows, self.free_to_go, self.part = False, True, "bed"
         self.place = self.arrow = self.rack = self.cells = None
         self.hits = self.brought = self.stolen = self.helped = self.many = 0
-        self.spent = self.got = self.begun = self.touched = 0
+        self.spent = self.got = self.begun = self.touched = self.steered = 0
+        self.aims, self.wrong = None, 0         # the letter the arrow hangs at, and how many wrong ones since the last right one
         self.reads = -1         # till then he can read what the word means, at the bottom, and nothing flies down there
         # out here he's in front of the bear, and in there he's behind the letters
         self.glass.y, self.thor.y = 252, 251
@@ -372,6 +381,8 @@ class Fever(Game):
         across, down = self.arrows
         if across or down or self.mouse_moved:
             self.touched = self.time
+        if down or self.mouse_moved:
+            self.steered = self.time
         if across or down:
             self.follows = False
             k = 0.7071 if across and down else 1
@@ -393,7 +404,7 @@ class Fever(Game):
         self.vy += (ty - self.vy) * min(1, turn * dt)
         low, high = (30, 610) if self.free_to_go else (-100, 740)
         self.x = clamp(self.x + (self.vx + self.wind[0]) * dt, low, high)
-        self.y = clamp(self.y + (self.vy + self.wind[1]) * dt, 80 if self.place else 50, 272 if self.time > self.reads else max(self.y - 90 * dt, 240))
+        self.y = clamp(self.y + (self.vy + self.wind[1]) * dt, 90 if self.place else 50, 272 if self.time > self.reads else max(self.y - 90 * dt, 240))
 
     # ---- one step
 
@@ -435,7 +446,8 @@ class Fever(Game):
         if self.part == "out":
             return
         self.under = self.y < (128 if getattr(self, "under", False) else 116) and self.rack is not None
-        self.says.x, self.says.y = self.x - 6 * self.way, self.y + 47 if self.under else self.y - 26
+        # in front of all the letters, so he can always read it
+        self.says.x, self.says.z = clamp(self.x - 6 * self.way, 34, 606), 262 - (self.y + 47 if self.under else self.y - 26)
         told = "%.1f" % self.temp
         if told != self.drawn:
             self.drawn = told
@@ -525,6 +537,7 @@ class Fever(Game):
         self.word, self.n, self.many, self.clean, self.others = word, 0, len(word) - given, True, wrong
         self.stolen = self.helped = 0
         self.part, self.wants, self.told, self.since = "word", word[0], word == "FEVER", self.time
+        self.slow = self.told   # he needed the gold for this one, so it counts less
         self.rack = Rack(self, word, sounds, given)
         self.sound("rope")
         self.spelled()
@@ -601,9 +614,13 @@ class Fever(Game):
                 self.picks(hit)
             else:
                 self.bonks(hit)
-        # when he looks for too long, or after a mistake, the right one glows, also when a germ has it
+        # when he looks for too long, or after a mistake, the right one turns gold, also when a germ has it
         right = self.cells.sees()[0] if self.wants else None
-        if self.time - self.since > HELP:
+        looks, enough = self.time - self.since, HELP[min(3, self.lost_rounds)]
+        if looks > enough:
+            self.told = self.slow = True
+        elif looks > 0.35 * self.cells.patience():
+            # it's late, and the cells hurry. he still sees it before one of them goes, and it counts like his own
             self.told = True
         self.glow.alpha = soft(self.glow.alpha, 0.9 if right and self.told else 0, dt, 5)
         if right:
@@ -611,18 +628,27 @@ class Fever(Game):
             self.glow.scale = 0.9 + 0.12 * math.sin(self.time * 6)
             tx, ty = self.tip[0] - right.x, self.tip[1] - 200 + right.z
             far = math.sqrt(tx * tx + ty * ty)
-            if self.told and 20 < far < 140 and right in self.free and self.free_to_go:
-                # and it comes to him a bit when he's close
+            if self.slow and 20 < far < 140 and self.time - self.steered < 4 and right in self.free and self.free_to_go:
+                # and it comes to him a bit when he's close, but not when he only flies from one side to the other
                 right.x, right.z = right.x + tx / far * 130 * dt, right.z - ty / far * 130 * dt
-        if self.word == "FEVER" and self.n < 2:
-            self.point(right)
+        for bead in self.free + [germ.loot for germ in self.germs if germ.loot]:
+            bead.picture = ("gold-" if bead is right and self.told else "bead-") + bead.letter.lower()
+        if self.aims is not (right if self.told else None):
+            self.aims = right if self.told else None
+            self.point(self.aims)
 
     def picks(self, bead):
         """The right one. It hangs behind him now, and the bear gets a bit cooler."""
-        easy = self.word == "FEVER" or not self.told
+        easy = self.word == "FEVER" or not self.slow
         self.free.remove(bead)
-        # one he finds before it glows counts a lot more, and the most in the last word
+        # one he finds before it's gold counts a lot more, and the most in the last word
+        was = int(self.temp * 10 + 0.5)
         self.cools(0.09 if self.word == "FEVER" or not easy else 0.165 if self.word == "OPHTHALMOLOGIST" else 0.13)
+        less = was - int(self.temp * 10 + 0.5)
+        if less > 0:
+            # behind him, so he doesn't fly into it and both numbers can be read
+            side = 1 if self.says.x < 90 else -1 if self.says.x > 550 else -self.way
+            self.float("-0.%d" % less, (self.says.x + 52 * side, 268 - self.says.z), "good")
         self.burst("stars", (bead.x, 200 - bead.z), 5 if easy else 2)
         self.brought = max(0, self.brought - 2)
         self.gets(bead)
@@ -630,6 +656,7 @@ class Fever(Game):
     def gets(self, bead, mine=True):
         """The next letter hangs on his string and stands on the board. What a white cell brought doesn't cool the bear down."""
         self.string.append(bead)
+        bead.picture = "bead-" + bead.letter.lower()
         self.rack.fills(mine)
         bead.scale = 1.6
         self.sound("tap")
@@ -638,8 +665,10 @@ class Fever(Game):
             self.brought += 1
         self.n += 1
         self.since, self.told = self.time, self.word == "FEVER"
+        self.slow = self.told
         self.wants = self.word[self.n] if self.n < self.many else None
         self.point()
+        self.aims, self.wrong = None, 0
         half = HALVES.get((self.word, self.n))
         if half:
             self.call(half)
@@ -649,17 +678,21 @@ class Fever(Game):
 
     def bonks(self, bead):
         """Straight into a wrong one. He spins, and it flies off."""
-        self.clean, self.told, self.bonk = False, True, 0.4
+        self.clean, self.told, self.slow, self.bonk = False, True, True, 0.4
         self.hits += 1
         self.rack.refuses(bead.letter)
         self.vx, self.vy = -self.vx * 0.7, -self.vy * 0.7
         self.sound("wrong")
         self.shake(3)
-        self.temp = min(HOT, self.temp + 0.1)
-        self.float("+0.1", (bead.x, 180 - bead.z), "bad")
+        # two can happen to anybody, but whoever flies into everything gets him hotter
+        self.wrong += 1
+        much = 1 if self.wrong < 3 else 2
+        self.temp = min(HOT, self.temp + much / 10)
+        self.float("+0.%d" % much, (bead.x, 180 - bead.z), "bad")
         bead.vx, bead.vy = (bead.x - self.x) * 7, random.choice((-160, 160))
 
     def cools(self, much):
+        much *= EASIER[min(3, self.lost_rounds)]
         if self.word != "OPHTHALMOLOGIST":
             # the last bit of his fever is hard to get, so the last word is always the one that does it
             much *= clamp((self.temp - 99.3) / 1.4, 0.2, 1)
@@ -744,7 +777,7 @@ class Fever(Game):
     def only_flies_by(self):
         """It's late, so nobody spells anything in the heart. Every beat pushes him through it, and all the fluff with him."""
         yield from self.travels(Heart)
-        self.call("His heart beats 72 times a minute, and that's normal")
+        self.call("A heart beats 72 times a minute")
         for i in range(165):
             self.wind[0] = 60 + 330 * self.place.kick if self.x < 560 else 0
             if i % 5 == 0:
@@ -760,7 +793,26 @@ class Fever(Game):
             self.germs.append(Germ(-20 if self.x > 320 else 660, 80 + 70 * i))
             self.sound("plop")
 
+    def shows_space(self):
+        """The key hangs at the first germs when they come close. Later he knows what it's for."""
+        near = None
+        if self.part == "word" and self.puffed < 2:
+            near = next((g for g in self.germs if not g.loot and abs(g.x - self.x) < 130 and abs(g.y - g.z - self.y) < 110), None)
+        if near and self.aims and abs(self.aims.x - near.x) < 70 and abs(self.aims.z - near.z) < 90:
+            near = None         # the arrow hangs there already
+        if near and (self.space is None or self.space.over_it is not near):
+            if self.space:
+                self.space.remove()
+            self.space = KeyPlate("space", "Dash", near)
+            self.space.over_it = near
+        if self.space:
+            if near:
+                self.space.show("space", "Dash", now=self.rest <= 0)
+            else:
+                self.space.show()
+
     def chase(self, dt):
+        self.shows_space()
         for germ in self.germs[:]:
             x, y = germ.x, germ.y - germ.z
             germ.angle = 14 * math.sin(self.time * 6 + germ._id)
@@ -773,7 +825,7 @@ class Fever(Game):
                 out = 1 if germ.out else -1
                 germ.x += out * 74 * dt
                 germ.z += 24 * math.sin(self.time * 4) * dt
-                germ.loot.x, germ.loot.z = germ.x, germ.z - 18
+                germ.loot.x, germ.loot.z = germ.x, germ.z - 10
                 if not 0 < germ.x < 640:
                     letter = germ.loot
                     self.germs.remove(germ)
@@ -809,9 +861,10 @@ class Fever(Game):
         self.n -= 1
         # what it has glows, so he sees where it is
         self.wants, self.since, self.told = self.word[self.n], self.time, True
+        self.slow = True
         self.sound("deny")
         germ.say("Mine!", 0.8)
-        self.call("A germ has your %s.  Fly into it!" % bead.letter)
+        self.call("A germ has your %s. Fly into it!" % bead.letter)
         self.after(2.6, self.reminds, self.word)
 
     def puffs(self, germ, by_him=False):
@@ -821,6 +874,7 @@ class Fever(Game):
         if germ.loot:
             self.lets_go(germ.loot)
         if by_him:
+            self.puffed += 1
             self.float("Puff", (germ.x, germ.y - germ.z - 14), "good")
         self.germs.remove(germ)
         germ.remove()
@@ -831,7 +885,7 @@ class Fever(Game):
         """Something tickles. Three times it pulls, and then everything flies out of his nose."""
         self.part = "fly"
         self.says.alpha = 1
-        self.call("Something tickles. Hold on to your glass!")
+        self.call("It tickles. Hold on to your glass!")
         feather = Actor("feather", 690, 214, z=120, joint="middle", shadow=False, swings=16)
         self.sound("leaves")
         for i in range(50):

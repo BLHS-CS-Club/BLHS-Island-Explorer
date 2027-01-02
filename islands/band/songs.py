@@ -25,7 +25,7 @@ def times(n, bars):
 # ---- your first year, on the trombone
 
 BUNS = Piece(
-    "Hot Cross Buns", "Almost everybody in band learns this one first.", 88,
+    "Hot Cross Buns", "Almost everybody in band learns this one first.", 72,
     "D3 C3 Bb2*2 | D3 C3 Bb2*2 | Bb2/2 Bb2/2 Bb2/2 Bb2/2 C3/2 C3/2 C3/2 C3/2 | D3 C3 Bb2*2",
     {
         "clarinet": "F4 Eb4 D4*2 | F4 Eb4 D4*2 | D4/2 D4/2 D4/2 D4/2 Eb4/2 Eb4/2 Eb4/2 Eb4/2 | F4 Eb4 D4*2",
@@ -37,40 +37,28 @@ BUNS = Piece(
     })
 
 ODE = Piece(
-    "Ode to Joy", "Beethoven couldn't hear anymore when he wrote this.", 112,
+    "Ode to Joy", "Beethoven couldn't hear anymore when he wrote this.", 84,
     """D3 D3 Eb3 F3 | F3 Eb3 D3 C3 | Bb2 Bb2 C3 D3 | D3*1.5 C3/2 C3*2
-       D3 D3 Eb3 F3 | F3 Eb3 D3 C3 | Bb2 Bb2 C3 D3 | C3*1.5 Bb2/2 Bb2*2
-       C3 C3 D3 Bb2 | C3 D3/2 Eb3/2 D3 Bb2 | C3 D3/2 Eb3/2 D3 C3 | Bb2 C3 F3*2
        D3 D3 Eb3 F3 | F3 Eb3 D3 C3 | Bb2 Bb2 C3 D3 | C3*1.5 Bb2/2 Bb2*2""",
     {
         "clarinet": """-*16
-            Bb4 Bb4 C5 D5 | D5 C5 Bb4 A4 | F4 F4 A4 Bb4 | A4*1.5 F4/2 F4*2
-            A4 A4 Bb4 F4 | A4 Bb4/2 C5/2 Bb4 F4 | A4 Bb4/2 C5/2 Bb4 A4 | G4 G4 A4*2
             Bb4 Bb4 C5 D5 | D5 C5 Bb4 A4 | F4 F4 A4 Bb4 | A4*1.5 F4/2 F4*2""",
         "horn": """F3*4 | F3*3 A3 | F3*4 | F3*4
-            F3*4 | F3*3 A3 | F3*4 | A3*2 F3*2
-            A3*2 F3*2 | A3*2 F3*2 | A3*2 F3*2 | Bb3 Bb3 A3*2
             F3*4 | F3*3 A3 | F3*4 | A3*2 F3*2""",
         "tuba": """Bb1*2 Bb1*2 | F2*2 F2*2 | Bb1*2 F2*2 | Bb1 F2 F2*2
-            Bb1 F2 Bb1 F2 | F2 C2 F2 C2 | Bb1 D2 F2 F2 | F2*2 Bb1*2
-            F2*2 Bb1*2 | F2*2 Bb1*2 | F2*2 Bb1 D2 | G2 C2 F2*2
             Bb1 F2 Bb1 F2 | F2 C2 F2 C2 | Bb1 D2 F2 F2 | F2*2 Bb1*2""",
-        "flute": """-*48
+        "flute": """-*16
             D6 D6 Eb6 F6 | F6 Eb6 D6 C6 | Bb5 Bb5 C6 D6 | C6*1.5 Bb5/2 Bb5*2""",
         "bass-drum": """-*16
-            x - x - | x - x - | x - x - | x - x -
-            x - x - | x - x - | x - x - | x x x -
             x - x - | x - x - | x - x - | x - x -""",
         "snare": """-*16
-            - x - x | - x - x | - x - x | - x - x
-            - x - x | - x - x | - x - x | x/2 x/2 x/2 x/2 x/2 x/2 x
             - x - x | - x - x | - x - x | - x x -""",
-        "cymbal": "-*48 x*4 -*10 x",
+        "cymbal": "-*16 x*4 -*10 x",
     })
 
 # the whole tune, eight bars where you play whatever you like, and the end of the tune again
 SAINTS = Piece(
-    "When the Saints Go Marching In", "There's a solo in the middle, and it's yours.", 152,
+    "When the Saints Go Marching In", "There's a solo in the middle, and it's yours.", 144,
     """- Bb2 D3 Eb3 | F3*4 | - Bb2 D3 Eb3 | F3*4
        - Bb2 D3 Eb3 | F3*2 D3*2 | Bb2*2 D3*2 | C3*4
        - D3 D3 C3 | Bb2*3 Bb2 | D3*2 F3 F3 | F3 Eb3*3

@@ -41,8 +41,8 @@ def in_the_air(me, game):
         return
     slow = "holding" in game.told[0][-1] or game.told[0][0] == "Hold"
     if "Press" in game.told[0]:
-        return me.press("space", "let go", into=(45 - game.angle) / 62)
-    me.hold("space", "jump", till=None if slow else (45 - game.angle) / 62)
+        return me.press("space", "let go", into=(45 - game.angle) / game.swing)
+    me.hold("space", "jump", till=None if slow else (45 - game.angle) / game.swing)
 
 
 def over_the_bar(me, game):

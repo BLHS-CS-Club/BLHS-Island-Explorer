@@ -4,7 +4,8 @@ import random
 
 from minigame import Actor, Box, Words
 
-FREE, TAKEN = "#ffe066", "#8c919c"                     # the colors of a stick
+# the colors of a stick: his atom fits here, it needs another atom, it has one already
+FREE, DIM, TAKEN = "#ffe066", "#7d7348", "#8c919c"
 # what every atom looks like, and half of how wide it is
 ATOMS = {"H": ("hydrogen", 13), "O": ("oxygen", 18), "C": ("carbon", 19), "N": ("nitrogen", 18), "Cl": ("chlorine", 21), ".": (None, 0)}
 # every model: how it's written, its name, something true about it, the color in its jar, what flies around when it's done and
@@ -36,10 +37,10 @@ class Model:
     """One molecule on a string. The atoms that aren't there yet can't be seen, only the sticks for them."""
 
     def __init__(self, n, x, speed):
-        self.n, self.x, self.y, self.turn, self.speed, self.parts = n, x, 106 if n == SUGAR else 92, random.randint(0, 359), speed, []
+        self.n, self.x, self.y, self.turn, self.speed, self.parts = n, x, 116, random.randint(0, 359), speed, []
         self.formula, self.name, self.about, self.color, self.bits, self.noise, plan = MODELS[n]
-        long, size = (25, 0.6) if n == SUGAR else (41, 1) if len(plan) > 60 else (46, 1)
-        self.extra = [Box(x, self.y, 2, self.y, "#3a3f4a", layer="floor"), Words("%s  %s" % (self.formula, self.name), x, 182, plate=True)]
+        long, size = (22, 0.6) if n == SUGAR else (41, 1) if len(plan) > 60 else (46, 1)
+        self.extra = [Box(x, self.y, 2, self.y, "#3a3f4a", layer="floor"), Words("%s  %s" % (self.formula, self.name), x, 197, plate=True)]
         for word in plan.split():
             mark = next((m for m in "-=~*" if m in word), None)
             kind, way = word.split(mark) if mark else (word, "0")

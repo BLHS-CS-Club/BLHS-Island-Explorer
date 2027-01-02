@@ -114,6 +114,36 @@ class Choir(unittest.TestCase):
         for x, his, hers in list(game.pairs):
             self.assertEqual((his, hers), tuple(round(y, 3) for y in game.courses(x)))
 
+    def test_his_windows_have_the_color_of_his_voice(self):
+        """In the duet he can see which window is his, and before that they're all his."""
+        windows = [w for h in begin(1).todo if hasattr(h, "windows") for w in h.windows]
+        duet = [w for w in windows if w.color]
+        self.assertEqual(62, len(duet))
+        self.assertTrue(all((w.color == "#ffd36b") == w.mine for w in duet))
+        self.assertTrue(all(w.mine for w in windows if not w.color))
+
+    def test_the_key_at_his_voice_says_which_way(self):
+        game = begin(1)
+        wait(game, 3)
+        self.assertEqual("[up] Higher", game.hint.text)
+        game.wanted = 62
+        wait(game, 0.1)
+        self.assertEqual("[down] Lower", game.hint.text)
+
+    def test_hitting_every_key_makes_his_voice_crack(self):
+        game = begin(1)
+        for key in ("up", "down", "up"):
+            press(game, key)
+        self.assertFalse(game.cracks)
+        said = []
+        game.call = lambda text=None, *more: said.append(text)
+        for key in ("space", "down", "left", "up"):
+            press(game, key)
+        self.assertTrue(game.cracks)
+        self.assertIn("One key at a time, up or down", said)
+        wait(game, 4)
+        self.assertFalse(game.cracks)
+
     def test_the_star_at_the_end_can_be_reached(self):
         game = begin(1)
         game.lights = 30
@@ -122,6 +152,24 @@ class Choir(unittest.TestCase):
         game.run(game.square())
         self.assertTrue(wait(game, 40, lambda: game.over))
         self.assertEqual(game.star.picture, "tree_star")
+
+    def test_the_yellow_line_never_leaves_the_tree(self):
+        game = begin(1)
+        game.lights = 30
+        game.camera = game.square_at
+        game.square_time = True
+        game.run(game.square())
+        wait(game, 2)
+        for side in ("left", "up", "right", "down", "left"):
+            wait(game, 1.2, h=(side,))
+        self.assertTrue(wait(game, 40, lambda: game.the_end))
+        branch, BASE = __import__("street").branch, __import__("street").BASE
+        points = [p for p in game.pen.points if p]
+        self.assertGreater(len(points), 20)
+        for x, y in points:
+            self.assertLessEqual(abs(x - game.square_at - 470), branch(BASE + 10 - y) + 2)
+            self.assertLessEqual(y, BASE + 10 - 43)        # the lowest branches, and not the pot under them
+            self.assertGreaterEqual(y, BASE - 199)         # the middle of the star
 
     # ---- the flight
 
@@ -160,10 +208,10 @@ class Choir(unittest.TestCase):
                 game.high, game.fast = high, 0
                 wait(game, 0.05, h=("left",))
                 said += [who.bubble for d in game.open for who in d.people if who.bubble]
-            self.assertEqual(bool(said), hops)
+            self.assertEqual("Here!" in [s[0] for s in said], hops)
 
     def test_the_hint_knows_if_he_was_too_low_or_too_high(self):
-        for low, word in ((True, "both sides"), (False, "too high")):
+        for low, word in ((True, "both keys"), (False, "too high")):
             game = begin(2)
             game.say_now("Watch the wind")
             game.run(game.reminds(low))
@@ -181,15 +229,61 @@ class Choir(unittest.TestCase):
         wait(game, 3)
         self.assertFalse(right.hiccups)
 
-    def test_the_keys_stay_until_he_has_climbed(self):
+    def test_the_keys_hang_there_until_he_can_do_it(self):
         game = begin(2)
-        for side in ("left", "right", "left"):
+        wait(game, 0.1)
+        self.assertEqual(["[left] Hold", ""], [k.text for k in game.keys])
+        for side in ("left", "right"):
             wait(game, 1.5, h=(side,))
         self.assertTrue(wait(game, 14, lambda: game.flies, h=("left",)))
         for side in ("right", "left", "right"):
             wait(game, 1.4, h=(side,))
-        self.assertEqual(len(game.keys), 2)
-        self.assertTrue(wait(game, 4, lambda: not game.keys, h=("left", "right")))
+        # they wait over the clouds for him, and both keys are up there
+        self.assertLess(game.way, 13.1)
+        self.assertEqual(["[left] Hold", "[right] Hold"], [k.text for k in game.keys])
+        self.assertTrue(wait(game, 4, lambda: game.asks is None, h=("left", "right")))
+        # somebody who gets one dock after the other only sees a pale key, and after a miss the word is back
+        game.unsure = 0
+        wait(game, 0.3, h=("left",))
+        self.assertEqual(["", "[left]"], sorted(k.text for k in game.keys))
+        game.unsure = 1
+        wait(game, 0.1, h=("left",))
+        self.assertIn("[left] Hold", [k.text for k in game.keys])
+
+    def test_whoever_only_taps_reads_that_he_has_to_hold_it(self):
+        game = begin(2)
+        said, call = [], game.call
+        game.call = lambda text=None, *more: (said.append(text), call(text, *more))
+        press(game, "left")
+        wait(game, 2)
+        self.assertIn("Keep holding", said[-1])
+        self.assertEqual((True, False), game.asks)
+
+    def test_the_roof_never_gets_behind_the_line_on_top(self):
+        game = begin(2)
+        game.flies, game.way = True, 100
+        for high in (60, 120, 170):
+            game.high, game.fast = high, 0
+            wait(game, 0.02, h=("left",))
+            self.assertGreater(game.sy - 138, 44)
+
+    def test_people_on_a_dock_say_where_they_are(self):
+        for high, word in ((0, "Higher!"), (120, "Lower!")):
+            game = begin(2)
+            game.flies, game.way, said = True, 13, set()
+            while game.way < 15:
+                game.high, game.fast = high, 0
+                wait(game, 0.05, h=("left",))
+                said |= {who.bubble[0] for d in game.open for who in d.people if who.bubble}
+            self.assertEqual({word}, said)
+
+    def test_after_a_lost_round_they_have_more_air_and_the_docks_are_easier(self):
+        game = begin(2)
+        first = game.breath, game.close
+        game.lost_rounds = 2
+        game.start()
+        self.assertGreater(game.breath, first[0])
+        self.assertGreater(game.close, first[1])
 
     def test_the_start_sign_shows_them_in_the_air(self):
         """Nobody gasps in there, and somebody comes on board."""
@@ -222,6 +316,186 @@ class Choir(unittest.TestCase):
         self.assertGreater(seen, 20)
 
     # ---- the lobby
+
+    # ---- the third year: the stairs of the hotel
+
+    def on_the_beat(self, game, off=0.0):
+        """Presses the key that hangs over him, so many seconds before the lights meet."""
+        wait(game, 30, lambda: game.notes and not game.falls and game.seconds_to(game.notes[0].beat) <= off + 0.02)
+        n, was = game.notes[0], game.score
+        press(game, game.tip.text[1:].split("]")[0])
+        self.assertNotIn(n, game.notes)
+        return game.score - was
+
+    def test_the_first_three_lights_wait_and_a_wrong_key_does_nothing(self):
+        game = begin(3)
+        wait(game, 4)
+        self.assertEqual((game.tip.text, game.tip.now), ("[up] Higher", True))
+        press(game, "down")
+        self.assertEqual((game.thor.stair, len(game.notes)), (0, 8))
+        for _ in range(3):
+            self.assertEqual(2, self.on_the_beat(game))
+        wait(game, 3)
+        self.assertLess(len(game.notes), 5)
+
+    def test_a_bit_off_is_one_point_and_he_reads_which_one(self):
+        game = begin(3)
+        words = []
+        game.float = lambda text, at, tone="plain": words.append(text)
+        for _ in range(3):
+            self.on_the_beat(game)
+        self.assertEqual(1, self.on_the_beat(game, 0.3))
+        self.assertEqual(2, self.on_the_beat(game))
+        self.assertEqual(1, self.on_the_beat(game, -0.25))
+        self.assertEqual(["A bit early", "A bit late"], words)
+
+    def test_the_key_says_how_to_get_over_a_suitcase_and_onto_his_belly(self):
+        game = begin(3)
+        seen = set()
+        while not game.over and game.time < 200 and not seen >= {"[space] Hop over", "[up] Bounce", "[down] Bounce", "[up] Any step"}:
+            if game.notes and not game.falls and game.seconds_to(game.notes[0].beat) < 0.02 and game.tip.text:
+                press(game, game.tip.text[1:].split("]")[0])
+            wait(game, 1 / 60)
+            seen.add(game.tip.text)
+        self.assertLess(game.time, 110)
+
+    def test_too_high_never_stands_next_to_a_key_that_says_higher(self):
+        game = begin(1)
+        wait(game, 1)
+        words = []
+        game.float = lambda text, at, tone="plain": words.append(text)
+        missed, then = [w for w in game.ahead if w.mine][:2]
+        missed.y, missed.off = 200, -40
+        for y, said in ((90, []), (230, ["Too high"])):
+            then.y = y
+            game.window_missed(missed)
+            self.assertEqual(said, words)
+
+    def test_a_click_has_to_be_on_the_step_that_glows(self):
+        for y, points, word in ((204, 2, None), (150, 0, "Too high"), (262, 0, "Too low")):
+            game = begin(3)
+            words = []
+            game.float = lambda text, at, tone="plain": words.append(text)
+            for _ in range(2):
+                self.on_the_beat(game)
+            # the third light is on the third step
+            wait(game, 30, lambda: game.seconds_to(game.notes[0].beat) <= 0.02)
+            game.patient = 0
+            was = game.score
+            wait(game, 1 / 60, e=[["click", 420, y, []]])
+            self.assertEqual((points, [word] if word else []), (game.score - was, words))
+
+    def test_whoever_clicks_anywhere_gets_no_star(self):
+        game = begin(3)
+        while not game.over and game.time < 250:
+            wait(game, random.uniform(0.15, 0.7))
+            wait(game, 1 / 60, e=[["click", random.uniform(0, 640), random.uniform(0, 360), []]])
+        self.assertTrue(game.over)
+        self.assertLess(game.score, game.goals[0])
+
+    def test_the_key_over_him_is_never_behind_the_line_on_top(self):
+        game = begin(3)
+        while not game.over and game.time < 200:
+            if game.notes and not game.falls and game.seconds_to(game.notes[0].beat) < 0.02 and game.tip.text:
+                press(game, game.tip.text[1:].split("]")[0])
+            wait(game, 1 / 60)
+            if game.tip.text:
+                self.assertGreater(game.tip.y, 50, game.time)
+
+    def test_three_wrong_keys_in_a_row_cost_the_next_right_one(self):
+        game = begin(3)
+        for _ in range(3):
+            self.on_the_beat(game)
+        game.wrongs = 3
+        was = game.score
+        wait(game, 9, lambda: game.seconds_to(game.notes[0].beat) <= 0.02)
+        press(game, game.tip.text[1:].split("]")[0])
+        self.assertEqual((game.score, game.wrongs), (was, 2))
+
+    def test_the_songs_are_slower_after_a_lost_round(self):
+        game = begin(3)
+        fast = game.tempo
+        game._easier(2)
+        game.start()
+        self.assertLess(game.tempo, fast * 0.9)
+
+    def test_the_gold_note_shows_how_far_the_ring_is_off(self):
+        """It goes around with the ring, and at the top the picture fits. The first ring can't roll past it."""
+        game = begin(4)
+        wait(game, 1)
+        ring = game.rings[0]
+        self.assertEqual("[right] Hold", game.keys["right"].text)
+        self.assertLess(game.mark.x, 250)
+        wait(game, 3, lambda: ring.sits, h=("right",))
+        self.assertTrue(ring.sits)
+        self.assertEqual(1, game.score)
+
+    def test_every_ring_counts_but_not_when_he_only_turns_it_around(self):
+        game = begin(4)
+        wait(game, 1)
+        for fair, way in ((True, "left"), (False, "right")):
+            ring, other, was, game.pick = game.rings[1], game.rings[2], game.score, 1
+            other.goes_off(20, 0.01)                    # the whole picture doesn't have to fit
+            ring.goes_off(50, 0.01)
+            wait(game, 0.2)
+            wait(game, 5, lambda: ring.sits or abs(ring.angle) < 8, h=(way,))
+            wait(game, 2, lambda: ring.sits)
+            self.assertTrue(ring.sits)
+            self.assertEqual(was + fair, game.score)
+            self.assertEqual("+1" if fair else "Wrong way first", game.worth.text)
+            self.assertEqual(1, game.worth.alpha)
+            wait(game, 1.5)
+            self.assertEqual(0, game.worth.alpha)
+
+    def test_a_tap_before_anything_jumps_out_costs_the_next_ring(self):
+        game = begin(4)
+        wait(game, 1)
+        game.all_fit()
+        game.bar, was, ring = 0, game.score, game.rings[0]
+        for points, early in ((0, True), (1, False)):
+            wait(game, 0.5)
+            if early:
+                press(game, "left")
+                self.assertEqual("Too early", game.worth.text)
+            ring.goes_off(24, 0.01)
+            wait(game, 0.2)
+            press(game, "left")
+            self.assertTrue(ring.sits)
+            self.assertEqual(was + points, game.score)
+
+    def test_one_wrong_tap_only_rattles_and_the_second_one_pushes(self):
+        game = begin(4)
+        wait(game, 1)
+        game.bar, ring = 0, game.rings[0]
+        ring.goes_off(24, 0.01)
+        wait(game, 0.2)
+        press(game, "right")
+        self.assertEqual(24, ring.off())
+        wait(game, 0.2)
+        press(game, "right")
+        self.assertEqual(44, ring.off())
+        wait(game, 0.2)
+        press(game, "left")
+        self.assertTrue(ring.sits)
+
+    def test_the_key_at_the_ship_leads_to_every_note(self):
+        """Nobody has to know where the dark seats are."""
+        game = begin(4)
+        game.run(game.sails())
+        wait(game, 1.5, lambda: game.flies)
+        while game.flies and len(game.awake) < 9:
+            wait(game, 0.1, h=(game.tip.text[1:].split("]")[0],))
+        self.assertEqual(9, len(game.awake))
+        self.assertTrue(all(note.gone for note in game.notes))
+
+    def test_fewer_rings_slip_after_a_lost_round(self):
+        game = begin(4)
+        pull = game.pull
+        game._easier(2)
+        game.start()
+        self.assertGreater(game.pull, pull)
+        game.next_chord(3)
+        self.assertEqual(1, sum(not ring.sits for ring in game.rings))
 
     def test_somebody_can_take_choir_all_four_years(self):
         # without this line in island.json everybody only ever gets the first year's game

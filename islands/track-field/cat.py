@@ -1,7 +1,7 @@
 """The cat that takes the baton right before the relay. meet is the whole game, from meet.py."""
 import math
 
-from minigame import Actor
+from minigame import Actor, Words
 from runners import HOP, LANES, LINE, STRIDE
 
 # what he runs over: a dot is a paw, and ^ is a hurdle somebody forgot on the track
@@ -16,7 +16,7 @@ LOSES = 26
 NOTICED = (110, 90)
 JUMPS = (170, 200)
 # after this many seconds the cat gets tired
-TIRED = 17
+TIRED = 7
 
 
 class Cat(Actor):
@@ -90,6 +90,7 @@ def cat_chase(meet):
 def follow(meet, cat):
     """The cat stays ahead of him, and every step on time brings him a little closer."""
     ahead = want = cat.x - meet.thor.x
+    sign = Words("Catch it!", cat.x, 160, size=2, layer="air", plate=True)
     right, wrong = meet.right, meet.missed
     began = meet.time
     tricks = 0
@@ -111,4 +112,6 @@ def follow(meet, cat):
         ahead += (want - ahead) * 4 * meet.dt
         cat.run_to(meet.thor.x + ahead)
         cat.carry()
+        sign.x, sign.y = cat.x + 6, cat.y - 52
         yield
+    sign.remove()

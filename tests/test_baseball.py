@@ -109,6 +109,38 @@ class Baseball(unittest.TestCase):
             wait(game, 4)
             self.assertEqual(what == "flies", game.got > 0, what)
 
+    def test_he_sees_the_key_and_what_was_off(self):
+        game = begin(1)
+        until(game, lambda: game.balls and game.balls[0].speed < 1)
+        step(game)
+        self.assertEqual(("[space] Swing", 1), (game.tip.text, game.tip.alpha))
+        for late, text in ((-0.4, "Too early"), (0.25, "Too late")):
+            game, p = self.pitched("straight")
+            until(game, lambda: p.time - p.seconds >= late)
+            tap(game, "space")
+            self.assertEqual((text, 1, 0), (game.reason.text, game.reason.alpha, game.tip.alpha))
+        wait(game, 2)
+        self.assertEqual(0, game.reason.alpha)
+
+    def test_it_gets_easier_after_a_miss_and_after_a_lost_round(self):
+        """The same swing is too late for somebody who hits them all, and a hit for somebody who just missed."""
+        for aid in (0, 2):
+            game, p = self.pitched("straight")
+            game.aid = aid
+            until(game, lambda: p.time - p.seconds >= 0.25)
+            tap(game, "space")
+            self.assertEqual(aid > 0, bool(game.hits))
+        for lost, needs in ((0, 8), (1, 6), (3, 5)):
+            game = __import__("island").today(1)
+            game._easier(lost)
+            game.play = lambda: iter(())
+            pump.begin(game)
+            self.assertEqual((needs, "%d balls in the boats" % needs), (game.need[0], game.goals[0]))
+            for _ in range(needs):
+                self.assertEqual([], game._done)
+                game.one_more((320, 100))
+            self.assertEqual([1], game._done)
+
     def test_a_full_boat_takes_no_more(self):
         game, p = self.pitched("straight")
         for b in game.boats:
@@ -136,7 +168,7 @@ class Baseball(unittest.TestCase):
         times = [there[n] for n in sorted(there)]
         self.assertEqual(13, len(times))
         gaps = [b - a for a, b in zip(times, times[1:])]
-        self.assertAlmostEqual(gaps[0], 2 * 60 / (84 * 0.75), 1)          # the slow one, because he has none yet
+        self.assertAlmostEqual(gaps[0], 2 * 60 / (84 * 0.74), 1)          # the slow one, because he has none yet
         self.assertGreater(min(gaps), 0.55)
 
     def test_the_last_one_gets_there_even_when_he_misses_it(self):
@@ -239,6 +271,69 @@ class Baseball(unittest.TestCase):
                 step(game, p=(round(to[0]), round(to[1]), False))
             self.assertEqual(outs, game.outs)
 
+    def test_the_ring_and_the_key_show_where_the_glove_goes(self):
+        """Somebody new sees them, they go away once he can do it, and a miss brings them back."""
+        def story(game):
+            game.learned = True
+            game.part = "frame"
+            for _ in range(2):
+                yield from game.pitch((414, 166), 1.2)
+        game = begin(2, story)
+        until(game, lambda: game.ball)
+        self.assertEqual((414, 166), tuple(game.shown))
+        self.assertIn("[right]", game.tip.text)
+        tap(game, "right")
+        tap(game, "up")
+        step(game)
+        self.assertEqual("", game.tip.text)
+        until(game, lambda: game.held)
+        self.assertIn("[left]", game.tip.text)
+        for _ in range(2):
+            game.did("catch", True)
+        self.assertFalse(game.helps("catch"))
+        game.did("catch", False)
+        self.assertTrue(game.helps("catch"))
+
+    def test_he_reads_which_key_throws_it_and_what_was_off(self):
+        def story(game):
+            game.learned = True
+            game.run(game.leads_off())
+            yield 1
+            game.part = "throw"
+            yield from game.pitch((338, 90), 1.24, runs=True)
+            yield from game.catch_him()
+        game = begin(2, story, mouse=(320, 330))
+        until(game, lambda: game.held, p=(338, 90, False))
+        step(game, p=(338, 90, False))
+        self.assertEqual("[space] Throw", game.tip.text)
+        until(game, lambda: game.runner is None, p=(338, 90, False))
+        self.assertEqual("Throw it sooner", game.reason.text)
+
+    def test_a_lost_round_makes_it_slower(self):
+        slow = []
+        for lost in (0, 1, 2):
+            game = begin(2)
+            game._easier(lost)
+            game.start()
+            slow.append(game.slower())
+        self.assertTrue(slow[0] < slow[1] < slow[2])
+
+    def test_whoever_hits_every_key_catches_nothing(self):
+        def story(game):
+            game.learned = True
+            game.part = "frame"
+            yield from game.pitch((414, 166), 1.2)
+        for every, got in ((6, "missed"), (40, "caught")):
+            game = begin(2, story)
+            until(game, lambda: game.ball)
+            tap(game, "right")
+            tap(game, "up")
+            n = 0
+            while not game.result:
+                n += 1
+                step(game, e=[pump.press("space")] if n % every == 0 else [])
+            self.assertEqual(got, game.result)
+
     def test_the_last_one_ends_it_caught_or_not(self):
         for catches in (True, False):
             def story(game):
@@ -253,6 +348,18 @@ class Baseball(unittest.TestCase):
                 step(game, p=(round(to[0]), round(to[1]), False))
             self.assertTrue(game.over)
             self.assertEqual(1 if catches else 0, game.outs)
+
+    def test_the_card_ticks_every_star_he_has(self):
+        """The list under the stars says the same as the stars, whichever out was the last one."""
+        for outs, last, stars in ((1, False, 0), (1, True, 1), (4, True, 2), (5, False, 2), (5, True, 3)):
+            def story(game):
+                game.learned, game.outs = True, outs
+                yield game.new_star()
+                yield from game.the_end(last)
+            game = begin(2, story, mouse=(320, 330))
+            until(game, lambda: game.over, 60)
+            self.assertEqual(stars, game._end["stars"], (outs, last))
+            self.assertEqual([n < stars for n in range(3)], [done for _, done in game._end["tasks"]], (outs, last))
 
     # ---- center field
 
@@ -294,6 +401,43 @@ class Baseball(unittest.TestCase):
 
     def test_one_jump_for_the_rail_and_two_for_a_high_one(self):
         self.assertEqual([1, 0, 1], [self.jumps(132, 1), self.jumps(182, 1), self.jumps(182, 2)])
+
+    def test_the_key_hangs_over_him_when_it_is_time_to_jump(self):
+        game = self.fence((330, 132))
+        until(game, lambda: game.ball and game.ball.left < .5, 4)
+        self.assertEqual(("[space] Jump", 1), (game.tip.text, game.tip.alpha))
+        until(game, lambda: game.visitors == 3, 6)
+        self.assertEqual("You have to jump for that one", game.reason.text)
+
+    def test_in_the_boat_the_key_hangs_under_him(self):
+        game = begin(3, lambda game: game.our_turn())
+        until(game, lambda: game.part == "boat" and game.ball and game.ball.high > 160, 20)
+        for _ in range(200):
+            far = game.ball.to - game.raft.middle()[0]
+            step(game, h=("right",) if far > 30 else ("left",) if far < -30 else (), m=((far > 30) - (far < -30), 0))
+            if game.tip.alpha:
+                break
+        self.assertEqual("[space] Jump", game.tip.text)
+        self.assertTrue(155 < game.tip.y < 185, game.tip.y)
+
+    def test_hitting_the_key_all_the_time_gets_him_nothing(self):
+        game = self.fence((330, 182))
+        until(game, lambda: game.ball and game.ball.left < 1.9, 4)
+        for _ in range(40):
+            tap(game, "space")
+            step(game)
+            if game.leaps > 4:
+                break
+        until(game, lambda: game.visitors == 3 or game.score, 5)
+        self.assertEqual(0, game.score)
+
+    def test_after_a_lost_round_the_rings_stay(self):
+        for lost, shown in ((0, False), (1, True)):
+            game = self.fence((330, 132))
+            until(game, lambda: game.ball, 2)
+            game.lost, game.rings = lost, False
+            until(game, lambda: game.ball.left < .8, 3)
+            self.assertEqual(shown, game.mark.alpha > .5)
 
     def test_he_can_hold_on_to_the_rail_and_wait(self):
         game = self.fence((330, 132))
@@ -392,7 +536,7 @@ class Baseball(unittest.TestCase):
         self.assertNotIn("curve+", final.PLAN)         # whoever looks at the hand can rely on it
         ends = "".join(what[-1] for what in final.PLAN) + "+"
         self.assertEqual((12, 11, 3), (ends.count("+"), ends.count("-"), ends.count("!")))
-        self.assertLess(ends.count("+"), final.Final.goals[0])        # always up isn't enough for a star
+        self.assertLess(2 * ends.count("+"), final.Final.goals[1])    # always up is never enough for two stars
         for name in final.EARLY + final.TOO_LATE + final.ON_TIME + final.LUCKY + ["caught", "tv"]:
             self.assertTrue(callable(getattr(final.Final, name, None)), name)
 
@@ -406,6 +550,50 @@ class Baseball(unittest.TestCase):
         until(game, lambda: game.hits == 1, 2)
         wait(game, 1)
         self.assertTrue(game.flying)                   # that one doesn't come down any more
+
+    def test_the_first_two_wait_and_say_the_key(self):
+        game = begin(4)
+        for key, other, text in (("up", "down", "That one's high. Press up"), ("down", "up", "That one's low. Press down")):
+            hits = game.hits
+            until(game, lambda: game.pitch and not game.pitch.over and game.pitch.left < -0.04, 12)
+            self.assertIn("[%s]" % key, game.tip.text)
+            tap(game, other)
+            self.assertEqual(text, game.reason.text)
+            wait(game, 1)
+            tap(game, key)
+            until(game, lambda: game.hits == hits + 1, 1)
+        self.assertEqual((False, 0, 4), (game.first, game.misses, game.score))
+
+    def test_close_is_half_and_a_miss_brings_the_key_back(self):
+        for off, points in ((0, 2), (-0.25, 1), (0.22, 1), (-0.5, 0)):
+            def story(game):
+                game.first, game.hits = False, 5
+                yield from game.throw(82, "slow", "+")
+                game.done = True
+            game = begin(4, story)
+            self.assertEqual("", game.tip.text)        # he knows it by now
+            self.swings(game, 12, lambda p: ("up", off))
+            self.assertEqual((points, 0 if points else 1), (game.score, game.aid), off)
+
+    def test_without_a_star_nobody_wins_state(self):
+        for points, says in ((3, "Second in the state"), (18, "4 to 3, you win state!")):
+            def story(game):
+                game.first, game.score = False, points
+                final = __import__("final")
+                keep, final.PLAN = final.PLAN, []
+                try:
+                    yield from final.Final.play(game)
+                finally:
+                    final.PLAN = keep
+            game = begin(4, story)
+            for _ in range(60 * 90):
+                if game.over:
+                    break
+                p = game.pitch
+                up = game.part == "bat" and p and not p.over and p.left < 0 and p.n > 105
+                step(game, e=[pump.press("up")] if up else [])
+            self.assertTrue(game.over)
+            self.assertIn(says, str(game._end))
 
     def test_when_he_swings_decides_where_it_goes(self):
         for off, name in ((-0.12, "early"), (0.0, "dead_on"), (0.12, "late")):

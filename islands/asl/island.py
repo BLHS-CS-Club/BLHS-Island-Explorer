@@ -39,7 +39,7 @@ island(
         1: ["Open the door when no gull is close and shut it when one comes.",
             "The boat only fits four people at a time."],
         2: ["Tap Space for small flaps, so the bus stays between the trees and the clouds.",
-            "Up puts your hands over you, down puts them under you and right puts them in front of you."],
+            "On the stage, up makes you fly, down makes a boat and right makes a door. The key you need hangs in front of you."],
     },
     visitor="Only people who take ASL this year can use the big hands. You can still look around.",
     board=["ASL is American Sign Language. You learn to talk with your hands and you get to know Deaf culture.",

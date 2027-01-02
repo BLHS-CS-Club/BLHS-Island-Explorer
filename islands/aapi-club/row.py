@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Board, Game, Key, Words, clamp, pictures
+from minigame import Actor, Board, Game, KeyPlate, Words, clamp, pictures
 
 SITS = ("rest", "right", "left", "up", "down", "look", "asleep")
 STANDS = ("rest", "right", "left", "up", "down")
@@ -31,11 +31,15 @@ THOR = 5                                               # he's the sixth one from
 # one letter is one beat, * holds the one before it and . means everybody sits still. L R is the sea, U the birds and D the canoe
 MOVES = {"L": "left", "R": "right", "U": "up", "D": "down"}
 SHOWS = {"L": "sea", "R": "sea", "U": "birds", "D": "canoe"}
-MONDAYS = ("U . D . U . D . U D . U D . U D U D . .", "L R . L R . L R L R . L R . L R L R . . .", "U * . D D D . U * U * . D D D . L R L R U * . .")
+MONDAYS = ("U . D . U D . U D U D .", "L R . L R L R . L R L R . .", "U * . D D D . U * U * . D D D . L R U * .")
 DANCE = "L R L R U * U * D D D . D D D ."
 LAST = "U * D D D . L R L R D D D . U * L R L R U *"
-CLOSE, FINE, LATE = 0.09, 0.2, 0.34                    # how many seconds he may be off
-FULL, OK, SLOW, WRONG = 13, 8, 3, 10                   # how many people that brings along, and how many it costs
+CLOSE, FINE, LATE = 0.1, 0.2, 0.34                    # how many seconds he may be off
+FULL, OK, SLOW, MISSED = 16, 6, 4, 2                   # how many people that brings along, and how many it costs
+WRONG = (2, 4, 8, 10)                                  # one wrong key is cheap, and a row of them isn't
+AHEAD = 1.1                                            # so many seconds before his turn he can see the key
+NAMES = {"left": "Wave", "right": "Wave", "up": "Birds", "down": "Canoe"}
+LIKE_ME = {"left": "Arms to this side, like me.", "right": "And now to the other side.", "up": "Arms up, like me.", "down": "Hands down, like me."}
 AWAKE = ("I'm awake.", "What time is it?", "It's 8:30 already?", "I wasn't asleep.", "Is it Monday again?", "Which one was it?", "Okay, okay.")
 
 
@@ -104,11 +108,12 @@ class Move:
 
 class Row(Game):
     title = "Monday, 8:30"
-    how = "You're in the row. Do what the person on your left does when it gets to you, so all 650 people come along."
-    controls = [("arrows", "the four moves"), ("mouse", "press on that side of him")]
+    how = "A move goes through the rows. Do it too when it gets to you, and the 650 people behind you come along."
+    controls = [("arrows", "your arms go that way"), ("mouse", "press on that side of him")]
+    arrows_by = "click"
     scene = "row_night"
     moves = []
-    goals = (100, 400, 620)
+    goals = (120, 450, 640)
     sounds_like = "sea"
     school = "In March 2026 the AAPI Club did a Samoan dance at the district's Community Cultural Celebration, and about 650 people came."
 
@@ -150,7 +155,11 @@ class Row(Game):
         self.waves, self.runs, self.count, self.right_ones, self.row_of = [], [], 0, 0, 0
         self.pose, self.until_, self.held_up, self.last_press, self.seen = "rest", 0, False, -9, {}
         self.evening_on, self.alone, self.people, self.unled, self.answered, self.banged, self.ticks = False, True, 0, False, False, -9, None
-        self.shown, self.gulls, self.score, self.key, self.wrongs = 0, [], 0, None, 0
+        self.gulls, self.score, self.wrongs = [], 0, 0
+        # after a lost round it's slower, and close counts for longer
+        self.slower, self.wide = 1 + 0.04 * min(3, self.lost_rounds), 1 + 0.15 * min(3, self.lost_rounds)
+        self.tip = KeyPlate(None, "", self.thor, 0, 38)
+        self.big_tip = KeyPlate(None, "", None, 500, 88)
 
     def new_place(self, name):
         """The next painting goes behind the one that's there, and its water and its planks over it, so they can fade."""
@@ -204,13 +213,13 @@ class Row(Game):
 
     def press(self, key):
         if key in MOVES.values():
-            self.room = 1
+            self.room = self.wide
             self.does(key)
 
     def click(self, x, y, thing):
         # like a cross around his chest, so nobody has to move far
         dx, dy = x - self.thor.x, y - self.thor.y + 32
-        self.room = 1.7                                # a mouse has to get there first
+        self.room = 1.4 * self.wide                    # a mouse has to get there first
         self.does(("right" if dx > 0 else "left") if abs(dx) > abs(dy) else "up" if dy < 0 else "down")
 
     def does(self, kind):
@@ -227,15 +236,21 @@ class Row(Game):
         it = min(near, key=lambda m: abs(m.due - now)) if near else None
         if not it and now - self.last_press < 0.16:
             return                                     # the same press once more, because the key bounced
-        self.last_press = now
+        was, self.last_press = self.last_press, now
         self.moves_arms(kind, self.beat * 0.62)
         self.passes(kind, now)
         if it and it.kind == kind:
-            self.was_right(it, abs(it.due - now))
-        else:
-            if it:
-                it.done = "wrong"
-            self.was_wrong()
+            return self.was_right(it, abs(it.due - now), now > it.due)
+        # the right key at the wrong time costs nothing, and when he was early he can still do it again
+        if not it and self.evening_on and now - was > 0.3:
+            for m in self.waves:
+                if m.kind == kind and (m.done is None and m.due > now or m.done == "missed" and now - m.due < 0.9):
+                    if m.done:
+                        m.done = "late"
+                    return self.float("Too late" if m.done else "Too early", self.over_them(), "plain")
+        if it:
+            it.done = "wrong"
+        self.was_wrong()
 
     def moves_arms(self, kind, seconds):
         self.pose, self.until_, self.held_up = kind, self.time + seconds, kind == "up"
@@ -264,16 +279,15 @@ class Row(Game):
         """How many seconds he may be off, and a bit less when the moves come fast."""
         return min(LATE, move.beat * 0.62) * self.room
 
-    def was_right(self, it, off):
+    def was_right(self, it, off, late=False):
         it.done, off = "right", off / self.room
-        self.wrongs = 0
+        self.wrongs = max(0, self.wrongs - 1)
         close = off <= CLOSE
         self.right_ones += 1
-        self.shown += 1
         if self.evening_on:
             got = FULL if close else OK if off <= FINE else SLOW
             self.people = min(650, self.people + got)
-            self.float("+%d" % got, self.over_them(), "good" if close else "plain")
+            self.float(("+%d" if off <= FINE else "A bit late +%d" if late else "A bit early +%d") % got, self.over_them(), "good" if close else "plain")
             self.runs.append((self.time + (0 if self.standing else 4.5 * self.beat / 4), it.kind, self.way, close))
         elif self.right_ones % 2 == 0:
             self.wake_one()
@@ -288,15 +302,13 @@ class Row(Game):
 
     def over_them(self):
         """Where a number doesn't lie on anybody's face."""
-        return self.thor.x + 32, 132 if self.standing else 152
+        return (500, 124) if self.standing else (self.thor.x + 32, 152)
 
     def was_wrong(self):
         """Four heads turn and look at him."""
         self.wrongs += 1
         if self.evening_on:
-            lost = WRONG if self.people > 200 else 4
-            self.people = max(0, self.people - lost)
-            self.float("-%d" % lost, self.over_them(), "bad")
+            self.go_home(WRONG[min(len(WRONG), self.wrongs) - 1], "Wrong key")
         self.sound("oops")
         near = sorted((k for k in self.kids if not k.asleep), key=lambda k: abs(k.x - self.thor.x) + abs(k.body.y - self.thor.y))[:4]
         for k in near:
@@ -306,6 +318,12 @@ class Row(Game):
         if self.wrongs == 2:
             self.calls_out(self.neighbor, "Was that the new part?", 1.8)
         self.told()
+
+    def go_home(self, many, why):
+        """Some of them stop, but his first star stays with him once he has it."""
+        many = min(many, max(0, self.people - (self.goals[0] if self.people >= self.goals[0] else 0)))
+        self.people -= many
+        self.float("%s -%d" % (why, many) if many else why, self.over_them(), "bad")
 
     def calls_out(self, kid, text, seconds=1.6):
         """What somebody in the row says hangs over the last row, so it doesn't lie on anybody's face."""
@@ -329,10 +347,10 @@ class Row(Game):
         """The line on top, and the number that counts."""
         if self.evening_on:
             self.score = self.people
-            self.call("Do what the light shows" if self.standing else "Do it when it gets to you", "%d of 650 are with you" % self.people)
+            self.call("Do what the light shows" if self.standing else "Press the key when it gets to you", "%d of 650 are with you" % self.people)
         else:
             self.score = self.awake()
-            self.call("Wake them up", "%d of 27 are awake" % self.score)
+            self.call("Press the key when it gets to you", "%d of 27 are awake" % self.score)
 
     # ---- the dance
 
@@ -348,41 +366,54 @@ class Row(Game):
                 when = at + (0 if self.standing else max(0, far) * beat / 4)
                 k.todo.append((when, kind))
                 k.todo.append((when + beat * (1.55 if long else 0.6), "rest"))
-        if not self.standing and self.shown < 26 and self.seen.get(kind, 0) < 2:
-            self.key_for(kind, it)
 
-    def key_for(self, kind, it):
-        """The first two times he sees which key it is."""
-        self.seen[kind] = self.seen.get(kind, 0) + 1
-        if self.key:
-            self.key[0].remove()
-        self.key = (Key(kind, self.thor.x, self.thor.y - 72), it)
+    def his_turn(self, now):
+        """The move that's next for him, or None."""
+        for m in self.waves:
+            if m.done is None and now < m.due + min(0.3, m.beat / 2):
+                return m
+        return None
 
-    def dance(self, text, beat, way=1, says=None):
-        """says is what the leader calls out when a move comes for the first time."""
-        self.beat, self.way = beat, way
-        first, letters = self.time + 0.4, text.split()
+    def shows_the_key(self, now):
+        """The key for it is pale while it comes, and bright when it's there. When all of them stand, it's next to the drawing of light."""
+        it = self.his_turn(now)
+        if self.standing and not self.unled and self.ended is None:
+            self.tip.show()
+            self.big_tip.show(it.kind if it else None, NAMES[it.kind] if it else "", now=bool(it) and it.due - now < 0.3)
+            if it:
+                self.big_tip.alpha = max(0.85, self.big_tip.alpha)
+                self.in_the_sky(it.kind)
+            elif self.sky and not self.waves:
+                self.no_sky(self.sky)
+            return
+        self.big_tip.show()
+        if self.teaches or self.unled:
+            self.tip.show(self.teaches if self.first_key else "up" if self.unled else None)
+        else:
+            self.tip.show(it.kind if it else None, now=bool(it) and it.due - now < 0.3)
+            if it:
+                self.tip.alpha = max(0.85, self.tip.alpha)         # somebody sits right behind it
+
+    def dance(self, text, beat, way=1):
+        """Everything begins so early that he sees the key for a whole second, also when it starts on his side."""
+        self.beat = beat = beat * (self.slower if self.evening_on else 1)
+        self.way = way
+        ahead = max(0, AHEAD - (0 if self.standing else (THOR if way > 0 else 8 - THOR) * beat / 4))
+        first, letters = self.time + max(0.4, ahead), text.split()
         self.ticks = first
-        ahead = beat if self.standing else 0
         for n, letter in enumerate(letters):
             at = first + n * beat + ahead
             yield self.until(lambda: self.time >= at - ahead)
             if letter in MOVES:
-                if says and letter in says:
-                    self.leader.say(says.pop(letter), 2.2)
-                    self.run(self.on_the_sail(SHOWS[letter]))
-                if self.standing:
-                    self.in_the_sky(letters, n)
                 self.begins(letter, at, letters[n + 1:n + 2] == ["*"], n)
-            elif letter == "." and self.sky and self.standing:
-                self.after(ahead, self.no_sky, self.sky)
         yield self.until(lambda: self.time >= at + beat * (1 if self.standing else 1.4))
         self.ticks = None
 
-    def in_the_sky(self, letters, n):
-        """A drawing out of light says what comes, one beat before it does."""
-        kind, before = SHOWS[letters[n]], SHOWS.get(letters[n - 1]) if n else None
-        if kind == before and kind != "birds" or kind == "birds" and n and letters[n - 1] == "U":
+    def in_the_sky(self, key):
+        """A drawing out of light says what comes next."""
+        kind = {"up": "birds", "down": "canoe"}.get(key, "sea")
+        self.to_the_left = key == "left"
+        if self.sky and self.sky.kind == kind:
             return
         if self.sky:
             self.no_sky(self.sky)
@@ -393,13 +424,14 @@ class Row(Game):
         self.sky.grow(1, 0.12)
         self.sound("whoosh")
 
-    def on_the_sail(self, kind):
-        """What the hands mean, on the sail for two seconds. In the evening he knows it already."""
+    def on_the_sail(self, kind, key):
+        """What the hands mean, on the sail for two seconds, and the key for it. In the evening he knows it already."""
+        tip = KeyPlate(key, NAMES[key], None, 334, 112)
         a = Actor("sign_" + kind, 210, 209, z=106, joint="middle", layer="floor", alpha=0, shadow=False)
         for k in range(1, 9):
             a.alpha = k / 8
             yield 0.04
-        for k in range(8):
+        for k in range(7):
             if kind == "birds":
                 a.picture = "sign_low" if k % 2 == 0 else "sign_birds"
             elif kind == "sea":
@@ -411,6 +443,7 @@ class Row(Game):
             a.alpha = 1 - k / 8
             yield 0.04
         a.remove()
+        tip.remove()
 
     def no_sky(self, sign):
         if sign is self.sky:
@@ -422,14 +455,19 @@ class Row(Game):
     def play(self):
         yield from self.first()
         self.told()
-        yield from self.dance(MONDAYS[0], 0.75, 1, {"U": "Up, that's the birds.", "D": "Down, that's the canoe."})
+        yield from self.dance(MONDAYS[0], 0.75)
         yield from self.next_monday("A week later", "snow", "#b4bfe0", "#a4b4dc")
+        self.leader.say("Left and right, that's a wave.", 2.4)
+        self.run(self.on_the_sail("sea", "left"))
+        yield 0.4
+        yield from self.learns("left")
+        yield from self.learns("right")
         for k in self.kids:
             if k.who in (7, 4):
                 k.sleeps()
         self.told()
         self.after(4, self.nap)
-        yield from self.dance(MONDAYS[1], 0.68, 1, {"L": "That's the sea."})
+        yield from self.dance(MONDAYS[1], 0.7)
         for k in self.kids:
             if k.who in (7, 4) and k.asleep:
                 k.wakes("Sorry." if k.who == 4 else None)
@@ -437,66 +475,77 @@ class Row(Game):
         self.told()
         self.run(self.a_gull())
         half = MONDAYS[2].index("U * U *")
-        yield from self.dance(MONDAYS[2][:half] + ".", 0.64, 1)
+        yield from self.dance(MONDAYS[2][:half] + ".", 0.68)
         yield self.leader.glide(626, 293, 0.9)
         self.leader.say("Now it starts here.", 1.8)
-        yield from self.dance(MONDAYS[2][half:], 0.64, -1)
+        yield from self.dance(MONDAYS[2][half:], 0.68, -1)
         yield from self.evening()
-        yield from self.dance(DANCE, 0.64, 1)
+        yield from self.dance(DANCE, 0.68)
         self.leader.glide(626, 293, 0.8)
-        yield from self.dance(DANCE, 0.58, -1)
+        yield from self.dance(DANCE, 0.64, -1)
         yield from self.stand_up()
-        yield from self.dance(DANCE, 0.54, 0)
-        yield from self.dance(LAST, 0.5, 0)
+        yield from self.dance(DANCE[:DANCE.index(".") + 1], 0.62, 0)
+        yield from self.dance(LAST, 0.58, 0)
         yield from self.the_last_one()
 
     def nap(self):
         """Even the dragon is tired."""
         self.dragon_sleeps = True
-        for k in range(12):
-            if not self.dragon_sleeps:
-                return
-            self.float("z", (62, 118), "plain")
-            yield 1.1
+        z = Words("z", 74, 122, 2, "#cfe0ff", hovers=3)
+        yield self.until(lambda: not self.dragon_sleeps, 13)
+        z.remove()
 
     def first(self):
-        """The leader claps, then the next one, then the next one, and at him it stops until he does it too."""
+        """The leader claps, then the next one, then the next one, and at him it stops until he does it too. Then the same with the canoe."""
         self.call("Do what the person on your left does", None)
         self.sound("wave")
         yield 0.7
         self.leader.say("Just do what the person next to you does.", 2.4)
         yield 0.5
+        yield from self.learns("up")
+        self.next.wakes("I'm awake.")
+        self.leader.say("Up, that's the birds.", 2)
+        yield from self.on_the_sail("birds", "up")
+        self.leader.say("Down, that's the canoe.", 2.4)
+        self.run(self.on_the_sail("canoe", "down"))
+        yield 0.3
+        yield from self.learns("down")
+        yield 0.4
+
+    def learns(self, kind):
+        """One move for the first time. It goes from one to the next in his row, and it only goes on when he has done it too."""
+        self.call("Do what the person on your left does", None)
+        self.teaches, self.alone, self.answered, self.first_key = kind, True, False, False
         front = [k for k in self.kids if k.body.y == 290 and k.k < THOR]
         for n, k in enumerate(front):
             if not k.asleep:
-                k.show("up")
-                self.heard("up", 1)
+                k.show(kind)
+                self.heard(kind, 1)
                 if k is not self.neighbor:
                     k.todo.append((self.time + 0.9, "rest"))
-                yield 0.42 - 0.03 * n
-        self.alone = True
-        self.key = (Key("up", self.thor.x, self.thor.y - 72), None)
+                yield (0.42 if kind == "up" else 0.3) - 0.03 * n
         self.first_key = True
-        yield self.until(lambda: self.answered)
+        while not self.answered:                       # while he thinks about it, the boy next to him shows it again
+            yield self.until(lambda: self.answered, 3)
+            if not self.answered:
+                self.neighbor.show(kind)
+                self.neighbor.body.say(LIKE_ME[kind], 1.8)
+        self.teaches = None
         yield 0.35
-        self.next.wakes("I'm awake.")
         self.neighbor.show("rest")
-        yield 0.9
         self.alone = False
 
     def the_first(self, kind):
-        """That one can't go wrong. Any other key only makes the boy next to him hold his arms up higher."""
+        """That one can't go wrong. Any other key only makes the boy next to him do it once more."""
         if not self.first_key:
             return
         self.moves_arms(kind, 0.5)
-        if kind != "up":
-            self.neighbor.show("up")
-            self.neighbor.body.say("Arms up, like me.", 1.6)
+        if kind != self.teaches:
+            self.neighbor.show(self.teaches)
+            self.neighbor.body.say(LIKE_ME[self.teaches], 1.6)
             return
         self.answered = True
         self.burst("stars", (self.thor.x, self.thor.y - 50), 8)
-        self.key[0].remove()
-        self.key = None
 
     def next_monday(self, text, name, sail, dragon):
         """A page of the calendar flies by, and it's another morning."""
@@ -560,8 +609,8 @@ class Row(Game):
         for s in self.sails:
             s.remove()
         self.sails = []
-        # it starts, so all of them put their lights down but the ones who came for the people who are awake
-        self.evening_on, self.people = True, 3 * self.awake()
+        # it starts, so all of them put their lights down but one for everybody in the rows
+        self.evening_on, self.people = True, self.awake()
         for n in range(PIECES):
             self.bright = 1 - (n + 1) / PIECES
             yield 0.05
@@ -591,23 +640,16 @@ class Row(Game):
 
     def the_last_one(self):
         """It's quiet, all of them look at him, and for the first time it starts with him."""
-        if self.sky:
-            self.no_sky(self.sky)
-        self.call()
+        self.call("The last one starts with you")
         yield 0.9
         for k in self.kids:
             k.todo = []
             k.show("look")
         self.unled = True
         self.waves = []
-        began = self.time
-        yield self.until(lambda: not self.unled, 4)
-        if self.unled:
-            self.key = (Key("up", self.thor.x, self.thor.y - 84), None)
-            yield self.until(lambda: not self.unled, 9)
-        if self.key:
-            self.key[0].remove()
-            self.key = None
+        if self.sky:
+            self.no_sky(self.sky)
+        yield self.until(lambda: not self.unled, 9)
         if self.unled:                                  # he doesn't dare, so his neighbor does it with him
             self.unled = False
             self.moves_arms("up", 9)
@@ -623,7 +665,7 @@ class Row(Game):
                 self.a_gold_bird(random.randint(10, 630), random.randint(80, 150), 0.7)
             self.burst("sparks", ((96, 544, 384)[part], 170), 10)
             yield 0.7
-        self.finish("650 people!" if self.people >= 650 else "%d people did it with you" % self.people if self.people else "Nobody did it with you yet", "First you copied the person next to you, and at the end everybody copied you.")
+        self.finish("650 people!" if self.people >= 650 else "%d people did it with you" % self.people if self.people >= self.goals[0] else "Only %d people came along. You need %d" % (self.people, self.goals[0]), "First you copied the person next to you, and at the end everybody copied you.")
 
     def a_gold_bird(self, x, y, scale=0.6):
         side = random.uniform(-50, 50)
@@ -636,12 +678,14 @@ class Row(Game):
     def heard(self, pose, loud=None):
         self.sound(SOUNDS[pose])
 
-    bright, ended, room, first_key = 0, None, 1, False
+    bright, ended, room, first_key, teaches, to_the_left = 0, None, 1, False, None, True
 
     def update(self, dt):
         now = self.time
         for k in self.kids:
             k.step(now)
+            if k.z:                                     # not through the words she says
+                k.z.alpha = 0 if self.leader.bubble and abs(k.x - self.leader.x) < 125 else 1
         if self.pose != "rest" and now > self.until_:
             holding = self.held_up and (self.held("up") or self.mouse_down) and now < self.until_ + self.beat * 1.1
             if not holding:
@@ -655,16 +699,14 @@ class Row(Game):
             if m.done is None and now > m.due + self.late(m):
                 m.done = "missed"
                 if self.evening_on:
-                    self.people = max(0, self.people - 4)
+                    self.go_home(MISSED, "Missed")
                     self.told()
             if now > m.due + 2:
                 self.waves.remove(m)
         if self.evening_on and self.ended is None and self.pose == "up" and self.held_up and now > self.next_bird and len(self.gulls) < 14:
             self.next_bird = now + 0.13                # as long as his arms are up, gold birds fly out of his hands
             self.a_gold_bird(self.thor.x + random.choice((-22, 22)), self.thor.y - 78)
-        if self.key and self.key[1] and (self.key[1].done or now > self.key[1].due + 0.3):
-            self.key[0].remove()
-            self.key = None
+        self.shows_the_key(now)
         self.hears(now)
         self.moving(now, dt)
 
@@ -711,7 +753,7 @@ class Row(Game):
             if self.sky.kind == "birds":
                 self.sky.picture = "sign_birds" if int(t / 0.22) % 2 == 0 else "sign_low"
             elif self.sky.kind == "sea":
-                left = int(t / self.beat) % 2 == 0     # the wave turns to the side where the arms go next, and it always starts on the left
+                left = self.to_the_left                # the wave turns to the side where the arms go next
                 self.sky.flip, self.sky.x = left, 306 if left else 334
             else:
                 self.sky.x += (276 + 15 * self.pushed - self.sky.x) * min(1, 9 * dt)       # every slap pushes the canoe
@@ -850,11 +892,12 @@ class Row(Game):
             a.alpha = loud if many else 0
 
     def demo(self):
-        yield self.until(lambda: self.first_key)
-        yield 0.5
-        yield self.tap("up")
         while True:
-            yield self.until(lambda: any(m.done is None and m.due - self.time < 0.03 for m in self.waves))
+            yield self.until(lambda: self.teaches and self.first_key and not self.answered or any(m.done is None and m.due - self.time < 0.03 for m in self.waves))
+            if self.teaches:
+                yield 0.5
+                yield self.tap(self.teaches)
+                continue
             for m in self.waves:
                 if m.done is None:
                     yield self.tap(m.kind)

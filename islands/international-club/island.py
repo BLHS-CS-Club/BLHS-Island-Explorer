@@ -16,7 +16,7 @@ def club(year):
 island(
     host="host",
     game=club,
-    find="Talk to the boy with the soup.",
+    find="Talk to the boy with the soup bowl, in the middle.",
     hello={
         1: ["Hi, I'm in International Club. Once a month we meet our exchange students, and everybody shares food.",
             "Our table's full today, but it's so big that nobody can reach what they want.",
@@ -47,7 +47,7 @@ island(
         2: ["Just hold Space for dumplings and noodles. Tofu needs short taps.",
             "Let go of the arrow before you pick something up. The spoon has to be slow for that."],
         3: ["What you can see through is in the other street.",
-            "When the bells ring, jump right before the ring closes."],
+            "When the bells ring, jump as soon as the ring lights up."],
         4: ["Step under the pile, like you balance a broom on your hand.",
             "You don't have to take everything. Just walk past them."],
     },

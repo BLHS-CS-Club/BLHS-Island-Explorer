@@ -6,7 +6,7 @@ def boat(me, game):
     import boat as b
     if game.part in ("leap", "count") or game.wet > 0:
         return
-    now, leads = game.secs, {"slow": 0.3, "normal": 0.65}.get(me.name, 0.9)
+    now = game.secs
     if now - getattr(me, "looked", -9) > 0.05:                  # what the boat is going to do in the next second and a half
         me.looked, me.coming = now, []
         tilt, tips, lean, plan = game.boat.tilt, game.tips, game.lean, getattr(me, "lean", None)
@@ -20,10 +20,10 @@ def boat(me, game):
                 if goal * lean <= 0 and goal:
                     since = t
                 lean += (goal - lean) * 0.2
-                tips += (b.W * b.W * (game.leans_to(t, lean, tips, since) - tilt) - b.SLOWS * tips) / 60
+                tips += (game.sway ** 2 * (game.leans_to(t, lean, tips, since) - tilt) - b.SLOWS * tips) / 60
                 tilt += tips / 60
                 far = game.reach(tilt)
-            green = game.green_at(t + 1) * leads + game.green * (1 - leads)
+            green = game.green_at(t + game.takes)          # the ring shows that now
             me.coming.append((t, abs(b.GREEN - game.away + far - green), tips))
     # the hit: the best moment that's coming, and he doesn't wait forever for a birdie
     if game.ball_in < 0.3 and (game.part != "wave" or game.left_in):
@@ -44,14 +44,14 @@ def boat(me, game):
     # the leaning: with every swing a little more, until it's enough
     if game.part in ("calm", "wave"):
         return
-    want, much = (game.back_to - b.CALM) / b.MORE + 2, math.sqrt(game.boat.tilt ** 2 + (game.tips / b.W) ** 2)
+    want, much = (game.back_to - b.CALM) / b.MORE + 2, math.sqrt(game.boat.tilt ** 2 + (game.tips / game.sway) ** 2)
     if me.clicks:
         # with a mouse he swings from one side to the other, and stays in the middle when it's enough
         me.swings, soon = much < want, me.coming[int(me.sees * 60)][2]
         return me.aim(game.boat.x + (0 if not me.swings else -52 if soon > 0 else 52), 215)
     if getattr(me, "lean", None) is None or now > me.lean[2]:
         flip = next((c for c in me.coming[3:] if (c[2] > 0) != (me.coming[2][2] > 0)), None)
-        me.lean = ("left" if flip and flip[2] > 0 else "right", flip[0], flip[0] + 0.7, now) if flip and much < want else None
+        me.lean = ("left" if flip and flip[2] > 0 else "right", flip[0], flip[0] + game.turn * 0.41, now) if flip and much < want else None
     if me.lean:
         side, begins, ends, name = me.lean
         me.hold(side, "lean %.2f" % name, into=begins - now, till=ends - now)

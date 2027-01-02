@@ -18,7 +18,8 @@ def called(cord):
 
 
 def about(board):
-    """How many cords you have, or the one you're closest to."""
+    """How many cords you have, or the one you're closest to and can really still get."""
+    board = [c for c in board if c["earned"] or c.get("in_reach", True)]
     earned = [c for c in board if c["earned"]]
     started = [c for c in board if c["progress"] > 0 and not c["earned"]]
     # the two GPA cords move with every grade, so they only count when nothing else has
@@ -28,7 +29,10 @@ def about(board):
     if earned:
         return lines.EARNED % called(earned[0])
     if started:
-        return lines.CLOSEST % called(started[0])
+        so_far = started[0].get("detail") or ""
+        return lines.CLOSEST % called(started[0]) + (" " + lines.SO_FAR % so_far if so_far[:1].isdigit() and not started[0].get("settlesAtGraduation") else "")
+    if [c for c in board if c["id"] == "career-readiness"]:
+        return lines.FIRST_CORD
     return lines.NO_CORDS
 
 
@@ -46,7 +50,9 @@ def cords():
         board = yield get("cord_board")
         yield says(about(board))
     else:
-        yield says(lines.HI + " " + lines.WHAT_CORDS)
+        # whoever had Advisory with her has a grade by now and knows who she is
+        known = yield get("gpa")
+        yield says(lines.WHAT_CORDS if known is not None else lines.HI + " " + lines.WHAT_CORDS)
         yield set_flag(MET)
     yield open("cords", wait=True)
 
@@ -55,7 +61,7 @@ def yearbook(year):
     """Gives you the yearbook, then shows you your cords. It's False if you closed the book before the end."""
     flags = yield get("flags")
     new = MET not in flags
-    yield says(lines.HI + " " + lines.YEARBOOK[year] if new else lines.YEARBOOK[year])
+    yield says(lines.YEARBOOK[year])
     yield open("yearbook", wait=True)
     flags = yield get("flags")
     if "yearbook:y%d" % year not in flags:

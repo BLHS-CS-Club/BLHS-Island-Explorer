@@ -1,7 +1,7 @@
 """Year 4. The last show is live, thirty cameras are on, and a dog ran off with the only microphone. Whatever screen shines is what everybody sees at home."""
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, clamp, people, pictures
 
 GAITS = "0 1 2 3 4 5 6 7 duck sit".split()
 pictures("dog_big.png", 176, 100, ["big" + g for g in GAITS], whole=True)
@@ -26,7 +26,8 @@ people("boy-gray-jersey girl-braids girl-blond-curls cook girl-red-braids boy-kn
 WAY = {"left": (-1, 0), "right": (1, 0), "up": (0, -1), "down": (0, 1)}
 BACK = {"left": "right", "right": "left", "up": "down", "down": "up"}
 LEFT, TOP, WIDE, TALL = 14, 27, 612, 235                # where the wall hangs
-GOOD, BAD = "#ffd98a", "#d8553d"                        # the golden corners, the same ones in all four years
+GOOD, BAD = "#ffd98a", "#ff6b4a"                        # gold when the dog is in the screen, red when he isn't
+DIM = "#82829a"                                         # what stays on at the end is darker than the one he's on
 
 # every word of the last hello makes the morning a bit brighter
 HOURS = ("#77719c", "#968aa8", "#bba8b2", "#dfd0c8", None)
@@ -72,10 +73,11 @@ def soft(u):
 
 class Screens(Game):
     title = "Thirty Screens"
-    how = "You run the show. Everybody at home sees the screen that's lit up. Keep it on the dog."
+    how = "The dog runs from screen to screen. Go where he goes, so the screen that's lit up always has him in it."
     controls = [("arrows", "go one screen over"), ("mouse", "click a screen")]
+    arrows_by = "click"
     scene = "room"
-    goals = (45, 85, 112)
+    goals = (48, 96, 119)
     sounds_like = "room"
 
     def start(self):
@@ -94,7 +96,13 @@ class Screens(Game):
         self.film, self.moving = 0, []                               # what goes on in the screens all by itself
         self.props = []
         self.corners = Line([], GOOD, 2, layer="air")
-        self.arrow = Line([], GOOD, 3, layer="air", alpha=0)
+        self.arrow = Line([], GOOD, 4, layer="air", alpha=0)
+        self.tip_at, self.tip_wait = None, 0
+        self.tip, self.pointing = KeyPlate(), False                  # the key that's next, and whether he plays with the mouse
+        self.ease = min(3, self.lost_rounds)                         # after a lost round the dog is slower and waits sooner
+        self.calm = 1 - 0.03 * self.ease                             # and every jump he misses makes the dog a bit slower too
+        self.held, self.stops, self.touched, self.most = 0, False, 0, 0            # the dog sits and waits for him
+        self.shaky = self.wrongs = self.astray = 0
         self.desk = Actor("desk", 320, 379, layer="front", shadow=False)
         self.lamps = Actor("desk_lamps", 320, 379.2, z=71.2, layer="front", shadow=False)
         self.glow = Actor("desk_glow", 320, 379.4, z=58, layer="front", shadow=False)
@@ -144,7 +152,7 @@ class Screens(Game):
                 for c in range(cols):
                     x, foot = self.middle((c, r))
                     self.tv[c, r] = Actor(self.name((c, r)) + "_off", x, 1 + r / 10, z=1 + r / 10 - foot - 12, layer="floor", shadow=False)
-        self.frame_it(0, 0, WIDE / cols - 2, TALL / rows - 2)
+        self.frame_it(0, 0, WIDE / cols - 2, TALL / rows - 2, all_around=cols == 6)
 
     def wakes(self):
         """the dark screens where something moves"""
@@ -202,10 +210,13 @@ class Screens(Game):
     def shine(self, color):
         self.glow.tint = color
 
-    def frame_it(self, x, y, wide, tall):
-        """the golden corners, one line that only moves"""
+    def frame_it(self, x, y, wide, tall, all_around=False):
+        """the golden corners, one line that only moves. a tiny screen gets a whole frame, or nobody finds it"""
         w, h, c = wide / 2, tall / 2, min(16, tall / 4)
         self.corners.points = [p for sx in (-1, 1) for sy in (-1, 1) for p in ((sx * w, sy * (h - c)), (sx * w, sy * h), (sx * (w - c), sy * h), None)]
+        if all_around:
+            self.corners.points = [(-w, -h), (w, -h), (w, h), (-w, h), (-w, -h)]
+        self.corners.wide = 3 if all_around else 2
         self.corners.x, self.corners.y = x, y
 
     # ---- what he does
@@ -213,12 +224,14 @@ class Screens(Game):
     def press(self, key):
         if key not in WAY or self.over:
             return
+        self.pointing, self.touched = False, self.time
         if self.cols == 1:
             self.cut = key
         else:
             self.move((self.on[0] + WAY[key][0], self.on[1] + WAY[key][1]))
 
     def click(self, x, y, thing):
+        self.pointing, self.touched = True, self.time
         if self.cols == 1:
             across, down = (x - 320) / WIDE, (y - TOP - TALL / 2) / TALL
             self.cut = ("right" if across > 0 else "left") if abs(across) > abs(down) else ("down" if down > 0 else "up")
@@ -231,42 +244,55 @@ class Screens(Game):
     def move(self, cell):
         if cell not in self.tv or cell == self.on or not self.jumps:
             return
-        # away from the dog, and away from where he's about to jump, costs one
+        # away from the dog, and away from where he's about to jump: the first time he only hears about it, a row of them costs one each
         ahead = self.jumps[self.k][1] if self.k < len(self.jumps) else None
         soon = (self.cell[0] + WAY[ahead][0], self.cell[1] + WAY[ahead][1]) if ahead else self.cell
         if self.far(cell, self.cell) >= self.far(self.on, self.cell) and self.far(cell, soon) >= self.far(self.on, soon):
-            self.got = max(0, self.got - 1)
+            self.wrongs += 1
             self.row = 0
-            self.count()
+            costs = self.wrongs > 1 and self.got > max([0] + [g for g in self.goals if g <= self.got])      # a star he has stays his
+            if costs:
+                self.got -= 1
+                self.count()
+            x, foot = self.middle(cell)
+            self.float("Wrong way, minus 1" if costs else "Wrong way", (x, foot - 20), "bad")
         self.on = cell
         self.sound("switch")
         self.light()
 
     def count(self):
         self.score = self.got
-        self.call("Keep the dog on the air", "%d of %d jumps" % (self.got, JUMPS))
 
     def caught(self):
         """he was there for this jump, so everybody hears the dog land"""
         self.told = self.hops
         self.got += 1
         self.row += 1
+        self.wrongs = 0
+        self.shaky = max(0, self.shaky - 1)
+        self.calm = min(1 - 0.03 * self.ease, self.calm + 0.02)
         self.count()
         if self.last:
-            self.lit(self.cell[1] * 6 + self.cell[0])
+            self.lit(self.cell[1] * 6 + self.cell[0]).tint = DIM
         what = HEARD.get("tiny" if self.cols == 6 else "nine" if self.cols == 3 else "", {}).get(self.cell[1] * self.cols + self.cell[0])
         self.sound(what if what and self.row % 4 == 0 else "paws")
 
     def missed(self):
         self.row = 0
+        self.shaky = 3
+        if self.time - self.touched < 5:
+            self.calm = max(0.88 - 0.03 * self.ease, self.calm - 0.03)
 
     # ---- every step
 
     def update(self, dt):
         self.beat += dt * self.pace / 60
+        self.pointing = self.pointing or self.mouse_moved
         if self.jumps:
+            self.holds_on(dt * self.pace / 60)
             self.run_dog()
             self.keys(dt)
+            self.hints(dt)
         elif self.cols != 1:
             self.arrow.alpha = 0
         self.plays_on()
@@ -290,6 +316,52 @@ class Screens(Game):
         if there and self.told < self.hops:
             self.caught()
 
+    def holds_on(self, beats):
+        """somebody who lost him, or is still learning it, gets a dog who sits down and waits until he's there"""
+        if not self.stops or self.k >= len(self.jumps):
+            return
+        left = self.jumps[self.k][0] - (self.beat - self.first - self.late)
+        if self.on == self.cell:
+            if self.beat - self.landed > 0.6:
+                self.late -= max(0, left - 1)                        # found him, so he goes on with the next beat
+                self.stops = False
+        elif left <= 1.05 and self.held < 4 and self.late < self.most and self.time - self.touched < 5:
+            self.late += beats
+            self.held += beats
+
+    def learns(self):
+        """the first few jumps on four screens, and a few more after a lost round"""
+        return self.cols == 2 and self.k < (5 if not self.ease else 8)
+
+    def hints(self, dt):
+        """the next key, right on the screen that's lit up: always at the start, and later only when he lost the dog"""
+        there = self.on == self.cell
+        self.astray = 0 if there else self.astray + dt
+        w, h = WIDE / self.cols, TALL / self.rows
+        key, at = None, self.on
+        if there and self.k < len(self.jumps):
+            when, go, two = self.jumps[self.k]
+            if (self.learns() or self.shaky or self.ease > 1) and when - (self.beat - self.first - self.late) < 1:
+                key = go
+                at = (self.cell[0] + WAY[go][0], self.cell[1] + WAY[go][1]) if self.pointing else at
+        elif not there and self.astray > 0.35:
+            x, y = self.cell[0] - self.on[0], self.cell[1] - self.on[1]
+            key = ("right" if x > 0 else "left") if abs(x) >= abs(y) else ("down" if y > 0 else "up")
+            at = self.cell if self.pointing else at
+        if at != self.tip_at:
+            self.tip_at, self.tip_wait = at, 0.05           # it's gone for a blink, or it would hang in the old screen with the new arrow
+        self.tip_wait -= dt
+        if not key or self.tip_wait > 0:
+            self.tip.show()
+            return
+        self.tip.x = LEFT + w * (at[0] + 0.5)
+        top = TOP + h * at[1]
+        # over the dog when he's in there, and in the middle of an empty screen
+        self.tip.y = top + h / 2 + 11 if at != self.cell else top + {2: 32, 3: 14, 6: 2}[self.cols]
+        if self.tip.y < 40:
+            self.tip.y = top + h + 24
+        self.tip.show("click" if self.pointing else key, "Follow" if self.cols == 2 else "")
+
     def run_dog(self):
         """he comes in on one side, looks where he wants to go, and leaps over on the beat"""
         b, dog = self.beat - self.first - self.late, self.dog
@@ -301,9 +373,12 @@ class Screens(Game):
             self.cell = (self.cell[0] + WAY[go][0], self.cell[1] + WAY[go][1])
             self.hops += 1
             self.k += 1
-            if self.far(self.on, self.cell) > 2 and self.k < len(self.jumps) and self.late < 8:
-                self.late += 1                                       # he sits down and scratches himself until somebody finds him
-                b -= 1
+            self.held, self.stops = 0, False
+            if (self.learns() or self.far(self.on, self.cell) > 1) and self.k < len(self.jumps) and self.late < self.most and self.time - self.touched < 5:
+                more = 1 if self.jumps[self.k][0] - self.jumps[self.k - 1][0] >= 1 else 1.5
+                self.stops = True                                    # he sits down and waits until somebody finds him
+                self.late += more
+                b -= more
         old = self.jumps[self.k - 1] if self.k else (0, None, False)
         new = self.jumps[self.k] if self.k < len(self.jumps) else (old[0] + 9, None, False)
         x, foot = self.middle(self.cell)
@@ -345,10 +420,7 @@ class Screens(Game):
                 dog.flip = goes < 0 if goes and k > 0.3 else comes < 0 if comes else dog.flip
                 dog.picture = self.size + str(int(b * (16 if self.cols < 6 else 14)) % 8)
         dog.y += 0.01
-        show = new[1] and self.k < 3 and self.cols == 2 and left < 0.9
-        self.arrow.alpha = 0 if not show else 1 if int(self.time * 7) % 2 else 0.35
-        if show:
-            self.point_to(new[1], x, foot + 12 - tall / 2, WIDE / self.cols / 2 - 13, tall / 2 - 13)
+        self.arrow.alpha = 0
 
     def leap(self, go, u, x, foot, lands, tall, side):
         """u goes from 0 to 1, over the frame between two screens. x, foot and lands belong to the screen where he comes down"""
@@ -503,7 +575,7 @@ class Screens(Game):
         while t < along:
             t += 1 / 60
             k = t / along
-            dog.x = x0 + ((320 if n else 400) - x0) * k
+            dog.x = x0 + ((320 if n else 366) - x0) * k
             dog.z = (ground - y0) * (1 - min(1, k * 1.7)) ** 2
             dog.picture = "big0" if dog.z > 4 else "big" + str(int(self.time * 17) % 8)
             yield
@@ -511,22 +583,27 @@ class Screens(Game):
         dog.picture = "bigduck"
         dog.angle = {"up": -24, "down": 14}.get(goes, 0) * (-1 if dog.flip else 1)
         self.go = goes
-        if n < 4:
-            self.run(self.blink(goes))
-        yield 0.3
-        self.gone_at = self.time
-        t = 0
-        while t < 0.42:
+        self.run(self.blink(goes))
+        # he waits with the microphone, and the key hangs over him. the first time he waits really long
+        t, most = 0, 8 if not n else 3.2 + 0.6 * self.ease
+        while t < most and (self.cut != goes or t < 0.2):
+            t += 1 / 60
+            self.tip.x, self.tip.y = dog.x, ground - 104
+            if self.pointing:                                        # with the mouse it hangs where he has to click
+                self.tip.x, self.tip.y = 320 + b[0] * 225, 155 + b[1] * (75 if b[1] > 0 else 70)
+            self.tip.show("click" if self.pointing else goes, "Follow")
+            dog.angle = ({"up": -24, "down": 14}.get(goes, 0) + (4 if int(t * 10) % 2 else 0)) * (-1 if dog.flip else 1)
+            yield
+        self.tip.show()
+        t, x0 = 0, dog.x
+        while t < (0.2 if self.cut == goes else 0.42):               # whoever goes with him sees him leap and is there
             t += 1 / 60
             k = t / 0.42
             dog.picture = "big0"
-            dog.x = (320 if n else 400) + b[0] * 420 * k
+            dog.x = x0 + b[0] * 420 * k
             dog.z = 40 * 4 * k * (1 - k) if b[0] else -b[1] * 330 * k * (k if b[1] > 0 else 1)
             dog.angle = {"up": -30, "down": 26}.get(goes, 0) * (-1 if dog.flip else 1)
-            if self.cut == goes:
-                break
             yield
-        yield self.until(lambda: self.cut == goes, 2.2)
         self.hops += 1
         if self.cut == goes:
             self.caught()
@@ -537,12 +614,12 @@ class Screens(Game):
         self.go = None
 
     def blink(self, go):
-        """the first few times a thin golden arrow shows where he went"""
+        """a golden arrow at the edge shows where he goes"""
         t = 0
         self.point_to(go, 320, TOP + TALL / 2, WIDE / 2 - 24, TALL / 2 - 22)
-        while self.go == go and t < 3.5:
+        while self.go == go:
             t += 1 / 60
-            self.arrow.alpha = 1 if int(t * 6) % 2 == 0 else 0.3
+            self.arrow.alpha = 1 if int(t * 5) % 2 == 0 else 0.65
             yield
         self.arrow.alpha = 0
 
@@ -554,11 +631,13 @@ class Screens(Game):
         self.cell = self.on = start
         self.light()
         x, foot = self.middle(start)
-        self.corners.x, self.corners.y = x, foot
+        self.corners.x, self.corners.y = x, foot + (12 if cols < 6 else 7) - TALL / rows / 2
         self.dog = Actor(size + "0", x, foot, shadow=False)
-        self.last, self.k, self.late = last, 0, 0
+        self.last, self.k, self.late, self.stops = last, 0, 0, False
+        self.most = (12 if cols == 2 else 4 if last else 8) + (self.ease if cols > 2 else 0)      # so many beats he waits altogether, or the show never ends
+        self.call("Keep the lit screen on the dog")
         if last:
-            self.lit(0)
+            self.lit(0).tint = DIM
         self.pace = slow
         self.first = self.landed = int(self.beat) + 1
         self.jumps = jumps
@@ -568,10 +647,11 @@ class Screens(Game):
                 self.run(self.crosses("goose_small", 1, 3.4, "Honk"))
             if cols == 6 and not last and self.k == 24 and len(self.props) == 1:
                 self.run(self.crosses("turkey_tiny", 4, 4.5))
-            self.pace = slow + (fast - slow) * self.k / len(jumps)
+            self.pace = (slow + (fast - slow) * self.k / len(jumps)) * self.calm
             yield
         yield self.until(lambda: self.beat - self.first - self.late > end + 0.9)
         self.jumps = []
+        self.tip.show()
 
     def power_out(self):
         """bzzt, and then the whole school comes on, one place after the other, from where he sits"""
@@ -600,7 +680,10 @@ class Screens(Game):
     def sunrise(self):
         """the ones he missed come on too, the whole school is awake, and then the wall is one window"""
         self.jumps = []
+        self.corners.color = GOOD
         self.call()
+        for one in self.stays:
+            one.tint = None
         have = [one.n for one in self.stays]
         late = [n for n in range(30) if n not in have]
         for m, n in enumerate(late):
@@ -743,6 +826,7 @@ class Screens(Game):
     def play(self):
         yield from self.steals()
         self.count()
+        self.call("Go where the dog goes", "1 point for every jump you follow")
         for n in range(6):
             yield from self.one(n)
         self.arrow.alpha = 0

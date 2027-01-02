@@ -174,9 +174,10 @@ class InBetween(Maw):
 
     def test_the_counselor_names_the_cord_he_is_closest_to(self):
         def says(*board):
-            now = Student(flags=SHOWN_AROUND, cord_board=list(board)).does("talk:counselor")
+            now = Student(flags=SHOWN_AROUND, gpa=None, cord_board=list(board)).does("talk:counselor")
             # the first time she says hello and what a cord is
             self.assertEqual(now.said(), [self.lines.HI + " " + self.lines.WHAT_CORDS])
+            self.assertEqual(Student(flags=SHOWN_AROUND, gpa=4.0, cord_board=list(board)).does("talk:counselor").said(), [self.lines.WHAT_CORDS])
             now.does("talk:counselor")
             self.assertEqual(now.opened(), ["cords"])
             return now.said()
@@ -238,9 +239,9 @@ class TheEndOfAYear(Maw):
         self.assertEqual(self.ends(year=2, news=SAME_YEAR[1:]).said()[0], "Hey Sam. I heard you finished Chess Club.")
         self.assertEqual(self.ends(year=3, news=SAME_YEAR).said()[0], "Hey Sam.")
 
-    def test_the_first_time_the_counselor_says_who_that_is_and_what_a_cord_is(self):
+    def test_she_gave_him_advisory_so_the_counselor_only_says_what_a_cord_is(self):
         end = self.ends()
-        self.assertTrue(end.said()[2].startswith(self.lines.HI))
+        self.assertEqual(end.said()[2], self.lines.YEARBOOK[1])
         self.assertEqual(end.said()[3], self.lines.WHAT_CORDS + " You're closest to the Key Club cord.")
         again = self.ends(year=2, flags=end.run["flags"])
         self.assertEqual(again.said()[2:], [self.lines.YEARBOOK[2], "You're closest to the Key Club cord."])
@@ -249,9 +250,9 @@ class TheEndOfAYear(Maw):
         def last(*board):
             return self.ends(year=4, flags=SHOWN_AROUND + ["maw:counselor"], cord_board=list(board))
         self.assertEqual(last(cord("Highest Honors", 1, gpa=True), cord("AP Honors", .4)).said()[-1],
-                         "You get to wear the Highest Honors cord at graduation.")
+                         "You wore the Highest Honors cord at graduation.")
         self.assertEqual(last(cord("Highest Honors", 1, gpa=True), cord("Key Club", 1, earned=True)).said()[-1],
-                         "You get to wear 2 cords at graduation.")
+                         "You wore 2 cords at graduation.")
         none = last(cord("High Honors", .8, gpa=True), cord("AP Honors", .4))
         self.assertEqual(none.opened(), ["yearbook"])
         self.assertIn("enter", pump.kinds(none.seen))

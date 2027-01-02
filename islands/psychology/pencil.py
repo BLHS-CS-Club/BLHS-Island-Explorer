@@ -3,7 +3,7 @@ import math
 import random
 
 from head import APART, PLACES
-from minigame import Actor, Board, Box, Game, Line, Words, pictures
+from minigame import Actor, Board, Box, Game, KeyPlate, Line, Words, pictures
 from way import Light, Petals
 
 pictures("cells.png", 112, 112, "cell_violet cell_green cell_red cell_gold cell_violet_bloom cell_green_bloom cell_red_bloom cell_gold_bloom", whole=True)
@@ -21,7 +21,7 @@ class Pencil(Game):
     title = "Before the Pencil Lands"
     how = "You're the signal in Thor's head. Jump from cell to cell, from his eye to his paw, before the pencil lands."
     controls = [("space", "jump"), ("click", "jump")]
-    goals = ("Click before the pencil lands", "Click while it's 5 inches up", "Click while it's 17 inches up")
+    goals = ("Click before the pencil lands", "Click while it's 9 inches up", "Click while it's 17 inches up")
     backs = [(name, -70 if name == "exam" else -40, 0.3) for name in BACKS.split()]
     windows = [(400, 0, 50, 162), (540, 0, 50, 157), (592, 0, 96, 178)]      # whoever sits in the back is only there down to the edge of his desk
     sounds_like = "class"
@@ -31,7 +31,10 @@ class Pencil(Game):
         self.place = None       # the part of the head he's in
         self.fall = 0           # how long the pencil has been falling
         self.still = 0          # it stands still for so long
-        self.easy = 1           # how fast all arms go. a hit makes them faster, a miss slower
+        lost = min(2, self.lost_rounds)
+        self.easy = (1, 0.9, 0.8)[lost]             # how fast all arms go. a hit makes them faster, a miss slower
+        self.lingers = (0.4, 0.3, 0.2)[lost]        # how fast an arm still is when it points at the next cell
+        self.knows = 0          # how many he got right in a row
         self.presses = 0
         self.last, self.pause = -9, 9       # when he pressed the last time, and how long it was since the one before
         self.pressed = self.landed = False
@@ -40,15 +43,17 @@ class Pencil(Game):
             self.fade(name, 1 if name == "exam" else 0, 0)
         self.desk()
         self.petals = Petals()
+        self.tip = KeyPlate()   # the next key, right at the spot where he has to look
         self.thor = Actor("light_sit", 0, -90, joint="middle", shadow=False, alpha=0)
         self.light = Light(self.thor)
         # what stays on the screen: the pencil in slow motion, and where he is right now
         self.frame = Actor("falling", 38, 134, layer="screen", shadow=False, alpha=0)
         self.small = Actor("pencil", 42, 140, z=88, joint="middle", layer="screen", shadow=False, alpha=0)
-        self.inches = Words("28 in", 38, 151, size=1, plate=True, layer="screen", alpha=0)
+        self.inches = Words("28 in", 38, 158, size=2, plate=True, layer="screen", alpha=0)
         self.brain = Actor("brain", 602, 78, layer="screen", shadow=False, alpha=0)
         self.dot = Actor("gold_spark", 0, 0, joint="middle", layer="screen", shadow=False, alpha=0, hovers=2)
         self.white = Box(320, 330, 760, 380, "#fff3cf", layer="screen", shadow=False, alpha=0)
+        self.gap = Words("", 320, SCREEN, size=2, color="#3a2f45", z=SCREEN - 175, layer="screen")
 
     # ---- the exam
 
@@ -191,13 +196,19 @@ class Pencil(Game):
         self.freeze(0.03)
 
     def blank(self, seconds):
+        """His mind is empty for a moment, and it says why."""
         self.white.color = "#f4f1ea"
         self.white.alpha = 1
-        self.after(seconds, lambda: self.run(self.fades_light()))
+        self.gap.text = "The bear got you. Your mind is blank!"
+
+        def comes_back():
+            self.gap.text = ""
+            self.run(self.fades_light())
+        self.after(seconds, comes_back)
 
     def up(self):
         """How many inches the pencil is still up."""
-        return HIGH * (1 - (min(self.fall, FALL) / FALL) ** 2)
+        return HIGH * (1 - (min(self.fall, FALL) / FALL) ** 1.25)
 
     def falls(self, dt):
         if self.still > 0:
@@ -208,7 +219,7 @@ class Pencil(Game):
         up = self.up()
         self.small.angle = int(self.fall * 14) * 5
         self.small.z = 27 + round(up * 62 / HIGH)
-        text = "%d in" % math.ceil(up)
+        text = "%d in" % max(0 if self.fall >= FALL else 1, int(up))
         if text != self.inches.text:
             self.inches.text = text
             self.inches.color = "#ff9d7a" if up < 5 else "#ffffff"
@@ -218,8 +229,10 @@ class Pencil(Game):
     def update(self, dt):
         self.petals.update(dt)
         self.light.update(dt)
+        self.tip.show()
         if self.place:
             self.place.update(dt)
+            self.place.ride.hints()
             self.falls(dt)
             left = self.place.look() - self.camera
             if abs(left) > 0.4:
@@ -235,6 +248,7 @@ class Pencil(Game):
             if thing:
                 thing.leave()
         self.place = None
+        self.gap.text = ""
         for thing in (self.frame, self.small, self.inches, self.brain, self.dot, self.thor):
             thing.alpha = 0
         self.camera = 0
@@ -256,10 +270,10 @@ class Pencil(Game):
         glow = Actor("light_glow", 350, 196, joint="middle", shadow=False)
         answer = Words("C", 350, 208, size=2, color="#ffd05a")
         self.sheet.lit = 4
-        self.call("Click!", "The pencil was already down there." if self.landed else "The pencil is still %.1f inches up." % up)
+        self.call("Click!", "The pencil was already down there." if self.landed else "The pencil is still %.1f inches up." % (int(up * 10) / 10))
         self.petals.puff(350, 190, 12, 170)
         self.run(self.arrives())
-        for n, inches in enumerate((0, 5, 17)):
+        for n, inches in enumerate((0, 9, 17)):
             if not self.landed and up > inches:
                 self.earn(n + 1)
         yield 2.2
@@ -286,7 +300,7 @@ class Pencil(Game):
         if self.landed:
             self.finish("The pencil was faster!", "From the eye to the paw it takes a quarter of a second.")
         else:
-            self.finish("Click!", "The pencil was still %.1f inches up." % up, "You pressed %d times." % self.presses)
+            self.finish("Click!", "The pencil was still %.1f inches up." % (int(up * 10) / 10), "You pressed %d times." % self.presses)
 
     def arrives(self):
         """The signal is there, and out of the key comes the one you've been all the time."""

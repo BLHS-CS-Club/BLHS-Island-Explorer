@@ -64,10 +64,16 @@ class Lot(unittest.TestCase):
         self.assertFalse(game.parts["awning"].done)
 
     def test_an_empty_pig_only_drips(self):
-        game, module = opened()
-        step(game, 30, 330, 292)
-        self.assertLess(game.inside, 1)
-        self.assertEqual(module.LEAST, game.flow())
+        """A bit more comes out while somebody waits for the rent, so he can always pay it."""
+        for rent in (False, True):
+            with self.subTest(rent=rent):
+                game, module = opened()
+                if not rent:
+                    game.rent = lambda much: iter(())  # she isn't here today
+                step(game, 30, 330, 292)
+                self.assertLess(game.inside, 1)
+                self.assertEqual(rent, bool(game.bag))
+                self.assertEqual(module.SAVES if rent else module.LEAST, game.flow())
 
     def test_the_lights_can_go_while_they_flicker(self):
         for wait in (0, 0.05, 0.2, 0.4, 0.6, 1):

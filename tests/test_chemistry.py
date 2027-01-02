@@ -84,6 +84,31 @@ class Chemistry(unittest.TestCase):
                 if p.here and far < p.r + r - 10:
                     return None
 
+    def test_a_throw_lands_when_the_key_is_bright(self):
+        """Also for somebody who needs more than half a second to press it, in the first class and after lost rounds."""
+        for lost in (0, 2):
+            for late in (0, 0.6):
+                game = begin(1)
+                game.lost_rounds = lost
+                for turn in range(6):
+                    while not (game.atom and game.tip.now and game.tip.text.endswith("Throw")):
+                        m = next(m for m in game.models if any(p.kind == game.atom.kind for p in m.free())) if game.atom else None
+                        game.thor.x = game.thor.go = m.x if m else game.thor.x
+                        wait(game, 0.05)
+                    wait(game, late)
+                    score = game.score
+                    wait(game, 0.02, e=[["press", "space"]])
+                    wait(game, 0.5)
+                    self.assertGreater(game.score, score, (lost, late, turn))
+
+    def test_only_the_sticks_his_atom_fits_on_are_yellow(self):
+        game = begin(1)
+        molecules = __import__("molecules")
+        game.clear()
+        game.hang(8, 320)
+        for p in game.models[0].free():
+            self.assertEqual(p.kind == game.needs, p.sticks[0].color != molecules.DIM)
+
     def test_whoever_walks_by_takes_the_atom_along(self):
         game = begin(1)
         wait(game, 1)
@@ -94,7 +119,7 @@ class Chemistry(unittest.TestCase):
         game.throw()
         wait(game, 0.1)
         self.assertEqual(1, len(one.carrying))
-        self.assertIsNone(game.thor.carrying[0] if game.thor.carrying else None)
+        self.assertIsNone(game.atom)
         wait(game, 1)
         self.assertEqual([], game.walkers)
 
@@ -142,6 +167,60 @@ class Chemistry(unittest.TestCase):
         wait(game, 0.6)
         photo = [a.tint for a in game._all if a.picture == "white_shirt" and a.scale < 1]
         self.assertEqual(["#1d1b28", None, None], sorted(photo, key=str))
+
+    def dark(self, lost=0, first=False):
+        """A game in the middle of Blackout. Without first it isn't the photo that waits for him."""
+        game = begin(2)
+        game.clock, game.lost_rounds, game.act = 90, lost, "wait"
+        game.run(game.blackout())
+        for i in range(400):
+            if game.act == "black" and (first or game.photos):
+                break
+            wait(game, 0.1)
+        return game
+
+    def test_the_count_can_be_seen_and_waits_for_him_the_first_time(self):
+        game = self.dark(first=True)
+        first = max(game.places, key=lambda p: p.n)
+        self.assertEqual("Count %d" % game.now, game.big.text)
+        self.assertEqual("[space] Wait for 6" if first.x == game.thor.go else "[left] Go here", game.tip.text)
+        wait(game, 3)
+        self.assertEqual(first.n, game.now)
+        game.thor.x = game.thor.go = first.x
+        wait(game, 0.1)
+        self.assertEqual("[space] Pour now", game.tip.text)
+        wait(game, 0.1, h=("space",))
+        wait(game, 2)
+        self.assertLess(game.now, first.n)
+
+    def test_one_count_beside_it_still_counts_and_too_early_can_be_done_again(self):
+        for off, right in ((2, False), (1, True), (0, True), (-1, True)):
+            game = self.dark()
+            p = sorted(game.places, key=lambda p: p.n)[-1]
+            game.now, game.thor.x, game.thor.go, score = p.n + off, p.x, p.x, game.score
+            game.black(p)
+            self.assertEqual(right, p.pushed is not None, off)
+            self.assertLessEqual(score - game.score, 20)
+
+    def test_holding_it_down_only_pours_one_glass(self):
+        game = self.dark()
+        for p in game.places:
+            p.n = game.now
+        for p in game.places:
+            game.thor.x = game.thor.go = p.x
+            wait(game, 0.1, h=("space",))
+        self.assertEqual(1, len([p for p in game.places if p.pushed is not None]))
+
+    def test_the_key_over_the_glass_is_the_one_he_plays_with(self):
+        game = begin(2)
+        wait(game, 2)
+        self.assertEqual("[space] Hold", game.tip.text)
+        x = game.places[1].x
+        wait(game, 0.2, p=(x - 20, 250, 0))
+        wait(game, 0.2, p=(x, 250, 0))
+        self.assertEqual("[click] Hold", game.tip.text)
+        wait(game, 0.1, p=(x, 250, 0), e=[["press", "space"]])
+        self.assertEqual("[space] Hold", game.tip.text)
 
     def test_the_student_section_only_gets_color_from_a_glass_that_glows(self):
         game = begin(2)

@@ -44,9 +44,11 @@ class Everybody(unittest.TestCase):
 class TheRow(unittest.TestCase):
     def first_clap(self):
         game = begin(1)
-        self.assertTrue(until(game, lambda: game.first_key, 30))
-        step(game, n=30)
-        step(game, key("up"))
+        for kind in ("up", "down"):
+            self.assertTrue(until(game, lambda: game.teaches == kind and game.first_key, 30))
+            step(game, n=30)
+            step(game, key(kind))
+        until(game, lambda: not game.alone, 5)
         return game
 
     def the_next(self, game):
@@ -123,14 +125,32 @@ class ThePoles(unittest.TestCase):
         self.assertGreater(game.steps, steps)
         self.assertEqual(0, game.bank)
 
-    def test_whoever_stays_too_long_gets_his_foot_caught_and_loses_it(self):
+    def test_whoever_stays_too_long_gets_his_foot_caught_and_keeps_half_of_it(self):
         game, pair = self.goes_in()
         steps = game.steps
         step(game, key("space"))
+        bank = game.bank
         until(game, lambda: game.caught_n, 4)
         self.assertEqual((1, 0), (game.caught_n, game.bank))
-        self.assertLessEqual(game.steps, steps)
+        self.assertEqual(steps + bank // 2, game.steps)
         self.assertEqual("ouch", game.does_)
+
+    def test_the_key_in_front_of_him_says_turn_and_then_hop_out(self):
+        game, pair = self.goes_in()
+        self.assertIn("Turn", game.tip.text)
+        until(game, lambda: pair.left() < game.beat * 0.5, 4)
+        self.assertIn("Hop out", game.tip.text)
+        self.assertEqual(1, pair.light)
+        until(game, lambda: not pair.open(), 4)
+        step(game)
+        self.assertEqual(2, pair.light)
+
+    def test_it_starts_slower_after_a_lost_round(self):
+        game = begin(2)
+        again = begin(2)
+        again.lost_rounds = 2
+        again.start()
+        self.assertGreater(again.easy, game.easy)
 
     def test_a_jump_over_the_shut_poles_pays(self):
         game, pair = self.goes_in()
@@ -142,12 +162,23 @@ class ThePoles(unittest.TestCase):
 
     def test_a_bump_is_for_free_and_ten_of_them_are_not(self):
         game = self.knows_it()
-        game.steps = 100
+        game.steps = 30
         game.bump()
-        self.assertEqual(100, game.steps)
+        self.assertEqual(30, game.steps)
         for _ in range(9):
             game.bump()
-        self.assertLess(game.steps, 20)
+        self.assertEqual(0, game.steps)
+
+    def test_the_first_star_stays_his_but_not_when_he_presses_everything(self):
+        game = self.knows_it()
+        game.steps = 44
+        game.told()
+        for _ in range(3):
+            game.bump()
+        self.assertEqual(40, game.steps)
+        for _ in range(6):
+            game.bump()
+        self.assertEqual(0, game.steps)
 
     def test_shut_poles_dont_let_anybody_in(self):
         game = self.knows_it()

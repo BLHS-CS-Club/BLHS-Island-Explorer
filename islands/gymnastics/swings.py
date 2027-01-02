@@ -1,7 +1,7 @@
 """What Thor swings on in year one, and how he flies. The dots show where he'd go, and the number on top of them says how many flips fit in there."""
 import math
 
-from minigame import Actor, Box, Key, Words, clamp, pictures
+from minigame import Actor, Box, KeyPlate, Words, clamp, pictures
 
 from hall import ARMS, LATE, Girl
 
@@ -12,6 +12,7 @@ BACK = -65                                             # how far back he is when
 LOW, HIGH, MAT, FOAM = 168, 128, 236, 262              # how high up the two bars are, the mats and the foam
 NEEDS = (0.42, 0.70, 0.95, 1.2)                        # one flip takes that many seconds, and two, three and four
 COLORS = ("#ffffff", "#fff0b8", "#ffd23f", "#ff9a3c", "#ff6fa8")
+GOOD = 16, 84                                          # let go between these and it's right, and that's when the plate is bright
 MOST = 9                                               # after so many times around on the clock nobody can hold on any more
 FEET = {"thor": 34, "thor_tuck": 21}                   # how far his feet are from his middle, and 38 when he hangs
 
@@ -204,17 +205,21 @@ class Swinger:
     def __init__(self, game, thor):
         self.game, self.thor = game, thor
         self.state, self.t, self.on, self.ahead = "stands", 0, None, []
-        self.lets, self.fallen, self.easy, self.speed = 0, 0, 2, 150
+        self.lets, self.fallen, self.easy, self.speed = 0, 0, 2 + min(2, game.lost_rounds), 120
         self.turn, self.rounds, self.sure, self.flips = 0, 0, False, 0
         self.shadows = [Flyer(249, 0), Flyer(248, 0)]
         self.was = []
         self.dots = [Box(0, 0, 3, 3, "#ffffff", layer="air", alpha=0) for _ in range(10)]
         self.more = []                                                 # the way from the clock to the mat is longer, so there are more of them
         self.number = Words("", 0, 0, size=2, alpha=0, plate=True)
-        self.hint = Words("Let go!", 0, 0, alpha=0, plate=True)
-        self.again = None
+        self.tip = KeyPlate()                                          # the key he needs, at the bar where he needs it
+        self.why = Words("", 0, 0, size=2, color="#ffd23f", alpha=0, plate=True)
+        self.lost = min(2, game.lost_rounds)
+        self.early = self.grabs = False
         self.count = Words("", 0, 0, size=2, color="#ffd23f", alpha=0)
         self.shown, self.arms, self.sock = 0, 0, None                  # there's more in the foam than foam
+        self.why_till = self.wrong = self.hasty = 0                    # hasty is how often in a row he let go too early
+        self.helps = 12                                                # so many more times he sees the key, and after a mistake five more
         self.daze, self.late = 0.7, 0                                  # so long he sticks in there, and how often he went around when it was morning already
 
     # ---- where he'd fly
@@ -225,6 +230,8 @@ class Swinger:
         bx, by = self.on.at(later)
         x, y = bx + ARMS * math.sin(up), by + ARMS * math.cos(up)
         air = self.on.AIR
+        if self.on.does == "swings" and GOOD[1] < turn <= self.latest():        # a bit late still gets him over, but he's only got time for one
+            air = (GOOD[1], 0.55), (self.latest(), 0.5)
         if not air[0][0] <= turn <= air[-1][0]:
             return 210 * math.cos(up), 210 * math.sin(up), 9, 0
         for (a, s), (b, more) in zip(air, air[1:]):
@@ -234,19 +241,23 @@ class Swinger:
         for _ in range(3):
             tx, ty = self.ahead[0].spot(later + seconds)
             seconds = clamp(usual + 0.0015 * (ty - y + 11), 0.42, 1.45)        # there's more time when it goes down
-        return (tx - x) / seconds, (y - ty) / seconds + G * seconds / 2, seconds, self.on.flips(self.rounds, seconds)
+        return (tx - x) / seconds, (y - ty) / seconds + G * seconds / 2, seconds, 1 if air is not self.on.AIR and self.on.does == "swings" else self.on.flips(self.rounds, seconds)
+
+    def latest(self):
+        """So far around is still early enough, and that's further in the first days and after a lost round."""
+        return GOOD[1] + (60 if self.game.gone < 7 else 40) + 20 * self.lost
 
     def show_way(self):
         """The dots, and the number of flips on top of them. When it's too late they're gone."""
         for dot in self.dots + self.more:
             dot.alpha = 0
-        self.number.alpha = self.hint.alpha = 0
+        self.number.alpha = 0
         if self.state == "turns":
             return self.show_there()
         turn = self.turn % 360
         if turn > 180:
             self.shown = 0
-        if self.state != "swings" or not self.ahead or not self.on.AIR[0][0] - 24 < turn < self.on.AIR[-1][0]:
+        if self.state != "swings" or not self.ahead or not self.on.AIR[0][0] - 24 < turn < self.latest():
             return
         vx, vy, seconds, flips = self.flight(turn)
         top = min(seconds, max(0, vy / G))
@@ -259,10 +270,7 @@ class Swinger:
             if flips > self.shown:
                 self.game.one_more(flips)
             self.shown = flips
-            if self.lets < 2 and self.game.hands():
-                self.hint.alpha = 1
             self.number.x, self.number.y = self.thor.mx + vx * top, max(64, self.thor.my - vy * top + G * top * top / 2 - 10)
-            self.hint.x, self.hint.y = self.number.x, self.number.y - 28
 
     def show_there(self):
         """On the clock the way over to the mat is there all the time, and it gets bright whenever it's right to let go."""
@@ -281,6 +289,42 @@ class Swinger:
         self.number.text, self.number.color, self.number.alpha = str(many), COLORS[min(4, (many + 1) // 2)], 1
         self.number.x, self.number.y = x + vx * top, max(58, y - vy * top + G * top * top / 2 - 10)
 
+    def show_key(self):
+        """Hold or let go, pale when it's coming and bright when it's now. Whoever knows it only gets it back when he needs it."""
+        tip, state, holds = self.tip, self.state, self.game.hands()
+        knows = self.helps < 1 and not self.sure and not self.rounds
+        key = word = None
+        now, left = True, self.game.camera
+        if state == "stands" and self.ahead and (self.t > 0.25 or self.lets < 1):
+            key, word, x, y = "space", "Hold", self.thor.mx, MAT - 96
+        elif state == "swings":
+            turn, (x, y) = self.turn % 360, self.on.at()
+            x, y = x - 66, y - 34
+            key, word = "space", "Hold"
+            if not self.sure:
+                now = GOOD[0] - 6 <= turn <= GOOD[1]
+                word = "Let go" if now or turn > 250 or turn < GOOD[0] else "Hold"
+                key = None if knows else key
+        elif state == "flies" and not self.ahead[0].lands and not (knows and self.t < self.due):
+            key, word, now, (x, y) = "space", "Hold", not holds, self.ahead[0].at()
+            y -= 30
+        elif state == "turns":
+            key, x, y = "space", self.on.at()[0], 224
+            now = self.rounds > 2 and self.on.right(self.turn, self.rounds) or self.on.last()
+            word = "Let go" if self.rounds > 2 or now else "Hold"
+        if key:
+            tip.x, tip.y = clamp(x, left + 60, left + 580), max(72, y)
+        tip.show(key, word, now)
+        if self.why.alpha and self.game.time > self.why_till:
+            self.why.alpha = 0
+
+    def says(self, text, x, y):
+        """What was off, big enough to read it."""
+        self.why.text, self.why.alpha, self.why_till = text, 1, self.game.time + 1.6
+        self.helps = max(self.helps, 5)
+        self.why.x, self.why.y = clamp(x, self.game.camera + 140, self.game.camera + 500), y
+        self.why.pop(1.2)
+
     # ---- what he does
 
     def update(self, dt):
@@ -291,12 +335,8 @@ class Swinger:
             station.step(dt)
         getattr(self, self.state)(dt)
         self.show_way()
+        self.show_key()
         self.trail()
-
-    def no_again(self):
-        if self.again:
-            self.again.remove()
-        self.again = None
 
     def trail(self):
         """Two pale copies come after him in the air, and his flips get counted over his head."""
@@ -349,7 +389,6 @@ class Swinger:
 
     def arrive(self, flips):
         """He's there, and he holds on or stands."""
-        self.no_again()
         self.thor.flip = False
         self.game.leaves(self.on)
         self.on = self.ahead.pop(0)
@@ -358,9 +397,10 @@ class Swinger:
             self.go("stands")
             self.game.landed(flips)
         else:
-            self.on.taken()
-            self.turn, self.rounds, self.late = BACK, 0, 0
-            self.sure = self.easy > 0 and not self.game.hands()          # in the beginning he holds on by himself
+            if not self.grabs:
+                self.on.taken()
+            self.turn, self.rounds, self.late, self.early, self.grabs = BACK, 0, 0, False, False
+            self.sure = (self.easy > 0 or not flips) and not self.game.hands()          # from a mat or out of the foam he holds on by himself
             self.go(self.on.does)
             self.hang()
             self.game.burst("dust", self.on.at(), 7)
@@ -370,9 +410,9 @@ class Swinger:
         """How fast he goes around. He's the fastest at the bottom, and he needs a moment to get going."""
         return self.speed * (1 + 0.35 * math.cos(math.radians(turn))) * min(1, 0.6 + 0.8 * gone)
 
-    def until(self, turn):
+    def until(self, turn, now=None):
         """How many seconds until he's that far around."""
-        now, seconds = self.turn, 0
+        now, seconds = self.turn if now is None else now, 0
         while now < turn:
             seconds += 2 / self.fast(now, self.t + seconds)
             now += 2
@@ -394,7 +434,7 @@ class Swinger:
             return
         turn = (self.turn + 180) % 360 - 180
         if slips and not clock.last():
-            self.game.float("My hands!", self.thor, "bad")
+            self.says("My hands! Let go sooner", self.on.at()[0], 74)
             self.daze = 1.7
             self.falls_off(turn)
         elif not clock.right(turn - clock.fast(self.rounds) * LATE, self.rounds):
@@ -421,6 +461,23 @@ class Swinger:
         if holds and self.rounds < 4:
             return
         turn = self.turn - self.fast(self.turn, 1) * LATE
+        if self.rounds < 4 and (turn < GOOD[0] or turn > 230):          # too early, so he holds on until it's right, and there's only time for one
+            self.early = self.early or not -4 < turn < 230
+            return
+        nothing = False
+        if not self.early:
+            self.hasty = 0
+        else:
+            self.early, turn = False, clamp(turn, GOOD[0] + 4, 30)
+            if self.wrong > 1 + self.lost and self.easy < 1:           # once or twice is fine, but nobody gets across by hitting the key all the time
+                self.wrong = 0
+                self.let_go(turn, (70, 90, 9, 0))
+                self.says("Too early! Wait for the way up", self.on.at()[0], 74)
+                return
+            self.wrong += 2
+            self.hasty += 1 if self.easy < 1 or self.fallen else 0     # the first time is still a flip, and after that he only gets across
+            nothing = self.hasty > 1
+            self.says("Too early again, no flip" if nothing else "Too early, only 1 flip", self.on.at()[0], 74)
         if self.easy > 0:
             if self.easy > 1 or not self.fallen:                       # the first two can't go wrong at all
                 if not 24 <= self.turn <= 70 and self.rounds < 4:
@@ -429,6 +486,11 @@ class Swinger:
             elif 0 < turn < 100:
                 turn = clamp(turn, 24, 66)
         self.let_go(turn)
+        if nothing:
+            self.flips, self.all = 0, (0 if self.ahead[0].lands else BACK) - self.turn
+        self.wrong = max(0, self.wrong - 1)
+        if self.rounds < 4 and turn > GOOD[1]:
+            self.says("Too late, only 1 flip" if self.flips else "You let go too late", self.on.at()[0], 74)
 
     def hang(self):
         up, (x, y) = math.radians(self.turn), self.on.at()
@@ -438,27 +500,28 @@ class Swinger:
 
     def let_go(self, turn, way=None):
         self.vx, self.vy, self.due, self.flips = way or self.flight(turn)
-        self.start, self.done, self.lets = (self.thor.mx, self.thor.my, self.turn), 0, self.lets + 1
+        self.start, self.done, self.lets, self.helps = (self.thor.mx, self.thor.my, self.turn), 0, self.lets + 1, self.helps - 1
         self.all = 360 * self.flips - (0 if self.ahead[0].lands else -BACK) - self.turn if self.flips else 0
         if self.rounds > 3 and self.on.does == "swings":
-            self.game.float("My hands!", self.thor, "bad")
+            self.says("My hands! Let go sooner", self.on.at()[0], 74)
             self.flips = self.all = 0
         self.go("flies" if self.flips else "drops")
         self.ahead[0].comes()
         if self.sock:
             self.sock.remove()
             self.sock = None
-        self.again = Key("space", self.ahead[0].x, self.ahead[0].y - 22) if self.lets < 4 and not self.ahead[0].lands and self.flips else None
         self.game.sound("whoosh")
         self.game.burst("dust", self.on.at(), 5)
         self.game.let_go()
 
     def flies(self, dt):
         """Rolled up he turns fast, and shortly before he's there he gets long again."""
+        if self.grabs:
+            return self.dangles()
         t, k = self.t, min(1, self.t / self.due)
         x, y = self.start[0] + self.vx * t, self.start[1] - self.vy * t + G * t * t / 2
         turned = self.start[2] + self.all * (k - 0.09 * math.sin(2 * math.pi * k))
-        long = "hang4" if t < 0.08 else "hang2" if self.due - t < 0.13 else None
+        long = "hang4" if t < 0.08 else "hang2" if self.due - t < 0.13 or not self.flips else None
         self.thor.be(x, y, turned, long or "thor_tuck")
         if self.done < self.flips and turned > 180 + 360 * self.done:
             self.done += 1
@@ -467,20 +530,36 @@ class Swinger:
             self.game.flipped(self.done)
         if t < self.due:
             return
-        if self.ahead[0].lands or self.game.hands() or self.easy > 1 or self.easy == 1 and not self.fallen:
+        if self.ahead[0].lands or self.game.hands():
             self.easy -= 1
             self.arrive(self.flips)
         elif t > self.due + 0.1:                                      # a little late is all right
+            self.ahead[0].taken()
+            self.grabs = True
+
+    def dangles(self):
+        """He's got it with the tips of his fingers. Whoever holds now is still on, for half the flips, and the first times he gets all the time he needs."""
+        over, (x, y) = self.t - self.due - 0.1, self.ahead[0].at()
+        first = self.easy > 1 or self.easy == 1 and not self.fallen
+        x, y = x - ARMS * 0.9 + 1.5 * math.sin(over * 40), y + ARMS * 0.43 + min(7, 9 * over)
+        self.thor.be(x, y, BACK, "hang1")
+        if self.game.hands():
+            if not first and self.flips > 1:
+                self.says("Late catch, half the flips", x, 74)
+                self.flips //= 2
+            self.easy -= 1
+            self.arrive(self.flips)
+        elif over > (8 if first else (0.6 if self.game.gone < 7 else 0.4) + 0.15 * self.lost):
+            self.grabs = False
             self.bonk(x, y)
 
     def bonk(self, x, y):
         """He forgot to hold on, so that was his head."""
-        self.no_again()
         self.start, self.vx, self.vy = (x, y, self.thor.turned), -30, 60
         self.go("drops")
         self.game.burst("stars", (x, y), 8)
         self.game.sound("bonk")
-        self.game.float("Hold on!", self.thor, "bad")
+        self.says("Hold Space to catch it", x, 74)
 
     def drops(self, dt):
         """Slowly around once, and down into the foam."""
@@ -535,7 +614,7 @@ class Axle(Post):
 
     def right(self, turn, rounds):
         """If he gets over to the mat from there. It's right when the bell rings, and a bit before and after that."""
-        fast, spare, turn = self.fast(rounds), self.SPARE[min(self.falls, 3)], (turn + 180) % 360 - 180
+        fast, spare, turn = self.fast(rounds), self.SPARE[min(self.falls + self.game.bars.lost, 3)], (turn + 180) % 360 - 180
         early, late = min(80 + 40 * self.falls, fast * spare), min(140 + 40 * self.falls, max(84, fast * (spare + 0.08)))       # whoever waits for the bell is late
         return self.last() or -early <= turn <= late
 

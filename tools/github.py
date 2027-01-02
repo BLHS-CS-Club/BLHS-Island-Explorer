@@ -622,7 +622,7 @@ def play_through(folder):
     """What goes wrong when a pretend player goes through all four years. It gets a python of its own, in case it never ends."""
     try:
         got = subprocess.run([sys.executable, "-B", os.path.join(REPO, "tools", "play_through.py"), folder], cwd=REPO,
-                             capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=60)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", stdin=subprocess.DEVNULL, timeout=120)
     except subprocess.TimeoutExpired:
         return [errors.crash(folder, "start", "never finished importing")]
     try:

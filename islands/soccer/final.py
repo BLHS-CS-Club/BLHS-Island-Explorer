@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Ball, Key, Line, clamp, pictures
+from minigame import Actor, Ball, KeyPlate, Line, Words, clamp, pictures
 
 from pitch import Trail, ring
 from run import LANES, Run
@@ -32,7 +32,7 @@ LEFT, RIGHT, LINE = 160, 480, 274                       # our goal, and we look 
 FAR = 320, 180                                          # their goal, all the way at the other end
 SPOTS = (232, 217), (330, 210), (416, 219)              # where the three of them kick from. The one in the middle is number 10
 FRONT = 194                                             # where the goal stands when we look at it from the front
-MANY = 10, 18                                           # how many stops the first star and the last one need
+MANY = 12, 23                                           # how many stops the first star and the last one need
 CANDLES = (9, 111), (82, 124), (569, 126), (595, 129), (624, 131), (276, 133), (113, 134), (43, 136), (396, 137), (265, 138), (208, 140), (308, 141), (439, 142), (408, 145), (44, 152), (589, 152), (72, 155), (618, 156), (499, 157), (133, 160)
 FLAGS = ["Offside! That goal doesn't count", "Handball! That goal doesn't count", "Offside again. It doesn't count", "He pushed somebody. It doesn't count"]
 GROANS = ["Ow.", "That's your job.", "My stomach.", "Hello?", "You owe me one."]
@@ -42,7 +42,8 @@ class Final(Run):
     title = "State final"
     how = "You're our goalkeeper in the state final, and it's 0 to 0. Stop everything that comes. At the end you get a chance to win it."
     controls = [("arrows", "run"), ("space", "dive that way"), ("mouse", "run there, click to dive")]
-    goals = ("Stop 10 balls", "Win the final", "Win it with 18 stops")
+    arrows_by = "mouse"
+    goals = ("Stop 12 balls", "Win the final", "Win it with 23 stops")
     backs = [("stands-sky", -57, 0.2), ("stands-stone", 6, 0.75), ("stands-grass", 160, 1)]
     bounds = (0, 150, 30000, 298)
     sounds_like = "stadium"
@@ -83,6 +84,12 @@ class Final(Run):
         self.stops = self.misses = self.balls = self.lies = self.flags = self.stays = self.again = 0
         self.comes_to, self.high, self.lands, self.rescue, self.from_y = 320, 30, 0, None, 214
         self.them, self.groups, self.won, self.hurt, self.gap = [], [], False, 0, 170
+        # after every lost round it starts slower, and the key he needs hangs there for longer
+        self.easy = min(3, self.lost_rounds)
+        self.help, self.clean, self.came, self.slow_ones = 0.3 * self.easy, 0, 0, 0
+        self.tired = 0
+        self.tip = KeyPlate(None, "", self.thor, 0, -24)
+        self.why, self.why_till = Words("", 320, 180, size=2, plate=True, color="#ff9d8a", layer="air", alpha=0), 0
         self.sees_from("goal")
 
     def sees_from(self, view):
@@ -159,6 +166,91 @@ class Final(Run):
                     one, step = self.fires[(i * 9 + (8 - j if f.flip else j)) % 12], int(self.time * 11 + j * 3.7)
                     one.x, one.picture, one.flip, one.alpha = x, "fire_%d" % ((step * 5 + j) % 9), (step + j) % 3 == 0, 1
 
+    # ---- the key he needs right now hangs over his head
+
+    def luck(self, went_well):
+        self.clean = self.clean + 1 if went_well else 0
+        self.help = clamp(self.help + (-0.12 if went_well else 0.2), -0.35 + 0.22 * self.easy, 1)
+
+    def because(self, text):
+        """What went wrong, big enough to read, over his head for a moment."""
+        self.why.text, self.why.alpha, self.why_till = text, 1, self.time + 1
+        self.why.x, self.why.y = clamp(self.thor.x, 220, 420), self.thor.y - (98 if self.view == "goal" else 78)
+
+    def tells(self):
+        """Once he can do it the key goes away, and it comes back when he misses one."""
+        key, word, now = None, "", True
+        self.tip.aside = 0, 0
+        if self.time > self.why_till or self.state == "runs":
+            self.why.alpha = 0
+        if self.why.alpha:
+            pass
+        elif self.view == "side":
+            if self.state == "ready":
+                key, word = "space", "Kick"
+            elif self.state == "runs" and self.came < 4:
+                key, word, now = self.around_him()
+        elif self.view == "front":
+            # the first one is something new, so there he always gets to see it
+            if self.leans and not self.jumped and (self.kick == 0 or self.clean < 1 or self.help > 0):
+                key, word = "left" if self.side < 0 else "right", "Dive"
+        elif self.time > self.lies and (self.clean < 4 or self.help > 0.2):
+            key, word = self.to_the_ball()
+        if self.by_mouse and key:
+            key = self.for_the_mouse(key)
+        self.tip.show(key, word, now)
+
+    def for_the_mouse(self, key):
+        """Whoever plays with the mouse sees a click, and it hangs where he has to click."""
+        if self.view == "front":
+            self.tip.aside = 96 * self.side, 53
+        elif self.view == "goal" and key != "space":
+            return key                                  # he goes after the mouse, and the arrow says which way
+        elif key == "down":
+            self.tip.aside = 0, 105
+        return "click"
+
+    def in_words(self, keys, mouse):
+        return mouse if self.by_mouse else keys
+
+    def to_the_ball(self):
+        t, b, left = self.thor, self.ball, self.lands - self.time
+        if self.state == "flies":
+            far, up = self.comes_to - t.x, 0
+            if abs(far) > 22 and left < 0.6 and abs(far) - 22 > 285 * max(0, left - 0.1):
+                return "space", "Dive"
+        elif self.state == "runner":
+            far, up = b.x - t.x, t.y - b.y - 12
+            if self.is_near():
+                return "space", "Dive"
+        elif self.state == "high":
+            far, up = self.spot[0] - t.x, t.y - self.spot[1]
+        else:
+            return None, ""
+        if abs(far) < 22 and abs(up) < 16:
+            return None, ""
+        if abs(far) > abs(up):
+            return "left" if far < 0 else "right", "Run"
+        return "up" if up > 0 else "down", "Run"
+
+    def who_comes(self, lane):
+        """The next one in this lane, and how long it takes."""
+        soon, who = 9, None
+        for r in self.them:
+            when = self.when(r)
+            if not r.beaten and -0.05 < when < soon and (r.lane == lane or r.kind == "follows" and not r.down):
+                soon, who = when, r
+        return soon, who
+
+    def around_him(self):
+        soon, who = self.who_comes(self.lane)
+        if not who or self.thor.z > 2 or soon > self.early + 0.8 * max(0, self.help):
+            return None, "", True
+        best = max((i for i in range(3) if abs(i - self.lane) == 1), key=lambda i: min(2, self.who_comes(i)[0]))
+        if who.kind != "follows" and self.who_comes(best)[0] > soon + 0.25:
+            return "up" if best < self.lane else "down", "Go around", True
+        return "space", "Hop", soon < 0.55
+
     # ---- the whole match
 
     def play(self):
@@ -168,10 +260,9 @@ class Final(Run):
         # the first one is slow and comes nearly right at him
         yield from self.kicked(self.them_far[1], self.thor.x + 46, 30, 2)
         yield from self.kicked(self.them_far[0], 256, 44, 1.6)
-        self.job("Keep the ball out of our goal!", "Space dives that way")
-        self.run(self.shows("space", self.thor))
+        self.job("Keep the ball out of our goal!", self.in_words("Space dives that way", "Click where he should dive"))
         for n in range(3):
-            yield from self.kicked(self.them_far[n], self.away(), random.randint(24, 78), 1.4 - 0.06 * n, random.choice([-50, 50]))
+            yield from self.kicked(self.them_far[n], self.away(), random.randint(24, 72), 1.6 - 0.06 * n, random.choice([-50, 50]))
         self.shown = False
         self.job("Keep the ball out of our goal!", "Minute 71, still 0 to 0")
         for n in range(5):
@@ -225,7 +316,7 @@ class Final(Run):
             to = self.them_far[n]
             self.sound("pass")
             yield b.glide(to.x + 8, to.y + 2, 0.34)
-        yield from self.kicked(self.them_far[n], self.away(), random.randint(16, 80), 1.2, random.choice([-50, 0, 50]))
+        yield from self.kicked(self.them_far[n], self.away(), random.randint(16, 72), 1.3, random.choice([-50, 0, 50]))
 
     def flies(self, x, z, seconds, bend=0):
         b = self.ball
@@ -239,7 +330,13 @@ class Final(Run):
 
     # ---- his hands
 
+    by_mouse = False                                    # what he used last, so the keys he sees are the ones he has
+
     def update(self, dt):
+        if self.arrows[0] or self.arrows[1]:
+            self.by_mouse = False
+        elif self.mouse_moved and self.state not in ("ready", "bends"):
+            self.by_mouse = True
         self.trail.follows(self.ball if self.state in ("flies", "high", "bends") else None, dt)
         if self.view == "goal":
             self.in_the_goal(dt)
@@ -251,9 +348,11 @@ class Final(Run):
             for n, one in enumerate(self.near):
                 # they're closer than the grass, so they go by faster
                 one.x = self.camera + (n * 236 + 40 * (n % 2) - self.camera * 1.3) % 944 - 140
+        self.tired = max(0, self.tired - 0.35 * dt)
         if self.view == "side":
             self.runs(dt)
         self.copies_go()
+        self.tells()
 
     def they_shuffle(self, dt):
         """Nobody on a field ever stands still."""
@@ -281,7 +380,7 @@ class Final(Run):
         self.they_shuffle(dt)
         if self.time > self.lies and self.state not in ("over", "scene"):
             x, to = t.x, self.comes_to
-            t.steer(285, (LEFT, min(LINE - 6, b.y + 10) if self.state == "runner" else 208 if self.out else LINE, RIGHT, LINE))
+            t.steer(285, (LEFT, min(LINE - 6, b.y + 10) if self.state == "runner" else 236 if self.out else LINE, RIGHT, LINE))
             if self.state in ("flies", "high") and self.arrows[0] and (x - to) * (t.x - to) <= 0 and x != to:
                 # with the keys he stops for a moment right where it's coming, or he'd always run too far
                 self.stays = self.time + 0.15
@@ -290,7 +389,7 @@ class Final(Run):
         if self.state == "flies":
             left = self.lands - self.time
             b.scale = 0.45 + 0.55 * clamp((b.y - self.from_y) / max(1, LINE - self.from_y), 0, 1)
-            if self.shown or self.help > 0.35 or left < 0.45:
+            if self.shown or self.help > 0 or left < 0.7:
                 self.ring.x, self.ring.y, self.ring.layer = self.comes_to, LINE - self.high, "air"
                 self.ring.alpha = 1
             if left < 0.16 and not self.rescue:
@@ -301,7 +400,7 @@ class Final(Run):
             self.comes_down()
 
     def press(self, key):
-        self.touched = key
+        self.touched, self.by_mouse = key, False
         if self.state in ("ready", "bends", "asks"):
             return self.kicks_it(key)
         if self.view == "side":
@@ -311,15 +410,20 @@ class Final(Run):
                 self.goes_to(self.lane + 1)
             elif key == "space":
                 self.hops()
+        elif self.view == "front" and key in ("left", "right"):
+            self.dive(-1 if key == "left" else 1)
         elif key == "space":
             self.dive(self.arrows[0])
 
     def click(self, x, y, thing):
-        self.touched = "click"
+        self.touched, self.by_mouse = "click", True
         if self.state in ("ready", "bends", "asks"):
-            self.by_mouse = True
             return self.kicks_it("space")
         if self.view == "side":
+            # on Thor himself, or on the sign over him while it says to hop
+            high, wide = (106, 44) if self.tip.text == "[click] Hop" else (70, 24)
+            if abs(x - self.thor.x) < wide and self.thor.y - high < y <= self.thor.y:
+                return self.hops()
             i = 0 if y < 191 else 1 if y < 232 else 2
             if i == self.lane:
                 return self.hops()
@@ -338,6 +442,11 @@ class Final(Run):
         if not coming and self.state != "runner":
             # whoever just keeps jumping around doesn't get any help
             self.help = max(-0.35, self.help - 0.12)
+            self.tired += 1
+        to = self.ball.x if self.state == "runner" else self.comes_to
+        if not way and (self.state == "runner" and self.is_near() or self.state == "flies" and coming and abs(to - t.x) > 26 and self.tired < 2):
+            # without an arrow he throws himself to where the ball is
+            way = 1 if to > t.x else -1
         if not way:
             self.lies = self.time + 0.12
             t.jump(48, 0.6)
@@ -365,9 +474,13 @@ class Final(Run):
 
     # ---- the ball gets there
 
+    def extra(self):
+        """How much bigger his hands are when it goes badly. Jumping around all the time doesn't count as that."""
+        return 0 if self.tired > 2 else max(0, self.help)
+
     def covers(self, x, z):
         """Whether he's in the way. Flat in the air he's wide and not very high."""
-        t, more = self.thor, 1 + 0.45 * max(0, self.help)
+        t, more = self.thor, 1 + 0.45 * self.extra()
         if t.playing:
             return abs(x - t.x) < 46 * more and z < 50 + t.z
         return abs(x - t.x) < 25 * more and z < 74 + t.z
@@ -377,6 +490,7 @@ class Final(Run):
         b.curl = self.ring.alpha = 0
         if self.covers(x, z):
             return self.stopped(x, z, not self.thor.playing)
+        self.says_why(self.time < self.lies)
         self.luck(False)
         self.streak, self.misses = 0, self.misses + 1
         self.state = "over"
@@ -398,10 +512,17 @@ class Final(Run):
             self.flags += 1
         self.after(0.75, self.waits)
 
+    def says_why(self, early):
+        """What went wrong, right over his head, and after two in a row the line on top says what helps."""
+        self.because("Too early!" if early else "Too late!")
+        self.slow_ones += 1
+        if self.slow_ones == 2 and not self.out:
+            self.job("Run as soon as the ring is there!", self.in_words("Too far away? Then dive with Space", "Too far away? Then click to dive"))
+
     def off_the_post(self, x, z):
         self.sound("clang")
         self.shake(6)
-        self.float("The post!", (x, LINE - z - 14))
+        self.why.text += " But it hit the post"
         self.burst("sparks", (x, LINE - z), 8)
         self.ball.send(clamp(x, 230, 410), 210, 0.7)
 
@@ -427,6 +548,7 @@ class Final(Run):
     def counts(self, at, text):
         """One more that didn't go in."""
         self.stops += 1
+        self.slow_ones = 0
         self.luck(True)
         self.score = self.stops
         self.good(at, 1, text)
@@ -476,12 +598,19 @@ class Final(Run):
         self.sound("runners")
         self.out = True
         for n, side in enumerate((-1, 1, -1)):
-            yield from self.comes_alone(self.them_far[1 + side], side, 2.4 - 0.25 * n + 0.6 * max(0, self.help), n == 2)
+            yield from self.comes_alone(self.them_far[1 + side], side, (2.9, 2.3, 2)[n] + 0.6 * max(0, self.help), n == 2)
         for a in self.angles:
             a.alpha = 0
 
+    def is_near(self):
+        """Close enough to take the ball off his feet."""
+        t, b, more = self.thor, self.ball, 1 + 0.35 * max(0, self.help)
+        return abs(t.x - b.x) < 58 * more and abs(t.y - b.y) < 34 * more
+
     def comes_alone(self, who, side, seconds, last):
         t, b = self.thor, self.ball
+        # he has to be on his feet again, or the last dive would count for this one too
+        yield self.until(lambda: not t.playing, 1.2)
         self.state, gone = "runner", 0
         x0, y0, x1, y1 = 320 + side * 150, 214, 320 + side * 46, 258
         who.x, who.y = x0, y0
@@ -496,8 +625,7 @@ class Final(Run):
             b.x, b.y, b.z, b.scale = who.x - side * 6, who.y + 7, 2 * abs(math.sin(gone * 9)), 0.6 + 0.35 * k
             for a, post in zip(self.angles, (LEFT, RIGHT)):
                 a.points, a.alpha = [(post, LINE), (b.x, b.y - 4)], 0.8
-            near = abs(t.x - b.x) < 58 and abs(t.y - b.y) < 34
-            if t.playing and near:
+            if t.playing and self.is_near():
                 self.grabbed = True
                 break
             if t.playing and self.time > self.lies - 0.5:
@@ -535,6 +663,7 @@ class Final(Run):
             else:
                 yield b.toss(LEFT if way < 0 else RIGHT, LINE, 0.4, 20, z=30)
                 self.misses += 1
+                self.says_why(t.playing)
                 self.luck(False)
                 self.off_the_post(LEFT if way < 0 else RIGHT, 30)
             if last:
@@ -555,7 +684,7 @@ class Final(Run):
         who.say("The tail!", 1.4)
         c = Actor("yellow-card", t.x + side * 34, t.y, z=66, layer="screen", shadow=False)
         c.pop(1.7)
-        self.news("Yellow card! Only a goalkeeper gets to stay", 1.7)
+        self.news("Yellow card! Only keepers can stay", 1.7)
         yield 1.7
         self.news("But they get a penalty", 1.4)
         yield 0.9
@@ -579,7 +708,7 @@ class Final(Run):
         self.chalk = [Line(points, "#c3d3c4", 2, layer="floor", alpha=0.5) for points in ([(-30, 197), (670, 197)], [(112, 197), (84, 236), (556, 236), (528, 197)], [(312, 262), (328, 262)])]
         self.kicker = k = Actor("ten", 320, 296, joint="bottom", shadow=False, shines=66)
         self.wet(k, **self.water)
-        self.job("Penalty! Dive where he leans", "Watch his body and not his eyes")
+        self.job("Penalty! Dive where he leans", self.in_words("Left or right, but wait until he leans", "Click left or right of you, but wait until he leans"))
         b.stop()
         b.x, b.y, b.z, b.scale = 320, 262, 0, 1
         self.beats = True
@@ -594,7 +723,9 @@ class Final(Run):
         for one in [self.net_front, self.goal_front, k] + self.chalk:
             one.remove()
 
-    beats = False
+    beats = leans = False
+    kick = 0
+    jumped = None
 
     def heart(self):
         """You hear it, and with every beat it gets darker around the two of them for a moment."""
@@ -611,11 +742,13 @@ class Final(Run):
     def kicks_a_penalty(self, side, n):
         t, b, k = self.thor, self.ball, self.kicker
         self.state, self.jumped, self.side = "penalty", None, side
-        self.kick_at = self.time + (1.15 if not n else 0.72) + 0.3 * max(0, self.help)
-        lean = 0.42 + 0.25 * max(0, self.help)
+        # whoever just missed one gets more time to see where he leans
+        self.kick, lean = n, (1.1 if self.clean < 1 else (1.05, 0.9, 0.75)[n]) + 0.3 * max(0, self.help)
+        self.kick_at = self.time + lean + (0.75, 0.5, 0.45)[n]
         x = k.x
         while self.time < self.kick_at:
             left = self.kick_at - self.time
+            self.leans = left < lean
             if left < lean + 0.4:
                 # he looks where it doesn't go
                 k.picture = "ten_sees_right" if side < 0 else "ten_sees_left"
@@ -629,6 +762,7 @@ class Final(Run):
                 # too early, and he can still change his mind
                 self.side = side = -self.jumped[0]
             yield
+        self.leans = False
         self.sound("kick")
         k.hop(8)
         self.burst("dust", b, 8)
@@ -652,7 +786,7 @@ class Final(Run):
             self.sound("clang")
             self.shake(7, 0.3)
             self.burst("sparks", (320 + side * 160, FRONT - 40), 8)
-            self.float("The post!", (320 + side * 140, FRONT - 70))
+            self.because("Too late!" if not self.jumped else "Too early!" if self.jumped[1] < self.kick_at - lean else "The other way!")
         if n < 2:
             b.grow(1, 0.5)
             b.toss(320 + side * 20, 264, 0.55, 40)
@@ -686,7 +820,7 @@ class Final(Run):
         t.x, t.y, t.face = 320, LINE, "north"
         b.stop()
         self.out, self.state, self.shown = True, "waits", True
-        self.job("Corner kicks! Run to the ring and catch it", "You're the only one who can use hands")
+        self.job("Corner kick! Run to the ring", "Only you can catch it with your hands")
         for n in range(8):
             yield from self.corner(1.75 - 0.075 * n, n)
         yield from self.the_last_one()
@@ -694,20 +828,20 @@ class Final(Run):
     def corner(self, seconds, n):
         """It comes from the side and high, and the ring shows where it's coming down."""
         b, side = self.ball, 1 if n % 2 else -1
-        x, y = clamp(self.thor.x + random.choice([-1, 1]) * random.randint(70, 130), 205, 435), random.randint(214, 254)
+        x, y = clamp(self.thor.x + random.choice([-1, 1]) * random.randint(70, 130), 205, 435), random.randint(240, 264)
         b.curl, b.scale = 0, 0.8
         b.put(320 + side * 350, 240, 10)
         self.balls, self.state, self.spot = self.balls + 1, "high", (x, y)
-        seconds *= 1 + 0.25 * self.help
+        seconds *= 1 + 0.35 * self.help
         b.send(x, y, seconds, 62)
         self.lands, self.comes_to = self.time + seconds, x
         self.sound("kick")
         self.ring.x, self.ring.y, self.ring.alpha, self.ring.layer = x, y, 1, "floor"
         # all of them run there, and everybody jumps
         for i, one in enumerate(self.them_far + self.posts):
-            one.glide(x + (-34, 6, 42, -72, 78)[i], y + (-8, -16, -10, -4, -5)[i], seconds)
+            one.glide(x + (-34, 6, 42, -72, 78)[i], 232 + (-4, -12, -6, 0, -1)[i], seconds)
             if one.picture[:5] == "front":
-                one.picture = "%s_%d_0" % (one.look, 1 if y < 232 else 2)
+                one.picture = "%s_1_0" % one.look
             self.after(seconds - 0.2, one.jump, 26, 0.5)
         self.header = self.them_far[0]
         yield self.until(lambda: self.state == "waits", 6)
@@ -719,12 +853,13 @@ class Final(Run):
         t, b = self.thor, self.ball
         x, y = self.spot
         self.ring.alpha = 0
-        near = 36 * (1 + 0.35 * max(0, self.help))
+        near = 36 * (1 + 0.35 * self.extra()) * (0.6 if t.playing else 1)
         if abs(t.x - x) < near and abs(t.y - y) < near * 0.8:
-            t.jump(30, 0.4)
+            t.jump(14, 0.4)
             return self.stopped(x, LINE - y + 52, True)
         self.sound("knock")
         self.shown = True
+        self.because("Too late!")
         self.from_y, self.high = y, random.randint(20, 60)
         self.comes_to = clamp(x + (1 if t.x < x else -1) * random.uniform(20, 60), LEFT + 14, RIGHT - 14)
         self.state, self.rescue = "flies", None
@@ -745,14 +880,14 @@ class Final(Run):
         b.scale = 0.85
         b.put(-30, 240, 10)
         self.sound("kick")
-        x, y = clamp(t.x, 240, 400), min(t.y, 262)
+        x, y = clamp(t.x, 240, 400), clamp(t.y, 250, 264)
         t.go_to(x, y)
         b.send(x + 8, y, 1.7, 56)
         self.after(0.9, self.slow, 1.4, b, 0.35)
         yield 1.25
         for one in self.them_far + self.posts + [k]:
             one.jump(30, 0.7)
-        t.jump(40, 0.7)
+        t.jump(18, 0.7)
         yield 0.45
         b.stop()
         self.sound("catch")
@@ -774,6 +909,9 @@ class Final(Run):
         b.stop()
         b.scale, b.z, b.shadow = 1, 0, True
         self.state, self.lane, self.far, self.pace, self.hurt = "runs", 1, 250, 150, 0
+        if self.stops < MANY[0] - 2:
+            # whoever stopped only a few has them right behind him, so nobody wins it without looking
+            self.hurt = 2
         self.jumped_at = self.moved = -9
         self.from_lane = LANES[1]
         t.face, t.z, t.y = "east", 0, LANES[1]
@@ -787,13 +925,14 @@ class Final(Run):
             self.pack.append(m)
             self.wet(m, **self.water)
         self.gap = 178
-        self.job("Run! Kick it into the empty goal", "Up and down go around them, Space hops")
+        self.job("Run! Kick it into the empty goal", self.in_words("Up and down go around them, Space hops", "Click a free row, or click Thor to hop"))
         self.chalks([(330, 0)])
         self.sound("gasp")
         self.run(self.roars())
         for n, one in enumerate(self.waves()):
             if one:
                 self.comes(*one)
+                self.came += 1
                 yield 1.2 - 0.025 * n + 0.35 * max(0, self.help)
             else:
                 yield from self.one_two()
@@ -851,11 +990,12 @@ class Final(Run):
         self.state, self.typed, went, self.passed_it = "asks", None, None, False
         # they wait for him right at the halfway line
         self.chalks([(self.far + 700, 118)])
-        self.job("Pass it and jump over them!", "Space, before you're there")
-        sign = Key("space", f.x, f.y - 70)
+        self.job("Pass it and jump over them!", self.in_words("Space, before you're there", "Click, before you're there"))
+        sign = KeyPlate("space", "Pass", f)
         while wall[0].x > self.far + 16:
             f.x = self.far + 96
-            sign.x, sign.y, sign.alpha = f.x, f.y - 70, 0 if went else 1
+            if went:
+                sign.show()
             self.steps(f, ["black1_%d" % n for n in range(9)], 11)
             if self.typed and went is None:
                 went, self.passed_it = self.time, True
@@ -892,7 +1032,7 @@ class Final(Run):
             self.state = "runs"
         self.run(self.goes_home(f, wall))
         if self.state != "caught":
-            self.job("Run! Kick it into the empty goal", "Up and down go around them, Space hops")
+            self.job("Run! Kick it into the empty goal", self.in_words("Up and down go around them, Space hops", "Click a free row, or click Thor to hop"))
 
     leaps = 1
 
@@ -919,7 +1059,7 @@ class Final(Run):
             self.joy = 1
             yield 2.6
 
-    turns = 0
+    turns, rash, rashes = 0, -9, 0
 
     def goes_to(self, lane):
         if self.state != "runs" or not 0 <= lane <= 2 or self.time < self.moved + 0.1:
@@ -948,7 +1088,9 @@ class Final(Run):
                     r.close = True
         if soon > 0.8:
             # whoever hops all the time gets slower, and they come closer
-            self.hurt += 0.6
+            self.rashes = self.rashes + 1 if self.time < self.rash + 3 else 0
+            self.hurt += 0.6 + 0.4 * self.rashes
+            self.rash = self.time
             self.pace *= 0.7
             self.float("Too early!", (self.thor.x, self.thor.y - 70), "bad")
         self.jumped_at = self.time
@@ -959,7 +1101,7 @@ class Final(Run):
         t, b = self.thor, self.ball
         if self.state == "scene" and not self.won:
             return
-        fast = {"runs": 330 * (1 - 0.2 * max(0, self.help)), "asks": 330, "ready": 210, "bends": 60, "scene": 0}.get(self.state, 0)
+        fast = {"runs": (330 - 15 * self.easy) * (1 - 0.2 * max(0, self.help)), "asks": 330, "ready": 210, "bends": 60, "scene": 0}.get(self.state, 0)
         self.pace += clamp(fast - self.pace, -900 * dt, 420 * dt)
         self.turns = max(0, self.turns - 1.2 * dt)
         if self.pace > 100:
@@ -983,12 +1125,21 @@ class Final(Run):
                 continue
             m.x = self.far - self.gap - m.back + 6 * math.sin(self.time * 3 + m.beat)
             self.steps(m, [m.look + "_%d" % n for n in range(9)], 12)
+        ahead, hurt = [one for one in self.them if not one.beaten], self.hurt
         self.they_come(dt)
+        if self.hurt == hurt and self.state == "runs" and any(one.beaten for one in ahead):
+            self.gets_past()
         if random.random() < dt * 10:
             self.burst("dust", (t.x - 10, t.y), 1)
 
+    def gets_past(self):
+        """Every one he gets past puts him a bit further ahead again."""
+        if self.time > self.rash + 2:
+            # somebody who only hops around stays where he is
+            self.hurt = max(0, self.hurt - 0.4 - 0.1 * self.easy)
+
     def was_close(self, r):
-        self.float("Close!", (r.x + 40, r.y - 60), "good")
+        self.float("Close!", (self.thor.x + 50, self.thor.y - 100), "good")
         self.joy = 1
         self.sound("tap")
 
@@ -996,6 +1147,7 @@ class Final(Run):
         """He stumbles, and all of them get closer."""
         t = self.thor
         self.hurt += 1
+        self.came = 0
         self.help = min(1, self.help + 0.3)
         self.pace = 120
         self.freeze(0.06)
@@ -1004,7 +1156,7 @@ class Final(Run):
         t.wiggle()
         self.float("Whoa!", (t.x, t.y - 70), "bad")
         self.burst("dust", t, 10)
-        if self.hurt > 4:
+        if self.hurt > 4 + self.easy:
             self.state = "caught"
             self.run(self.caught())
 
@@ -1040,20 +1192,43 @@ class Final(Run):
         t, b = self.thor, self.ball
         for r in self.them:
             r.beaten = True
-        self.state, self.typed, self.by_mouse = "ready", None, False
         self.last = m = Actor("red1_0", self.goal_at + 40, LANES[self.lane], look="red1", far=0, was=(0, 0), flip=True, shadow=False)
         self.wet(m, **self.water)
         m.glide(self.goal_at - 8, LANES[self.lane], 0.5)
-        self.job("Kick it, and bend it around him!", "Space, then up or down")
-        self.run(self.shows("space", t))
-        yield self.until(lambda: self.typed, 2.4)
+        for again in (True, False):
+            self.state, self.typed = "ready", None
+            self.job("Kick it, and turn it around him!" if again else "Once more! Turn it around him!", self.in_words("Space, then up or down", "Click, then move the mouse up or down"))
+            yield self.until(lambda: self.typed, 2.4 + self.easy)
+            yield from self.bends_it(m)
+            if abs(b.y - m.y) > 17:
+                self.won = True
+                yield from self.champions()
+                return
+            self.sound("knock")
+            if again:
+                # it bounces off him, right back to Thor
+                self.state = "scene"
+                self.float("Turn it more!", (m.x - 50, m.y - 84), "bad")
+                yield b.toss(t.x + 34, t.y + 3, 0.7, 40)
+        self.state = "over"
+        m.say("Not today.", 1.4)
+        b.toss(b.x - 140, b.y + 20, 0.7, 40)
+        self.sound("groan")
+        yield 1.4
+        self.whistle(3)
+        yield 0.6
+        self.finish("0 to 0 after 80 minutes.", "It went into overtime, and then they won it.", "You stopped %d of their balls." % self.stops, stars=int(self.stops >= MANY[0]))
+
+    def bends_it(self, m):
+        """The ball flies slowly, and up and down bend it while it does."""
+        t, b = self.thor, self.ball
         self.state, self.bent = "bends", 0
         t.hop(12)
         self.sound("kick")
         self.burst("dust", b, 10)
         x0, y0, x1, gone, long = b.x, b.y, self.goal_at + 22, 0, 1.25
         self.after(0.1, self.slow, 2.6, b, 0.42)
-        signs = [Key("up", b.x, b.y - 26), Key("down", b.x, b.y + 34)]
+        sign = KeyPlate("up" if m.y > 236 else "down", "Turn it", b, 0, -34)
         while gone < long:
             gone += self.dt
             k = gone / long
@@ -1063,25 +1238,9 @@ class Final(Run):
                 self.bent += want * 105 * self.dt
             b.x, b.y = x0 + (x1 - x0) * k, clamp(y0 + self.bent, LANES[0] - 12, LANES[2] + 6)
             b.z = 46 * k * (1 - k) + 14 * k
-            for s, far_off in zip(signs, (-44, 30)):
-                s.x, s.y = b.x, b.y - b.z + far_off
-            m.y += clamp(b.y - m.y, -34 * self.dt, 34 * self.dt)
+            m.y += clamp(b.y - m.y, -34 * self.dt, 34 * self.dt) * (1 - 0.15 * self.easy)
             yield
-        for s in signs:
-            s.remove()
-        if abs(b.y - m.y) > 17:
-            self.won = True
-            yield from self.champions()
-        else:
-            self.state = "over"
-            self.sound("knock")
-            m.say("Not today.", 1.4)
-            b.toss(b.x - 140, b.y + 20, 0.7, 40)
-            self.sound("groan")
-            yield 1.4
-            self.whistle(3)
-            yield 0.6
-            self.finish("0 to 0 after 80 minutes.", "It went into overtime, and then they won it.", "You stopped %d of their balls." % self.stops, stars=int(self.stops >= MANY[0]))
+        sign.remove()
 
     def fireworks(self):
         """Over the whole stadium, until the card comes."""

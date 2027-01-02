@@ -102,7 +102,7 @@ def library(me, game):
         return 1
     if not dark(thor.x, thor.y, 0) and 0.05 < game.still < 3.5:
         return                                           # he stands still behind his book
-    best = steps(thor.x, thor.y, x, y, lambda px, py: 0 if dark(px, py, 0.2) else 90, 34, (30, 214, 610, 296))
+    best = steps(thor.x, thor.y, x, y, lambda px, py: 0 if dark(px, py, 0.2) else 90, 34, (48, 214, 592, 296))
     if best:
         me.go(best[0], best[1], near=6)
 
@@ -138,7 +138,7 @@ def shelves(me, game):
         return
     leap = here + (22 if gap > 170 else -14 if big else 4)
     me.big, me.jump = big, ("jump", round(here))
-    me.hold(key, me.jump, into=(leap - game.x) / RUN, till=9)
+    me.hold(key, me.jump, into=(leap - game.x) / RUN / game.pace(), till=9)
 
 
 def defends(me, game):
@@ -149,7 +149,7 @@ def defends(me, game):
         return
     left = [q for q in game.right_ones if q not in game.ring]
     wrong = [q for q in game.lamps if q not in game.right_ones and not q.down] if me.knows(("around", round(game.time / 2)), 0.9) else []
-    arms = [(h.x - (190 if h.n else -190), 246 - h.z) for h in game.hands]
+    arms = [(h.x - (190 if h.n else -190), 238 - h.z) for h in game.hands]
     x, y = min([q.home for q in left], key=lambda q: abs(q[0] - game.x) + abs(q[1] - game.y)) if left else (334, 86)
 
     def costs(px, py):

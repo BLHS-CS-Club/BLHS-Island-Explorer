@@ -1,7 +1,7 @@
 """Choir, the third year. Vocal Persuasion sings in a big hotel in Seattle, and every step of the stairs is a note."""
 import random
 
-from minigame import Actor, Game, Key, clamp, crowd, people, pictures
+from minigame import Actor, Game, KeyPlate, clamp, crowd, people, pictures
 
 # the floor and the eight steps, from C4 at the bottom to C5 in front of the window: where his feet are, the edge the lights run
 # along, where its picture ends and how far it goes to each side. late.py has them from the painting
@@ -10,8 +10,9 @@ EDGE = (0, 250, 225, 203, 183, 164, 149, 133, 119)
 LOW = (0, 271, 238, 214, 193, 174, 157, 142, 128)
 WIDE = (0, 187, 180, 175, 168, 164, 158, 153, 146)
 NOTES = (0, 60, 62, 64, 65, 67, 69, 71, 72)
-RIGHT, EARLY = 0.17, 0.42                               # how far off the beat still counts, and when a key already means the next light
-AHEAD = 2.6                                             # so many beats before it the lights set off
+RIGHT, EARLY, LATE = 0.17, 0.42, 0.32                   # right on the beat, and how much too early or too late still gets one point
+READY = 0.28                                            # so long before the beat the key over him gets bright
+AHEAD = 3.2                                             # so many beats before it the lights set off
 TEAL, ROSE = "#8ff0e0", "#ffa8d8"
 RAINBOW = (None, "#ffd36b", "#ffb45e", "#ff9a7a", "#ff8fb8", "#d59bff", "#9fb0ff", "#7fd6f0", "#8ff0c8")
 FRIENDS = ["girl-curls", "boy-green-hoodie", "girl-black-headscarf", "boy-knit-hat", "girl-red-braids", "boy-gray-jersey"]
@@ -22,6 +23,8 @@ BAGS = ["suitcase", "violin_case", "teal_trunk", "yellow_case"]
 people(" ".join(FRIENDS + MORE + ["boy-blond-letterman"]))
 pictures("rain.png", 300, 104, "rain0 rain1 rain2 rain3", whole=True)
 pictures("glass_door.png", 64, 104, "door_shut door_half door_open", whole=True)
+
+HOP = "Hop when the two lights meet"
 
 # beat:step. the small notes in between come by themselves when he runs over them
 SCALE = "0:1 2:2 4:3 6:4 8:5 9:6 10:7 11:8"
@@ -115,9 +118,10 @@ class Echo:
 
 class Stairs(Game):
     title = "Vocal Persuasion"
-    how = "Hop onto the step that lights up, right on the beat. The more you hit, the more people stop to listen."
+    how = "Two lights run together on a step. Hop onto it when they meet. The closer you are, the more people stop to listen."
     controls = [("up", "higher"), ("down", "lower"), ("space", "the same step"), ("mouse", "click on a step")]
-    goals = (45, 120, 185)
+    arrows_by = "click"
+    goals = (90, 190, 285)
     instruments = "aah ooh bass ride sticks trumpet tuba timpani cymbal horn bass-drum"
     called = "the concert"
     scene = "hotel"
@@ -130,21 +134,28 @@ class Stairs(Game):
         self.door = Actor("door_shut", 320, 106, layer="floor", shadow=False)
         self.lamps = [Actor("lamp_glow", x, y, z=-22, layer="floor", shadow=False, alpha=0.5) for x, y in LAMPS]
         self.soldiers = [Actor("soldier", 320 + d, 112, flip=d > 0) for d in (-133, 133)]
-        self.keys = {way: Key(name, 0, 0, layer="air", alpha=0) for way, name in ((1, "up"), (-1, "down"), (0, "space"))}
-        self.shown = 9                                  # for so many notes he sees which key it is
-        self.beat, self.tempo, self.tick = -1.5, 100, -2
+        self.easy = min(3, self.lost_rounds)            # after a lost round the songs are slower, and a bit off is fine
+        self.counts = RIGHT + 0.02 * self.easy, EARLY + 0.03 * self.easy, LATE + 0.03 * self.easy
+        self.beat, self.tick = -1.5, -2
+        self.sings_at(100)
         self.notes, self.past, self.hoppers, self.rows = [], [], [], []
-        self.patient, self.waited, self.row, self.worst = 2, 0, 0, 0
+        self.patient, self.waited, self.row, self.late = 3, 0, 0, -9
         self.free, self.falls, self.slot, self.told = False, 0, None, ""
         self.flare, self.stay = [0] * 9, [0] * 9
-        self.last_hop, self.last_key, self.stumbles = -9, -9, 0
+        self.wild, self.wrongs = False, 0
+        self.last_hop, self.last_key, self.last_wrong, self.stumbles = -9, -9, -9, 0
         self.king = self.hat = None
         self.mics = [Actor("mic", x + 4, 297) for x in (62, 578)]
         self.friends = [self.someone(p, x, 0) for p, x in zip(FRIENDS, PLACES)]
         self.thor = self.someone("thor", 320, 0)
         self.left = Echo(self, [self.friends[i] for i in (2, 1, 0)], 4, TEAL, 0)
         self.others = Echo(self, self.friends[3:], 8, ROSE, 12)
-        self.fans = crowd("hall", full=0, colors="mixed")
+        # nobody sits in the middle, or their heads hide the lights on the lowest steps
+        self.fans = [crowd("hall", full=0, colors="mixed", x=x, wide=190, mix=mix) for x, mix in ((95, 1), (545, 4))]
+        self.tip = KeyPlate(who=self.thor)
+        self.tip.HIGH = 54                                      # higher up than that it goes next to him, off the line on top
+        self.beats = [[Actor("spark", 0, 0, layer="air", shadow=False, alpha=0) for _ in (0, 1)] for _ in range(3)]
+        self.climbs = True                                  # which way his solo goes, when he does what the key says
 
     def light(self, step, color=None):
         """The same step once more with gold light on it, and nobody sees it yet."""
@@ -156,6 +167,9 @@ class Stairs(Game):
         return one
 
     # ---- the beat
+
+    def sings_at(self, tempo):
+        self.tempo = tempo * (1 - 0.06 * self.easy)
 
     def seconds_to(self, beat):
         return (beat - self.beat) * 60 / self.tempo
@@ -194,15 +208,16 @@ class Stairs(Game):
         self.call(text, "%d people stopped" % self.score if self.score != 1 else "1 person stopped")
 
     def scale(self):
-        """The first eight notes, one step after the other. The first two wait for him."""
-        self.tells("Land on the step that lights up")
+        """The first eight notes, one step after the other. The first three wait until he has done it."""
+        self.tells(HOP)
         self.put(SCALE, 0)
+        yield self.wait(5)
         self.band({"bass": "C2 E2 G1 A1 C2 E2 G1 -"}, 8, 0.7)
         yield self.wait(13)
 
     def joy(self):
         """Joy to the World goes from the top step to the bottom one in its first line, and never needs a ninth."""
-        self.tempo = 114
+        self.sings_at(114)
         at = self.at_joy = 15
         self.put(JOY, at)
         for n in self.notes:
@@ -218,10 +233,10 @@ class Stairs(Game):
         for i in range(8):
             self.run(self.suitcase(at + (44 + i if i < 4 else 48 + i), 3 if i < 4 else 2, BAGS[i % 4]))
         yield self.wait(at + 42)
-        self.tells("Hop over the suitcases")
+        self.tells("Hop over every suitcase")
         self.run(self.hat_box(at + 60))
         yield self.wait(at + 56)
-        self.tells("Land on the step that lights up")
+        self.tells(HOP)
         yield self.wait(at + 73)
 
     def bellboy(self, at):
@@ -236,12 +251,13 @@ class Stairs(Game):
             boy.lift(Actor(bag, boy.x, boy.y))
         yield self.wait(at + 1)
         boy.wiggle()
-        boy.say("Uh oh.", 1.2)
         yield self.wait(at + 2)
         for bag in boy.drop():
             bag.remove()
         self.door.picture = "door_shut"
-        yield boy.glide(420, 114, 0.8)
+        # over there the line on top isn't over what he says
+        yield boy.glide(462, 146, 0.8)
+        boy.say("Uh oh.", 1.4)
         yield self.wait(at + 22)
         boy.say("Sorry!", 1.5)
         yield self.wait(at + 26)
@@ -261,10 +277,10 @@ class Stairs(Game):
             case.leap(s, 60 / self.tempo * 0.9, 26, 320 + random.randint(-6, 6))
             yield self.wait(first + i)
             self.drum("sticks", 0.4)
-            if s == step and self.thor.stair == s and self.last_hop < beat - 0.5:
+            if s == step and self.thor.stair == s and self.last_hop < beat - 0.8:
                 # he can still get up in the last moment
-                yield RIGHT
-                if self.last_hop < beat - 0.5 and self.thor.stair == s and not self.falls:
+                yield self.counts[2] - 0.05
+                if self.last_hop < beat - 0.8 and self.thor.stair == s and not self.falls:
                     self.run(self.slides_down())
         self.hoppers.remove(case)
         yield case.glide(320 + random.choice((-1, 1)) * 130, 290, 0.5)
@@ -316,26 +332,26 @@ class Stairs(Game):
 
     def round(self):
         """Row, row, row your boat. Three do what he did four beats ago, and the others eight beats ago."""
-        self.tempo = 122
+        self.sings_at(122)
         at = self.at_round = self.at_joy + 76
-        self.tells("Now a round. They copy you")
+        self.tells("Keep hopping! Your friends copy you")
         self.put(ROW, at)
         self.put(ROW, at + 16)
         self.swing("CCCCCCCCC", at, 0.6)
         yield self.wait(at - 1)
-        self.left.comes((262, 224, 186))
+        self.left.comes((246, 211, 177))
         yield self.wait(at + 3)
-        self.others.comes((378, 416, 454))
+        self.others.comes((394, 429, 463))
         yield self.wait(at + 32)
 
     def solo(self):
         """All the steps glow, and every one is right as long as it's on the beat."""
-        self.tempo = 128
+        self.sings_at(128)
         at = self.at_solo = self.at_round + 34
         self.free = True
         for s in range(1, 9):
             self.lights[s].tint = RAINBOW[s]
-        self.tells("Your solo! Hop on every beat, wherever you like")
+        self.tells("Your solo! Hop when the lights meet")
         self.swing("CFGCCFGC", at - 2, 0.9)
         self.band({"trumpet": " ".join(["-*1.67 E4*0.33 G4/2 -/2 -", "-*1.67 A4*0.33 G4/2 E4/2 -"] * 3)}, at + 2, 0.45)
         yield self.wait(at + 28)
@@ -348,23 +364,26 @@ class Stairs(Game):
     def idea(self, step):
         """A note of his solo. On the beat it counts, and the same step a third time doesn't."""
         slot = round(self.beat)
-        if self.time < self.stumbles:
+        if self.time < self.stumbles or self.wild:
             return
-        if abs(self.beat - slot) * 60 / self.tempo > 0.12 or slot == self.slot:
-            self.row = 0 if slot != self.slot else self.row
+        if slot == self.slot:
             return
+        off = (self.beat - slot) * 60 / self.tempo
+        if abs(off) > self.counts[0]:
+            self.row = 0
+            return self.word("Too late" if off > 0 else "Too early")
         self.row = self.row + 1 if self.slot in (slot - 1, slot - 2) else 1
         self.slot = slot
         if [s for _, s in self.past[-3:]] == [step] * 3:
             return
         self.flare[step] = 1.3
         self.burst("sparks", (self.thor.x, FEET[step]), 5)
-        self.stops(2 if self.row >= 5 else 1)
+        self.stops(3 if self.row >= 5 else 2)
 
     def mouse_king(self):
         """The doors fly open, and here come the people from The Nutcracker. His belly is as good as a trampoline."""
         at = self.at_king = self.at_solo + 32
-        self.tells("The Mouse King! Hop on his belly")
+        self.tells("The Mouse King! Bounce on his belly")
         self.door.picture = "door_open"
         self.burst("drops", (320, 60), 12)
         self.king = self.someone("mouse_king", 320, 8)
@@ -381,7 +400,8 @@ class Stairs(Game):
             if self.thor.stair == self.king.stair:
                 self.bounces()
         yield self.wait(at + 17)
-        self.king.leap(0, 0.4, 30)
+        # beside the carpet, so his head isn't where the lights meet
+        self.king.leap(0, 0.4, 30, 190)
         yield 0.7
         self.king.say("Laaa", 1.7, big=True)
         self.note("E2", 1.8, "aah", 1)
@@ -413,11 +433,12 @@ class Stairs(Game):
         self.rows = rows[:1]
         self.tells("Everybody up!")
         yield from self.up_again()
-        self.beat, self.tempo, self.tick, self.past = 0, 84, -1, []
+        self.beat, self.tick, self.past = 0, -1, []
+        self.sings_at(84)
         for again in (0, 1):
             self.rows = rows if again else rows[:3]
             at = 2 + again * 17
-            self.tells("Take everybody down with you")
+            self.tells("Lead everybody down the stairs")
             self.put(DOWN, at)
             self.band({"aah": "E4*2 D4 C4 B3*2 A3 G3 G3*2 E3*2", "aah 2": "G4*2 G4 E4 E4*2 C4 C4 B3*2 G3*2", "tuba": "C2*2 G2 A2 E2*2 F2 C2 G2*2 C2*2",
                        "horn": "E3*2 D3 E3 E3*2 F3 E3 D3*2 E3*2"}, at, 0.6 + 0.4 * again)
@@ -480,35 +501,64 @@ class Stairs(Game):
             self.wants({"up": 1, "down": -1, "space": 0}[key])
 
     def hands(self):
-        """Whoever hits everything at once stumbles, and for a second nothing counts."""
-        if self.time - self.last_key < 0.06:
+        """Whoever hits everything at once stumbles, and for a second nothing counts. No song is so fast that two keys come right after each other."""
+        if self.time - self.last_key < 0.06 and not self.patient:
             self.stumbles = self.time + 1
+        self.wild = self.time - self.last_key < 0.2 and not self.patient
         self.last_key = self.time
 
     def click(self, x, y, thing):
-        """A click on a step takes him there. When a light is about to be there and the mouse is close to it, that's the one he means."""
+        """A click on a step takes him there. When a light is about to be there it has to be that step, or close to it."""
         self.hands()
+        if self.falls or self.over:
+            return
         n, t = self.first(), self.thor
-        if n and self.seconds_to(n.beat) < EARLY and LOW[n.step] - 30 < y < LOW[n.step] + 6:
-            self.wants(sign(n.step - t.stair))
-        elif abs(x - t.x) < 24 and t.y - 60 < y < t.y + 8:
-            self.wants(0)
-        elif not self.falls:
-            self.takes(min(range(1, 9), key=lambda s: abs(FEET[s] + 5 - y)))
+        on = min(range(1, 9), key=lambda s: abs(FEET[s] + 5 - y))
+        stairs = abs(x - 320) < WIDE[on] + 20 and LOW[8] - 36 < y < LOW[1] + 14
+        himself = abs(x - t.x) < 24 and t.y - 60 < y < t.y + 8
+        if n and self.seconds_to(n.beat) < self.counts[1]:
+            low = LOW[n.step] + 14
+            king = n.kind == "king" and abs(x - 320) < 45 and low - 90 < y < low
+            if stairs and low - 50 < y < low or king or himself and n.step == t.stair:
+                return self.takes(n.step, n)
+            self.wrong(n, "Click on the step" if not stairs else "Too low" if y > low - 25 else "Too high")
+            if self.patient:
+                return
+        if himself:
+            self.takes(t.stair)
+        elif stairs:
+            self.takes(on)
 
     def wants(self, way):
         """Higher, lower or the same again. When a light is about to be there, that's where he goes, and if not it's one step."""
         if self.falls or self.over:
             return
         n, step = self.first(), self.thor.stair
-        if n and self.seconds_to(n.beat) < EARLY:
+        if n and self.seconds_to(n.beat) < self.counts[1]:
             if way == sign(n.step - step):
                 return self.takes(n.step, n)
-            n.wrong += 1
+            self.wrong(n, "Wrong key")
+            if self.patient:
+                return
         self.takes(clamp(step + way, 1, 8))
+
+    def wrong(self, note, text):
+        """The wrong key or the wrong step. While he only learns it that costs nothing."""
+        self.word(text, "bad")
+        if not self.patient:
+            note.wrong += 1
+            self.last_wrong = self.time
+            self.wrongs = min(5, self.wrongs + 1)
+
+    def word(self, text, tone="plain"):
+        """What was off, beside the carpet and never on a face or on the lights that meet."""
+        self.float(text, (self.thor.home + (0 if self.rows else 104), FEET[self.thor.stair] + 22), tone)
 
     def takes(self, step, note=None):
         """He leaps there and sings every step on the way."""
+        if self.patient and not note:
+            # he only learns it now, so he stays where he is
+            return self.word("Too early", "bad")
         old, way = self.thor.stair, sign(step - self.thor.stair)
         far = abs(step - old)
         self.last_hop = self.beat
@@ -516,14 +566,28 @@ class Stairs(Game):
         for i in range(1, far):
             self.note(NOTES[old + way * i], 0.08, "aah", 0.45, 0.025 * i)
         self.past.append((self.beat, step))
-        hit = note and abs(self.seconds_to(note.beat)) <= RIGHT and not note.wrong and self.time > self.stumbles
+        off = self.seconds_to(note.beat) if note else 9
+        counts = note and note.wrong < 2 and self.time > self.stumbles and not self.wild
+        if counts and self.wrongs > 2:
+            # three wrong keys in a row, so he's only hitting something. It counts again after one or two right ones
+            counts = False
+            self.word("Look at the key", "bad")
+        if note:
+            self.wrongs = max(0, self.wrongs - 1)
+        hit = counts and abs(off) <= self.counts[0] and not note.wrong
         self.sings(step, 1 if hit else 0.6)
         if hit:
             self.right(note)
         elif self.free:
             self.idea(step)
-        elif note and not note.wrong:
-            self.float("early", self.thor)
+        elif counts:
+            self.close(note, off)
+        elif note or self.last_wrong == self.time:
+            pass                                        # he already read that it was the wrong key
+        elif self.time - self.late < 0.4:
+            self.word("Too late", "bad")
+        elif self.notes and self.seconds_to(self.notes[0].beat) < 1:
+            self.word("Too early", "bad")
 
     def sings(self, step, loud):
         if step:
@@ -534,12 +598,26 @@ class Stairs(Game):
         """On the beat and on the right step: it lights up, and somebody stops to listen."""
         self.notes.remove(note)
         note.away()
-        self.row, self.worst, self.shown = self.row + 1, 0, self.shown - 1
+        self.row += 1
         self.flare[note.step] = 1.4
         self.burst("sparks", (self.thor.x, FEET[note.step]), 6)
         # when it's right somebody sings along an octave lower
         self.note(NOTES[note.step] - 12, 0.5, "aah", 0.35)
-        self.stops(3 if note.kind == "king" else 2 if self.row >= 5 else 1)
+        self.stops(4 if note.kind == "king" else 3 if self.row >= 5 else 2)
+        self.lands(note)
+
+    def close(self, note, off):
+        """A bit too early or too late is still one point, and he reads which one it was."""
+        self.notes.remove(note)
+        note.away()
+        self.flare[note.step] = 0.8
+        self.row //= 2
+        if not note.wrong:
+            self.word("A bit early" if off > 0 else "A bit late")
+        self.stops(1)
+        self.lands(note)
+
+    def lands(self, note):
         if note.kind == "spring":
             self.run(self.springs())
         elif note.kind == "king":
@@ -547,32 +625,30 @@ class Stairs(Game):
 
     def stops(self, n):
         self.score += n
-        self.fans.full = min(1, self.score / 150)
+        for side in self.fans:
+            side.full = min(1, self.score / 280)
         self.tells(self.told)
 
     def missed(self, note):
         note.away()
-        self.row = 0
-        self.worst += 1
-        if self.worst > 2:
-            self.shown = 4
+        self.row, self.late = 0, self.time
 
     # ---- every step
 
     def update(self, dt):
         n = self.first()
-        # the first two notes wait until he's found the key
-        if self.patient and n and self.beat >= n.beat - 0.02 and self.waited < 5:
+        # the first three notes wait until he's found the key
+        if len(self.past) >= self.patient or self.waited > 15:
+            self.patient = 0
+        if self.patient and n and self.beat >= n.beat - 0.02:
             self.waited += dt
         else:
             self.beat += dt * self.tempo / 60
-        if len(self.past) >= self.patient:
-            self.patient = 0
         now = int(self.beat // 1)
         if now != self.tick:
             self.tick = now
             self.ticks(now)
-        while self.notes and self.seconds_to(self.notes[0].beat) < -RIGHT:
+        while self.notes and self.too_late():
             self.missed(self.notes.pop(0))
         # held down he runs, but never when a light is close
         way = self.held("up") - self.held("down")
@@ -584,6 +660,11 @@ class Stairs(Game):
         self.left.listens(dt)
         self.others.listens(dt)
         self.shine(dt)
+
+    def too_late(self):
+        """A light is over when the next one is closer, or after a third of a second."""
+        ago = -self.seconds_to(self.notes[0].beat)
+        return ago > self.counts[0] and (ago > self.counts[2] or len(self.notes) > 1 and self.seconds_to(self.notes[1].beat) < ago)
 
     def ticks(self, beat):
         """Everybody snaps on two and four, and the lamps swell up."""
@@ -603,10 +684,12 @@ class Stairs(Game):
             if left > 1:
                 break
             if not n.lamps:
-                n.lamps = [Actor("spark", 0, 0, shadow=False) for _ in (0, 1)]
+                n.lamps = [Actor("spark", 0, 0, layer="air", shadow=False) for _ in (0, 1)]
+            # right above him they meet at both sides of his head, so they never run over his eyes
+            gap = 30 if 0 < n.step - self.thor.stair < 4 else 12
             for side, lamp in zip((-1, 1), n.lamps):
-                lamp.x, lamp.y = 320 + side * (12 + (WIDE[n.step] - 12) * left), EDGE[n.step] + 6
-                lamp.alpha, lamp.scale = (1, 1) if i == 0 else (0.7, 0.8)
+                lamp.x, lamp.y = 320 + side * (gap + (WIDE[n.step] - gap) * left), EDGE[n.step] + 6
+                lamp.alpha, lamp.scale = (1, 1.6) if i == 0 else (0.55, 0.8)
             near[n.step] = max(near[n.step], 0.35 + 0.4 * (1 - left) if i == 0 else 0.2)
         pulse = 0.3 + 0.35 * (1 - self.beat % 1) if self.free else 0
         for s in range(1, 9):
@@ -618,12 +701,33 @@ class Stairs(Game):
         swell = round(0.45 + 0.4 * max(0, 1 - self.beat % 2) ** 2, 2)
         for lamp in self.lamps:
             lamp.alpha = swell
-        # which key it is
-        n = self.first()
-        way = sign(n.step - self.thor.stair) if n and self.shown > 0 and not self.falls and self.seconds_to(n.beat) < 1.6 else None
-        for k, key in self.keys.items():
-            key.alpha = 1 if k == way else 0
-            key.x, key.y = self.thor.x + 42, self.thor.y - 26
+        self.hints()
+
+    def hints(self):
+        """The key he needs next hangs over his head. It's pale while the lights run, and bright when they meet."""
+        n, at = self.first(), self.thor.stair
+        solo = self.free and not self.falls
+        for i, pair in enumerate(self.beats):
+            # nothing is written for his solo, so the beat runs along the step he's on
+            left = (i + 1 - self.beat % 1) / 3
+            for side, lamp in zip((-1, 1), pair):
+                lamp.alpha = 0 if not solo or not at else 1 if i == 0 else 0.55
+                lamp.x, lamp.y, lamp.scale = 320 + side * (12 + 150 * left), EDGE[at] + 6, 1.6 if i == 0 else 0.8
+        if solo:
+            self.climbs = at < 2 or self.climbs and at < 8
+            return self.tip.show("up" if self.climbs else "down", "Any step", (1 - self.beat % 1) * 60 / self.tempo < 0.2)
+        # high over the top steps the key would be behind the line on top, so it waits until he's down again
+        high = self.thor.y - self.thor.z < (104 if at == 8 else 116) + (30 if self.thor.path else 0)
+        if not n or self.falls or high or self.seconds_to(n.beat) > 1.6:
+            return self.tip.show()
+        # the Mouse King's face is right above him, so then it hangs beside him
+        self.tip.aside = (104, 22) if n.kind == "king" else (0, 0)
+        way, left = sign(n.step - at), self.seconds_to(n.beat)
+        word = "Bounce" if n.kind == "king" else "Hop over" if n.kind == "case" and not way else {1: "Higher", -1: "Lower", 0: "Hop"}[way]
+        # whoever can do it only gets it pale, until he misses one
+        self.tip.show({1: "up", -1: "down", 0: "space"}[way], word, left < READY and self.row < 12)
+        # the stairs are dark, so the pale one is still easy to read
+        self.tip.alpha = max(self.tip.alpha, 0.9)
 
     def demo(self):
         keys = {1: "up", -1: "down", 0: "space"}

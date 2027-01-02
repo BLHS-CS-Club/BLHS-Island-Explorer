@@ -73,7 +73,21 @@ class Shoe(unittest.TestCase):
     def test_whoever_never_lets_go_gets_tired(self):
         game, shoe = begin()
         wait(game, 5, **RIGHT)
-        self.assertGreater(game.tired, 0)
+        self.assertEqual(0, game.tired)                # he's still learning it
+        self.assertIn("Let go", game.tip.text)
+        self.assertTrue(until(game, lambda: game.tired, 20, **RIGHT))
+
+    def test_the_key_over_him_says_what_comes_next(self):
+        game, shoe = begin()
+        wait(game, 2)
+        self.assertEqual("[right] Hold", game.tip.text)
+        game.pumpkin(game.thor.far + 150, game.thor.lane, soft=True)
+        wait(game, 0.1)
+        self.assertIn(game.tip.text, ("[up] Go around", "[down] Go around"))
+        carry(game, shoe.POND + 100)
+        game.thor.lane = shoe.TOP + 4
+        wait(game, 0.1)
+        self.assertEqual("[down] Stay dry", game.tip.text)
 
     def test_behind_somebody_the_breath_comes_back_and_then_he_shoots_past_for_free(self):
         game, shoe = begin()

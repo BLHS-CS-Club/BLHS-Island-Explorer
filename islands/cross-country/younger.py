@@ -19,6 +19,8 @@ pictures("state_younger.png", 76, 88, [who + "_" + look for who in NAMES for loo
 class Younger:
     def __init__(self, game, year, far, lane):
         self.game, self.year, self.seconds, self.lane, self.name = game, year, TIMES[year - 1], lane, NAMES[year - 1]
+        if year == 1:
+            self.seconds += 4 * min(2, game.lost_rounds)                # after a lost round the first star is easier to get
         self.began = far                                                # everybody has a spot at the start
         self.far, self.y, self.asleep, self.ahead = far, MIDDLE + lane, False, False
         self.body = Actor(self.name + "_1", self.far, self.y, joint=(38, 82))

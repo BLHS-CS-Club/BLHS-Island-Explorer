@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Key, Words, clamp, pictures
+from minigame import Actor, KeyPlate, Words, clamp, pictures
 
 from mat import Mat, Wrestler
 
@@ -10,12 +10,14 @@ HOLDS, SWING = 46, 13                                  # how far somebody on his
 GRIP, GROUND = 66, 272                                 # the same for the little ones, and where the floor is in here
 JUMPS, UPWARD, FALLS = 2.0, 175, 520                   # how much faster than the tower they leave, how fast they go up, and how fast they come down again
 BASE, STEP, KICK = 67, 13, 0.45                        # how high the first one sits, how much higher the next one, and how much the tower kicks back after a throw
-TOP, SKY = 104, 168                                    # how much higher the last one may sit, so the sign isn't in front of anybody, and how much when all of them are up there
+TOP, SKY = 92, 168                                     # how much higher the last one may sit, so the sign isn't in front of anybody, and how much when all of them are up there
 ROPE, LOW, BELL, FULL = 225, 66, 158, 7                # how far away the ropes hang, where they begin, where the bell is, and how many fit on one
 CLIMBS, SLIDES, RUNS, SITS = 95, 260, 230, 0.8         # how fast they climb, slide down and run, and how long they sit there after a plop
 MOST = ((0, 6), (24, 8), (44, 10), (62, 11))           # from this second on so many want to be up there
 WHISTLES, STILL = (24, 50, 70), 3.5                    # nobody moves until the next one, and how long he gets to hold the tower still
 ORANGES, DARK, LONG = 38, 60, 82                       # when there are orange slices, when it's night, and when everybody climbs up
+SLOW, CALM = 1.4, 24                                   # so much slower it sways at first, and how long it's that slow
+OPEN = 1.6                                             # once the sign says Space, it stays at least that long, and Space counts all that time
 PAYS = (0, 5, 20, 50, 100)                             # one, two, three or four on the rope with one throw
 KIDS = ["kid-" + who for who in "flower-braids parted braids messy scarf red-braids short curls blond round brown blond-curls dark dark-scarf".split()]
 pictures("gold_kids.png", 42, 56, KIDS, turns=True)
@@ -26,7 +28,7 @@ pictures("thor_lifts.png", 40, 79, "thor-lifts", whole=True)
 pictures("front_row.png", 720, 58, "heads_1 heads_2", whole=True)
 SAYS = ["Again!", "Me first!", "It's my turn!", "Higher!", "I can see Mount Rainier!", "Mom, look!", "I lost my shoe.", "Go faster!"]
 # what the light does to them, from the gold evening to the night
-EVENING = ((255, 236, 220), (255, 206, 190), (206, 184, 226), (142, 160, 214))
+EVENING = ((255, 236, 220), (255, 206, 190), (212, 194, 232), (176, 192, 234))
 
 
 def between(a, b, k):
@@ -91,22 +93,66 @@ class Tower(Swing):
     def __init__(self, game):
         self.game, self.x, self.on, self.act, self.grip, self.jumps = game, 320, [], None, GRIP, JUMPS
         self.next, self.last, self.quiet, self.beat_, self.low, self.swung = 0.0, -9, 0, None, False, -9
+        self.wrong = -9
+        self.flown = 0.0                               # when somebody flew the last time
+        self.open = self.sure = 0                      # so long the sign says Space, and he pressed it while it did
+        self.lets, self.keeps = 0, False               # he pressed Space and they go in a moment, and in the lesson they don't stop swinging
 
     def swing(self, way, beat, dt):
         """A hand on a mouse is always a little late, so it pushes harder, until it's enough. And when nobody may move, leaning against it stops them sooner."""
         if self.game.frozen:
             against = way * self.speed < 0
             self.speed *= 1 - min(1, (2.4 if against else 1.1) * dt)
-            way = 0 if against else way
-        self.against = 0 if self.game.by_mouse else 0.25
+            # a mouse is always somewhere, so for it hands off means that nothing pushes
+            way = 0 if against or self.game.by_mouse else way
+        if self.lets or self.keeps:
+            # they're about to fly, so it goes on by itself until they do
+            fast = 2 * math.pi / beat
+            self.speed -= self.sway * fast * fast * dt
+            if self.keeps and not self.ready(1):
+                # somebody else climbed up, so it takes a little more
+                self.speed *= 1 + dt
+            self.sway += self.speed * dt
+            self.pushed = 0
+            return
+        self.against = 0 if self.game.by_mouse or self.game.calm() else 0.25
         self.strong = 1 if not self.game.by_mouse else 1.7 if self.sway ** 2 + (self.speed * beat / 6.3) ** 2 < 2700 else 0.5
+        was = self.fastest()
+        if self.says() and way and (way * self.speed < 0 or was * beat / 6.3 > self.grip - 12):
+            way = 0                                    # whoever reads the sign can't push them out of it any more
         Swing.swing(self, way, beat, dt)
+        now = self.fastest()
+        if self.says() and now < was:
+            k = was / max(1, now) * (1 + dt if self.act == self.throw and not self.reaches(1, 0.92 * was) else 1)
+            self.speed, self.sway = self.speed * k, self.sway * k
         if abs(self.sway) > 22:
             self.swung = self.game.time
 
     def beat(self):
         """How long it takes them to sway there and back. More of them take longer, and for somebody who has trouble it's slower."""
-        return self.beat_ or (0.95 + 0.07 * len(self.on)) * max(1, self.game.ease)
+        return self.beat_ or (0.95 + 0.07 * len(self.on)) * self.pace()
+
+    def says(self):
+        """If the sign says Space right now. Then they keep swinging until he has read it."""
+        return not self.game.frozen and self.game.time < self.open
+
+    def pace(self):
+        """How much slower it is than for somebody who knows it, and when nobody flew for a while it gets slow again. They fly just as far."""
+        waited = clamp((self.game.time - self.flown - 7) / 4, 0, 1) if self.game.began else 0
+        return max(1, self.game.ease) * (1 + (SLOW - 1) * max(self.game.early(), waited))
+
+    def fastest(self):
+        """How fast they are in the middle when it goes on like this."""
+        return math.sqrt(self.speed ** 2 + (self.sway * 2 * math.pi / self.beat()) ** 2)
+
+    def heading(self, ahead=0):
+        """The side they'll move to that many seconds from now."""
+        fast = 2 * math.pi / self.beat()
+        return 1 if self.speed * math.cos(fast * ahead) - self.sway * fast * math.sin(fast * ahead) >= 0 else -1
+
+    def ready(self, side):
+        """If Space gets them to the rope on that side."""
+        return len(self.on) > 3 and self.reaches(side, 0.92 * self.fastest()) and self.room(side)
 
     def step(self):
         """With many of them they sit closer together."""
@@ -127,30 +173,50 @@ class Tower(Swing):
             self.act()
 
     def throw(self, gift=False):
-        """The upper third jumps off, each of them with the speed they have right then, so they fan out."""
-        game, on = self.game, self.on
-        if game.frozen or len(on) < 3 or game.time - self.last < 0.45:
+        """He lets go. They fly when they're the fastest, so whoever is early only waits a moment."""
+        game, now = self.game, self.game.time
+        if game.frozen or self.lets or len(self.on) < 3 or now - self.last < 0.45:
             return
-        if abs(self.speed) < 45:
-            # much too slow, so they only giggle
-            self.last = game.time - 0.2
-            for kid in on:
+        self.sure = self.says()
+        if not self.keeps and not self.sure and not self.reaches(1, self.fastest()):
+            # much too slow, so they only giggle, and whoever does it again and again shakes them out of the swing
+            if now - self.wrong < 2:
+                self.speed, self.sway = self.speed * 0.3, self.sway * 0.5
+            self.last, self.wrong = now - 0.2, now
+            for kid in self.on:
                 kid.hop(4, 0.15)
             game.sound("cloth")
+            game.missed("Swing them more first!")
             return
-        way, n = 1 if self.speed > 0 else -1, len(on)
-        many, self.last = self.many(), game.time
-        group = {"way": way, "left": many, "got": 0, "tall": n, "double": game.night_side == way, "gift": gift}
+        far = self.fastest() * self.beat() / (2 * math.pi)
+        if self.sway * self.speed < 0 or (self.sure or game.calm()) and abs(self.sway) > 0.5 * far:
+            self.lets = 1 if self.sway * self.speed < 0 else 2
+            self.gift = gift
+            return
+        self.off(gift, abs(self.sway) > 0.7 * far)
+
+    def off(self, gift=False, late=False):
+        """The upper third jumps off, each of them with the speed they have right then, so they fan out."""
+        game, on = self.game, self.on
+        way, n = self.heading(), len(on)
+        fast = way * (abs(self.speed) if late else max(abs(self.speed), 0.92 * self.fastest()))
+        while self.sure and fast * way < 400 and not self.reaches(way, abs(fast)):
+            fast *= 1.04                               # the sign said Space, so they get there
+        why = "Too late!" if late else "" if self.room(way) else "That rope is full!"
+        many, self.last, self.lets, self.keeps, self.open = self.many(), game.time, 0, False, 0
+        group = {"way": way, "left": many, "got": 0, "tall": n, "double": game.night_side == way, "gift": gift, "why": why}
         for i in range(n - many, n):
-            kid = on[i]
-            part = ((i + 1) / n) ** 1.3
-            self.lets_fly(kid, self.jumps * self.speed * part, self.upward(i), group)
-        self.on = on[:n - many]
+            self.lets_fly(on[i], self.fling(i, fast), self.upward(i), group)
+        self.on, self.flown = on[:n - many], game.time
         game.shots, game.flew = game.shots + 1, game.flew + many
         self.speed *= -KICK
         self.sway *= 0.6
         game.sound("whoosh")
         self.shout(random.choice(self.on or [game.thor]), ("Whee!", "Me too!", "Now me!"), 0.25)
+
+    def fling(self, i, fast):
+        """How fast the one at that place leaves, when the top of the tower is that fast."""
+        return self.jumps * self.pace() * fast * ((i + 1) / len(self.on)) ** 1.3
 
     def lets_fly(self, kid, fx, fz, group):
         kid.act, kid.fx, kid.fz, kid.group, kid.does = "flies", fx, fz, group, "flies"
@@ -161,10 +227,16 @@ class Tower(Swing):
     def update(self, dt):
         game = self.game
         way = game.way(self.x) if self.act else 0
+        was = self.sway
         self.swing(way, self.beat(), dt)
+        if game.frozen or self.act != self.throw:
+            self.lets = 0
+        elif self.lets and was * self.sway <= 0 and (self.room(self.heading()) or not self.room(-self.heading())):
+            # when one rope is full, they wait for the other one
+            self.off(self.gift)
         if self.act == self.throw and not game.frozen:
             self.fills(dt)
-            if self.on and abs(self.sway) > self.grip and game.time - self.last > 0.2:
+            if self.on and abs(self.sway) > self.grip and not self.lets and not self.keeps and game.time - self.last > 0.2:
                 # the one on top can't hold on any more
                 self.last = game.time - 0.25
                 kid = self.on.pop()
@@ -199,7 +271,7 @@ class Tower(Swing):
         game = self.game
         self.next -= dt
         coming = len([k for k in game.kids if k.act in ("runs", "hops")])
-        if self.next < 0 and len(self.on) + coming < game.most():
+        if self.next < 0 and not self.keeps and len(self.on) + coming < game.most():
             ready = [k for k in game.kids if k.act == "waits"]
             if ready:
                 self.next = 0.25
@@ -358,29 +430,38 @@ class Tower(Swing):
 
     def fits(self):
         """If all of them would get to the rope right now."""
-        n, side = len(self.on), 1 if self.speed > 0 else -1
-        if abs(self.sway) > 30 or abs(self.speed) < 45:
+        side = 1 if self.speed > 0 else -1
+        return abs(self.sway) <= 30 and self.reaches(side, abs(self.speed), self.sway) and self.room(side)
+
+    def reaches(self, side, fast, sway=0):
+        """If all of them get to the rope on that side with that speed."""
+        n = len(self.on)
+        if fast * self.pace() < 45:
             return False
         for i in range(n - self.many(), n):
-            part = ((i + 1) / n) ** 1.3
-            fast = abs(self.jumps * self.speed * part)
-            t = (ROPE - self.sway * part * side) / max(1, fast)
+            t = (ROPE - sway * ((i + 1) / n) ** 1.3 * side) / max(1, self.fling(i, fast))
             if BASE + self.step() * i + self.upward(i) * t - FALLS / 2 * t * t < LOW - 16:
                 return False
+        return True
+
+    def room(self, side):
         return len(self.game.ropes[0 if side < 0 else 1].them) + self.many() <= FULL
 
 
 class Juniors(Mat):
     title = "Little Wrestlers"
-    how = "You swing the little kids on your back left and right. Press Space when they're the fastest, and they fly to the ropes."
-    controls = [("left right", "swing"), ("space", "let them fly"), ("mouse", "does both")]
+    how = "Swing the tower of kids left and right with the arrow keys. Then press Space. The top ones fly to the ropes and ring the bells."
+    controls = [("left right", "swing"), ("space", "let them fly"), ("mouse", "swing them with it, click to let them fly")]
+    arrows_by = "mouse"
     scene = "window"
-    goals = (400, 3000, 5600)
+    goals = (900, 3900, 6100)
     school = "Panther Junior Wrestling is for kids from five on, and it practices at Mountain View Middle School."
     sounds_like = "kids"
     moves = [("dust", 216, 40, 208, 214)]
     frozen, night_side, evening, rung, stood, began, key_there, big = False, 0, 0.0, 0, 0, None, False, False
     shots, flew, double = 0, 0, None
+    go_side = 1                                        # where the sign with Space hangs
+    fine, told = 0, -9                                 # so many good throws in a row, and when he last read what was wrong
 
     def start(self):
         self.furnish()
@@ -407,6 +488,53 @@ class Juniors(Mat):
         # the gym's cat sits in the window
         self.cat = Actor("cat", 420, 344, z=135, layer="floor", joint="bottom", shadow=False)
         self.run(self.naps())
+        self.ease = 1 + 0.12 * self.lost_rounds
+        # one key on each side of the tower, and the one that's right just now is bright
+        self.tips = {side: KeyPlate(x=320 + 92 * side, y=150) for side in (-1, 1)}
+
+    # ---- the help
+
+    def early(self):
+        """1 in the lesson and until the first whistle, and then less and less."""
+        return 1 - clamp((self.time - self.began - CALM) / 30, 0, 1) if self.began else 1
+
+    def calm(self):
+        """At first, after a lost round and after something went wrong, a late Space counts for the next swing."""
+        return self.early() == 1 or self.lost_rounds > 0 or self.fine < 1
+
+    def missed(self, why):
+        """Says what was wrong, but not all the time."""
+        self.fine = 0
+        if self.time - self.told > 1.6:
+            self.told = self.time
+            self.float(why, (320, 290), "bad")
+
+    def hints(self):
+        """The arrow they swing to, or Space when they'd get to the rope. It's gone once he knows how it goes."""
+        tower, tips = self.tower, self.tips
+        last = tower.act == self.all_of_them
+        if self.over or self.frozen or tower.lets or not last and (tower.act != tower.throw or self.fine > 3 and self.time - tower.last < 4):
+            for tip in tips.values():
+                tip.show()
+            return
+        # a little ahead, because nobody presses right away
+        side = tower.heading(0 if tower.keeps else 0.2)
+        go = len(tower.on) > 20 and tower.fastest() > 75 if last else tower.keeps or tower.ready(side)
+        if not tower.keeps:
+            if not tower.says():
+                # it stays where it is as long as one of the ropes has room, and at night it hangs on the side with the bell that counts twice
+                more = tower.open and tower.ready(-side)
+                self.go_side = self.night_side or (self.go_side if tower.open and go else side if go else -side)
+                tower.open = self.time + OPEN if go or more else 0
+            go, side = tower.says(), self.go_side if tower.says() else side
+        for s, tip in tips.items():
+            tip.x = 320 + (122 if go else 92) * s      # a wide sign hangs further out, so nobody's head swings into it
+        if go:
+            tips[side].show("click" if self.by_mouse else "space", "Let go!")
+            tips[-side].show()
+        else:
+            tips[side].show("right" if side > 0 else "left", "Swing")
+            tips[-side].show("left" if side > 0 else "right", "Swing", now=False)
 
     # ---- the place
 
@@ -422,6 +550,7 @@ class Juniors(Mat):
 
     def update(self, dt):
         Mat.update(self, dt)
+        self.hints()
         # the sun goes down while they play
         part = self.evening
         for i, late in enumerate(self.later):
@@ -490,7 +619,9 @@ class Juniors(Mat):
         if not got:
             self.streak = 0
             self.easier(0.04)
+            self.missed(group["why"] or "Too short!")
             return
+        self.fine += 1
         points = 0 if group["gift"] else PAYS[min(4, got)] * (2 if group["double"] else 1)
         self.good((x, 166 if self.double and self.double.alpha and abs(self.double.x - x) < 90 else 128), points, {1: "", 2: "Two!", 3: "Three at once!"}.get(got, "Four at once!") if got > 1 else None)
         if got > 1:
@@ -524,7 +655,7 @@ class Juniors(Mat):
         yield from self.on_the_bottom()
         yield from self.first_throw()
         self.clock, self.began = LONG, self.time
-        self.wants("Ring the bells!", lambda: "%d so far" % self.rung)
+        self.wants("Swing, then click!" if self.by_mouse else "Swing, then press Space!", lambda: "Bells so far: %d" % self.rung)
         self.run(self.getting_dark(1, 24))
         yield from self.whistle_at(WHISTLES[0])
         yield self.until(lambda: self.gone_by(ORANGES))
@@ -538,7 +669,7 @@ class Juniors(Mat):
         self.double = Words("x2", 0, 60, 2, "#ffe08a", alpha=0)
         self.shine_on()
         self.sound("switch")
-        self.tell("One bell is glowing", "Everybody who gets there counts twice.", 3.5)
+        self.tell("One bell is glowing!", "%s when they swing to that side. It counts twice." % ("Click" if self.by_mouse else "Press Space"), 4.5)
         yield from self.whistle_at(WHISTLES[2])
         yield self.until(lambda: self.clock < 0.5)
         self.clock = None
@@ -559,7 +690,7 @@ class Juniors(Mat):
         yield 1.4
         self.up = False
         self.whistle(0.5)
-        key = Key("space", 320, 150)
+        key = KeyPlate("space", "Get up", x=320, y=138)
         self.key_there = True
         yield self.until(lambda: self.up, 5)
         key.remove()
@@ -575,25 +706,22 @@ class Juniors(Mat):
         yield 0.7
 
     def first_throw(self):
-        """The arrow keys say when, and the first time it would fit everything gets slow and Space hangs there."""
+        """First only the swinging, and then only Space. Nothing can go wrong in here."""
         tower = self.tower
-        self.call("Swing them left and right!", "Press the arrow key they're leaning to.")
-        tower.hold_on = True
+        self.call("Swing them left and right!", "Move the mouse to the bright arrow." if self.by_mouse else "Press the arrow key that's bright.")
         began = self.time
-        while not (len(tower.on) >= 5 and tower.fits()) and self.time - began < 22:
-            key = tower.along() if abs(tower.speed) > 8 or abs(tower.sway) > 4 else "right"
-            self.show(key, 320 + {"left": -120, "right": 120}[key], 214)
-            yield 0.05
-        self.show()
-        if tower.last < began:
-            self.call("Let them fly!", "Press Space now.")
-            self.slow(1.4, speed=0.15)
-            key = Key("space", 320, 60)
-            yield self.until(lambda: tower.last > began, 1.4)
-            key.remove()
-            if tower.last < began and abs(tower.speed) > 45:
+        yield self.until(lambda: tower.ready(tower.heading()), 22)
+        if tower.ready(tower.heading()):
+            # now they swing by themselves, until he has done it once
+            self.call("Now let them fly!", "Click." if self.by_mouse else "Press Space.")
+            tower.keeps = True
+            yield self.until(lambda: tower.last > began and not tower.lets, 12)
+            if tower.keeps:
                 tower.throw(True)
-        yield self.until(lambda: self.rung, 6)
+                yield self.until(lambda: not tower.keeps, 2)
+            tower.keeps = False
+            self.call("There they go!", "Everybody on the rope rings the bell.")
+        yield self.until(lambda: self.rung, 4)
         self.call()
 
     def whistle_at(self, seconds):
@@ -603,7 +731,7 @@ class Juniors(Mat):
         yield self.until(lambda: len(tower.on) >= 3, 3)
         self.whistle(0.5)
         self.frozen, since, still, moving = True, self.time, 0, self.time - tower.swung < 3
-        self.tell("Freeze!", "Hold the tower still until she blows it again.", 4)
+        self.tell("Freeze!", "Take your hands off the keys until the next whistle.", 4)
         got = False
         while self.time - since < STILL * max(1, self.ease) and not got:
             still = still + 0.05 if abs(tower.sway) < 13 and abs(tower.speed) < 75 else 0
@@ -613,14 +741,14 @@ class Juniors(Mat):
             self.float("Nobody moved.", (self.ref.x, 150))
         elif got:
             self.stood += 1
-            self.good((self.ref.x, 150), 60, "Nobody moved!")
+            self.good((self.ref.x, 150), 60 // self.times, "Nobody moved!")
             self.lifts("green")
         else:
             self.float("Somebody moved.", (self.ref.x, 150), "bad")
             self.lifts("red")
         self.whistle(0.5)
         self.frozen = False
-        self.tell("Ring the bells!", None, 0.1)
+        self.tell("Swing, then click!" if self.by_mouse else "Swing, then press Space!", None, 0.1)
 
     def oranges(self):
         """Every practice has them. After that all their hands stick to him."""
@@ -680,9 +808,21 @@ class Juniors(Mat):
         them.sort(key=lambda k: abs(k.x - 320))
         for i, kid in enumerate(them):
             self.after(i * 0.13, self.up_he_goes, kid)
-        yield self.until(lambda: len(tower.on) >= len(self.kids) - 1, 7)
-        self.call("Swing all of them!", "Let go when they're the fastest.", over=318)
-        yield self.until(lambda: self.big, 13)
+        yield self.until(lambda: len(tower.on) >= len(self.kids) - 1 or tower.says(), 7)
+        yield 0.1
+        end, said, seen = self.time + 13, None, -9
+        while not self.big and self.time < end:
+            # the same thing the sign next to them says
+            if tower.says():
+                seen = self.time
+            go = self.time - seen < 0.4        # it's gone for a blink between two swings
+            if go != said:
+                said = go
+                if go:
+                    self.call("Now let all of them fly!", "Click." if self.by_mouse else "Press Space.", over=318)
+                else:
+                    self.call("Swing all of them!", "Move the mouse to the bright arrow." if self.by_mouse else "Press the arrow key that's bright.", over=318)
+            yield
         self.call()
         yield from self.all_fly(small)
         yield from self.little_one(small)
@@ -698,7 +838,7 @@ class Juniors(Mat):
     def all_of_them(self):
         """Space, with all of them on him."""
         tower = self.tower
-        if len(tower.on) > 20 and abs(tower.speed) > 60:
+        if len(tower.on) > 20 and (abs(tower.speed) > 60 or tower.says()):
             self.big = True
 
     def all_fly(self, small):

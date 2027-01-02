@@ -4,7 +4,7 @@ It goes in counts, like every stunt: five they go down, six they throw him, seve
 import math
 import random
 
-from minigame import Actor, Game, Key, Words, clamp, pictures, shuffled
+from minigame import Actor, Game, Key, KeyPlate, Words, clamp, pictures, shuffled
 
 POSES = ("down", "up", "ready")
 LOOKS = 12
@@ -24,6 +24,9 @@ BENT, HOLDS, REACH = 14, 36, 84   # how high their hands are over the dock
 FLOOR = 276                       # where the dock he's on is on the screen
 LEG = 150                         # how far down they hand him every time
 TOP = 98                          # that's when the last dock comes
+CLOSE = 0.3                       # so much too early or too late still counts once, and right at the top counts twice
+WAITS = {"night": 1.1, "gorge": 1.1, "signs": 1.1, "crack": 0.9, "last": 0.3}   # how long he hangs at the top when he hasn't pressed yet, everywhere else it's WAIT
+WAIT = 0.9
 
 # when it begins, its name, how far to the side the next dock is, and how far they walk around on it
 PARTS = [(0, "night", 0, 0), (13, "gorge", 100, 0), (30, "signs", 160, 12), (45, "crack", 130, 0), (57, "clouds", 140, 0),
@@ -180,9 +183,11 @@ class Thing:
 class Hill(Game):
     title = "Five, Six, Seven, Eight"
     how = "Hold Space, let go, and your team throws you up the hill. Press it again at the very top. That's called a hit."
-    controls = [("space", "hold and let go, then press at the top"), ("arrows", "steer")]
+    controls = [("space", "hold and let go, then press at the top"), ("arrows", "steer"),
+                ("mouse", "he steers to it, hold the button like Space")]
+    arrows_by = "mouse"
     scene = "hill_night"
-    goals = (10, 27, 38)
+    goals = (26, 68, 94)
     instruments = "sticks"
     sounds_like = "field"
 
@@ -193,10 +198,12 @@ class Hill(Game):
         self.hits = self.row = self.catches = self.throws = self.best_row = 0
         self.state, self.dip, self.idle, self.pull = "hands", None, 0, 0
         self.x, self.h, self.v, self.vx = 266, HOLDS, 0, 0
+        self.worth, self.stood, self.plate_at = 0, 0, 1       # what this throw is worth, how long he's been at the top, and on which side of him the key hangs
         self.pace, self.hang, self.still, self.window = 1, 0, 0, 0.13
         self.tricked = self.clean = self.lost = self.byhand = self.ready_for_five = False
-        self.asked = self.awake = False
+        self.asked = self.awake = self.ready_to_go = False
         self.steers, self.beside = 0, 0                    # how often he has steered to a dock, and on which side of him the next one is
+        self.far_off = ""                                  # what they tell him when he didn't get to the next dock
         self.missed = 0                                    # how often in a row he hasn't got to the same dock
         self.homeward, self.poms_up, self.since, self.pressed = False, False, 0, False
         self.told, self.wind, self.shaking = 0, 0, 0
@@ -223,37 +230,39 @@ class Hill(Game):
         self.gull = None
         self.word = Words("", 320, 100, size=3, color="#ffdf7e", alpha=0)
         self.word_for = 0
-        self.arrow = Key("right", 0, 0, alpha=0, scale=1.6)
-        self.hint = Words("Hold [space]", 0, 0, size=2, plate=True, alpha=0)
+        self.arrow = Key("right", 0, 0, alpha=0, scale=2)
+        self.tip = KeyPlate()
         self.look(0)
         self.tell()
 
     def tell(self):
         """The line on top always says what's right to do now."""
-        n = "%d %s" % (self.hits, "hit" if self.hits == 1 else "hits")
         part = self.on.part
         if self.state == "down":
             self.call("Left, right, all the way down", "%d catches" % self.catches)
-        elif self.throws < 1:
-            self.call("Hold Space, then let go")
+        elif self.state == "hands":
+            if self.skip or self.on.goats or self.quick() or self.homeward:
+                self.call("Hold on, here you go")
+            elif self.dip is not None and self.dip >= self.deep():
+                self.call("Let go of Space!")
+            else:
+                self.call("One more, hold Space and let go" if part == "last" else "Hold Space, then let go")
+        elif self.beside and self.tricked:
+            self.call("Steer to the next dock")
         elif self.quick():
-            self.call("They're fast now, just hit the top", n)
-        elif part == "clouds":
-            self.call("Press when they say seven", n)
-        elif part == "last":
-            self.call("One more, as high as it goes", n)
-        elif self.beside:
-            self.call("Steer to the next dock", n)
+            self.call("Faster now. Press Space at the top")
+        elif part == "clouds" and not self.on.goats:
+            self.call("Press Space when they say seven")
         else:
-            self.call("Press at the very top", n)
+            self.call("Press Space at the very top")
 
     def sideways(self):
         """Which way he has to steer to get to the next dock, as long as nobody can know yet that he does."""
-        if self.steers > 1 or not self.next or self.skip or self.lost or self.state not in ("hands", "air") or self.on.part == "last":
+        if self.steers > 4 and not self.missed and self.stood < 0.4 or not self.next or self.skip or self.lost or self.state not in ("hands", "air") or self.on.part == "last":
             return 0
         far = self.next.spot() - self.x
         # once he's nearly over it he has got it, and it only comes back when he drifts off again
-        return 0 if abs(far) < (52 if self.beside else 74) else 1 if far > 0 else -1
+        return 0 if abs(far) < (24 if self.beside else 40) else 1 if far > 0 else -1
 
     def part_at(self, t):
         return [p for p in PARTS if p[0] <= t][-1]
@@ -326,7 +335,7 @@ class Hill(Game):
         elif new.part == "clouds":
             self.crack = self.crack[0], last.h - 60
             self.borders[1] = new.h + 480
-            for k in range(19):
+            for k in range(1, 19):           # the first ones stay over the heads of the dock below
                 self.clouds("bank_gray", new.h, [-130 + k * 52], 1, ("#646aa4", "#7476ac", "#8782b2", "#a08fb4", "#bd9fb2", "#dcb2aa")[min(5, k // 3)])
         elif new.part == "wind":
             self.clouds("bank_gold", new.h, (-330, -270, -210), 1)
@@ -346,7 +355,7 @@ class Hill(Game):
             h, k = h + 225, k + 1
 
     def wall(self, side, high, h, tint):
-        in_ = 0 if high else 17
+        in_ = -28 if high else 17       # the high one is wider at the bottom, and it must not stick out over the one below
         self.things.append(Thing("wall_high" if high else "wall_low", 582 - in_ if side else 58 + in_, h, 60 - h * 0.001, 0.5, layer="floor", tint=tint, flip=(not high) == bool(side)))
 
     def demo(self):
@@ -381,11 +390,14 @@ class Hill(Game):
         """Seven. He stands still up there for a moment, and that's when it's a hit."""
         if self.state != "air" or self.tricked or self.lost:
             return
-        away = abs(self.v) / FALLS
-        if self.v < 0 and self.next and self.h - self.next.h - REACH < -self.v * 0.2 and away > self.window:
+        away = self.stood if self.still > 0 else abs(self.v) / FALLS + self.stood
+        if away > CLOSE and self.nearly_there():
             return                      # that's already the next five
         self.tricked = True
-        if self.still > 0 or away <= self.window or self.on.part == "last" and away < 0.16:
+        right = away <= (0.16 if self.on.part == "last" else self.window)
+        if right or self.still > 0 or abs(self.v) / FALLS <= CLOSE:
+            late = self.v <= 0
+            self.worth = 2 if right else 1
             self.clean, self.still, self.hang, self.v = True, 0, 0.27, 0
             self.row += 1
             self.best_row = max(self.best_row, self.row)
@@ -393,7 +405,10 @@ class Hill(Game):
             self.freeze(0.05)
             self.shake(2, 0.15)
             self.burst("stars", (self.x, self.y_of(self.h) - 40), 10)
-            self.shout("HIT!" if self.row < 5 or self.row % 5 else "%d IN A ROW!" % self.row)
+            if right:
+                self.shout("%d IN A ROW! +2" % self.row if self.row % 5 == 0 else "HIT! +2")
+            else:
+                self.shout("LATE +1" if late else "EARLY +1", "#fff4d6")
             self.sound("pom")
             for dock in self.docks:
                 if dock.seen(self.view):
@@ -406,11 +421,16 @@ class Hill(Game):
                 self.burst("confetti", (one.x, one.y - one.z - 70), 5)
         else:
             self.row = 0
-            self.float("too early" if self.v > 0 else "too late", (self.x, self.y_of(self.h) - 74), "bad")
+            self.shout("TOO EARLY" if self.v > 0 else "TOO LATE", "#ff9a62")
             self.sound("whoosh")
+        self.tell()
 
-    def shout(self, text):
-        self.word.text, self.word_for, self.word_at = text, 0.75, None
+    def nearly_there(self):
+        """They have him in a moment, so Space means the next throw now."""
+        return self.v < 0 and self.next and self.h - self.next.h - REACH < -self.v * 0.2
+
+    def shout(self, text, color="#ffdf7e"):
+        self.word.text, self.word.color, self.word_for, self.word_at = text, color, 0.9, None
 
     # ---- five, six, seven, eight
 
@@ -443,6 +463,11 @@ class Hill(Game):
             self.going_down(dt)
         elif self.state == "kids":
             self.with_the_kids(dt)
+        ready = self.state == "hands" and self.dip is not None and self.dip >= self.deep()
+        if ready != self.ready_to_go:
+            self.ready_to_go = ready
+            if ready:
+                self.tell()
         beside = self.sideways()
         if beside != self.beside:
             self.beside = beside
@@ -514,10 +539,12 @@ class Hill(Game):
         dock = self.on
         self.state, self.dip, self.idle, self.shaking = "air", None, 0, 0
         self.tricked = self.clean = self.lost = False
+        self.worth = self.stood = 0
         self.h, self.v, self.throws = dock.h + REACH, speed, self.throws + 1
+        self.plate_at = self.key_side()
         dock.hands, dock.speed = REACH, 0
         dock.all("up")
-        self.window = 0.1 if NAMES.index(dock.part) >= NAMES.index("clouds") else 0.13
+        self.window = 0.08 if NAMES.index(dock.part) >= NAMES.index("clouds") else 0.1
         self.count("6!")
         self.sound("whoosh")
         up = speed / FALLS
@@ -528,6 +555,16 @@ class Hill(Game):
         if dock.part == "signs":
             self.friends(up)
         self.tell()
+
+    def key_side(self):
+        """On which side of him the key is up there: away from where he goes, and not on anybody's face."""
+        side = -1 if self.next and self.next.x > self.on.x + 40 else 1
+        top = self.h + self.v * self.v / 2 / FALLS
+        on_faces = {}
+        for way in (1, -1):
+            x = self.x + way * 106
+            on_faces[way] = not 56 < x < 584 or bool([1 for d in self.docks if -10 < top - d.h < 110 and abs(x - d.x) < 96])
+        return -side if on_faces[side] and not on_faces[-side] else side
 
     def hurry(self):
         """It's morning, and whoever isn't up there yet gets thrown past everybody else."""
@@ -563,8 +600,10 @@ class Hill(Game):
             self.byhand = True
         if not way and self.byhand and self.mouse:
             way = clamp((self.mouse[0] - self.x) / 24, -1, 1)
-        want = way * 215 + self.wind
-        if self.missed > 2 and self.next:
+        want = way * 215 + (0 if self.still > 0 else self.wind)
+        if self.next and abs(self.next.spot() - self.x) < 30 and self.v < 200:
+            want *= 0.5                                    # over the next dock he gets slower, so he doesn't fly past it
+        if self.missed > max(0, 2 - self.lost_rounds) and self.next:
             # nobody hangs on one dock for the whole round. after three times the wind blows him over a little more every time
             far = self.next.spot() - self.x
             want += clamp(far / 20, -1, 1) * 45 * min(4, self.missed - 2)
@@ -574,7 +613,10 @@ class Hill(Game):
     def in_the_air(self, dt):
         up = self.next
         if self.still > 0:
+            # everything waits for him up there, and he can already go to the side
             self.still -= dt
+            self.stood += dt
+            self.steer(dt)
             return
         if self.hang > 0:
             self.hang -= dt
@@ -583,11 +625,9 @@ class Hill(Game):
             self.v -= FALLS * dt
             self.h += self.v * dt
             if was > 0 >= self.v and not self.tricked:
-                # he's at the top now. the first two times the whole world waits for him
-                if self.throws <= 2 and up:
-                    self.still = 1.5
-                elif self.on.part == "last":
-                    self.still = 0.3
+                # he's at the top now, and whoever hasn't pressed yet gets a moment. the first two times it's a long one
+                self.v = 0
+                self.still = 3 if self.throws <= 2 and up else WAITS.get(self.on.part, WAIT) + 0.2 * min(2, self.lost_rounds)
                 self.count("7!", up)
         if self.skip or self.on.part == "last":
             home = (self.skip or self.on).x
@@ -604,15 +644,24 @@ class Hill(Game):
         if self.v >= 0 or self.hang > 0:
             return
         if up and not self.lost and self.h <= up.h + REACH:
-            if self.skip or self.h > up.h + REACH + self.v * dt * 1.5 and abs(self.x - up.spot()) <= 34:
+            if self.skip or self.h > up.h + REACH + self.v * dt * 1.5 and abs(self.x - up.spot()) <= self.wide():
                 self.caught(up)
                 return
             self.lost = True
+            if self.h > up.h + 40:
+                side = 1 if up.x > self.on.x else -1
+                self.far_off = "Not that far!" if (self.x - up.spot()) * side > 0 else "More to the right!" if side > 0 else "More to the left!"
+            else:
+                self.far_off = ""
             if self.h > up.h + 40:
                 self.sound("gasp")
                 self.row = 0
         if self.h <= self.on.h + REACH:
             self.caught(self.on)
+
+    def wide(self):
+        """How far beside the middle they still get him."""
+        return (42 if NAMES.index(self.on.part) < 4 else 37) + 6 * min(2, self.lost_rounds)
 
     def caught(self, dock):
         """Eight."""
@@ -632,7 +681,7 @@ class Hill(Game):
             self.on = dock
             if self.clean:
                 self.hits += 1
-                self.score = self.hits
+                self.score += self.worth
             if not self.clean:
                 self.row = 0
             self.count("8!")
@@ -640,7 +689,7 @@ class Hill(Game):
         elif last:
             if self.clean:
                 self.hits += 1
-                self.score = self.hits
+                self.score += self.worth
             self.sound("cheer_gym")
             self.shake(4, 0.3)
             self.shout("EIGHT!")
@@ -648,7 +697,7 @@ class Hill(Game):
             self.the_way_down()
         else:
             self.missed += self.lost
-            dock.team[2].actor.say("Got you!" if self.lost else "Hold it longer!", 1.1)
+            dock.team[2].actor.say(self.lost and self.far_off or "Hold Space longer!", 1.4)
         self.tricked = self.clean = self.lost = False
         self.tell()
 
@@ -798,9 +847,16 @@ class Hill(Game):
 
     def friends(self, up):
         """Four others go up around him, one after the other, with the signs from our games."""
+        # next to the docks and not behind them, or nobody can read it
+        free = [x for x in range(34, 610, 6) if not [1 for d in self.docks if -20 < d.h - self.on.h < 320 and abs(x - d.x) < (96 if d.h < self.on.h + 200 else 60)]]
+        # and not behind the key next to him
+        key = self.x + self.plate_at * 106
+        clear = [x for x in free if abs(x - key) > 66]
+        free = clear if len(clear) > 22 else free
+        places = [free[k * (len(free) - 1) // 3] for k in range(4)] if len(free) > 22 else (64, 206, 434, 576)
         for k, letter in enumerate("BLHS"):
-            x = (64, 206, 434, 576)[k]
-            one = Actor("up_%d" % (k + 1), x, 400 + k, shadow=False, since=self.t + 0.13 * k, long=up * 2 + 0.1)
+            x = places[k]
+            one = Actor("up_%d" % (k + 1), x, 1300 + k, shadow=False, since=self.t + 0.13 * k, long=up * 2 + 0.1)
             one.attach(Actor("sign_" + letter, shadow=False), 0, -74)
             put(one, x, 420)
             self.flyers.append(one)
@@ -976,44 +1032,74 @@ class Hill(Game):
             feet = self.y_of(dock.h)
             if dock.team and dock.part != "clouds" and feet - (150 if len(dock.team) > 4 else 100) < y + 10 and y - 10 < feet:
                 busy.append((dock.spot() - 64, dock.spot() + 64))
+            if feet - 60 < y + 10 and y - 10 < feet:
+                busy += [(dock.x + dx - 20, dock.x + dx + 20) for _, _, dx in dock.lamps]
         ends = [x for a, b in busy for x in (a - half, b + half) if half + 8 < x < 632 - half]
         free = [x for x in ends if not [1 for a, b in busy if a < x + half - 1 and x - half + 1 < b]]
-        return min(free or ends or [320], key=lambda x: abs(x - self.x)), y
+        # and not on the side he's on his way to
+        way = self.next.x - self.x if self.next and self.state == "air" else 0
+        return min(free or ends or [320], key=lambda x: abs(x - self.x) + (200 if (x - self.x) * way > 0 and abs(way) > 40 else 0)), y
 
     def look_words(self, dt, y):
         if self.word_for > 0:
             self.word_for -= dt / max(self.pace, 0.01)
-            k = 0.75 - self.word_for
+            k = 0.9 - self.word_for
             self.word.alpha = clamp(self.word_for * 5, 0, 1)
             self.word.scale = 1.5 - 0.5 * min(1, k * 9)
             if not self.word_at:
-                self.word_at = self.free_spot(6 * len(self.word.text), clamp(y - 30, 78, 200)) + (self.view,)
+                self.word_at = self.free_spot(7 * len(self.word.text) + 8, clamp(y - 30, 78, 200)) + (self.view,)
             x, up, view = self.word_at
+            # when he flies towards it, it goes ahead of him and doesn't end up on his face
+            half = 7 * len(self.word.text) + 8
+            if abs(x - self.x) < half + 48:
+                ahead = self.x + (half + 48 if x > self.x else -half - 48)
+                x = ahead if half < ahead < 640 - half else x
+            self.word_at = x, up, view
             self.word.x, self.word.y = x, up + self.view - view
         else:
             self.word.alpha = 0
-        # the first times a key next to him says what to do
-        text = None
-        if self.state == "hands" and self.throws < 3 and self.word_for <= 0 and not self.on.goats:
-            text = "Hold [space]" if self.dip is None else "Let go!" if self.dip >= self.deep() else None
-        elif self.still > 0:
-            text = "[space] now!"
-        self.hint.alpha = 1 if text else 0
-        if text:
-            self.hint.text = text
-            self.hint.x, self.hint.y = self.x + 104, y - 6 if self.still > 0 else y + 4
+        self.look_tip(y)
         goes = self.next if self.state == "down" and self.leg < 9 else None
-        self.arrow.alpha = 1 if goes and goes.part != "kids" or self.beside else 0
+        self.arrow.alpha = (1 if self.state == "air" else 0.5) if self.beside else 1 if goes and goes.part != "kids" else 0
         if self.beside:
             # on his way up it flies along on the side where the next dock is
             self.arrow.key = "right" if self.beside > 0 else "left"
-            self.arrow.x, self.arrow.y = clamp(self.x + self.beside * (46 + 4 * math.sin(self.time * 9)), 30, 610), max(y - 18, 84)
+            # and as long as they hold him it's beside the four of them, so it's on nobody's face
+            far, up = (46, 18) if self.state == "air" else (80, 38)
+            self.arrow.x, self.arrow.y = clamp(self.x + self.beside * (far + 4 * math.sin(self.time * 9)), 30, 610), max(y - up, 84)
         elif goes:
             way = 1 if goes.x > self.on.x else -1
             self.arrow.key = "right" if way > 0 else "left"
             self.arrow.x, self.arrow.y = self.on.x + way * 104, self.y_of(self.on.h) - 44
         if self.gull:
             self.look_gull(dt, y)
+
+    def look_tip(self, y):
+        """The key next to him says what to do now. On his way up it's pale, and at the top it's bright."""
+        tip = self.tip
+        if self.state == "hands" and not (self.on.goats or self.skip or self.homeward or self.quick()):
+            # whoever knows how it goes only sees it again when he waits or has missed
+            if self.dip is None and (self.throws < 4 or not self.row or self.idle > 1):
+                tip.show("space", "Hold")
+            elif self.dip is not None and self.dip >= self.deep():
+                tip.show("space", "Let go!")
+            elif self.dip is not None and self.throws < 4:
+                tip.show("space", "Hold", now=False)
+            else:
+                tip.show()
+            tip.x, tip.y = self.x + 112, y + 4
+        elif self.state == "air" and not (self.tricked or self.lost or self.skip or self.nearly_there()) and self.v > -CLOSE * FALLS:
+            # it stays bright as long as a late press still counts
+            top = self.v <= 0
+            tip.show("space", "Now!" if top else "Wait", now=top)
+            # beside the lamps in the clouds, and over their heads where they only throw him a little
+            part = self.next.part if self.next else self.on.part
+            far = 128 if part == "clouds" else 106
+            if not 56 < self.x + self.plate_at * far < 584:
+                self.plate_at = -self.plate_at
+            tip.x, tip.y = self.x + self.plate_at * far, max(y - 50, 46) if self.quick() else max(y - 6, 70)
+        else:
+            tip.show()
 
     def look_gull(self, dt, y):
         """It doesn't care what he does, it stays where it is."""

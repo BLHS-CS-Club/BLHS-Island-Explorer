@@ -7,7 +7,7 @@ The green moves later on, because it's the back of a turtle. boat_parts.py in th
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, Words, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, people, pictures
 
 people("girl-rain-jacket")
 pictures("b3_host.png", 106, 70, " ".join("b3_host_%d" % i for i in range(13)))
@@ -29,12 +29,14 @@ for one in ("b3_boat", "b3_boat_front", "b3_boat2", "b3_boat2_front"):
 # the painting, measured on the screen: where the sea begins, how high the water is around the boats, how high the grass is
 SKY, SEA, FLAT = 148, 207, 177
 GREEN = 332                           # the middle of the green
-HALF, CLOSE, HOLE = 40, 13, 4         # so many steps from the flag is still on the green, close to it, and in the hole
+HALF, CLOSE, HOLE = 44, 13, 4         # so many steps from the flag is still on the green, close to it, and in the hole
 # how many yards, and how far that is on the screen. In April 2026 they really moved the start of hole 2 back like this
 FAR = {110: 128, 130: 152, 145: 172, 160: 190, 170: 206, 180: 220}
 CALM, MORE = 106, 4.0                 # how far a ball goes when the boat lies still, and how much farther for every degree
-TURN, SLOWS, PUSH, OVER = 1.7, 0.42, 6.0, 46
-W = 2 * math.pi / TURN
+SLOWS, PUSH, OVER = 0.42, 6.0, 46
+TURNS = 2.3, 2.6, 2.9, 3.1            # so many seconds to rock from one side to the other and back, after 0, 1, 2 and 3 lost rounds
+FIRST = 70, 60, 50, 40                # the points for the first star, the same way
+LATE = 0.16, 0.24, 0.32, 0.36         # whoever hits so much too late still gets the edge of the green
 FALL = 560                            # how fast a ball falls
 TEE = (44, -38)                       # where the ball lies in the boat, counted from its middle at the water
 NEXT = 0.9                            # so many seconds later the next ball lies there
@@ -100,20 +102,30 @@ class Boat:
 class HoleTwo(Game):
     title = "Hole 2"
     how = "You play Sumner, and more points wins. Rock the boat, and hit when the ring is on the green. A ball in the water costs a point."
-    controls = [("left right", "rock the boat"), ("space", "hit")]
+    controls = [("left right", "rock the boat"), ("space", "hit"), ("mouse", "move it to rock the boat, click to hit")]
+    arrows_by = "mouse"
     scene = "b3_sea"
     sounds_like = "sea"
     sides = ("Panthers", "Sumner")
-    goals = ("Get 50 points", "Get more points than Sumner", "Win by 40 points")
+    goals = ("Get 70 points", "Get more points than Sumner", "Win by 28 points")
+    first_star = tuple(["Get %d points" % n for n in FIRST[1:]])
     bounds = (0, 0, 640, 300)
     moves = []
 
     def start(self):
         self.secs, self.part = 0, "calm"
+        lost = min(3, self.lost_rounds)
+        self.turn, self.late = TURNS[lost], LATE[lost]
+        self.sway = 2 * math.pi / self.turn
+        self.half = HALF + 2 * lost
+        self.new_to_it = True                          # until he has rocked the first one onto the green, no ball costs anything
+        self.begun = 99                                # when the rocking starts
+        self.takes, self.lit_at, self.lit_reach, self.lit = 1, -9, 0, False
+        self.side, self.side_at, self.in_a_row, self.hit_at, self.weak = "left", 0, 0, 0, 0
         self.yards, self.back_to, self.away = 110, FAR[110], FAR[110]
         self.rough, self.trim = 0.12, 4.6
-        self.tips = self.lean = self.wet = self.pumped = self.falling = self.raised = self.sunk = 0
-        self.turned, self.leap, self.shows_space = False, None, False
+        self.tips = self.lean = self.wet = self.falling = self.raised = self.sunk = 0
+        self.turned, self.leap = False, None
         self.near = 0                                  # the circle for a birdie is there
         self.green, self.up, self.drifts, self.awake = GREEN, 0, 0, False
         self.yawn, self.open_for, self.blink, self.full, self.shaken = 3, 0, 2, 0, 0
@@ -166,9 +178,8 @@ class HoleTwo(Game):
         self.head = Actor("b3_head", 0, y + 0.1, shadow=False, joint=(94, 69))
         self.flag = Actor("b3_flag_0", 0, y + 0.5, shadow=False, joint=(2, 85))
         self.close = Actor("b3_near", 0, y + 0.4, shadow=False, joint="middle", alpha=0)
-        self.keys = [Key("left", 0, 0, alpha=0, scale=1.6), Key("right", 0, 0, alpha=0, scale=1.6)]
-        self.space = Key("space", 0, 0, alpha=0, scale=1.6)
-        self.paw = Actor("pointer", shadow=False, layer="screen", alpha=0)
+        self.keys = [KeyPlate(), KeyPlate()]
+        self.space = KeyPlate()
 
     def the_boats(self):
         self.boat = Boat(1, "b3_boat", ROW["his"])
@@ -188,38 +199,51 @@ class HoleTwo(Game):
 
     def play(self):
         self.call("Hit when the ring is on the green", "110 yards")
-        yield self.until(lambda: self.secs > 1.2 and abs(self.ring_x() - self.green) < CLOSE, 5)
-        self.shows_space = True
+        yield self.until(lambda: self.secs > 1.2 and self.lit, 5)
         if not self.hits:
             self.slow(1.4)
-        yield self.until(lambda: self.secs > 11 or self.hits > 5)
+        # nothing costs anything here, and it goes on when he has done it twice
+        yield self.until(lambda: self.secs > 10 and self.on_green > 1 or self.secs > 18)
         self.goes_back(130)
-        self.trim, self.rough, self.part = 0, 0.2, "rock"
-        self.call("Lean left and right, rock the boat", "130 yards")
+        self.begun = self.secs
+        self.trim, self.rough, self.part = -1, 0.2, "rock"
+        self.call("Hold the bright key, then the other" if not self.by_mouse else "Go to the bright sign, then back", "130 yards")
         self.host.say("Lean with me, then it goes farther!", 3)
+        before = self.on_green
+        yield self.until(lambda: self.on_green > before, 8)
+        self.new_to_it = False
         self.run(self.she_comes())
-        yield self.until(lambda: self.secs > 28)
+        yield self.until(lambda: self.rocking(17) and self.on_green > before or self.rocking(22))
+        self.begun = self.secs - 17
         self.goes_back(145)
-        self.part, self.near, self.rough = "flag", 1, 0.45
-        self.call("Close to the flag is 4 points", "145 yards")
+        self.trim, self.part, self.near, self.rough = 0, "flag", 1, 0.45
+        self.call("Keep rocking, the flag is 4 points", "145 yards")
         self.hill()
         self.every(5.5, self.hill)
-        yield self.until(lambda: self.secs > 44)
+        yield self.until(lambda: self.rocking(33))
         self.goes_back(160)
         self.part = "turtle"
         yield from self.wakes()
-        yield self.until(lambda: self.secs > 62)
+        yield self.until(lambda: self.rocking(51))
         self.goes_back(170)
         self.part = "beam"
         yield from self.cloudy()
-        yield self.until(lambda: self.secs > 78)
+        yield self.until(lambda: self.rocking(67))
         self.goes_back(180)
         self.part = "dark"
         self.lamp_out()
-        yield self.until(lambda: self.secs > 91)
+        yield self.until(lambda: self.rocking(81))
         yield from self.big_waves()
         yield from self.jumps()
         yield from self.counts()
+
+    def rocking(self, secs):
+        """If they have been rocking the boat for so long."""
+        return self.secs > self.begun + secs
+
+    def enough(self):
+        """So many points are the first star. After a lost round it takes fewer."""
+        return FIRST[min(3, self.lost_rounds)]
 
     def goes_back(self, yards):
         self.yards, self.back_to = yards, FAR[yards]
@@ -233,8 +257,8 @@ class HoleTwo(Game):
     def hill(self):
         """A long hill of water comes through and lifts her, then the green and then him."""
         # none of them hides the turtle while she wakes up
-        if self.part in ("flag", "turtle", "beam", "dark") and not 37 < self.secs < 46:
-            if self.secs < 32:
+        if self.part in ("flag", "turtle", "beam", "dark") and not 26 < self.secs - self.begun < 35:
+            if not self.rocking(21):
                 self.host.say("Here comes a wave!", 2)
             one = Actor("b3_mountain", shadow=False, joint="top")
             put(one, 860, 210, ROW["hill"])
@@ -245,14 +269,14 @@ class HoleTwo(Game):
         self.shake(3, 0.6)
         self.sound("blow")
         self.awake = True
-        self.call("The green moves, hit where it goes", "160 yards")
+        self.call("It swims! Hit when the ring glows", "160 yards")
         for i in range(7):
             self.burst("drops", (GREEN + random.randint(-120, 100), 206), 8)
             yield 0.15
         self.host.say("The green is a turtle!", 2.6)
 
     def cloudy(self):
-        self.call("The light shows you the green", "170 yards")
+        self.call("Keep rocking, the light shows where", "170 yards")
         for i, one in enumerate(self.clouds):
             self.run(self.rolls_in(one, (120, 196, 262, 60)[i]))
         self.beam = Actor("b3_beam_2", LAMP[0], 4, z=4 - LAMP[1], layer="screen", shadow=False, joint="left", alpha=0)
@@ -273,7 +297,7 @@ class HoleTwo(Game):
     def light_goes(self):
         """The light goes around, and only where it is he sees the green."""
         while self.part == "beam":
-            if self.secs > 72:
+            if self.rocking(61):
                 yield from self.the_sheep()
                 return
             for i in range(50):
@@ -330,19 +354,18 @@ class HoleTwo(Game):
         for one in (self.beam, self.lit_up, self.disc, self.shadow_of):
             one.remove()
         self.beam = None
-        self.darkness = 0.86
+        self.darkness = 0.8
         self.lamp.alpha = 0
         # only the edges of the waves, so there's something to see when it's dark
         self.edges = [Actor("b3_edge_%d" % i, 320, 1, z=-300, layer="screen", shadow=False, joint="top", alpha=0.45) for i in (1, 2)]
-        self.call("Aim for the balls that glow", "180 yards")
+        self.call("Hit it to the balls on the green", "180 yards")
 
     def big_waves(self):
         """Two waves as high as houses pick up the boats, and he hits everything he has left from up there."""
         self.left_in, self.before = 10, (self.score, self.theirs)
         self.sound("wash")
         self.shake(4, 1.2)
-        self.call("Empty the bucket, hit all ten", "10 left")
-        self.host.say("Big wave! Hit them all!", 2)
+        self.call("No leaning now, hit all ten balls", "10 left")
         for one in self.hills:
             one.remove()
         self.hills = []
@@ -351,7 +374,7 @@ class HoleTwo(Game):
             self.mountains.append((Actor("b3_mountain", shadow=False, joint="top", flip=i == 1), Actor("b3_mountain_edge", layer="screen", shadow=False, joint="top", flip=i == 1, alpha=0.8)))
         self.wave_at = self.secs
         self.part = "wave"
-        yield self.until(lambda: self.secs - self.wave_at > 9 or not self.left_in)
+        yield self.until(lambda: self.secs - self.wave_at > 11 or not self.left_in)
         self.left_in = 0
         self.call("Hold on!")
         yield 0.9
@@ -431,7 +454,7 @@ class HoleTwo(Game):
                 yield 0.17
             yield 0.3
         won = self.score - self.theirs
-        for i, enough in enumerate((self.score >= 50, won > 0, won >= 40)):
+        for i, enough in enumerate((self.score >= self.enough(), won > 0, won >= 28)):
             if enough:
                 self.earn(i + 1)
         if won > 0:
@@ -444,12 +467,12 @@ class HoleTwo(Game):
         self.finish(title, "%d to %d" % (self.score, self.theirs), "%d of your balls %s on the green." % (n, "is" if n == 1 else "are"))
 
     def demo(self):
-        self.secs = 12
+        self.secs = 19
         for n in range(3):
             for i in range(2 if n else 3):
-                yield self.hold("left", 0.8)
-                yield self.hold("right", 0.85)
-            yield self.until(lambda: self.ball_in <= 0 and abs(self.ring_x() - self.green) < CLOSE, 3)
+                yield self.hold("left", 1.1)
+                yield self.hold("right", 1.15)
+            yield self.until(lambda: self.ball_in <= 0 and self.lit, 3)
             yield self.tap("space")
             yield 0.6
         yield 1
@@ -477,6 +500,7 @@ class HoleTwo(Game):
             self.hit()
 
     def click(self, x, y, thing):
+        self.by_mouse = True
         self.hit()
 
     def hit(self):
@@ -495,17 +519,20 @@ class HoleTwo(Game):
                 return
             self.left_in -= 1
             if self.left_in:
-                self.call("Empty the bucket, hit all ten", "%d left" % self.left_in)
+                self.call("No leaning now, hit all ten balls", "%d left" % self.left_in)
         self.hits += 1
         self.ball_in = 0.3 if self.part == "wave" else NEXT
-        self.shot(self.boat, self.reach(), "b3_mint")
+        far, self.hit_at = self.reach(), self.secs
+        if not self.lit and self.secs - self.lit_at < self.late:
+            far = self.lit_reach                       # a moment too late still gets the edge
+        self.shot(self.boat, far, "b3_mint")
         self.sound("golf")
         self.sound("whoosh")
         self.freeze(0.04)
         self.burst("sparks", self.boat.spot(*TEE), 4)
         self.pose, self.pose_for = 4, 0.04
-        self.tips *= 0.55
-        self.boat.tilt *= 0.85
+        self.tips *= 0.85
+        self.boat.tilt *= 0.95
 
     def poses(self, dt):
         """Which picture of the swing he's in: the club goes up with the boat."""
@@ -548,14 +575,14 @@ class HoleTwo(Game):
     def ground(self, x):
         if self.mouth(x):
             return self.flat() + 46
-        return self.flat() + 3 if abs(x - self.green) <= HALF + 4 else SEA + 1
+        return self.flat() + 3 if abs(x - self.green) <= self.half + 4 else SEA + 1
 
     def green_at(self, secs):
         """Where the turtle has swum to by then."""
-        return GREEN + self.drifts * math.sin(2 * math.pi * (secs - 44) / 5)
+        return GREEN + self.drifts * math.sin(2 * math.pi * (secs - self.begun - 33) / 5)
 
     def wave_tilt(self, secs):
-        return 14 * math.sin(2 * math.pi * (secs - self.wave_at) / 1.3 - 1)
+        return 14 * math.sin(2 * math.pi * (secs - self.wave_at) / (self.turn * 0.74) - 1)
 
     def swell(self, x):
         """How high the hills of water lift something that swims there."""
@@ -617,7 +644,7 @@ class HoleTwo(Game):
                 much = math.exp(-off * off)
                 boat.lift += HIGH * much
                 pull -= off * much * 3
-            self.tips += (W * W * (pull - boat.tilt) - SLOWS * self.tips) * dt
+            self.tips += (self.sway ** 2 * (pull - boat.tilt) - SLOWS * self.tips) * dt
             boat.tilt += self.tips * dt
             if boat.tilt * self.tips < 0 and not self.turned:
                 self.turned = True
@@ -626,10 +653,12 @@ class HoleTwo(Game):
                     self.burst("drops", (boat.x + (-66 if boat.tilt > 0 else 66), SEA + 4), 5)
             elif boat.tilt * self.tips > 0:
                 self.turned = False
-            if abs(self.lean) > 0.6 and self.lean * self.tips < -8:
-                self.pumped += dt
+            self.weak = 0 if self.swings() > 0.6 * self.needs() or self.part == "calm" else self.weak + dt
+            if self.weak > 6 and not self.host.bubble:
+                self.weak = 0
+                self.host.say("Lean one way, then the other, like on a swing!", 3)
             if abs(boat.tilt) > OVER:
-                if self.part in ("rock", "flag", "turtle", "beam", "dark") and self.secs < 88:
+                if self.part in ("rock", "flag", "turtle", "beam", "dark") and not self.rocking(77):
                     self.falls_in()
                 else:
                     # not right before the big wave, or he'd miss it
@@ -643,14 +672,21 @@ class HoleTwo(Game):
     def leans_to(self, t, lean, tips, since):
         """Which way the water and his weight push the boat."""
         # whoever stays on one side gets balanced out by the other one in the boat, so only rocking does something
-        push = PUSH * lean * clamp((1.5 - t + since) / 0.4, 0, 1)
-        if self.by_mouse:
-            # a hand on a mouse is later than a finger on a key, so leaning with the boat does more and against it less
-            push *= 1.25 if lean * tips < 0 else 0.25
+        push = PUSH * lean * clamp((self.turn / 2 + 0.6 - t + since) / 0.4, 0, 1)
+        # hands are late, so leaning with the boat does more and against it less. when it rocks enough it doesn't get much wilder
+        push *= (1.25 if lean * tips < 0 else 0.25) * clamp((self.needs() + 16 - self.swings()) / 8, 0.15, 1)
         if self.part == "calm":
             # nobody rocks it yet, so the ring goes over the green and back by itself, nice and slow
             push -= 9 * math.sin(2 * math.pi * t / 3.4)
         return self.trim - push + self.rough * (1.4 * math.sin(2 * math.pi * t / 2.9) + math.sin(2 * math.pi * t / 1.83 + 1))
+
+    def swings(self):
+        """How far the boat rocks to each side."""
+        return math.sqrt((self.boat.tilt - self.trim) ** 2 + (self.tips / self.sway) ** 2)
+
+    def needs(self):
+        """How far it has to rock, so the ring gets to the flag."""
+        return (self.back_to - CALM) / MORE - self.trim
 
     def falls_in(self):
         """Too much, and he slides out of the boat. He comes back with a fish."""
@@ -753,7 +789,7 @@ class HoleTwo(Game):
         if self.hers < 0 and boat.tilt > need * 0.85 and self.part not in ("calm", "leap", "count"):
             self.hers = 0.7 if wave else 1.6
             # she's good. when she's far ahead she misses a little more, and a little less when she's behind
-            misses = 0.17 + clamp((self.theirs - self.score) / 150, -0.12, 0.26)
+            misses = 0.19 + 0.04 * min(3, self.lost_rounds) + clamp((self.theirs - self.score) / 150, -0.12, 0.26)
             off = random.randint(56, 80) if random.random() < misses else random.randint(0, 11) if random.random() < 0.36 else random.randint(15, 34)
             off *= random.choice((-1, 1))
             self.shot(boat, self.away - (self.green_at(self.secs + 1) - GREEN) - off, "b3_gold")
@@ -775,8 +811,7 @@ class HoleTwo(Game):
             edge.alpha = 0.8 * one.alpha
         for one in self.hills:
             put(one, one.x, SEA + 2 - HIGH + 3 * math.sin(self.secs + one.x / 60))
-        if self.keys:
-            self.hints()
+        self.hints()
         self.thor.place[0] = -2 + 10 * self.lean
         self.thor.place[3] = 5 * self.lean
         self.host.place[0] = -48 + 5 * self.lean
@@ -822,8 +857,11 @@ class HoleTwo(Game):
         vx, vy, takes = self.path_of(x0, y0, to, self.ground(to), self.rise(far))
         play = self.part not in ("leap", "count") and self.wet <= 0 and (self.part != "wave" or self.left_in)
         ready = 0 if not play else 1 if self.ball_in <= 0 else 0.35
-        off = abs(to - self.green)
-        on = off <= HALF
+        # the ring only lights up when a ball hit right now comes down on the green, also when she swims
+        self.takes, off = takes, abs(to - self.green_at(self.secs + takes))
+        on = self.lit = play and off <= self.half
+        if off <= self.half - 4:
+            self.lit_at, self.lit_reach = self.secs, far
         if self.ticks % 2:
             looks = "b3_dot_on" if on else "b3_dot"
             for i, dot in enumerate(self.dots):
@@ -834,25 +872,46 @@ class HoleTwo(Game):
                 dot.alpha = ready * (0.5 + 0.06 * i) if self.part != "dark" or i < 5 else 0
         put(self.ring, to, self.ground(to) + (3 if on else 0))
         self.ring.picture = "b3_ring_flag" if on and self.near and off <= CLOSE or self.mouth(to) else "b3_ring_on" if on else "b3_ring"
-        self.ring.alpha = ready * (0.18 if self.part == "dark" else 1)
-        if self.part == "dark":
-            self.ring.picture = "b3_ring"
+        self.ring.scale = 1.25 if on and ready == 1 else 1
+        self.ring.shines = 46 if on else 24
+        self.ring.alpha = ready * (0.65 if self.part == "dark" else 1)
 
     def hints(self):
-        """Which side to lean to right now, until he has got it."""
-        if self.pumped > 2.2 or self.part in ("turtle", "beam"):
-            for one in self.keys + [self.space, self.paw]:
-                one.remove()
-            self.keys = []
-            return
-        show, left = self.part in ("rock", "flag") and self.secs > 12.6, self.tips > 0
-        for key, on, x in zip(self.keys, (left, not left), (-88, 104)):
-            key.x, key.y = max(16, self.boat.x + x), 222
-            key.alpha = 0 if not show or self.by_mouse else 1 if on else 0.25
-        self.space.x, self.space.y = self.boat.x + 50, 226
-        self.space.alpha = 1 if self.shows_space and self.hits < 2 and not self.by_mouse else 0
-        self.paw.alpha = 1 if show and self.by_mouse else 0
-        put(self.paw, self.boat.x + (-70 if left else 80), 232, 3)
+        """Which way to lean right now, and when to hit. Both get pale when he can do it."""
+        part, mouse = self.part, self.by_mouse
+        # where the boat will be tipping to when his finger gets there
+        soon = self.tips * math.cos(self.sway * 0.2) - (self.boat.tilt - self.trim) * self.sway * math.sin(self.sway * 0.2)
+        side = "left" if soon > 0 else "right"
+        if side != self.side and self.secs - self.side_at > 0.4:
+            self.side, self.side_at = side, self.secs
+        show, x = part in ("rock", "flag", "turtle", "beam", "dark") and self.wet <= 0, max(44, self.boat.x - 46)
+        good = self.swings() > self.needs() + 3
+        for plate, key, at in zip(self.keys, ("left", "right"), (x, x + 92)):
+            plate.x, plate.y = at, 264
+            plate.show(key if show else None, "Lean", now=key == self.side)
+            plate.alpha = 0 if not show else 0.3 if key != self.side else 0.65 if good else 1
+            if show and mouse:
+                plate.text = "Mouse"
+        play = part not in ("leap", "count") and self.wet <= 0 and (part != "wave" or self.left_in)
+        help_him = part in ("calm", "wave") or self.in_a_row < 3 or self.secs - self.hit_at > 4
+        now = self.lit and self.ball_in <= 0
+        # while he learns to rock the boat there's nothing else to look at
+        ready = play and help_him and (now or part != "rock" or self.on_green > 2 and self.swings() > self.needs() * 0.6)
+        self.space.x, self.space.y = GREEN, 264
+        self.space.show("space" if ready else None, "Hit", now=now)
+        if ready:
+            self.space.alpha = 1 if now else 0.5
+            if mouse:
+                self.space.text = "Click"
+
+    def says_why(self, x, text):
+        """Why a ball got him nothing, and what it cost."""
+        words = Words(text, clamp(x, 80, 560), 235, 2, "#ffc4a8", plate=True, layer="screen")
+        for i in range(34):
+            words.scale = 1.15 if i < 3 else 1
+            words.alpha = min(1, (34 - i) / 8)
+            yield 0.04
+        words.remove()
 
     def flies(self, dt):
         for ball in list(self.flying):
@@ -869,20 +928,21 @@ class HoleTwo(Game):
         if ball.ours and self.mouth(ball.x):
             return self.gulp(ball)
         off = ball.x - self.green
-        if abs(off) > HALF:
-            return self.sinks(ball)
+        if abs(off) > self.half:
+            return self.sinks(ball, off)
         points = 5 if abs(off) <= HOLE else 4 if self.near and abs(off) <= CLOSE else 3
         if points > 3:
             self.shaken = 0.8
         if ball.ours:
             self.on_green += 1
+            self.in_a_row += 1
             self.birdies += points > 3
         if self.part in ("wave", "leap"):
             self.later.append((ball, points))
             self.sound("tap")
         elif ball.ours:
             self.score += points
-            if self.score >= 50:
+            if self.score >= self.enough():
                 self.earn(1)
             self.float({3: "Par, 3", 4: "Birdie, 4", 5: "Hole in one, 5"}[points], (ball.x, max(112, self.flat() - 14)), "good")
             self.sound("right")
@@ -905,15 +965,18 @@ class HoleTwo(Game):
         if len(self.lying) > 12:
             self.lying.pop(0).remove()
 
-    def sinks(self, ball):
+    def sinks(self, ball, off):
         self.sound("plop")
         x = ball.x
         self.burst("drops", (x, SEA), 7)
-        if self.part not in ("wave", "leap"):
+        why, free = "Too far" if off > 0 else "Too short", self.new_to_it or self.part in ("wave", "leap")
+        if ball.ours:
+            self.in_a_row = 0
+            self.run(self.says_why(x, why if free or not self.score else why + "  -1"))
+        if not free:
             # a ball in the water costs one more hit, so here it costs a point
             if ball.ours:
                 self.score = max(0, self.score - 1)
-                self.float("-1", (x, SEA - 8), "bad")
             else:
                 self.theirs = max(0, self.theirs - 1)
         ball.remove()

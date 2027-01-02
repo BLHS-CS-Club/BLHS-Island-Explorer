@@ -448,9 +448,11 @@ class Snow(Part):
 class Monday(Signs):
     title = "Monday morning"
     how = "Two big hands copy everything you sign. Use them to get as many people as you can through the rain and into class."
-    controls = [("arrows", "move them"), ("space", "the rest"), ("mouse", "works too")]
+    controls = [("arrows", "move them"), ("space", "the rest"), ("mouse", "the hands follow it, click for the rest")]
+    arrows_by = "mouse"
     scene = "stage"
     sounds_like = "rain"
+    bare_words = True
     parts = Door, Boat, School, Snow
     places = ("front",)
     goals = 350, 650, 900

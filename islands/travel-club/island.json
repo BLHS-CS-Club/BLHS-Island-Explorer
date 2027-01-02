@@ -9,7 +9,7 @@
   "spot": "travel-club",
   "source": "The school's list of clubs (June 2026)",
   "badges": {
-    "travel-passports": "Nine Passports",
+    "travel-passports": "Passport Finder",
     "travel-picture": "One More",
     "travel-huskies": "Never Let Go",
     "travel-train": "Ten Heads"
@@ -49,7 +49,7 @@
       0.35
     ],
     "yearbook": [
-      "Nine passports, and nobody ever asked about the ninth one.",
+      "I went into the suitcase to get everybody's passport.",
       "It's one picture, and it took us all year.",
       "I only let go of the sled because somebody asked me to.",
       "I counted everybody except me."

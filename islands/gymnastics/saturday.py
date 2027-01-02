@@ -2,9 +2,9 @@
 import math
 import random
 
-from minigame import Actor, Key, Line, Words
+from minigame import Actor, KeyPlate, Line, Words
 
-from landings import BEAM, FLOOR, HALF, OFF, Landings
+from landings import BEAM, EASY_LIGHT, FLOOR, HALF, OFF, SIDE, WIDE_LIGHT, Landings
 from vault import ARMS, GROUND, LOWS, SLOW, Vault
 
 EVENTS = ("vault", "bars", "floor", "beam")
@@ -21,8 +21,8 @@ class Lanterns:
     def __init__(self, game):
         self.game, self.t, self.x = game, 0, 26
         self.line = Line([(26, -20), (26, -10)], "#5d4630", 2, layer="screen")
-        self.lamps = [Actor("six_state_lantern", 26, -40, joint="top", layer="screen", shadow=False, tint="#4c4458", swings=3) for _ in EVENTS]
-        self.names = [Words(name, 26, -40, 1, "#cfc3d8", layer="screen", plate=True) for name in EVENTS]
+        self.lamps = [Actor("six_state_lantern", 26, -40, joint="top", layer="screen", shadow=False, tint="#8d84a3", swings=3) for _ in EVENTS]
+        self.names = [Words(name, 26, -40, 1, "#e6dcf0", layer="screen", plate=True) for name in EVENTS]
         self.lit = [None] * 4
 
     def comes(self, dt):
@@ -89,8 +89,9 @@ class Saturday(Landings):
         self.shade = Actor("six_sun_spot", self.floor, 302, z=16, layer="floor", shadow=False, alpha=0, tint="#101830")
         self.mark = Actor("six_paw_light", self.beam - OFF, 278, layer="floor", shadow=False, alpha=0)
         self.birds = game.birds
-        self.keys = [Key("left", 0, 0, alpha=0), Key("right", 0, 0, alpha=0)]
-        self.key, self.hint = Key("space", 0, 0, alpha=0), Words("", 0, 0, 1, "#ffe08a", plate=True, alpha=0)
+        self.need, self.calm = 0, 9                      # which arrow he needs right now, and for how long he hasn't needed one
+        self.wide = EASY_LIGHT if game.lost_rounds else WIDE_LIGHT
+        self.tip = KeyPlate()
         self.shows = Actor("six_lamp_light", *self.bars[0], joint="middle", shadow=False, alpha=0)          # the bar he needs next has a light on it
         self.lamps = Lanterns(game)
         self.good = [True] * 4
@@ -142,14 +143,23 @@ class Saturday(Landings):
     def says(self):
         """What the line on top says right now."""
         if self.part == "vaults":
-            return "Paws, board, table, then hold on!"
+            return "Keep holding, and grab the bar!" if self.vault.state == "flies" else "Space on every paw, hold on the board!"
         if self.part in ("hangs", "flies") and self.then in ("bar", "first"):
-            return ("Let go going up, then grab again!", "Let go going up, then grab again!", "The next one swings. Wait for it!",
+            return ("Let go going up, then grab again!", "Let go going up, then grab again!", "Keep holding until the bar swings in!",
                     "Let go at the far end!", "Once around, then let go!")[self.i if self.part == "hangs" else self.todo]
         if self.part == "bounces" or self.part == "flies" and self.then == "floor":
-            return "Too high! Steer your shadow." if self.jumps == 3 else "Land in the light! Left or right."
+            if self.part == "flies":
+                return "Land in the light!"
+            # the key says which way, and that changes too often to read it up here
+            return "Get your shadow into the light!" if self.jumps == 3 else "Follow the arrow into the light!"
         if self.part == "tips" or self.part == "flies" and self.then == "beam":
-            return "Now flip off! Hold Space." if self.free else "A parrot! Lean the other way." if self.beat else "Four inches wide. Don't fall!"
+            if self.free:
+                return "Now flip off! Hold Space."
+            if self.part == "flies":
+                return "The beam! Lean when an arrow shows."
+            if self.need:
+                return ("The parrot pulls! Lean %s!" if self.pulls else "You're tipping! Lean %s!") % SIDE[self.need]
+            return "Good! Stay up there." if self.calm > 0.3 else None
         return {"leaps": "Let go, and land on your feet!", "drops": "Up again, and on to the next one!", "runs": "Up again, and on to the next one!",
                 "tumbles": "Off the beam!"}.get(self.part)
 
@@ -178,17 +188,25 @@ class Saturday(Landings):
             return
         self.lamps.comes(dt)
         self.t += dt
-        self.hint.alpha = self.key.alpha = 0
+        self.key = None
         self.bright = 0
         getattr(self, self.part)(dt)
+        if self.key and self.key[0] in ("left", "right") and not self.tip.text.startswith("[%s]" % self.key[0]):
+            at = self.tip.x, self.tip.y                  # a new key for the other side, or the old one would hang on the wrong side for a moment
+            self.tip.remove()
+            self.tip = KeyPlate()
+            self.tip.x, self.tip.y = at
+        self.tip.show(*self.key or ())
         self.shine(dt)
         self.shows.alpha += (self.bright - self.shows.alpha) * min(1, dt * 12)
 
     def done(self, i):
         self.lamps.shows(i, self.good[i])
 
-    def falls(self, i):
+    def falls(self, i, why, y=150):
         self.good[i] = False
+        self.game.out_of_reach(3)
+        self.game.reads(why, self.x, y)
         self.game.sound("mat")
         self.done(i)
 
@@ -204,12 +222,12 @@ class Saturday(Landings):
                 v.body.be(self.x, self.y, 60 * (1 - left / 0.096), "long", flies=True)
         if v.how == "caught":
             if not v.hits[-1]:
-                self.falls(0)
+                self.falls(0, "No push! Hold from the board on")
             self.done(0)
             self.grabs(0)
         elif v.how == "towel" and v.over:
             if self.good[0]:
-                self.falls(0)
+                self.falls(0, "No jump! Space on the board")
             self.x = v.table + 30
             self.goes("runs")
 
@@ -231,18 +249,17 @@ class Saturday(Landings):
         if self.then in ("bar", "first"):
             self.lights(self.todo, 0.8)
             x, y = self.bar(self.todo)
-            self.tells("hold on!", self.t > 0.2 and self.then == "bar" and not self.game.hands(), (x + 54, y - 10))
+            self.tells("Hold", self.t > 0.2 and self.then == "bar" and not self.game.hands(), (x + 54, y - 10))
         if k == 1:
             self.x, self.y, self.angle = self.b
             {"first": self.climbs, "bar": self.arrives, "floor": self.touches, "beam": self.on_beam, "team": self.caught,
              "feet": self.is_done}[self.then]()
 
-    def tells(self, text, on=True, at=None):
-        """The key next to him, and one or two words, for somebody who's never done this one."""
+    def tells(self, text, on=True, at=None, now=True):
+        """The key next to him, and one or two words. Pale is what comes next, bright is now."""
         if on:
-            x, y = at or (self.x + 50, self.y - 8)
-            self.key.x, self.key.y, self.key.alpha = x, y, 1
-            self.hint.text, self.hint.x, self.hint.y, self.hint.alpha = text, x, y + 22, 1
+            self.tip.x, self.tip.y = at or (self.x + 66, self.y)
+            self.key = "mouse" if self.game.by_mouse else "space", text, now
 
     # ---- the bars
 
@@ -263,12 +280,14 @@ class Saturday(Landings):
         if self.game.hands() or self.game.time - self.last_press < 0.3:
             self.grabs(self.todo)
         else:
-            self.lets_go()
+            self.lets_go("Hold Space to grab the bar")
 
-    def lets_go(self):
+    def lets_go(self, why):
         """Down he goes. That was it for the bars, but he still gets to the next one."""
         if self.good[1]:
-            self.falls(1)
+            self.falls(1, why)
+        else:
+            self.game.reads(why, self.x, 150)
         self.tries += 1
         if self.tries > 1:                               # not the same one again, and somebody who falls all the time runs on to the floor
             self.todo = max(self.todo, self.i + 1) if self.tries < 4 else 5
@@ -331,23 +350,21 @@ class Saturday(Landings):
         hold, far = self.game.hands(), self.i + 1 == CHAIN and not self.swing.comes_near(AIR[2])
         if self.i < 4:
             self.lights(self.i + 1, 0.3 if far or not good else 0.75 + 0.25 * math.sin(self.t * 30))
-        beside = bx + 108, by + 2                        # his legs don't get that far
+        beside = bx + 112, by + 6                        # his legs don't get that far
         if not self.pressed and not hold:
-            self.tells("hold on", at=beside)
-        elif far:
-            self.tells("wait for it", at=beside)
-        elif self.i == 4 and self.lean < 200:
-            self.tells("once around", at=beside)
+            self.tells("Hold", at=beside)
+        elif far or self.i == 4 and self.lean < 200 or not good:
+            self.tells("Hold", at=beside, now=False)
         else:
-            self.tells("let go!", good, beside)
+            self.tells("Let go", at=beside)
         if self.t > (8 if self.pressed else 6 if self.good[1] else 2.6) or self.lean > 1800:
-            self.lets_go()                               # nobody can hang there forever, or go around forever
+            self.lets_go("Hold, then let go on the way up")                 # nobody can hang there forever, or go around forever
         elif self.pressed and not hold:
             self.late += dt
             if good:
                 self.takes_off(far)
             elif self.late > 0.16:
-                self.lets_go()
+                self.lets_go("Let go on the way up")
 
     def takes_off(self, far):
         i = self.i

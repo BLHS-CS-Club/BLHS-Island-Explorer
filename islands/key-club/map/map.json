@@ -664,12 +664,12 @@
     {
       "name": "candy",
       "kind": "post",
-      "x": 447,
-      "y": 233,
+      "x": 449,
+      "y": 243,
       "r": 14,
       "stand": [
-        447,
-        233
+        449,
+        243
       ],
       "facing": "north-west",
       "label": "the red house",
@@ -713,11 +713,11 @@
       "name": "apples",
       "kind": "post",
       "x": 388,
-      "y": 238,
+      "y": 216,
       "r": 14,
       "stand": [
         388,
-        238
+        216
       ],
       "facing": "west",
       "label": "the apples",

@@ -51,7 +51,7 @@ def plays(me, game):
             if who.bubble and who.bubble[0] == "Cheese!" and (who is game.queen or not me.knows("the dragon can't wait", 0.5)):
                 me.learns("the dragon can't wait")
                 pull("lights", who)
-        if game.time - getattr(game, "up", -9) < 0.6:
+        if game.time - getattr(game, "up", -9) < 0.8:
             pull("lights", "jump")
         return me.thinks("they're counting", 60)
     if game.level == 4:
@@ -59,9 +59,7 @@ def plays(me, game):
     for card in game.cards:
         # on the festival's desk he has to find the switch with the same picture first
         if game.level < 3 or me.thinks(card, 0.2 if card.kind in game.known else 0.8):
-            pull(card.kind, card, None if game.waiting else card.at - game.now)
-    if game.hinted and not game.cards and game.hinted in game.gags:
-        pull(game.hinted, "arrow")
+            pull(card.kind, card, None if game.waiting or game.frozen else card.at - game.now)
 
 
 def signs(me, game, pull):

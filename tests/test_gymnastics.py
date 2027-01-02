@@ -8,10 +8,11 @@ import minigame
 from tests import pump
 
 
-def begin(year):
+def begin(year, lost=0):
     random.seed(4)
     pump.load("gymnastics")
     game = __import__("island").event(year)
+    game._easier(lost)
     pump.begin(game)
     return game
 
@@ -56,7 +57,7 @@ class Gymnastics(unittest.TestCase):
                 degrees = [b.flight(turn)[3] for turn in range(0, 100)]
                 for flips in (1, 2, 3):
                     self.assertGreater(sum(n >= flips for n in degrees), 9, "%d flips from %d to %d" % (flips, i, j))
-                self.assertEqual((0, 0), (degrees[5], degrees[95]), "%d to %d" % (i, j))
+                self.assertEqual((0, 0), (degrees[5], b.flight(160)[3]), "%d to %d" % (i, j))
                 self.assertEqual(degrees[16:85], sorted(degrees[16:85]), "later is never less, %d to %d" % (i, j))
 
     def test_the_number_on_top_of_the_dots_is_what_he_gets(self):
@@ -81,6 +82,72 @@ class Gymnastics(unittest.TestCase):
         self.assertTrue(wait(game, 6, hold=True, until=lambda: b.state == "swings" and b.turn > 90))
         wait(game, 1 / 60)
         self.assertEqual("flies", b.state)
+
+    def on_a_bar(self, turn):
+        """Two bars in front of him, nothing is given to him any more, and he's that far around when he lets go."""
+        game = begin(1)
+        b = game.bars
+        b.easy = 0
+        b.ahead = [__import__("swings").Post(game, 330), __import__("swings").Post(game, 520)]
+        self.assertTrue(wait(game, 6, hold=True, until=lambda: b.state == "swings" and b.turn > turn))
+        wait(game, 1 / 60)
+        return game, b
+
+    def test_too_early_and_a_bit_too_late_still_get_him_over_with_one_flip(self):
+        for turn, word in ((-40, "early"), (110, "late")):
+            game, b = self.on_a_bar(turn)
+            self.assertTrue(wait(game, 4, until=lambda: b.state == "flies"), word)
+            self.assertEqual((1, True), (b.flips, word in b.why.text))
+        game, b = self.on_a_bar(170)
+        self.assertEqual(("drops", "You let go too late"), (b.state, b.why.text))
+
+    def test_hitting_the_key_all_the_time_does_not_get_him_across(self):
+        game, b = self.on_a_bar(-40)
+        b.wrong = 2
+        self.assertTrue(wait(game, 4, until=lambda: b.state == "sticks"))
+        self.assertEqual((0, 1), (game.made, b.fallen))
+
+    def test_too_early_twice_in_a_row_gets_him_over_without_a_flip_and_a_right_one_counts_again(self):
+        game, b = self.on_a_bar(-40)
+        b.hasty = 1
+        self.assertTrue(wait(game, 4, until=lambda: b.state == "flies"))
+        self.assertEqual((0, "Too early again, no flip"), (b.flips, b.why.text))
+        self.assertTrue(wait(game, 4, hold=True, until=lambda: b.state == "swings"))
+        self.assertEqual((0, 0), (game.made, b.fallen))
+        self.assertTrue(wait(game, 4, hold=True, until=lambda: b.state == "swings" and not b.sure and b.turn > 40))
+        wait(game, 1 / 60)
+        self.assertEqual(("flies", 0), (b.state, b.hasty))
+        self.assertGreater(b.flips, 0)
+
+    def test_nobody_gets_the_first_star_without_looking_even_after_lost_rounds(self):
+        from tools import lazy
+        for lost in (0, 2):
+            for who in ("everything", "space"):
+                random.seed(7)
+                pump.load("gymnastics")
+                game = __import__("island").event(1)
+                game._easier(lost)
+                self.assertEqual(0, lazy.play(game, lazy.PLAYERS[who](0), 400)[1], (who, lost))
+
+    def test_a_late_catch_is_half_the_flips(self):
+        game, b = self.on_a_bar(68)
+        flips = b.flips
+        self.assertTrue(wait(game, 3, until=lambda: b.grabs))
+        self.assertEqual(("[space] Hold", True), (b.tip.text, b.tip.now))
+        wait(game, 1, hold=True, until=lambda: b.state == "swings")
+        self.assertEqual((3, 1, 0), (flips, game.made, b.fallen))
+
+    def test_the_key_says_let_go_exactly_when_it_is_right(self):
+        game = begin(1)
+        b = game.bars
+        wait(game, 0.1)
+        self.assertEqual("[space] Hold", b.tip.text)
+        self.assertTrue(wait(game, 4, hold=True, until=lambda: b.state == "swings" and b.turn > -20))
+        self.assertEqual(("[space] Let go", False), (b.tip.text, b.tip.now))
+        self.assertTrue(wait(game, 4, hold=True, until=lambda: b.turn > 30))
+        self.assertEqual(("[space] Let go", True), (b.tip.text, b.tip.now))
+        self.assertTrue(wait(game, 4, hold=True, until=lambda: b.turn > 120))
+        self.assertEqual("[space] Hold", b.tip.text)
 
     def on_the_clock(self):
         """The last day of year one, and he just got hold of the axle of the clock."""
@@ -120,6 +187,15 @@ class Gymnastics(unittest.TestCase):
             self.assertTrue(wait(game, 9, until=lambda: game.over))
             self.assertEqual((15, 0), (len(game.tower.lamps), game.axle.falls))
 
+    def test_nobody_jumps_back_on_the_clock_while_everybody_is_happy(self):
+        game, b = self.on_the_clock()
+        self.assertTrue(wait(game, 9, hold=True, until=lambda: b.rounds == 3 and b.turn > 360 * 3 + 20))
+        self.assertTrue(wait(game, 4, until=lambda: b.on is game.there))
+        game.left = 0
+        wait(game, 0.1)
+        self.assertTrue(wait(game, 9, hold=True, until=lambda: game.over))
+        self.assertIs(game.there, b.on)
+
     def test_whoever_stays_on_the_mat_is_done_in_the_morning(self):
         game, b = self.on_the_clock()
         self.assertTrue(wait(game, 9, hold=True, until=lambda: b.rounds == 2 and b.turn > 360 * 2 + 20))
@@ -157,6 +233,54 @@ class Gymnastics(unittest.TestCase):
             wait(game, 0.2)
             self.assertEqual(more, game.raw > 0)
             self.assertEqual(0, game.him.pose)
+
+    def test_the_key_over_his_head_says_what_to_do_right_now(self):
+        game = self.stormy()
+        game.hints = game.storm = True
+        wait(game, 0.6)
+        self.assertEqual(("[space] Hold", "It's calm! Hold Space for a pose!"), (game.tip.text, game.line))
+        for side, key in ((-1, "left"), (1, "right")):
+            game.him.tilt = game.him.fast = 0
+            game.wave(side, 10, 2.4)
+            wait(game, 0.6)
+            self.assertEqual(("[%s] Lean" % key, "A wave! Lean %s!" % key), (game.tip.text, game.line))
+            while game.waves:
+                game.waves.pop().remove()
+        game.him.tilt, game.him.fast = 50, 0
+        wait(game, 0.1)
+        self.assertEqual("", game.tip.text)
+        self.assertIn("You fell!", game.line)
+
+    def test_the_line_names_the_same_key_as_the_plate_from_the_first_wave_to_the_last(self):
+        game = begin(2)
+        said = set()
+
+        def same():
+            for side in ("left", "right"):
+                if game.tip.text == "[%s] Lean" % side and game.line:
+                    said.add(game.line)
+                    self.assertIn("Lean " + side, game.line)
+            return game.time > 9
+        game.him.leans_to = lambda: game.need or 0
+        wait(game, 10, until=same)
+        self.assertIn("A wave! Lean left, toward it!", said)
+        game = self.stormy()
+        game.hints = game.storm = True
+        game.run(game.goes_over())
+        wait(game, 0.5)
+        self.assertEqual(("[space] Hold", "A giant wave! One more pose, quick!"), (game.tip.text, game.line))
+        game.him.tilt, game.him.fast = 20, 0
+        said.clear()
+        wait(game, 12, until=lambda: same() and game.wants_a_pose)
+        self.assertIn("You're tipping! Lean left!", said)
+        self.assertIn("She's going over! Lean right!", said)
+
+    def test_a_key_that_stays_down_too_long_never_throws_him_off(self):
+        for side in (-1, 1):
+            game = self.stormy()
+            game.him.leans_to = lambda: side
+            wait(game, 8)
+            self.assertEqual(0, game.him.falls)
 
     def test_whoever_falls_loses_the_pose_and_gets_back_up(self):
         game = self.stormy()
@@ -229,19 +353,51 @@ class Gymnastics(unittest.TestCase):
         game = begin(3)
         game.part = "small"
         self.assertEqual(("good", 1), self.jumps(game, 1.12))
-        self.assertEqual(2 if game.in_light else 1, game.springs.long - 1)
+        self.assertEqual(3, game.springs.long)         # never less, or nobody has the time to steer and flip
+        flips = game.flips
         self.assertEqual(("sits", 0), self.jumps(game, 9))
-        self.assertEqual((1, 1, 2), (game.sits, game.size, game.springs.long))
+        self.assertEqual((1, 2, 2, flips + 1), (game.sits, game.size, game.springs.long, game.flips))      # half of the two flips count
+        self.assertIn("Let go earlier!", game.verdict.text)
+        self.jumps(game)                               # he gets up, and the next time he only holds on it's worth nothing
+        game.sat = True
+        self.assertEqual(("sits", 0), self.jumps(game, 9))
+        self.assertEqual(flips + 1, game.flips)
+
+    def test_every_landing_says_what_was_off(self):
+        game = begin(3)
+        self.jumps(game)
+        self.assertEqual("Too far left", game.verdict.text)
+        game.part = "small"
+        for off, till, text in ((0, 1.12, "1 flip"), (150, 1.12, "Too far left"), (-150, 1.12, "Too far right"), (0, None, "No flip")):
+            game.springs.x = 320
+            game.light.to = 320 + off
+            self.jumps(game, till)
+            self.assertIn(text, game.verdict.text)
+
+    def test_hitting_space_over_and_over_is_worth_half(self):
+        game = begin(3)
+        game.part = "small"
+        self.jumps(game, 2.12)
+        self.assertEqual(2, game.flips)
+        game.taps = 2
+        self.jumps(game, 2.12)
+        self.assertEqual((3, True), (game.flips, "don't tap" in game.verdict.text))
+
+    def test_the_first_star_costs_less_after_a_lost_round(self):
+        for lost, needs in ((0, 6.0), (1, 5.0), (2, 4.0), (3, 4.0)):
+            game = begin(3, lost)
+            self.assertEqual("Get a %.1f" % needs, game.goals[0])
+            self.assertEqual(needs, game.needs[0])
 
     def test_in_the_light_he_goes_higher_and_next_to_it_lower(self):
         game = begin(3)
-        game.part, game.size = "small", 1
+        game.part, game.size, game.time = "small", 2, 20
         game.light.to = game.springs.x
         self.jumps(game, 1.12)
-        self.assertEqual(3, game.springs.long)
-        game.light.to = game.springs.x + 150
+        self.assertEqual(4, game.springs.long)
+        game.light.to = game.springs.x + (150 if game.springs.x < 320 else -150)
         self.jumps(game, 1.12)
-        self.assertEqual(2, game.springs.long)
+        self.assertEqual(3, game.springs.long)
 
     def test_the_first_flips_open_by_themselves(self):
         game = begin(3)
@@ -252,7 +408,7 @@ class Gymnastics(unittest.TestCase):
         nine = __import__("nine")
         self.assertEqual(9.6, nine.STARS[2])
         game = begin(3)
-        game.count(108)
+        game.count(112)
         self.assertEqual(2, game._reached())
         game.count(2)
         self.assertEqual((3, 9.6), (game._reached(), game.number))
@@ -309,6 +465,44 @@ class Gymnastics(unittest.TestCase):
         self.assertEqual(("towel", 4.0), (v.how, v.number))
         self.assertTrue(wait(game, 4, until=lambda: game.now is not v))
         self.assertTrue(game.now.eases)
+
+    def test_who_holds_from_the_board_on_flips_and_reads_why_it_was_worth_that_much(self):
+        game = begin(4)
+        v = game.now
+        self.assertTrue(wait(game, 4, until=lambda: v.state == "runs"))
+        for i in range(len(v.spots)):
+            wait(game, 9, until=lambda: v.i == i and v.until() < 0.03)
+            wait(game, 0.05, hold=True)
+        wait(game, 9, until=lambda: v.until() < 0.03)
+        self.assertIn("Hold", v.tip.text)
+        self.assertTrue(wait(game, 6, hold=True, until=lambda: "Let go" in v.tip.text))
+        self.assertTrue(wait(game, 5, until=lambda: v.how))
+        self.assertEqual("stuck", v.how)
+        self.assertGreater(v.flips, 1)
+        self.assertIn("%d flips" % v.flips, game.why.text)
+        self.assertEqual(1, game.why.alpha)
+
+    def test_too_early_for_the_board_still_gets_her_up(self):
+        game = begin(4)
+        v = game.now
+        wait(game, 4, until=lambda: v.state == "runs")
+        v.i, v.x, v.v, v.teaches = len(v.spots), v.board - 95, 300, False
+        v.press()
+        self.assertEqual("runs", v.state)
+        self.assertTrue(wait(game, 2, until=lambda: v.state == "hops"))
+        self.assertLess(v.hits[-2], 0.5)
+
+    def test_who_holds_space_before_the_board_jumps_too(self):
+        game = begin(4)
+        v = game.now
+        wait(game, 4, until=lambda: v.state == "runs")
+        v.i, v.x, v.v = len(v.spots), v.board - 110, 200
+        self.assertTrue(wait(game, 3, hold=True, until=lambda: v.state == "flies"))
+
+    def test_the_first_star_costs_less_after_a_lost_round_at_state_too(self):
+        game = begin(4, 2)
+        self.assertLess(game.needs[0], __import__("state").POINTS[0])
+        self.assertIn(str(game.needs[0]), game.goals[0])
 
     def test_the_lowest_of_the_six_does_not_count(self):
         for numbers, stars in (([4.0, 4.1, 4.2, 4.1, 4.3, 4.0], 0), ([9.0, 9.1, 4.0, 8.9, 9.2, 8.8], 2), ([7.0, 7.1, 4.0, 6.9, 7.2, 6.8], 1)):
@@ -402,6 +596,31 @@ class Gymnastics(unittest.TestCase):
         self.assertLess(sat.x, sat.beam - 100)
         sat, _ = self.lands(False)
         self.assertEqual([False, False], sat.good[2:])
+
+    def test_whoever_only_does_what_the_arrow_says_gets_through_and_the_line_says_the_same(self):
+        game, sat = self.saturday()
+        sat.i, sat.x, sat.light = 4, sat.floor - 118, sat.floor - 118
+        sat.touches()
+        words = set()
+        for _ in range(3600):
+            want = 0
+            for side, way in ((-1, "left"), (1, "right")):
+                if sat.tip.text.startswith("[%s]" % way):
+                    want = side
+                    words.add(sat.tip.text)
+                    self.assertIn(way if sat.part == "tips" else "into the light!", sat.says())
+                    self.assertEqual(side, 1 if sat.tip.x > sat.x else -1)
+            if sat.part == "over" or sat.free:
+                break
+            game.holding, game.arrows = ["left"] if want < 0 else ["right"] if want > 0 else [], [want, 0]
+            minigame._step(game, {"h": game.holding, "m": game.arrows, "p": None, "e": [], "n": 1})
+        self.assertTrue(sat.free)
+        self.assertEqual([True, True], sat.good[2:])
+        self.assertTrue({"[left] Lean left", "[right] Lean right"} <= words)
+
+    def test_the_light_on_the_floor_is_wider_after_a_lost_round(self):
+        wide = [__import__("saturday").Saturday(begin(4, lost), __import__("vault").Body("thor", 900), 900).wide for lost in (0, 1)]
+        self.assertGreater(wide[1][3], wide[0][3] * 1.5)
 
     def test_a_parrot_pulls_him_over_when_he_does_nothing(self):
         game, sat = self.saturday()

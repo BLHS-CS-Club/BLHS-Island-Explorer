@@ -48,11 +48,50 @@ class Train(unittest.TestCase):
         self.assertGreaterEqual(game.count, 1)
         self.assertEqual(len(game.heads), game.count)
 
-    def test_whoever_catches_the_pretzel_eats_it(self):
+    def test_whoever_catches_the_pretzel_eats_it_but_not_before_he_knows_how_it_works(self):
         game = self.begin()
-        self.goes(game, 4)
+        self.goes(game, 7)
         self.assertEqual(game.count, 0)
-        self.assertLess(game.left_over, 3)
+        self.assertEqual(game.left_over, 3)
+        game.friends[0].state = "in"
+        game.count = 1
+        game.bites(game.friends[1])
+        self.assertEqual(game.left_over, 2)
+        self.assertIn("bite", game.told[0])
+
+    def test_the_key_at_the_pretzel_is_the_one_he_needs(self):
+        game = self.begin()
+        self.goes(game, 0.8)
+        self.assertEqual(game.plate.text, "[right] To the light")
+        self.goes(game, 3, ["right"], until=lambda: game.hangs > game.door() - 20)
+        self.goes(game, 0.3)
+        self.assertEqual(game.plate.text, "[space] Pull up!")
+
+    def test_a_bit_beside_the_light_costs_nothing(self):
+        game = self.begin()
+        self.goes(game, 3, ["right"], until=lambda: game.hangs > game.door() - 60)
+        game.tip, game.swings_by = game.hangs, 0
+        game.press("space")
+        self.assertEqual((game.up > 0, game.left_over), (True, 3))
+        self.assertTrue(any(who.state == "runs" for who in game.friends))
+
+    def test_the_light_says_where_it_goes_next(self):
+        game = self.begin()
+        game.set_up(1)
+        saw = []
+        self.goes(game, 16, until=lambda: saw.append((game.moves_soon > 0, game.lit_now)) or game.lit_now == 1)
+        self.assertEqual(game.lit_now, 1)
+        self.assertGreater(saw.count((True, 0)), 60)
+
+    def test_after_lost_rounds_the_first_star_costs_fewer_friends(self):
+        for lost, need in ((0, 4), (1, 3), (2, 2)):
+            pump.load("travel-club")
+            import train
+            game = train.NightTrain(4)
+            game._easier(lost)
+            pump.begin(game)
+            self.assertEqual(game.need, need)
+            self.assertTrue(game.goals[0].startswith("%d friends" % need))
 
     def test_a_stranger_gets_off_again(self):
         game = self.begin()

@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Words, chance, clamp, people, pick, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Words, chance, clamp, people, pick, pictures, shuffled
 
 GRADES = ("9th", "10th", "11th", "12th")
 NUMBERS = ("9", "10", "11", "12")
@@ -26,8 +26,8 @@ SENIOR = people("boy-letterman")[0]
 FAST, REACH = 190, 60
 WALKS = ("up", "down", "left", "right", "w", "a", "s", "d", "shift")          # keys that don't make any noise
 LANES = (222, 254, 288)
-AHEAD, SPOT, SEEN, HIDES = 42, (46, 27), 0.5, 5         # how far in front of them the light is, how big, and when they've seen him
-RAILS, RAIL_FOOT = (126, 157, 188, 219), 176             # where the four rows of lanterns hang on the wall
+AHEAD, SPOT, SEEN, HIDES = 42, (46, 27), 0.7, 5         # how far in front of them the light is, how big, and when they've seen him
+RAILS, RAIL_FOOT = (126, 157, 188, 219), 134             # where the four rows of lanterns hang on the wall, over everybody's head
 CANDLES = (80, 114, 242, 404, 558)
 
 
@@ -49,7 +49,7 @@ class Somebody:
 
 class Library(Game):
     scene = "stage"
-    bounds = (16, 206, 624, 296)
+    bounds = (48, 206, 592, 296)                         # the dark bookcases on both sides never hide him
     darkness = 0.42
 
     def start(self):
@@ -57,9 +57,10 @@ class Library(Game):
         self.crowd, self.waiting, self.names, self.wall, self.stuff = [], [], [], [], []
         self.up = self.still = self.age = 0
         self.question = self.table = None
-        self.both, self.was = 0, (330, 224)
+        self.both, self.was = 0, (230, 266)
         self.place = self.ground("library_fall")
-        self.thor = self.player(234, 224, speed=FAST)
+        self.thor = self.player(230, 266, speed=FAST)      # between two of the books, so he covers no question
+        self.tip = KeyPlate(who=self.thor)
         self.board = Actor("has_clipboard", scale=0.6, shadow=False, alpha=0)
         self.book = Actor("hide_book", shadow=False, alpha=0)
         self.thor.attach(self.board, 0, -66)
@@ -95,7 +96,7 @@ class Library(Game):
         books = []
         for i, x in enumerate((130, 330, 530)):
             book = Actor("open_book", x, 290, shadow=False, shines=54, n=i)
-            words = [Words(row, x, 211 + 14 * k, plate=False, color="#fff2cf") for k, row in enumerate(QUESTIONS[i][0])]
+            words = [Words(row, x, 203 + 17 * k, plate=True, color="#fff2cf", layer="air") for k, row in enumerate(QUESTIONS[i][0])]
             books.append((book, words))
         t = 0
         while self.question is None:
@@ -104,7 +105,13 @@ class Library(Game):
                 far = abs(book.x - self.thor.x) + abs(book.y - 14 - self.thor.y) * 1.2
                 if far < 40 or t > 7 and book is min(books, key=lambda b: abs(b[0].x - self.thor.x))[0]:
                     self.question = book.n
+            near = min(books, key=lambda b: abs(b[0].x - self.thor.x) + (b[0].n == 0))[0]
+            if abs(near.x - self.thor.x) > 75:
+                self.leads(near.x, self.thor.y, "Walk")
+            else:
+                self.tip.show()                          # or it lies on the question
             yield
+        self.tip.show()
         for book, words in books:
             for word in words:
                 word.remove()
@@ -117,32 +124,46 @@ class Library(Game):
         mine.fly_into(self.thor, 0.4)
         yield 0.5
 
+    def leads(self, x, y, word):
+        """The arrow key that brings him closer hangs over his head."""
+        dx, dy = x - self.thor.x, y - self.thor.y + self.thor.z
+        self.tip.who, self.tip.aside = self.thor, (0, 0)
+        self.tip.show(("right" if dx > 0 else "left") if abs(dx) > abs(dy) else "down" if dy > 0 else "up", word)
+
+    def can_ask(self, who):
+        """Space hangs over whoever he can ask right now."""
+        self.tip.who, self.tip.aside = who.body, (0, 0)
+        self.tip.show("space", "Ask", now=self.rows == 0)        # whoever had one of every grade knows it
+
     def first_one(self):
-        """One big senior all alone, who looks the other way. The arrow and the key hang behind his back, because from there it works."""
+        """One big senior all alone, who looks the other way. The arrow stands behind his back, and the key he needs hangs over one of them."""
         if self.shows:                                   # behind the start sign it's only the three from demo()
             yield 99
         who = Somebody(SENIOR, 3, 470, 254, 1, 0)
         who.state = "stands"
         self.crowd.append(who)
-        there, self.key_at = Actor(None, who.body.x - 38, who.body.y + 6), Actor(None, who.body.x - 38 - 76, who.body.y + 6)
-        self.point(there)
-        self.show_key("space", self.key_at)
+        there = Actor(None, who.body.x - 38, who.body.y + 6)
         self.part, t, was = "learns", 0, None
         while who.state != "asked" and t < 12:
             t += self.dt
             now = "light" if self.sees(who) else "there" if self.near(who) else "far"
             if now != was:
                 was = now
-                self.call(*{"light": ("Get out of his light", "sneak up behind his back"), "there": ("Now press Space", "he can't see you here"),
-                            "far": ("Sneak up behind him", "then press Space")}[now])
+                self.call(*{"light": ("Get out of his light", "walk to his back"), "there": ("Now press Space", "he can't see you here"),
+                            "far": ("Walk to his back", "where the arrow is")}[now])
+                self.point(None if now == "there" else there)    # it stands where he stands then
+            if now == "there" and who.state == "stands":
+                self.can_ask(who)
+            elif who.state == "stands":
+                self.leads(there.x, there.y, "Walk")
             yield
         if who.state != "asked":
             self.asks([who])
         self.call(None)
         self.point()
+        self.tip.show()
         there.remove()
-        self.key_at.remove()
-        yield 1.6
+        yield 2.3
 
     def demo(self):
         """Behind the start sign he sneaks up behind two of them, and their lanterns fly to his wall."""
@@ -165,17 +186,19 @@ class Library(Game):
         self.part = "asks"
         self.tells()
         self.waiting = [0, 0.2, 0.7, 1.4, 2.2]
-        yield 11.5
+        yield 11.5 + self.lost_rounds
         self.season("library_winter")
         self.waiting.append(0.5)
-        yield 11.5
+        yield 11.5 + self.lost_rounds
         self.season("library_april")
         yield from self.friends()
         yield from self.last_ones()
+        if 1 not in self._done:                        # the library's closed
+            self.out_of_reach(1)
 
     def last_ones(self):
-        """Whoever has three of the four grades gets one more chance. The library closes, and the ones he still needs walk out slowly."""
-        if sum(1 for n in self.asked if n) != 3:
+        """Whoever has three of the four grades gets one more chance, and after a lost round two are enough for that. The library closes, and the ones he still needs walk out slowly."""
+        if sum(1 for n in self.asked if n) not in range(max(1, 3 - self.lost_rounds), 4):
             return
         self.closing, self.waiting = True, [0, 1.2]
         self.tells()
@@ -240,7 +263,7 @@ class Library(Game):
         return who
 
     pizza = laughing = shows = closing = False
-    noise = hush = 0
+    noise = hush = shouts = 0
     group = ()
 
     def sees(self, who, x=None, y=None):
@@ -251,8 +274,10 @@ class Library(Game):
         return ((x - a) / SPOT[0]) ** 2 + ((y - b) / SPOT[1]) ** 2 < 1
 
     def near(self, who):
+        if not 44 < who.body.x < 596:                    # still half behind the dark bookcase
+            return False
         dx, dy = who.body.x - self.thor.x, (who.body.y - self.thor.y) * 1.4
-        return dx * dx + dy * dy < REACH * REACH
+        return dx * dx + dy * dy < (REACH + 8 * self.lost_rounds) ** 2
 
     # ---- Space
 
@@ -270,6 +295,11 @@ class Library(Game):
     def shows_it(self):
         """The clipboard shoots up, and so does his shadow on the wall."""
         if self.part not in ("asks", "learns", "table") or self.up > 0:
+            if self.up > 0:
+                self.loud(0.8)                           # once too often is nothing, but not all the time
+            return
+        if self.part == "asks" and self.noise > 0.6:     # whoever is hitting all the keys gets no answer with them
+            self.loud(1)
             return
         self.up = 0.5
         self.board.alpha, self.book.alpha = 1, 0
@@ -277,7 +307,7 @@ class Library(Game):
         self.behind.x, self.behind.alpha = self.shade.x, 0.85
         self.sound("whoosh")
         there = [w for w in self.crowd if w.state in ("walks", "stands")]
-        hit = [w for w in there if self.near(w) and not self.sees(w)]
+        hit = [w for w in there if self.near(w) and not self.sees(w) and (self.laughing or w not in self.group)]     # the four only when they laugh
         if self.laughing and any(w in self.group for w in hit):
             hit = [w for w in there if w in self.group or w in hit]
         full = [w for w in hit if w not in self.group and self.asked[w.grade] > min(self.asked) + 2 and self.part == "asks"]
@@ -289,7 +319,6 @@ class Library(Game):
         elif not full:
             self.thor.say("Got two minutes?", 0.8)
             for who in there if self.part == "learns" else ():
-                self.show_key("space", self.key_at)
                 if self.sees(who):                       # right in his light, and he only laughs about it
                     self.after(0.5, who.body.say, "I can see you!", 1.6)
                     self.after(0.5, who.body.hop, 10, 0.25)
@@ -306,15 +335,29 @@ class Library(Game):
         self.noise += much
         if self.noise < 1.6 or self.part != "asks":
             return False
-        self.noise, self.hush = 0, 3                     # and for three seconds nobody wants to come in
+        self.shouts += 1
+        self.noise, self.hush = 0.9, 2 + self.shouts       # and for three seconds nobody wants to come in, and then for four
         for who in self.crowd:
             if who.state in ("walks", "stands"):
                 self.runs_off(who, "Shhh!")
         return True
 
+    def first_ask(self, who):
+        """The first time he says it before anybody screams, and next to the senior's face."""
+        side = -1 if who.body.x >= self.thor.x else 1
+        words = Words("Got two minutes?", clamp(self.thor.x + 42 * side, 70, 570), self.thor.y - 62, plate=True, color="#fff2cf", layer="air")
+        who.state, who.t = "asked", 0
+        yield 0.7
+        words.remove()
+        self.scares([who])
+
     def asks(self, them):
         if self.part == "learns":
-            self.thor.say("Got two minutes?", 0.9)
+            self.run(self.first_ask(them[0]))
+        else:
+            self.scares(them)
+
+    def scares(self, them):
         self.sound("gasp")
         self.freeze(0.06)
         self.shake(3, 0.2)
@@ -405,7 +448,9 @@ class Library(Game):
         """Four friends around one table with their lights in all directions. When one tells a joke, they all shut their eyes and laugh."""
         self.part, self.waiting = "asks", []             # with everybody else around them you couldn't get to the table
         table = self.table = self.here(Actor("round_table", 392, 246, shadow=False, shines=60, scale=0.8))
-        spots = ((-56, 4, -1), (56, 4, 1), (-30, 36, -1), (32, 36, 1))
+        spots = ((-76, 4, -1), (76, 4, 1), (-42, 38, -1), (44, 38, 1))
+        for who in self.crowd:                           # everybody else hurries home, so there's only the table to look at
+            who.speed = 120
         names = pick([n for n in STUDENTS if n not in [w.picture for w in self.crowd]], 4)
         self.group = []
         for i, (dx, dy, look) in enumerate(spots):
@@ -414,7 +459,8 @@ class Library(Game):
             self.group.append(who)
             self.crowd.append(who)
         self.laughing = False
-        self.call("Four friends at a table!", "ask when they laugh, then nobody looks")
+        self.call("Walk to the table", "wait there until they laugh")
+        self.point(table)
         t = 0
         while t < 13 and any(w.state == "stands" for w in self.group):
             yield 1.5
@@ -424,18 +470,22 @@ class Library(Game):
             teller.body.say("So a panther walks in...", 1)
             yield 0.9
             self.laughing = True
+            self.call("They laugh, ask now!", "their eyes are shut")
             self.sound("laugh")
             for who in self.group:
                 if who.state == "stands":
                     who.body.say("Haha!", 1.7)
                     who.body.hop(8, 0.25)
                     who.light.alpha, who.light.shines, who.number.alpha = 0.2, 12, 0.5
-            yield 2.2
+            yield 2.2 + 0.5 * self.lost_rounds
             self.laughing = False
+            if any(w.state == "stands" for w in self.group):
+                self.call("Wait until they laugh", "now they would see you")
             for who in self.group:
                 if who.state == "stands":
                     who.light.alpha, who.light.shines, who.number.alpha = 1, 46, 1
             t += 4.6
+        self.point()
         yield 1.8
         self.group = []
 
@@ -470,6 +520,37 @@ class Library(Game):
         for who in list(self.crowd):
             self.one_moves(who, dt)
         self.spreads()
+        if self.part == "asks":
+            self.shows_the_key()
+        for who in self.crowd:
+            if who.body.bubble and self.on_the_key(who, who.body.bubble[0]):
+                who.body.hush()
+
+    def on_the_key(self, who, text):
+        """What somebody says would cover the plate with the key."""
+        tip = self.tip
+        if not tip.text:
+            return False
+        x, y = (clamp(tip.who.x, 52, 588), tip.who.y - 76) if tip.who else (tip.x, tip.y)
+        return abs(who.body.x - x) < 64 + 3.5 * len(text or "") and abs(who.body.y - 84 - y) < 34
+
+    def shows_the_key(self):
+        """Space hangs over somebody who is close enough and looks the other way, and over the table when he's there."""
+        if [w for w in self.group if w.state == "stands"]:
+            there = any(self.near(w) for w in self.group)
+            if there:
+                self.point()
+            if there and self.up <= 0:
+                self.tip.who, self.tip.x, self.tip.y = None, self.table.x, 128
+                self.tip.show("space", "Ask all four", now=self.laughing)
+            else:
+                self.tip.show()
+            return
+        fine = [w for w in self.crowd if w.state == "walks" and self.near(w) and not self.sees(w) and self.asked[w.grade] <= min(self.asked) + 2]
+        if fine and self.up <= 0:
+            self.can_ask(min(fine, key=lambda w: abs(w.body.x - self.thor.x)))
+        else:
+            self.tip.show()
 
     def spreads(self):
         """Two numbers never lie on top of each other. The one further back goes up a bit and the one in front goes down."""
@@ -500,10 +581,15 @@ class Library(Game):
                 if not friend and random.random() < 0.004:
                     who.stops = random.uniform(0.8, 1.6)
             if self.sees(who) and (self.still < 0.15 or self.still > HIDES):
+                if who.seen == 0:                        # now he still has a moment to get out of the light or to stand still
+                    if self.on_the_key(who, "Hm?"):
+                        who.body.hop(7, 0.2)             # never over the key
+                    else:
+                        who.body.say("Hm?", 0.7)
                 who.seen += dt
             else:
                 who.seen = max(0, who.seen - dt)
-            if who.seen > SEEN:
+            if who.seen > SEEN + 0.25 * self.lost_rounds:
                 self.runs_off(who)
         elif state == "stands" and who.speed == 0 and who in self.group:
             if not self.laughing and self.sees(who) and self.still < 0.15:

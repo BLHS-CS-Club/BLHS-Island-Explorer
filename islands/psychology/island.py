@@ -34,8 +34,8 @@ island(
     tips={
         1: ["Watch the arrow in the middle. It says where the next one comes from.",
             "Turn the net early and leave it there. If you swing it around too much, you catch yourself."],
-        2: ["Wait until your arm points right at the next cell. After a miss it goes slower.",
-            "On the long nerves you don't have to aim. Just press on every gap."],
+        2: ["Press when your arm points at the ring. If you wait a moment, it stops there for you.",
+            "On the long nerves you don't have to aim. Just press every time you reach the ring."],
     },
     visitor="Only people who picked psychology can do the tests this year. Have a look around the garden if you want.",
     board=["Intro to Psychology is a class for half a year. You do a research project of your own in it.",

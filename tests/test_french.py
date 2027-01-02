@@ -81,14 +81,14 @@ class FirstTwo(unittest.TestCase):
     def test_the_first_thing_he_does_counts(self):
         for word, wrong, right in (("Saute !", "down", "up"), ("Baisse-toi !", "up", "down")):
             game = shouts(word)
-            game.score = 5
+            game.score, game.clock = 5, 70
             wait(game, 0.1, press=wrong)
             wait(game, 3, press=right, until=lambda: game.scare is None)
             self.assertEqual(game.score, 4, word)
 
     def test_twice_wrong_in_a_row_costs_more(self):
         game = shouts("Saute !")
-        game.score = 9
+        game.score, game.clock = 9, 70
         wait(game, 4, until=lambda: game.scare is None)
         self.assertEqual(game.score, 8)
         game.run(game.shout("Saute !"))
@@ -132,9 +132,11 @@ class FirstTwo(unittest.TestCase):
         game.thor.x, game.vx = lamp.x, 0
         wait(game, 1.2, until=lambda: lamp.full >= 1)
         self.assertGreaterEqual(lamp.full, 1)
-        game.coon.x, game.coon.y, game.coon.z = game.thor.x, game.thor.y, 0
-        wait(game, 0.1)
-        self.assertFalse(game.has_key)
+        for safe in (True, False):                                      # nobody can take it in the first seconds
+            game.safe = game.time + 1 if safe else 0
+            game.coon.x, game.coon.y, game.coon.z = game.thor.x, game.thor.y, 0
+            wait(game, 0.1)
+            self.assertEqual(safe, game.has_key)
         self.assertNotEqual(game.lying[0], game.thor.floor)
 
 
@@ -144,6 +146,27 @@ class Cheese(unittest.TestCase):
         game = begin(1, seed, quiet=True)
         wait(game, 0.2, "right", press="right")
         return game
+
+    def test_bread_never_comes_down_where_he_stands(self):
+        """So the key over him says which way, every time."""
+        for seed in range(12):
+            game = begin(1, seed, quiet=True)
+            game.began, game.clock = True, 100
+            game.sx = 190 + 20 * seed
+            game.run(game.bakes(1))
+            self.assertTrue(wait(game, 2, until=lambda: game.spot and "Catch" in game.tip.text), seed)
+
+    def test_the_key_over_him_covers_none_of_her_letters(self):
+        game = begin(1, quiet=True)
+        game.began, game.clock = True, 100
+        for word in ("Baisse-toi !", "Arrête-toi !", "Attrape !"):
+            for sx in range(190, 431, 20):
+                game.sx = sx
+                game.cries(word)
+                game.place()
+                half = len(word) * 6.6
+                self.assertGreaterEqual(game.shouted.x - half, game.thor.x + 40, (word, sx))
+                self.assertLessEqual(game.shouted.x + half, game.camera + 640, (word, sx))
 
     def test_doing_the_word_is_a_loaf(self):
         for word, key in (("Saute !", "up"), ("Baisse-toi !", "down")):
@@ -156,7 +179,7 @@ class Cheese(unittest.TestCase):
 
     def test_the_wrong_one_costs_a_loaf(self):
         game = self.runs()
-        game.known, game.score = ["Saute !", "Baisse-toi !"], 5
+        game.known, game.score, game.clock = ["Saute !", "Baisse-toi !"], 5, 70
         game.run(game.shout("Saute !"))
         wait(game, 0.5)
         wait(game, 0.05, press="down")
@@ -172,7 +195,7 @@ class Cheese(unittest.TestCase):
             wait(game, 0.3, "left", press="left")
             self.assertTrue(until(game, lambda: len(game.geese) == 5, 3), seed)
             seen = []
-            while game.standing and not game.hint and len(seen) < 900:
+            while game.standing and not game.go_on and len(seen) < 900:
                 wait(game, 1 / 60)
                 seen.append(game.caught)
             self.assertFalse(any(seen), seed)
@@ -180,6 +203,27 @@ class Cheese(unittest.TestCase):
             wait(game, 0.4, "right", press="right")
             self.assertFalse(game.standing, seed)
             self.assertEqual(2, game.score, seed)
+
+    def test_the_key_comes_first_and_later_only_when_he_is_slow(self):
+        game = shouts("Saute !")
+        wait(game, 0.1)
+        self.assertEqual("[up] Jump", game.tip.text)
+        game = self.runs()
+        game.known, game.help = ["Saute !"], {"Saute !": 0}
+        game.run(game.shout("Saute !"))
+        wait(game, 0.4)
+        self.assertEqual("", game.tip.text)
+        wait(game, 0.6)
+        self.assertEqual("[up] Jump", game.tip.text)
+
+    def test_a_mistake_says_what_the_word_means_and_costs_nothing_in_the_beginning(self):
+        game = shouts("Saute !")
+        game.score = 5
+        wait(game, 0.1, press="down")
+        wait(game, 3, until=lambda: game.scare is None)
+        self.assertEqual(5, game.score)
+        self.assertEqual("Saute means jump.", game.told.text)
+        self.assertEqual(3, game.help["Saute !"])
 
     def test_the_cheese_lets_go_of_him_again(self):
         """It got him right where the geese were. When it throws him off it has to be further back, or it has him again and again."""
@@ -253,13 +297,88 @@ class Raccoon(unittest.TestCase):
         self.assertEqual(4, game.score)
         self.assertEqual("coon", game.coon.picture)
 
-    def test_a_wrong_door_costs_one(self):
+    def test_only_the_second_wrong_door_in_a_row_costs_one(self):
         game = self.ready()
         game.score = 4
+        for at, left in (((1, 0), 4), ((0, 2), 3)):
+            game.after_him, game.was_at = (2, 1), (0, 1)
+            self.goes(game, at)
+            wait(game, 1)
+            self.assertEqual(left, game.score)
+
+    def test_the_key_he_needs_next_hangs_over_him(self):
+        game = self.ready()
+        t = game.thor
+        t.floor, t.x = 0, 344
+        game.leads((1, 1), (0, 1), "up")
+        self.assertEqual("[up] Up", game.tip.text)
+        game.leads((1, 1), (2, 1), "down")                  # somebody up there says down, and from here that's up
+        self.assertEqual("[up] Floor 2", game.tip.text)
+        game.leads((0, 2), (1, 2), "down")
+        self.assertEqual("[right] Right door", game.tip.text)
+        game.learned()
+        self.assertEqual("", game.tip.text)
+
+    def test_a_stop_on_the_way_is_no_wrong_door(self):
+        game = self.ready()
+        game.score, game.missed = 4, 1
         game.after_him, game.was_at = (2, 2), (0, 1)
-        self.goes(game, (1, 0))
+        self.goes(game, (1, 1))
+        wait(game, 1.5)
+        self.assertEqual((4, 1), (game.score, game.missed))
+
+    def test_he_stops_at_the_right_door_when_he_holds_the_key_too_long(self):
+        game = self.ready()
+        game.comes_up((0, 1))
+        game.thor.floor, game.thor.x = 0, 100
+        game.rests, game.ready, game.vx = 0.6, True, 0
+        game.thor.x = 300
+        game.vx = 300
         wait(game, 1)
-        self.assertEqual(3, game.score)
+        self.assertEqual(1, game.bay(game.thor.x))
+        self.assertLess(abs(game.thor.x - 344), 64)
+
+    def test_the_words_that_are_over_are_pale_at_first(self):
+        for often, pale in ((0, True), (2, False)):
+            game = self.ready(1)
+            game.told_apart = often
+            game.run(game.was_or_will())
+            wait(game, 0.5)
+            for text, (plate, *_) in game.plates.values():
+                self.assertEqual(pale and text.startswith("Il est"), plate.alpha < 1)
+
+    def test_an_arrow_hangs_over_the_next_lantern_and_over_a_lost_key(self):
+        game = self.ready()
+        game.run(game.the_key())
+        self.assertTrue(until(game, lambda: game.chase, 4))
+        wait(game, 0.1)
+        self.assertIn(game.pointed, game.lamps)
+        game.loses_key()
+        wait(game, 0.1)
+        self.assertIs(game.key, game.pointed)
+
+    def test_the_plate_says_the_lantern_or_the_key_and_no_door(self):
+        game = self.ready()
+        game.run(game.the_key())
+        self.assertTrue(until(game, lambda: game.chase, 4))
+        t, said = game.thor, []
+        game.call = lambda text, *more: said.append(text)
+        for c in (game.coon, game.sister):
+            c.x = -400
+        t.floor, t.x, game.vx = 0, 344, 0                   # the lantern down here is right of the middle door
+        game.next_lamp = game.lamps[0]
+        wait(game, 0.1)
+        self.assertEqual("[right] To the lantern", game.tip.text)
+        game.loses_key()
+        self.assertEqual("They got the key! Go and get it back.", said[-1])
+        wait(game, 1)
+        t.floor, t.x = game.lying[0], 344 if game.lying[1] != 1 else 300
+        wait(game, 0.1)
+        self.assertIn("To the key", game.tip.text)
+        t.x = game.key.x
+        wait(game, 0.2)
+        self.assertTrue(game.has_key)
+        self.assertEqual(game.wanted, said[-1])             # he has it again, so the line on top knows that too
 
     def test_he_can_stop_at_three_wrong_doors_in_a_row(self):
         """Snow, a goose and a cat come out of them, and it goes on with every one of the three."""
@@ -270,7 +389,7 @@ class Raccoon(unittest.TestCase):
                 game.after_him, game.was_at = (2, 1), (0, 1)
                 self.assertTrue(self.goes(game, at), at)
                 wait(game, 2)
-            self.assertEqual(6, game.score)
+            self.assertEqual(7, game.score)
             self.assertEqual("Raccoon", type(game).__name__)
             self.assertFalse(game.over)
 
@@ -363,6 +482,7 @@ class WeddingCake(unittest.TestCase):
     def test_a_bump_only_costs_something_when_he_is_too_fast(self):
         for speed, left in ((130, 60), (175, 55), (240, 52)):
             game = self.driving(speed)
+            game.holds_it["bump"] = 0                                       # she only helps with the first one
             bump = next(p for p in game.road if p.kind == "bump")
             game.wx = bump.x + 40 - __import__("cake").FRONT
             wait(game, 0.2)
@@ -430,6 +550,78 @@ class WeddingCake(unittest.TestCase):
             self.assertGreater(got, 2, seed)
             self.assertLess(best, 8, seed)                          # eight is the first star
             self.assertGreaterEqual(len(game.falling), 3, seed)     # and there's something to catch in the air
+
+    def test_the_first_tip_costs_nothing_and_the_second_one_does(self):
+        game = self.driving()
+        for left in (60, 56):
+            game.v, game.lean, game.swing, game.free = 200, 1.1, 0, 0
+            wait(game, 0.1)
+            self.assertEqual(left, game.left)
+
+    def test_the_keys_show_when_he_needs_them(self):
+        game = self.driving(200, lean=0.5)
+        wait(game, 0.1)
+        self.assertEqual("[right] Gas", game.tip.text)
+        game.lean, game.swing = -0.5, 0
+        wait(game, 0.1)
+        self.assertEqual("[left] Brake", game.tip.text)
+        self.assertEqual("", game.horn.text)
+        game.wants_honk = game.time
+        wait(game, 0.1)
+        self.assertEqual("[space] Honk", game.horn.text)
+
+    def at_a_split(self):
+        game = self.driving(150)
+        game.fork, game.fork_says = game.wx + 300, {"n": 1, "right": 1, "means": None}
+        wait(game, 0.1)
+        return game
+
+    def mouse(self, game, x, y, events=()):
+        """The button is down there for one picture."""
+        minigame._step(game, {"h": [], "m": (0, 0), "p": (x, y, True), "e": list(events), "n": 1})
+
+    def click(self, game, x, y):
+        self.mouse(game, x, y, [["click", x, y, []]])
+
+    def test_holding_the_mouse_for_gas_or_brake_never_picks_a_road(self):
+        for x in (60, 420):
+            for y in (90, 200, 280):
+                game = self.at_a_split()
+                self.click(game, x, y)
+                for _ in range(30):
+                    self.mouse(game, x, y)
+                self.assertEqual((0, 1 if x > 214 else -1), (game.turn, game.gas), (x, y))
+
+    def test_a_click_on_up_or_down_picks_that_road(self):
+        for way in (1, -1):
+            game = self.at_a_split()
+            self.click(game, game.ways[way].x, game.ways[way].y)
+            self.assertEqual(way, game.turn)
+            self.click(game, game.ways[-way].x, game.ways[-way].y)
+            self.assertEqual(-way, game.turn)                                   # and he can still change his mind
+
+    def test_the_plates_do_what_they_say_with_the_mouse_too(self):
+        game = self.driving(200, lean=-0.5)
+        wait(game, 0.1)
+        self.assertGreater(game.tip.x, game.truck.x)
+        self.click(game, game.tip.x, game.tip.y)
+        self.assertEqual(-1, game.gas)
+        game.wants_honk = game.time
+        wait(game, 0.1)
+        self.click(game, game.horn.x, game.horn.y)
+        self.assertLess(game.time - game.honked, 0.1)
+
+    def test_the_first_goat_waits_for_the_horn_and_eats_nothing(self):
+        game = begin(3)
+        wait(game, 4)
+        wait(game, 12, "right", until=lambda: game.pull == -1)
+        wait(game, 12, "left", until=lambda: game.rider)
+        self.assertTrue(game.rider)
+        wait(game, 5)
+        self.assertEqual(("learns", 60), (game.mode, game.left))
+        wait(game, 1, press="space")
+        self.assertIsNone(game.rider)
+        self.assertEqual("road", game.mode)
 
     def test_the_wedding_waits_for_him(self):
         game = self.driving()
@@ -525,12 +717,104 @@ class PussInBoots(unittest.TestCase):
                 self.assertEqual(not right, game.stun > 0 or game.time < getattr(game, "safe", 0), (high, right))
 
     def test_there_are_never_more_rooms_than_the_castle_has(self):
-        game = self.inside(score=19)
+        game = self.inside(score=23)
         for _ in range(4):
             game.wins()
-        self.assertEqual(20, game.score)
+        self.assertEqual(24, game.score)
         game.loses(50, (300, 100))
         self.assertEqual(0, game.score)
+
+    def test_the_first_words_come_to_him_and_he_cannot_waste_them(self):
+        game = self.inside(part=1)
+        game.lesson, game.cat.x = "une plume", 200
+        page = game.page("une plume", 420, still=True)
+        wait(game, 2)
+        self.assertLess(abs(page.x - 200), 60)
+        self.assertEqual("[up] Jump", game.tip.text)
+        game.press("up")
+        wait(game, 1)
+        self.assertEqual("[right] To the window", game.tip.text)
+        game.press("space")
+        self.assertEqual("une plume", game.has)            # the ogre isn't at the window yet
+        game.cat.x, game.ogre.x = 540, 430
+        wait(game, 0.1)
+        self.assertEqual("[space] Throw it", game.tip.text)
+        game.press("space")
+        wait(game, 3)
+        self.assertEqual(1, game.score)
+
+    def test_a_key_shows_where_a_word_goes_until_he_has_done_it_once(self):
+        for knows in (False, True):
+            game = self.inside(x=480)
+            game.cat.x = 340
+            if knows:
+                game.sure["fire"] = 1
+            game.has, game.hold_at = "une glace", game.time
+            wait(game, 0.1)
+            self.assertEqual("" if knows else "[left] To the fire", game.tip.text)
+        wait(game, 4)
+        self.assertEqual("[left] To the fire", game.tip.text)          # he takes long, so it's back
+
+    def test_a_click_on_him_or_his_plate_does_what_it_says(self):
+        for up in (0, 30):
+            game = self.inside(x=480)
+            game.cat.x, game.speed = 250, 0
+            game.page("un piano", 250, still=True)
+            wait(game, 0.1)
+            self.assertEqual("[up] Jump", game.tip.text)
+            game.click(game.tip.x if up else 250, game.tip.y if up else 240, None)
+            wait(game, 1)
+            self.assertEqual("un piano", game.has)
+            self.assertEqual("[right] To the trapdoor", game.tip.text.replace("left", "right"))
+            x = game.cat.x
+            game.click(game.tip.x, game.tip.y, None)
+            wait(game, 0.5)
+            self.assertNotEqual(x, game.cat.x)
+            game.cat.x, game.ogre.x, game.leads = 448, 320, None
+            wait(game, 0.1)
+            game.click(game.cat.x, 240, None)
+            self.assertIsNone(game.has)
+
+    def test_the_letter_next_to_the_right_one_costs_nothing(self):
+        game = self.inside()
+        game.run(game.impossible())
+        game.part = 9
+        while not game.letters or len(game.letters) < 6:
+            wait(game, 0.1)
+        bright = [w for w in game.letters if w.says_ == "S"][0]
+        game.cat.x = bright.x + 50
+        game.press("up")
+        wait(game, 0.5)
+        self.assertEqual((1, 0), (game.spelled, game.slips))
+
+    def test_he_stays_calm_until_two_rooms_went_well(self):
+        for alone in (0, 2):
+            game = self.inside(x=480)
+            game.has, game.alone, game.timer = "un piano", alone, 0.1
+            wait(game, 0.5)
+            self.assertEqual(alone > 0, game.mood != "walks")
+
+    def test_one_step_too_early_still_counts(self):
+        for x, wins in ((225, True), (270, False)):
+            game = self.inside(x=x)
+            game.has = "une glace"
+            game.cat.x = x - 120
+            game.throw()
+            wait(game, 3)
+            self.assertEqual(wins, game.score > 0)
+
+    def test_on_the_table_the_key_comes_back_after_a_mistake(self):
+        game = self.inside()
+        game.run(game.sets_table())
+        wait(game, 1)
+        game.said, game.said_at, game.helped = (0, "down"), game.time, True
+        wait(game, 0.1)
+        self.assertEqual("[down] Duck", game.tip.text)
+        game.judge("down", False)
+        self.assertIn("down", game.trouble)
+        game.helped = False
+        wait(game, 0.1)
+        self.assertEqual("", game.tip.text)
 
     def test_every_letter_makes_him_smaller(self):
         game = self.inside(part=9)

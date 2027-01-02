@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, clamp, people, pictures, shuffled
 
 CREW = ("boy-red-hair", "girl-curls", "girl-blond-curls", "boy-knit-hat")
 SELLING = ("boy-red-hair", "girl-curls")               # these two have a move for it, the others hop
@@ -17,7 +17,7 @@ pictures("fireworks_water.png", 96, 56, " ".join("%s%d_water" % (c, i) for c in 
 pictures("fire_basket.png", 49, 58, "fire0 fire1 fire2 fire3 fire4 fire5", whole=True)
 
 DOCK = 288                                             # where Thor runs. The dock begins at 252, and behind it is the water
-FRONT, BACK = 241, 162                                 # the two rows of boats
+FRONT, BACK = 241, 171                                 # the two rows of boats
 BOATS = ((112, FRONT, "teal"), (392, FRONT, "wine"), (206, BACK, "gold"), (474, BACK, "cream"))
 SIDE = 112                                             # how far right of a boat its customers tie up
 ROOF, PEEKS, STAND = 86, 72, 1                         # how high an awning is, how high he stands behind it when he's done, and behind the counter
@@ -26,6 +26,9 @@ SPEED, SLOWER = 270, 0.09                              # how fast he runs, and h
 NEAR, WAY = 276, 146                                   # where the light starts, and how far out it goes
 DARK = "#4c4a72"                                       # the inside of a boat where nobody works
 REACH = 1.25                                           # seconds until it's behind the last boats
+STAYS, PASSES = 0.3, 0.6                               # how slow the light gets over the boat he should throw to, and over another one where somebody waits
+CLOSE = 26                                             # how far next to the middle of a boat the light still counts, up or down
+SHORT = 0.5                                            # the boat only lights up after this, and a shorter press throws nobody, so hitting Space all the time gets nobody anywhere
 SELL = 0.55                                            # seconds for one thing over the counter
 PRICES = {"cocoa": 4, "chips": 3, "hoodie": 12}
 DECK, RAIL, ROOFTOP = 31, (-50, -5, 89, 137), 105      # the ferry: how high its deck is, where they look out, and how high the roof over it is
@@ -35,9 +38,10 @@ AGAIN = ["Again!", "Me next!", "Over here!", "One more time!", "Do it again!"]
 
 class Boats(Game):
     title = "The night on the boats"
-    how = "You're the manager. Throw your people onto the boats where somebody waits, and run by to pick them up again. 120 dollars is a good night."
-    controls = [("arrows", "run"), ("hold space", "aim, let go to throw"), ("mouse", "does both")]
-    goals = (120, 360, 640)
+    how = "You're the manager. Throw your people onto the boats where somebody waits, and run by below them to pick them up again."
+    controls = [("arrows", "run"), ("hold space", "aim, let go to throw"), ("mouse", "he runs to it, hold the button to aim, let go to throw")]
+    arrows_by = "mouse"
+    goals = (190, 430, 620)
     scene = "harbor_dock"
     school = "As a Retail Manager you lead the student store. You have to be invited for that class."
     darkness = dark = 0.34
@@ -49,12 +53,16 @@ class Boats(Game):
         self.guests = shuffled(GUESTS)
         self.thor = Actor("thor", 112, DOCK, face="north", speed=SPEED)
         self.tower, self.crew, self.boats = [], [], []  # who sits on his head, everybody who works for him, and what's open
-        self.reach, self.lean, self.runs = 0, 0, 0
+        self.reach, self.lean, self.runs, self.pressed = 0, 0, 0, 0
         self.thrown = self.served = self.gone_home = self.fell = self.checked = 0
         self.wind = self.gust = 0
         self.told, self.line_now = 0, None
         self.judge = None
         self.last = False
+        self.lesson, self.wanted, self.asks = True, None, None        # the first two throws come one at a time
+        self.can, self.since, self.free = {}, 0, 2    # what he did right how often, since when he has to do the same thing, and how many falls cost nothing
+        self.tip = KeyPlate("space", "Hold", self.thor)
+        self.tip.show()
         self.ring = Line([], "#ffd98a", 2, alpha=0)
         self.glow = Actor(None, 0, 0)
         self.snow = [Actor(picture, x, 342, layer="air", shadow=False, alpha=a, falls=falls)
@@ -72,7 +80,7 @@ class Boats(Game):
     def opens(self, i):
         """One more boat with its lantern off, because nobody works there yet."""
         x, y, color = BOATS[i]
-        boat = Actor("boat_" + color, x, y, shadow=False, back=y == BACK, crew=[], guests=None, work=0, wakes=0, beat=i * 1.7, checks=False)
+        boat = Actor("boat_" + color, x, y, shadow=False, back=y == BACK, crew=[], guests=None, work=0, wakes=0, beat=i * 1.7, checks=False, served=False)
         boat.inside = Actor("boat_inside", x, y - 0.8, shadow=False, tint=DARK)
         boat.mirror = Actor("boat_mirror", x, y + 54, layer="floor", alpha=0.5, shadow=False) if y == BACK else None
         self.boats.append(boat)
@@ -82,7 +90,7 @@ class Boats(Game):
     def customers(self, boat):
         """Rowboats come out of the dark as long as the night lasts."""
         while not self.last:
-            if len(self.guests) < 2 or not self.has_room():     # all of them are on the water already, or it's another boat's turn
+            if len(self.guests) < 2 or self.lesson and boat.served or not self.has_room():     # all of them are on the water already, or it's another boat's turn
                 yield
                 continue
             yield from self.comes(boat)
@@ -110,12 +118,12 @@ class Boats(Game):
         hull.people = [Actor(self.guests.pop(0), 0, 0, face="west", shadow=False) for i in range(many)]
         for i, who in enumerate(hull.people):
             hull.attach(who, (i - (many - 1) / 2) * 27, -13, behind=True)
-        boat.guests = hull
+        boat.guests, boat.served = hull, True
         yield hull.glide(boat.x + SIDE, boat.y + 2, 1.1)
         hull.there = True
         hull.people[many // 2].say(None, None, hull.sells, many)
         if self.served:
-            self.run(self.patience(hull, 13 if self.time < 48 else 10))
+            self.run(self.patience(hull, (14 if self.time < 52 else 11) + 4 * self.lost_rounds))
 
     def wants(self):
         if self.wind:
@@ -218,10 +226,12 @@ class Boats(Game):
                 self.run(self.jumps_on(who))
 
     jumping = 0
+    shows = None                                       # where the arrow is
 
     def jumps_on(self, who):
         who.waits = who.hops = False
         who.hush()
+        self.does("pick")
         self.jumping += 1
         if who.boat:
             who.boat.crew.remove(who)
@@ -243,7 +253,7 @@ class Boats(Game):
         self.thor.pop(1.06)
         if who.sold:                                   # a tip, but not for somebody who only fell in
             who.sold = False
-            self.earns(2, self.thor)
+            self.earns(2, (self.thor.x + (44 if self.thor.x < 570 else -44), DOCK - 22))      # beside him, or it hides who just landed
 
     def stacks(self, dt):
         """They sit on each other's shoulders, and the whole tower leans the other way when he runs."""
@@ -255,11 +265,12 @@ class Boats(Game):
             who.z = HEAD + SITS * i + abs(math.sin(self.time * 13)) * 3 * abs(self.lean)
             who.angle = -self.lean * up * 4
             who.face = "south" if not self.reach else "north"
+            who.alpha = 0.6 if self.reach else 1       # so he sees the boat behind them
 
     def topples(self, who):
         """He turned around too fast with three people on his head."""
         self.tower.remove(who)
-        who.layer = "air"
+        who.layer, who.alpha = "air", 1
         who.say("Whoa!", 1)
         self.sound("throw")
         yield from self.path(who, clamp(self.thor.x + (70 if self.lean > 0 else -70), 30, 590), 268, 0, 0.6, 30, 1 if self.lean > 0 else -1)
@@ -280,7 +291,7 @@ class Boats(Game):
     def under(self, x, y):
         """The boat that belongs to this spot. Its customers count too, because they hand him over."""
         for boat in self.boats:
-            if abs(boat.y - 7 - y) < 18 and boat.x - 62 < x < boat.x + (SIDE + 46 if boat.guests and boat.guests.there else 62):
+            if abs(boat.y - 7 - y) < CLOSE and boat.x - 68 < x < boat.x + (SIDE + 46 if boat.guests and boat.guests.there else 68):
                 return boat
 
     def winds_up(self, dt):
@@ -288,11 +299,13 @@ class Boats(Game):
             boat.lit = False
         pressing = (self.held("space") or self.mouse_down) and not self.last
         if pressing and self.tower:
-            self.reach += dt
+            over = self.under(*self.where())
+            self.reach += dt * self.slows(over)
+            self.pressed += dt
             x, y = self.where()
             boat = self.under(x, y)
             if boat:
-                boat.lit = True
+                boat.lit = self.pressed >= SHORT or not self.thrown
                 y = boat.y - 7
                 if not self.thrown:
                     self.reach = (NEAR - y) / WAY * REACH      # the first time the light waits on the boat
@@ -306,18 +319,29 @@ class Boats(Game):
             if self.reach and self.tower:
                 if not self.thrown:
                     self.reach = max(self.reach, (NEAR - self.boats[0].y + 7) / WAY * REACH)      # a tap is enough the first time
-                self.throws(*self.where())
-            self.reach = self.ring.alpha = self.glow.shines = 0
+                if self.thrown and self.pressed < SHORT:
+                    self.float("Hold it longer", (self.thor.x, 236))
+                else:
+                    self.throws(*self.where())
+            self.reach = self.pressed = self.ring.alpha = self.glow.shines = 0
+
+    def slows(self, boat):
+        """The light waits a moment on a boat where somebody has to go, and longer after a lost round."""
+        if not boat or boat.crew:
+            return 1
+        return max(0.1, STAYS - 0.1 * self.lost_rounds) if boat is self.wanted else PASSES if boat.guests else 1
 
     def high(self, y):
         return 46 if y > 190 else 64
 
     def throws(self, x, y):
         who, boat = self.tower.pop(), self.under(x, y)
+        who.alpha = 1
         self.thrown += 1
         self.sound("throw")
         self.thor.pop(1.08)
-        who.say(random.choice(WHEE), 0.9)
+        if y > 190:                                    # on the way to the back he flies up to the line on top, and there are no words free
+            who.say(random.choice(WHEE), 0.9)
         self.run(self.flies(who, boat, x, y) if boat else self.falls_in(who, x, y))
 
     def path(self, who, x, y, z, seconds, high, turns=0):
@@ -333,6 +357,8 @@ class Boats(Game):
 
     def flies(self, who, boat, x, y):
         who.layer, who.boat = "air", boat
+        self.does("far" if boat.back else "near")
+        self.does("run")
         boat.crew.append(who)
         # nobody's there and nobody's coming, and it isn't for DECA either
         who.alone = len(self.boats) > 2 and not boat.guests and not (self.judge and self.judge.visits is boat)
@@ -365,9 +391,16 @@ class Boats(Game):
     def climbs(self, who, boat, cold=False):
         """Everybody has what they wanted, so he's back on the awning and wants to fly again. If there never was anybody, he's cold first."""
         who.face = "south"
+        if self.lesson and not self._acting:
+            # the first time he comes all the way back, so he has to be picked up
+            boat.crew.remove(who)
+            who.boat, who.layer = None, "air"
+            yield from self.path(who, boat.x + 158, 268, 0, 0.7, 40, 1)
+            who.layer, who.shadow = None, True
+            return self.is_ready(who)
         yield from self.path(who, boat.x + (28 if boat.crew[0] is not who else -14), boat.y - 0.9, PEEKS, 0.25, 12)
         if cold:
-            yield from self.warms_up(who, "Nobody's buying here", 4.8)
+            yield from self.warms_up(who, "Nobody's buying here", 2.4 if self.lost_rounds else 4.8)
         self.is_ready(who)
 
     def warms_up(self, who, why, seconds):
@@ -375,8 +408,11 @@ class Boats(Game):
         who.holds = "cocoa"
         who.say(why, 1.6)
         who.wiggle()
-        self.score = max(0, self.score - PRICES["cocoa"])
-        self.float("-$%d" % PRICES["cocoa"], who, "bad")
+        if self.free > 0:
+            self.free -= 1
+        elif self.score:
+            self.score = max(0, self.score - PRICES["cocoa"])
+            self.float("Cocoa -$%d" % PRICES["cocoa"], who, "bad")
         yield seconds
         who.holds = None
 
@@ -384,9 +420,12 @@ class Boats(Game):
         """Too short, too far or between two boats."""
         who.layer = "air"
         self.fell += 1
+        self.can = {"pick": self.can.get("pick", 0)}   # the keys come back
+        why = self.what_was_off(x, y)
         yield from self.path(who, x, y, 0, 0.35 + (262 - y) / 260, self.high(y), 1)
         self.sound("falls_in")
         self.burst("drops", (x, y), 14)
+        self.float(why, (x, y - 24), "bad")
         name, who.layer, who.alpha = who.picture, None, 0
         yield 0.5
         who.picture, who.alpha, who.beat = "swims_" + name.replace("-", "_"), 1, 1
@@ -396,44 +435,117 @@ class Boats(Game):
         who.picture = name
         yield from self.path(who, clamp(x, 30, 560), 268, 0, 0.3, 26)
         who.shadow = True
-        yield from self.warms_up(who, "Brrr", 1.6)
+        yield from self.warms_up(who, "Brrr, I need a cocoa", 1.6)
         self.is_ready(who)
+
+    def what_was_off(self, x, y):
+        boat = self.wanted
+        if not boat:
+            return "No boat there"
+        if abs(boat.y - 7 - y) >= CLOSE:
+            return "Let go too early" if y > boat.y else "Held too long"
+        return "Too far left" if x < boat.x else "Too far right"
+
+    # ---- what he has to do next
+
+    def does(self, what):
+        self.can[what] = self.can.get(what, 0) + 1
+
+    def looks_for(self):
+        """The boat where somebody has to go. It stays the same one until somebody's there."""
+        if self.judge and self.judge.looks and not self.judge.visits.crew:
+            return self.judge.visits
+        if not self.thrown:
+            return self.boats[0]
+        need = [boat for boat in self.boats if boat.guests and boat.guests.there and not boat.crew]
+        if self.wanted in need:
+            return self.wanted
+        if need:
+            return min(need, key=lambda b: (b.guests.people[0].bar or 1) + abs(b.x - self.thor.x) / 300)
+
+    def next_thing(self):
+        """What it is, the key and the word for it, where that hangs, and the line on top."""
+        boat = self.wanted = self.looks_for()
+        if self.tower and boat:
+            far = boat.x - self.gust - self.thor.x
+            what = "far" if boat.back else "near"
+            if self.reach:
+                return what, "space", "Let go" if boat.lit else "Hold", boat, "Let go when the boat lights up"
+            if abs(far) < 44:
+                return what, "space", "Hold", boat, "Hold longer for a boat in the back" if boat.back else "Hold Space until the boat lights up"
+            return "run", "right" if far > 0 else "left", "Run here", boat, "Run to the boat where somebody waits"
+        ready = [who for who in self.crew if who.waits]
+        if ready and len(self.tower) < 3:
+            # first whoever stands on a boat where somebody waits again
+            who = min(ready, key=lambda w: abs(w.x - self.thor.x) - (200 if w.boat and w.boat.guests else 0))
+            return "pick", "right" if who.x > self.thor.x else "left", "Pick up", who, "Run by below them to pick them up"
+        return None, None, "", None, "The next people are coming" if self.tower else "They're selling, so wait a moment"
+
+    def helps(self):
+        """The key for it hangs right there. When he did it three times it's gone, and it comes back after a miss or when he needs more than three seconds."""
+        if self._acting or self.last or self.over:
+            return self.tip.show()
+        what, key, word, at, line = self.next_thing()
+        if (what, at) != self.asks:
+            self.asks, self.since = (what, at), self.time
+        if what and (self.can.get(what, 0) < 3 or self.lost_rounds or self.judge and self.judge.looks or self.time - self.since > 3):
+            if self.follows:
+                key = "click" if key == "space" else "mouse"
+            # over the awning, behind the counter or on the dock, wherever it covers nobody's face
+            if at not in self.boats:
+                at.hush()
+                low = 0 if at.boat else 126
+            elif what != "run" and len(self.tower) > 1:
+                at, low = self.thor, 105
+            else:
+                low = 77 if at.back else 0
+            self.tip.who, self.tip.aside = at, (0, low)
+            self.tip.show(key, word)
+        else:
+            at = self.tip.show()
+        if self.judge and self.judge.looks:
+            # the arrow shows her boat as long as the key for it isn't there
+            arrow = None if at is self.judge.visits or self.judge.visits.crew else self.judge.visits
+            if arrow is not self.shows:
+                self.shows = arrow
+                self.point(arrow)
+        # it waits a moment, so it doesn't flicker when he runs by somebody. With a key to hold it's right there
+        if not self.told and line != self.line_now and (key in ("space", "click") or self.time - self.since > 0.3):
+            self.line_now = line
+            self.call(line)
 
     # ---- the night
 
     def play(self):
         if self._acting:
             return                                     # behind the start sign demo() does all of it
-        self.tells("Hold Space, and let go when the boat lights up", None, 99)
-        self.point(self.boats[0])
         yield self.until(lambda: self.thrown)
-        self.point()
-        self.tells("He sells one thing after the other", None, 99)
+        self.tells("He sells one thing after the other", 99)
         yield self.until(lambda: self.crew[0].waits)
+        self.told = 0
         self.clock = self.night
-        self.tells("Now run by below him, and he jumps onto your head", None, 99)
-        self.point(self.crew[0])
-        yield self.until(lambda: not self.crew[0].waits, 9)
-        self.point()
-        self.tells("Throw your people to the boats where somebody waits", None, 5)
+        yield self.until(lambda: not self.crew[0].waits, 12)
         self.opens(1)
-        yield 3
+        yield self.until(lambda: self.boats[1].crew, 12)
+        self.lesson = False
         self.hires(1)
-        yield self.until(lambda: self.clock < self.night - 16)
+        yield self.until(lambda: self.clock < self.night - 18)
         self.opens(2)
-        self.opens(3)
         self.hires(2)
-        self.tells("Two more boats in the back", "Hold Space longer for those", 5)
-        yield self.until(lambda: self.clock < self.night - 38)
+        self.tells("Hold Space longer for the back boats", 4)
+        yield self.until(lambda: self.clock < self.night - 25)
+        self.opens(3)
+        yield self.until(lambda: self.clock < self.night - 40)
         self.hires(3)
         self.run(self.storm())
-        yield self.until(lambda: self.clock < self.night - 60)
+        yield self.until(lambda: self.clock < self.night - 61)
         yield from self.inspection()
         yield self.until(lambda: self.clock < 24)
         yield from self.ferry()
 
     def demo(self):
         """The ferry's here and two boats in the back sell already. One throw onto a boat, and one jump back onto his head."""
+        self.lesson = False
         self.launch().x = 270
         self.point(self.boats[0])
         for i in (2, 3):
@@ -453,13 +565,13 @@ class Boats(Game):
 
     def storm(self):
         """It snows harder, and the wind pushes the light to the side. The snow shows it first."""
-        self.tells("The wind pushes them to the side", "Everybody's cold and wants cocoa now", 5)
+        self.tells("The wind pushes them to the side", 4)
         way = 1
         for i in range(4):
             self.wind = way * 260
             self.sound("wind")
             yield 0.5
-            self.gust = way * 58
+            self.gust = way * (58 - 14 * self.lost_rounds)
             yield 4.2
             self.wind = way * 60
             self.gust = 0
@@ -468,27 +580,32 @@ class Boats(Game):
         self.wind = 0
 
     def inspection(self):
-        """DECA checks student stores. Somebody has to be on the boat when her light goes out."""
-        ship = self.judge = Actor("motorboat", 740, 200, shadow=False, lift=0, beat=0, visits=None)
+        """DECA checks student stores. Somebody has to be on the boat before the bar over her is empty."""
+        ship = self.judge = Actor("motorboat", 740, 200, shadow=False, lift=0, beat=0, visits=None, looks=False)
         who = Actor("judge-woman", 0, 0, shadow=False, face="west")
         ship.attach(who, 6, -12, behind=True)
-        self.tells("DECA checks the store", "Somebody has to be on the boat where she stops", 14)
+        self.tells("The business club checks your boats", 99)
         self.sound("boat_horn")
+        ship.flip = False
+        yield ship.glide(590, 212, 1)
+        who.say("I'm from DECA", 1.6)
+        yield 1.3
+        self.tells("Throw somebody where the woman stops", 99)
         for i in range(3):
             empty = [boat for boat in self.boats if not boat.crew] or self.boats
             boat = random.choice([b for b in empty if b is not ship.visits] or empty)
-            ship.visits = boat
+            ship.visits, ship.looks = boat, True
             ship.flip = boat.x > ship.x
             yield ship.glide(boat.x - 96, boat.y + 8, 1.2)
             boat.checks, left = True, 3.4
             who.say("Is anybody here?", 1.6)
-            self.point(boat)
             while left > 0:
                 left -= self.dt
                 who.bar = left / 3.4
                 boat.shines = 110
                 yield
-            who.bar, boat.checks = None, False
+            who.bar, boat.checks, ship.looks = None, False, False
+            self.shows = None
             self.point()
             if boat.crew:
                 self.checked += 1
@@ -499,6 +616,7 @@ class Boats(Game):
                 who.say("Nobody's here.", 1.6)
                 self.sound("wrong")
             yield 1.1
+        self.told = 0
         if self.checked == 3:
             self.boats[0].paper = Actor("certificate", self.boats[0].x + 36, self.boats[0].y + 0.3, z=40, shadow=False)
             self.boats[0].paper.hop(20, 0.5)
@@ -513,7 +631,7 @@ class Boats(Game):
         self.rush = True
         self.sound("ship_horn")
         self.launch().glide(250, 130, 9)
-        self.tells("The ferry leaves soon, so everybody pays double", None, 6)
+        self.tells("The ferry is here: double money!", 5)
         yield 1.5
         self.wave = 0
         yield 3
@@ -539,7 +657,7 @@ class Boats(Game):
         """The boats go home and the ferry comes to the dock. First he throws all of them at once, and then himself."""
         self.reach = self.ring.alpha = self.glow.shines = 0
         self.gust = self.wind = 0
-        self.tells("The boats go home, and everybody wants to be on the ferry", None, 99)
+        self.tells("Everybody wants to be on the ferry", 99)
         for boat in self.boats:
             if boat.guests:
                 self.run(self.leaves(boat.guests))
@@ -553,12 +671,12 @@ class Boats(Game):
             self.run(self.goes_home(boat))
         self.sound("ship_horn")
         yield ship.glide(306, 226, 2.6)
-        self.tells("Throw all of them at once!", "Hold Space and let go", 99)
+        self.tells("Throw all of them at once!", 99, "Press Space")
         self.final = 1
         yield self.until(lambda: self.final != 1, 7)
         self.final = 0
         yield from self.all_at_once(ship)
-        self.tells("Nobody's left, so jump yourself!", "Press Space", 99)
+        self.tells("Nobody's left, so jump yourself!", 99, "Press Space")
         self.final = 2
         yield self.until(lambda: self.final != 2, 6)
         self.final = 0
@@ -672,7 +790,7 @@ class Boats(Game):
                 if boat.work >= SELL:
                     boat.work = 0
                     self.run(self.sell(boat, workers[0]))
-            elif workers and not (boat.guests and boat.guests.left):
+            elif workers and not (boat.guests and boat.guests.left) and (self.served or self._acting):
                 for who in workers:
                     who.works = False
                     self.run(self.climbs(who, boat, who.alone and not boat.guests and not boat.checks))
@@ -684,12 +802,13 @@ class Boats(Game):
             flake.x = flake.x - 1376 if flake.x > 1008 else flake.x + 1376 if flake.x < -368 else flake.x
         if self.told and self.time > self.told:
             self.told = 0
-        if not self.told and self.line_now != self.score and not self.last and self.clock:
-            self.line_now = self.score
-            self.call("Look where the line is: $%d so far" % self.score)
+        self.helps()
 
     def moves_him(self, dt, fast):
         """A short tap is a small step, and he slides a little when he stops. With the mouse he stays below it."""
+        boat = self.wanted
+        if self.tower and boat and abs(boat.x - self.gust - self.thor.x) < 50:
+            fast *= max(0.3, 0.6 - 0.15 * self.lost_rounds)        # he gets slower below the boat he has to throw to, so nobody runs past it
         want = self.arrows[0] * fast
         if self.arrows[0]:
             self.follows = False
@@ -704,8 +823,8 @@ class Boats(Game):
 
     follows = False
 
-    def tells(self, text, sub, seconds):
-        """Something new on top for a while, and after that the dollars are back."""
+    def tells(self, text, seconds, sub=None):
+        """Something new on top for a while, and after that it's what he has to do next again."""
         self.told, self.line_now = self.time + seconds, None
         self.call(text, sub)
 

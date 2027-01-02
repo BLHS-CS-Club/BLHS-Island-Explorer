@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Words, chance, clamp, people, pick, pictures
+from minigame import Actor, Game, KeyPlate, Words, chance, clamp, people, pick, pictures
 
 RUN = ["br_run%d" % i for i in range(8)]
 pictures("br_run.png", 232, 124, RUN + ["br_duck", "br_duck2"], whole=True)
@@ -36,6 +36,12 @@ LONG = 98
 CRAZY, RUNS_BY_ITSELF, TURBO = 83, 620, 860
 # how high Thor sits on every step of hers
 SEAT = (53, 54, 56, 61, 61, 58, 55, 52)
+# the key he needs hangs at the red one until he got this many right in a row, and it comes back when she's this close, in seconds
+SURE, SOON = 5, 1.1
+# how slow she gets in front of a wrong line, and how much closer the bridge comes with a crash: in the first round, after one lost one, after two
+DOUBT, NEARER = (0.55, 0.34, 0.28, 0.24), (75, 60, 50, 45)
+# with a mouse she gets slower this far in front of a wrong line
+EARLY = 260
 WORDS = {".": "pass", "J": "jump()", "D": "duck()"}
 OK, NO, DULL, LOOP = "#7ff0e0", "#ff7a5a", "#b7a48f", "#ffbf66"
 
@@ -104,11 +110,13 @@ class Road:
 
 class LetItRun(Game):
     title = "Let It Run"
-    how = "Red means that line of your program is wrong. Press up for jump and down for duck. Every lamp you light is a point."
-    controls = [("up", "jump()"), ("down", "duck()"), ("space", "break")]
+    how = "She does your program again and again. Where she's red, she'll crash, so change that line. Every lamp you light is a point."
+    controls = [("up", "jump() over a block"), ("down", "duck() under a plank"), ("space", "break at a hole"),
+                ("mouse", "click high to jump, low to duck, or at a hole to break")]
+    arrows_by = "click"
     backs = [("br_dawn", -42, 0), ("br_violet", -42, 0), ("br_night", -42, 0), ("br_firs_far", 168, 0.1), ("br_mist", 190, 0.2), ("br_firs", 200, 0.42)]
     bounds = (0, 250, 99000, 290)
-    goals = (26, 52, 65)
+    goals = (25, 52, 65)
     sounds_like = "summit"
 
     def start(self):
@@ -129,11 +137,16 @@ class LetItRun(Game):
         self.head = None
         self.fogs = []
         self.write()
-        self.key = None
+        self.sure, self.said, self.tip = 0, 0, KeyPlate()
+        self.hung = self.blinks = 0
+        # goes up with every wrong key and slowly down again
+        self.hurry, self.note = 0, None
+        # how far the picture went down, and who went with it
+        self.low, self.lower = 0, {}
         self.build()
         self.types()
         self.follows()
-        self.call("Press up")
+        self.call(self.how_to("J"))
 
     # ---- the bridge comes up on the right and is gone on the left
 
@@ -208,9 +221,9 @@ class LetItRun(Game):
     # ---- the program on its plate
 
     def write(self):
-        self.plate = Actor("br_plate", 72, 20, z=-108, layer="screen", shadow=False)
-        self.light = Actor("br_light", 72, 21, z=-40, layer="screen", shadow=False)
-        self.text = [Words("", 38, 50 + 13 * i, color=DULL, align="left", layer="screen") for i in range(6)]
+        self.plate = Actor("br_plate", 72, 20, z=-117, layer="screen", shadow=False)
+        self.light = Actor("br_light", 72, 21, z=-49, layer="screen", shadow=False)
+        self.text = [Words("", 38, 59 + 13 * i, color=DULL, align="left", layer="screen") for i in range(6)]
         self.text[0].x, self.text[0].text, self.text[0].color = 24, "while True:", LOOP
 
     def types(self):
@@ -267,12 +280,20 @@ class LetItRun(Game):
         elif key == "down":
             self.puts("D")
 
+    def how_to(self, kind):
+        """The line on top for a block or a plank, for the keys or for the mouse."""
+        press = ("Click high", "Click low") if self._mousy else ("Press up", "Press down")
+        return press[0] + " to jump over the block" if kind == "J" else press[1] + " to duck under the plank"
+
     def top(self):
-        """How fast she can get in this part, a bit less with a mouse, because a mouse has a longer way than a finger."""
-        return PARTS[self.part][1] * (0.92 if self.road.mouse else 1)
+        """How fast she can get in this part, less with a mouse, because a mouse has a longer way than a finger."""
+        return PARTS[self.part][1] * (0.9 if self.road.mouse else 1)
 
     def click(self, x, y, thing):
-        self.press("space" if self.hole_ahead() or self.in_trouble() else "up" if y < 170 else "down", True)
+        # a click a bit too low or too high counts as what the red one needs
+        red = [p for p in self.ahead() if self.wrong(p)]
+        split = 170 if not red else 150 if red[0].kind == "D" else 190
+        self.press("space" if self.hole_ahead() or self.in_trouble() else "up" if y < split else "down", True)
 
     def hole_ahead(self):
         for p in self.row:
@@ -286,11 +307,12 @@ class LetItRun(Game):
 
     def writes_if(self):
         """One line that looks what's coming, and she never needs help again."""
+        if self.jammed():
+            return
         self.smart = True
         self.changed += 1
         self.points_at = 0.8
         self.sound("key")
-        self.gives_back_the_key()
         self.types()
         self.tells()
         for q in self.ahead():
@@ -299,19 +321,23 @@ class LetItRun(Game):
         self.plate.pop(1.2)
         self.trail = [Actor(RUN[0], self.far, ROAD - 1, tint="#38d8c8", alpha=0, shadow=False) for i in (0, 1)]
 
-    def gives_back_the_key(self):
-        if self.key:
-            self.key.remove()
-            self.key = None
-
     def ahead(self):
         """The places he sees where a line can still be changed."""
         return [p for p in self.row if p.seen and not p.done and not p.hole() and not p.forced and not (self.does and self.does[0] is p)]
 
+    def jammed(self):
+        """Whoever hits everything at once has to take his hands off for a moment."""
+        if self.time >= self.jam:
+            return False
+        self.hurry += 1
+        if self.hurry > 3:
+            self.jam = max(self.jam, self.time + 0.6)
+        return True
+
     def puts(self, word):
         """The key goes to the first red one, and when nothing is red to the next place."""
         some = self.ahead()
-        if not some or self.time < self.jam:
+        if self.jammed() or not some:
             return
         bad = [p for p in some if self.wrong(p)]
         p = (bad or some)[0]
@@ -320,7 +346,7 @@ class LetItRun(Game):
         self.lines[i] = p.kind if word == "J" and isinstance(p.kind, int) else word
         if self.lines[i] == 3 and not self.counts:
             self.counts = True
-            self.run(self.tells_it("Now i counts by itself"))
+            self.run(self.tells_it("Now it counts up by itself"))
         if self.lines[i] != was:
             self.changed += 1
         self.sound("key")
@@ -328,27 +354,50 @@ class LetItRun(Game):
             self.fixed(p)
         elif self.wrong(p):
             self.sound("deny")
+            self.sure = 0
+            self.hurry += 1
+            many = self.hurry > 3
+            self.tells_why("One key at a time" if many else ("Too low, click higher" if self.road.mouse else "Too low, press up") if p.kind != "D" else "Too high, click lower" if self.road.mouse else "Too high, press down")
             # whoever hammers on everything gets nowhere
-            self.jam = self.time + (0.4 if self.lesson > 1 else 0)
+            self.jam = self.time + (0 if self.lesson < 2 else 1.6 if many else 0.4)
         for q in some:
             self.haunt(q)
         self.types()
 
     def fixed(self, p):
         self.points_at = 0.3
+        self.sure += 1
         line = self.lines[p.n % 4]
         if p.word:
             p.word.remove()
         # the word goes right on her ghost, so he sees what up and down are called
         p.word = Words("jump(%s)" % line if isinstance(line, int) else WORDS[line], p.x, 172 if line == "D" else 166, color="#ffffff", layer="air")
         p.word.pop(1.5)
-        if self.lesson > 1 and p.shape(line)[0] - self.far < 80:
+        if self.sure > SURE and p.shape(line)[0] - self.far < 80:
             # he waited until the very last moment, and that makes her faster
             self.speed = min(self.top(), self.speed + MORE * 4)
             self.burst("sparks", (self.far + 70, ROAD - 8), 12)
-            self.float("Close!", (self.far + 110, 140), "good")
+            self.tells_why("Just in time!", "good")
             self.sound("whoosh")
             self.freeze(0.05)
+
+    def tells_why(self, words, tone="bad", now=False):
+        """One short word at a time, or they lie on top of each other, and always at the same spot."""
+        if now or self.time > self.said:
+            self.said = self.time + 1.5
+            if self.note and not self.note.gone:
+                self.note.remove()
+            self.note = Words(words, 374, 96, size=2, color=NO if tone == "bad" else OK, layer="screen", plate=True)
+            self.run(self.reads(self.note))
+
+    def reads(self, words):
+        words.pop(1.2)
+        yield 1.1
+        for i in range(20):
+            words.alpha = 1 - i / 20
+            yield
+        if not words.gone:
+            words.remove()
 
     def breaks(self, hole):
         self.broke = True
@@ -357,8 +406,7 @@ class LetItRun(Game):
         self.sound("key")
         hole.word = Words("break", hole.x, 150, color="#ffffff", layer="air")
         hole.word.pop(1.5)
-        self.gives_back_the_key()
-        self.call("break ends the loop")
+        self.call("break ends the loop, so she leaps")
         self.haunt(hole)
         self.types()
 
@@ -445,6 +493,8 @@ class LetItRun(Game):
         self.sees()
         self.build()
         self.follows()
+        self.looks_up()
+        self.shows()
         if self.lead is not None:
             self.falls(dt)
 
@@ -456,12 +506,10 @@ class LetItRun(Game):
                 p.seen = new = True
                 self.haunt(p)
                 if self.may_if and p.n == self.may_if and not self.smart:
-                    self.call("Too fast? Press Space")
-                    self.shows("space", p.x - 30, 84)
+                    self.call("Press Space and let her look")
                     self.sound("deny")
                 if p.hole():
-                    self.call("Press Space to leave the loop")
-                    self.shows("space", p.x - 70, 84)
+                    self.call("A hole! Press Space to break out")
                     self.sound("deny")
                     if p.kind == "E":
                         self.risen = 0
@@ -493,6 +541,8 @@ class LetItRun(Game):
             elif self.far >= a:
                 self.does = (p, self.far, b, high, line)
                 self.takes_off(p, line)
+        if self.road.mouse and self.does is None:
+            self.sees_it_early()
         r = self.rusty
         r.x = self.far
         if self.does:
@@ -527,31 +577,67 @@ class LetItRun(Game):
                 self.sound("iron_paws")
 
     def waits_for_him(self, p, left):
-        """The first two, every hole and the four wrong lines wait nearly still, so he has the time to find the key."""
-        far = 150 if self.lesson < 2 else 210 if p.hole() else 170 if self.may_if and p.n < self.may_if + 4 else 0
-        if left > far:
-            return False
-        if self.since is None:
-            self.since = self.time
-        waited = self.time - self.since
+        """The first two, every hole and the four wrong lines wait nearly still, so he has the time to find the key.
+        In front of every other wrong line she gets slower, because she can see it isn't right."""
         if self.lesson < 2:
-            if waited > 7:
+            if left > 150:
                 return False
-            self.shows("up" if p.kind == "J" else "down", p.x - 60, 84)
-            self.call("Press up" if p.kind == "J" else "Press down")
+            if self.since is None:
+                self.since = self.time
+            if self.time - self.since > 7:
+                return False
+            self.call(self.how_to(p.kind))
             self.want_pace = 0.05 if left > 60 else 0
             return True
-        self.want_pace = 0.12 if waited < 2 else 1
+        long = p.hole() or self.may_if and p.n < self.may_if + 4
+        if left < (210 if p.hole() else 170):
+            if self.since is None:
+                self.since = self.time
+            self.want_pace = (0.12 if self.time - self.since < 2 else 1) if long else self.help(DOUBT)
         return False
 
-    def shows(self, key, x, y):
-        if self.key is None:
-            self.key = Key(key, x, y, layer="air")
-            self.key.pop(1.5)
+    def sees_it_early(self):
+        """A mouse has a longer way than a finger, so with one she gets slower for a wrong line before she's past the place in front of it."""
+        bad = next((q for q in self.ahead() if self.wrong(q)), None)
+        if bad and self.lesson > 1 and bad.x - JUMP[0] - self.far < EARLY:
+            self.want_pace = min(self.want_pace, self.help(DOUBT))
+
+    def help(self, many):
+        return many[min(self.lost_rounds + (1 if self.road.mouse else 0), 3)]
+
+    def shows(self):
+        """The key he needs now hangs at the spot where she needs it: over the block, under the plank, over the hole."""
+        key, word, x, y = None, "", 0, 0
+        hole = self.hole_ahead()
+        if self.over or self.end == "there":
+            pass
+        elif hole:
+            key, word, x, y = "space", "Leap", hole.x - 10, 130
+        elif self.in_trouble():
+            key, word, x, y = "space", "Let her look", self.camera + 330, 130
+        elif self.smart:
+            if not (self.held("space") or self.mouse_down) and not self.end:
+                key, word, x, y = "space", "Hold", self.far + 100, 100
+        else:
+            p = next((q for q in self.ahead() if self.wrong(q)), None)
+            if p and (self.sure < SURE or self.far + self.speed * SOON > p.x - JUMP[0]):
+                if p.kind == "D":
+                    key, word, x, y = "down", "Duck", p.x + 26, 190
+                else:
+                    many = p.kind if isinstance(p.kind, int) else 1
+                    key, word, x, y = "up", "Jump" if many < 2 else "Jump higher", p.x + 14, 196 - 32 * many
+        # to another spot it never slides, because on its way it would hang over the wrong block
+        if key and abs(x - self.hung) > 60:
+            self.blinks = 3
+        self.hung = x
+        if self.blinks > 0:
+            self.blinks -= 1
+            key = None
+        self.tip.show(key, word)
+        self.tip.x, self.tip.y = clamp(x, self.camera + 70, self.camera + 602 - 4.5 * len(word)), y + self.low
 
     def takes_off(self, p, line):
         self.since = None
-        self.gives_back_the_key()
         if line != "D":
             self.burst("dust", (self.far - 60, ROAD), 5)
         if p.hole():
@@ -616,6 +702,7 @@ class LetItRun(Game):
             if l.picture == "br_lamp" and not l.passed:
                 l.passed = True
                 if not clean:
+                    self.tells_why("No lamp after a crash")
                     self.sound("breaker")
                     return
                 l.picture = "br_lamp_on"
@@ -629,9 +716,9 @@ class LetItRun(Game):
         self.tells()
 
     def tells(self):
-        if self.hole_ahead():
+        if self.hole_ahead() or self.in_trouble():
             return
-        self.call("Hold Space and let it run" if self.smart else "Fix what's red", "%d lamp%s" % (self.lit, "" if self.lit == 1 else "s"))
+        self.call("Hold Space and let it run" if self.smart else "The bridge is falling, fix the red" if self.lead is not None else "Red is wrong. Click high or low" if self._mousy else "Red is wrong. Press up or down", "%d lamp%s" % (self.lit, "" if self.lit == 1 else "s"))
 
     def tells_it(self, words):
         self.call(words)
@@ -640,8 +727,9 @@ class LetItRun(Game):
 
     def knows_now(self):
         """The same two come once more, and she does them by herself. Then the clock starts."""
+        self.sure = 0
         yield 0.3
-        self.call("Now she knows it, just watch")
+        self.call("She does it again by herself")
         yield self.until(lambda: self.lit >= 2, 8)
         self.clock = LONG
         self.tells()
@@ -651,8 +739,9 @@ class LetItRun(Game):
     def bump(self, p):
         """Bong. She sits there until her head has stopped turning, and then she climbs over it."""
         self.sits, p.forced, self.since = OOPS, True, None
-        if self.lesson < 3:
-            self.gives_back_the_key()
+        self.sure = 0
+        words = ("Crash! Click high", "Crash! Click low") if self._mousy else ("Crash! Up for a block", "Crash! Down for a plank")
+        self.tells_why(words[p.kind == "D"])
         if p.word:
             p.word.remove()
             p.word = None
@@ -677,7 +766,7 @@ class LetItRun(Game):
             p.ghost.remove()
             p.ghost = None
         if self.lead is not None:
-            self.lead -= 75
+            self.lead -= self.help(NEARER)
         self.types()
 
     def hangs(self):
@@ -761,12 +850,20 @@ class LetItRun(Game):
                 s.angle = 0.1
                 self.run(self.comes_down(s))
         if self.lead < 30 and self.does is None and self.sits <= 0:
-            self.caught()
+            # a leap over the last hole would never come down again, so right before it nobody gets caught
+            if any(p.hole() and not p.done and p.x < self.far + LAMP + HOLE for p in self.row):
+                self.lead = 30
+            else:
+                self.caught()
 
     def comes_down(self, s):
         self.sound("stone_lands")
         self.shake(2, 0.2)
-        self.burst("smoke", (s.x, ROAD + 10), 8)
+        if self.smart:              # she is so fast now that the smoke would only be a white lump at the edge
+            for i in (-36, -8, 20):
+                self.burst("dust", (s.x + i, ROAD + 2), 2)
+        else:
+            self.burst("smoke", (s.x, ROAD + 10), 8)
         turn, fall = random.choice((-1, 1)) * random.randint(18, 40), 40.0
         while s.y < 620 and not s.gone:
             fall += 14
@@ -780,7 +877,7 @@ class LetItRun(Game):
         self.lead = 150
         self.lit = max(0, self.lit - 3)
         self.score = self.lit
-        self.float("3 lamps lost", (self.far, 90), "bad")
+        self.tells_why("Too slow, 3 lamps lost", now=True)
         self.shake(8, 0.4)
         self.sound("crate")
         self.speed = SLOW * 1.4
@@ -832,11 +929,26 @@ class LetItRun(Game):
         i = n % 4 + 1 if n >= 0 else 0
         if self.smart:
             i = 4 if self.rusty.picture in ("br_duck", "br_duck2") else 2 if self.does else 1
-        self.light.z = 18 - (50 + 13 * (5 if self.broke else i))
+        self.light.z = 18 - (59 + 13 * (5 if self.broke else i))
+
+    def looks_up(self):
+        """On a high jump the picture goes up with her, or Thor's head is gone."""
+        low = 0.86 * max(0, self.rusty.z - 70) if self.does and self.end != "there" else 0
+        if low == self.low == 0:
+            return
+        self.low = low
+        some = self.spans + self.lamps + [self.rusty, self.thor] + [a for a in self.loose if not (a.picture or "").startswith("br_stone")]
+        for p in self.row:
+            some += p.things + [a for a in (p.ghost, p.word) if a]
+        for a in some:
+            # whoever came into the picture a moment ago hasn't moved yet
+            a.y += low - self.lower.get(a, 0)
+        self.lower = dict((a, low) for a in some) if low else {}
 
     def life(self, dt):
         """What moves by itself."""
         self.points_at -= dt
+        self.hurry = max(0, self.hurry - dt * 0.6)
         self.next_star -= dt
         if self.next_star < 0 and self.part < 2:
             self.next_star = random.randint(9, 15)
@@ -920,7 +1032,7 @@ class LetItRun(Game):
 
     def demo(self):
         for key in ("up", "down"):
-            yield self.until(lambda: self.key, 8)
+            yield self.until(lambda: self.tip.text and self.want_pace < 0.1, 8)
             yield 0.9
             yield self.tap(key)
             yield 0.5

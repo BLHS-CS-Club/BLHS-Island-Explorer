@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Words, clamp, people, pictures
+from minigame import Actor, Box, Game, KeyPlate, Words, clamp, people, pictures
 from runners import OTHERS, OURS, THEIRS, Runner, ordinal
 
 BASE = 268                                             # where the valleys are on the screen
@@ -27,7 +27,7 @@ pictures("mudmen.png", 64, 72, ["%s_%s" % (look, who) for look in ("mud_front", 
 class Mud(Game):
     title = "Mud Day"
     how = "Hold Space to slide down, and let go on the way up to fly. You start last out of 280. Get into the first 130."
-    controls = [("space", "slide"), ("mouse", "slide too")]
+    controls = [("space", "slide"), ("mouse", "click to slide")]
     goals = ("Finish in the first 130", "Finish in the top 80", "Finish in the top 30")
     backs = [("wet_woods", -42, 0.12), ("wet_night", -42, 0.12), ("gray_woods", -42, 0.12), ("gold_woods", -42, 0.12), ("wet_flash", -42, 0.12)]
     bounds = (0, 0, 200000, 300)
@@ -54,6 +54,9 @@ class Mud(Game):
         self.camera = self.thor.x - 190
         self.plate = Words(ordinal(MANY), 0, 0, 2, plate=True)
         self.news, self.news_till, self.news_low = Words("", 0, 0, 2, plate=True, layer="screen", alpha=0), -9, False
+        self.tip = KeyPlate("space", "Hold")
+        self.flown, self.wrong, self.hand = -3 * self.lost_rounds, 0, "space"       # how often he flew without the key telling him
+        self.splats, self.diving, self.tapped = 0, False, -9
         self.drops = [Box(random.randint(-20, 660), random.randint(0, 300), 1, 15, "#bcdcec", alpha=0.5, angle=14, layer="screen") for i in range(34)]
         for i in range(8):
             self.somebody(self.thor.x + 48 + i * 31 + random.randint(-7, 7), random.uniform(60, 84))
@@ -157,38 +160,33 @@ class Mud(Game):
     def play(self):
         for back in ("wet_night", "gray_woods", "gold_woods", "wet_flash"):
             self.fade(back, 0, 0.01)
-        self.call("Hold it on the way down")
-        hint = Key("space", self.thor.x + 46, self.y - 74, scale=1.4)
+        self.call("Hold Space to slide down")
         self.run(self.storm())
         yield self.until(lambda: not self.waits, 9)
         self.waits = False
         self.vx = max(self.vx, 150)
-        hint.remove()
         yield self.until(lambda: self.slope(self.thor.x) < -0.2 and not self.flies)
         if self.wants():
             self.call("Let go now!")
-            hint = Key("space", self.thor.x + 40, self.y - 74, scale=1.4)
             self.slow(2.5, speed=0.12)
             yield self.until(lambda: not self.wants(), 0.5)
-            hint.remove()
         self.call("Hold going down, let go going up")
         yield self.until(lambda: self.time > 4 and self.flies and self.shade.picture == "mud_shine", 14)
         if self.flies and not self.wants():            # the third thing to know: his shadow lights up where it's good to come down
             self.call("Hold it now and drop down there")
-            hint = Key("space", self.thor.x + 60, self.y + self.rise + 10, scale=1.4)
             self.slow(2, speed=0.15)
             yield self.until(lambda: self.wants() or not self.flies, 0.4)
-            hint.remove()
             self.call("Hold going down, let go going up")
         yield self.until(lambda: self.time > 29 and not self.flies)
         yield from self.copycat()
         self.fade("wet_night", 1, 3)
         self.darkness = 0.46
-        self.call("Stay on your belly in the water")
+        self.call("Hold in the water, let go going up")
         yield self.until(lambda: self.time > 74)
         yield from self.take_a_tent()
         yield from self.at_the_edge()
         yield self.until(lambda: self.part == "home")
+        self.can_still_pass(5)
         self.call()
         yield self.until(lambda: self.part == "done")
         yield from self.came_in()
@@ -197,25 +195,77 @@ class Mud(Game):
         """Words about him. They stay next to him, because the hill is gone before you've read what lies on it."""
         self.news.text, self.news.color, self.news_low = text, "#ffb3a6" if bad else "#fff3b8", bad
         self.news_till = self.time + 1 + 0.2 * len(text.split())
-        self.news.pop(1.15)
+        self.news.pop(1.15 if bad else 1.05)
 
     def put_news(self):
         """The good ones stand next to his number, the bad ones down in the dark hill."""
         here, half = self.plate.x - self.camera, 8 + 4.6 * len(self.news.text)
-        beside = here + 34 + half
+        beside = here + 42 + half
         self.news.x = clamp(here if self.news_low else beside, half + 6, 634 - half)
-        self.news.y = min(284, self.y + self.rise + 78) if self.news_low else self.plate.y
+        self.news.y = min(298, self.y + self.rise + 78) if self.news_low else self.plate.y
         self.news.alpha = clamp((self.news_till - self.time) * 4, 0, 1)
+
+    def free(self, x, y, wide):
+        """0 where the words about him stand right now, so two signs never lie on each other."""
+        near = 8 + 4.6 * len(self.news.text) + wide
+        return 0 if self.news.alpha > 0 and abs(x - self.camera - self.news.x) < near and abs(y - self.news.y) < 27 else 1
+
+    def advice(self):
+        """What his finger has to do right now: hold it, let go, or nothing."""
+        x, want = self.thor.x, self.wants()
+        if self.waits or self.diving:
+            return "Hold"
+        if self.part == "tent":
+            t = self.next_tent()
+            if not t or t.x > x + 420 or self.y > 230:
+                return "Let go" if self.y > 230 and want else None
+            off = t.at - 44 - self.y - self.vy * 0.2
+            return "Hold" if off > 12 else "Let go" if off < -12 else None
+        if self.part not in ("rain", "wave"):
+            return None
+        if self.flies:
+            return "Hold" if want or self.shade.picture == "mud_shine" else None
+        for p in self.puddles:
+            if -104 < x - p.x < 84:
+                return "Hold"
+        if self.slope(x) > -0.05:
+            return "Let go" if want and self.slope(x + self.vx * 0.15) < -0.2 else "Hold"
+        return "Let go" if want else None
+
+    def hints(self, want, dt):
+        """The key hangs over his number. It's bright when he has to do something, and gone once he knows how it goes."""
+        word = self.advice()
+        ok = word is None or want == (word == "Hold")
+        self.wrong = 0 if ok else self.wrong + dt
+        if self.mouse_down or self.held("space"):
+            self.hand = "mouse" if self.mouse_down else "space"
+        if word and (self.flown < 5 or self.wrong > 0.7 or self.part == "tent"):
+            self.tip.show(self.hand, word, now=not ok)
+        else:
+            self.tip.show()
+        half = 30 + 4.3 * len(word or "")
+        self.tip.x = clamp(self.thor.x, self.camera + half + 4, self.camera + 636 - half)
+        self.tip.y = self.plate.y - 25
+
+    def next_tent(self):
+        ahead = [t for t in self.tents if t.hit < 0 and t.x > self.thor.x + 10]
+        return min(ahead, key=lambda t: t.x) if ahead else None
 
     def flop(self):
         """Down on his belly at the wrong moment. He gets slower, and somebody runs past him."""
         self.vx = max(RUN, self.vx * 0.84)
-        if self.time - self.flopped > 0.5 and self.passed >= FLOP:
+        self.flown = min(self.flown, 2)
+        taps = self.time - self.pressed < 0.6
+        self.tapped = self.time if taps else self.tapped
+        why, many = "Hold it longer!" if taps else "Wait for the top!", FLOP + 3 if taps else FLOP
+        if self.time < 14 or self.passed < many:       # at first it costs nothing
+            self.tell(why, bad=True)
+        elif self.time - self.flopped > 0.5:
             self.flopped = self.time
-            self.passed -= FLOP
+            self.passed -= many
             self.plate.text = ordinal(MANY - self.passed)
-            self.tell("%d run past you" % FLOP, bad=True)
-            for i in range(FLOP):
+            self.tell("%s %d run past you" % (why, many), bad=True)
+            for i in range(many):
                 self.run(self.runs_past(self.somebody(self.camera - 30 - 34 * i, 0, "jump"), i))
 
     def runs_past(self, one, i):
@@ -266,6 +316,7 @@ class Mud(Game):
         self.grow()
         self.tidy()
         self.place_him(want, dt)
+        self.hints(want, dt)
         self.move_people(dt)
         self.place_all(dt)
 
@@ -354,6 +405,7 @@ class Mud(Game):
 
     def take_off(self, s, long):
         v = self.vx * long
+        self.flown += 1
         if self.exact:
             v += 70
             self.burst("stars", (self.thor.x, self.y + self.rise - 10), 6)
@@ -384,6 +436,9 @@ class Mud(Game):
             self.splat(min(9, int(hit / 60)))
             if self.part == "wave":
                 self.they_fly_by()
+            elif self.splats < 3:
+                self.splats += 1
+                self.tell("Splat! Land where it goes down", bad=True)
             return along * 0.75
         return along
 
@@ -453,7 +508,7 @@ class Mud(Game):
                         p.loud = True
                         self.sound("splash" if want else "splash_big")
                         if not want:
-                            self.tell("Too deep!", bad=True)
+                            self.tell("Too deep! Hold it in the water", bad=True)
 
     def place_him(self, want=False, dt=0.016):
         me = self.thor
@@ -494,7 +549,7 @@ class Mud(Game):
     def move_people(self, dt):
         """They run up the hills with small steps, and now and then one of them slides back down."""
         if self.part in ("rain", "tent"):
-            behind = self.passed < 1.25 * self.time and self.time - self.let_go < 6      # then there are more people in front of him, as long as he tries
+            behind = self.passed < 1.25 * self.time and self.time - self.let_go < 6 < self.time - self.tapped      # then there are more people in front of him, as long as he tries
             self.due -= max(0, self.vx - 140) * dt * (2.1 if behind else 0.85)
             if self.due < 0:
                 self.due += random.choice((33, 40, 48, 62, 300, 400))
@@ -553,7 +608,8 @@ class Mud(Game):
         him, t0, ahead, wet = self.thor, self.time, False, None
         her = self.somebody(self.camera - 50, 0, "copy", who="others_1")
         her.met, her.vx, her.vy, her.yy, her.air = True, self.vx + 160, 0, self.ground(her.far), False
-        self.call("She can do it too. Stay in front!")
+        self.call("Stay in front of the copycat!")
+        tag = Words("Copycat", her.far, BASE, 2, plate=True, layer="air")
         her.say("That looks fun!", 1.6)
         while wet is None or self.time < t0 + 14:
             dt = 1 / 60
@@ -580,6 +636,9 @@ class Mud(Game):
             her.picture, her.angle = "others_1_%d" % (1 + int(self.time * 9) % 8 if her.air else 3), 74 + lean
             her.x, her.y = her.far - 24, BASE + 10
             her.z = her.y - her.yy - self.rise - 12
+            tag.x, tag.y = clamp(her.far, self.camera + 50, self.camera + 590), min(284, floor + self.rise + 38)
+            tag.alpha = self.free(tag.x, tag.y, 42)
+            tag.color = "#ffb3a6" if ahead else "#fff3b8"
             if ahead != (her.far > him.x + 6):
                 ahead = not ahead
                 self.passed += -1 if ahead else 1
@@ -588,6 +647,7 @@ class Mud(Game):
             if self.time > t0 + 30:
                 break
             yield
+        tag.remove()
         her.angle, her.does, her.mood = 0, "run", 46    # she stands up in the water, and it's up to her knees
         if ahead:
             self.passed += 1
@@ -624,9 +684,14 @@ class Mud(Game):
                     one.hop(10, 0.25)
             yield random.uniform(8, 12)
 
+    def can_still_pass(self, many):
+        """From here he gets past this many at most, and a star that's further away is gone."""
+        self.out_of_reach(*[n + 1 for n, most in enumerate((130, 80, 30)) if MANY - self.passed - many > most])
+
     def take_a_tent(self):
         """One of the tents comes along through the air, and whoever gets hold of it flies a long way."""
-        self.call("The wind takes the tents. Grab one!")
+        self.can_still_pass(150)
+        self.call("A tent! It takes you along.")
         self.sound("wings")
         tent = self.set("lit_tent_3", self.camera + 760, 90, BASE + 12, swings=9)
         light = tent.glow = self.lamp(tent.x, 60, 1, 120)
@@ -640,7 +705,8 @@ class Mud(Game):
             yield
         self.sound("sail")
         self.part, self.over_them, self.turns, self.goes = "tent", 0, 0, self.time
-        self.call("Take the other tents along")
+        self.call("Hold to go down, let go to go up")
+        told = False
         self.shake(3)
         self.way = [(self.thor.x - 40, self.y, 0), (self.thor.x, self.y, 0)]
         while self.end < self.thor.x + 4300:           # low hills, and a tent on every one of them and in every valley
@@ -649,25 +715,35 @@ class Mud(Game):
             x0, w, h, long = self.hills[-1]
 
         for i in range(12):                            # the wind has all of these already, one behind the other like on a string
-            self.tent(self.thor.x + 640 + i * 285, 160 + SWAY * math.sin(i * 0.85 + self.goes), BASE - 4)
+            self.tent(self.thor.x + 1000 + i * 285, 160 + SWAY * math.sin(i * 0.85 + self.goes), BASE - 4)
         self.look = "sunny_"
         self.add("2")
         self.edge = self.end - 280                     # that's where it lets go of him
+        prize = Words("3 places", 0, -100, 2, plate=True, color="#fff3b8", layer="air")
+        grab = GRAB + 3 * min(2, self.lost_rounds)
         while self.thor.x < self.edge - 90:
+            if not told and self.time - self.goes > 1.7:
+                told = True
+                self.call("Fly into the tents, 3 places each!")
+            t = self.next_tent()
+            if t:
+                prize.x, prize.y = t.x, max(42, t.at - 102)
+            prize.alpha = self.free(prize.x, prize.y, 46) if t and t.x < self.camera + 600 else 0
             tent.x, tent.at = self.thor.x + 8, self.y - 20
             light.x, light.at = tent.x, tent.at - 40
             for t in self.tents:
-                if t.hit < 0 and abs(t.x - self.thor.x) < 62 and abs(t.at - 44 - self.y) < GRAB:
+                if t.hit < 0 and abs(t.x - self.thor.x) < 62 and abs(t.at - 44 - self.y) < grab:
                     t.hit = self.time
                     self.chain.append(t)
                     t.i, t.back = 0, 60
-                    t.say(random.choice(("That's our tent!", "Hey!", "Come back!", "Our sandwiches!")), 1.2)
+                    self.chain[(len(self.chain) - 1) % 2].say(random.choice(("That's our tent!", "Hey!", "Come back!", "Our sandwiches!")), 1.2)
                     self.passed = min(MANY - 1, self.passed + 3)      # its whole team runs after it now
                     self.plate.text = ordinal(MANY - self.passed)
                     self.sound("sail")
-                    self.tell("3 people run after it!")
-                    if len(self.chain) in (1, 3, 5, 8):
-                        self.call("Take the other tents along", "1 tent" if len(self.chain) == 1 else "%d tents" % len(self.chain))
+                    self.tell("1 tent! 3 places up" if len(self.chain) == 1 else "%d tents! 3 places up" % len(self.chain))
+                elif t.hit == -9 and t.x < self.thor.x - 62:
+                    t.hit = -8                         # he knows why he didn't get that one
+                    self.tell("Too high!" if t.at - 44 > self.y else "Too low!", bad=True)
             for t in self.tents:
                 if t.hit < 0:
                     t.angle = 10 * math.sin(self.time * 2.6 + t.x)
@@ -680,6 +756,7 @@ class Mud(Game):
                 t.angle = 9 * math.sin(self.time * 3 + n * 1.3)
                 t.glow.x, t.glow.at = t.x, t.at - 44
             yield
+        prize.remove()
         for n, t in enumerate([tent] + self.chain):    # and off they go over the trees
             self.run(self.sails_off(t, n * 0.12))
         self.tents = []
@@ -713,6 +790,7 @@ class Mud(Game):
         me, looks = self.thor, EVERYBODY[:]
         self.plate.alpha, self.news_till = 0, -9
         self.part, self.goes, self.flies = "edge", self.time, False
+        self.can_still_pass(90)
         self.call()
         for one in list(self.people):
             if one.far > self.edge - 160:
@@ -750,11 +828,12 @@ class Mud(Game):
         crew[6].say("No, you go.", 1.2)
         self.sun_comes_out()
         yield 0.9
-        self.call("Hold it and dive in!")
-        hint = Key("space", me.x, self.y + self.rise - 96, scale=1.4)
+        self.call("Hold it and dive past all 30!")
+        self.diving = True
         yield self.until(self.wants, 6)
-        hint.remove()
-        self.call("Everybody is right behind you")
+        self.diving = False
+        self.call("They all copy you. Land going down!")
+        self.after(1.2, self.tell, "30 people at once!")
         self.part, self.goes, self.vx, self.smooth, self.plate.alpha = "wave", self.time, 260, 0, 1
         self.way = [(me.x - 60, self.ground(me.x - 60), 0), (me.x, self.y, 0)]
         self.sound("whistle")
@@ -833,7 +912,7 @@ class Mud(Game):
         if crew:
             self.passed = max(0, self.passed - len(crew))
             self.plate.text = ordinal(MANY - self.passed)
-            self.tell("One is in front of you again" if len(crew) == 1 else "%d are in front of you again" % len(crew), bad=True)
+            self.tell("Flat landing! %d fly past you" % len(crew), bad=True)
 
     def jumps_ahead(self, one, i):
         yield i * 0.05
@@ -996,4 +1075,5 @@ class Mud(Game):
         while True:
             yield 0.05
             if self.slope(self.thor.x + self.vx * 0.12) > 0.02 or self.waits:
-                yield self.hold("space", 0.12)
+                x0, w, h, long = self.hill_at(self.thor.x)     # all the way down and a bit up again
+                yield self.hold("space", clamp((x0 + w + 50 - self.thor.x) / max(230, self.vx * 1.1), 0.5, 2.5))

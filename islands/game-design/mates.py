@@ -17,11 +17,13 @@ class Mate:
         self.legs = Legs(x, y, speed, power)
         self.body = Actor(name, 0, 236 - n, face="east", shadow=False)
         self.late = 10 + 10 * n
-        # "trail" follows Thor, "own" jumps alone, "whale" sits on her back, "gone" is through the gate
+        # "trail" follows Thor, "own" jumps alone, "whale" sits on her back, "back" flies back with Thor
         self.does = "trail"
         self.go = False
         self.wait = 0
         self.hop = 0
+        # which rock he didn't get, and his way back when Thor didn't get it either
+        self.missed = self.arc = None
         self.show()
 
     def show(self):
@@ -37,6 +39,15 @@ class Mate:
                 legs.x, legs.y, legs.on = game.trail[-1 - self.late]
         elif self.does == "own":
             self.own(dt)
+        elif self.does == "back":
+            a, b, ledge, gone = self.arc
+            self.arc[3] = gone = min(1, gone + dt / 0.8)
+            goal = ledge.x + ledge.wide - 40 - 25 * self.n
+            legs.x = a + (goal - a) * gone
+            legs.y = b + (ledge.y - b) * gone - 200 * gone * (1 - gone)
+            if gone == 1 and not game.tossed:
+                legs.vx = legs.vy = 0
+                legs.on, self.does, self.go = ledge, "own", False
         elif self.does == "whale":
             whale = game.ride
             legs.x = whale.wx - 34 + 26 * self.n
@@ -74,7 +85,14 @@ class Mate:
                 legs.vx, legs.x = 0, min(legs.x, legs.on.x + legs.on.wide - 8)
         if legs.y > 306 and legs.vy > 0 and game.ride:
             self.does = "whale"
+            self.missed = game.goal_ledge
             game.sound("splash")
+
+    def comes_back(self, ledge):
+        """The whale throws him back to where he jumped."""
+        self.missed = None
+        self.does = "back"
+        self.arc = [self.legs.x, self.legs.y, ledge, 0]
 
     def way(self):
         """Where he's going to land: from here when he's in the air, and else from the edge."""

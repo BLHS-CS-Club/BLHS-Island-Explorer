@@ -118,14 +118,14 @@ class ThePutt(unittest.TestCase):
         self.go(2)
         self.assertEqual(self.game.part, "edge")
 
-    def test_right_on_the_number_is_a_whole_step_and_beside_it_half_of_one(self):
+    def test_after_a_number_is_a_whole_step_and_right_before_the_next_half_of_one(self):
         self.on_the_edge()
         game = self.game
         while game.time < game.first + self.putt.BEAT:
             self.go(0.02)
         self.go(0.1, (1, 0))
         self.assertEqual(game.steps, 1)
-        while game.time < game.first + 2.45 * self.putt.BEAT:
+        while game.time < game.first + 2 * self.putt.BEAT + 0.72:
             self.go(0.02)
         self.go(0.1, (-1, 0))
         self.assertEqual(game.steps, 1.5)
@@ -137,7 +137,10 @@ class ThePutt(unittest.TestCase):
             self.go(0.02)
         for i in range(6):
             self.go(0.05, (1 if i % 2 else -1, 0))
-        self.assertEqual(game.steps, 1)
+            if i < 2:
+                self.assertEqual(game.steps, 1)
+            self.assertLessEqual(game.steps, 1)
+        self.assertEqual(game.steps, 0)                         # whoever goes on and on loses it again
 
     def test_when_nobody_leans_the_ten_seconds_are_over_and_it_costs_a_hit(self):
         self.on_the_edge()

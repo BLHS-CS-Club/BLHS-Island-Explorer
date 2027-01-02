@@ -44,6 +44,29 @@ class Refused(Exception):
     """
 
 
+ROOM = 345                                              # as many pixels of its font fit in one row
+WIDE = {4: ".:;|", 5: "!',i", 6: " ()[]`jl", 7: '"-1f{}', 8: "<>It", 11: "&@ABDGJKNOQRTVXY", 12: "HM", 13: "Wmw"}
+WIDE = {letter: n for n, letters in WIDE.items() for letter in letters}
+
+
+def wide(text):
+    return sum(WIDE.get(letter, 9 if letter.islower() or letter in "$*+/=?FLZ^_~" else 10) for letter in text)
+
+
+_call = minigame.Game.call
+
+
+def _call_that_fits(game, text=None, *more, **others):
+    """The line on top, and a word about it when it's so long that it would take two rows and cover the game."""
+    at_the_top = not (others.get("over") or len(more) > 2 and more[2])
+    if text and at_the_top and type(game).__module__ != "monday" and wide(text) > ROOM:
+        raise AssertionError("the line on top takes two rows, so say it shorter: %s" % text)
+    return _call(game, text, *more, **others)
+
+
+minigame.Game.call = _call_that_fits
+
+
 def locked(path):
     """Whether a picture only opens in the game, which goes for the paintings of the finished islands."""
     with open(path, "rb") as f:
@@ -241,12 +264,19 @@ def press(key):
     return ["press", key]
 
 
+# the second button for somebody who keeps losing, and how often a person tries again before he presses it
+MOVES_ON = ("Move on without a medal", "Keep the F and move on")
+TRIES_AGAIN = 2
+
+
 def answering(refuse=(), choices=(), score=3.4, scores=(), arrives=(), stars=3, **state):
     """An engine that answers every question about the run, and refuses on cue.
 
     `refuse` is the intent kinds this map cannot do, which come back to the island
     as the engine's own refusal at the line that yielded. `choices` is what the
     player presses, in order, and anything past the end of it is the first button.
+    Only the question whether he wants to move on without a medal is different: he
+    tries again twice and then he moves on, because nobody tries forever.
     `score` is what a scored beat comes back as. `scores` is several of them, one
     per beat in turn, and past the end of it a beat comes back as `score`.
     `arrives` is where the player walks, one answer for each `wait_for` in turn:
@@ -269,6 +299,7 @@ def answering(refuse=(), choices=(), score=3.4, scores=(), arrives=(), stars=3, 
     queue = list(choices)
     graded = list(scores)
     walked = list(arrives)
+    tried = []
 
     def answer(intent):
         kind = intent["kind"]
@@ -286,7 +317,14 @@ def answering(refuse=(), choices=(), score=3.4, scores=(), arrives=(), stars=3, 
                 run["flags"].append(name)
             return None
         if kind == "choose":
-            return queue.pop(0) if queue else 0
+            if queue or (intent.get("options") or [""])[-1] not in MOVES_ON:
+                return queue.pop(0) if queue else 0
+            tried.append(intent)
+            return 0 if len(tried) <= TRIES_AGAIN else 1
+        if kind == "award" and intent.get("move_on"):
+            # the year is done for him, so the host doesn't ask him again
+            run["rank"] = dict(run["rank"], done=True)
+            return None
         if kind == "play":
             return graded.pop(0) if graded else score
         if kind == "minigame":

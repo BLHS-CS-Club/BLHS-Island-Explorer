@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Line, Words, clamp, people, pictures
+from minigame import Actor, Box, Game, Key, KeyPlate, Line, Words, clamp, people, pictures
 from mat import Wrestler
 
 
@@ -81,9 +81,10 @@ class Ball:
 class Rider:
     """One of the two heads in the snow. on is 0 for the one who starts on top, and what hits him stays on him."""
 
-    def __init__(self, body, joint, arms, reach, on, places):
+    def __init__(self, body, joint, arms, reach, on, places, room=3):
         self.body, self.arms = Actor(body, joint=joint, shadow=False), Actor(arms, joint=joint, shadow=False)
         self.mouth = Actor(None, 0, 0, shadow=False)
+        self.room = room
         self.reach, self.on, self.places, self.wears, self.shake, self.at = reach, on, places, [], 0, (0, 0)
 
     def put(self, game, x, y, r, a, z):
@@ -104,7 +105,7 @@ class Rider:
         self.mouth.say(text, seconds)
 
     def wear(self, game, what):
-        """It stays on him, but he only has room for three things."""
+        """It stays on him, if he has a place for it and until there are too many."""
         if what not in self.places or any(w.picture == what for w in self.wears):
             return
         x, y, angle = self.places[what]
@@ -112,7 +113,7 @@ class Rider:
         self.body.attach(thing, x, y)
         thing.pop(1.4)
         self.wears.append(thing)
-        if len(self.wears) > 3:
+        if len(self.wears) > self.room:
             old = self.wears.pop(0)
             self.body.drop(old)
             old.remove()
@@ -128,8 +129,9 @@ class Thing:
 class UntilTheWhistle(Game):
     title = "Until the Whistle"
     how = "You two roll downhill in one big snowball. Space turns you half round, so the snow and the branches hit him, not you."
-    controls = [("space", "turn around"), ("mouse", "a click does it too")]
-    goals = (460, 1100, 1700)
+    controls = [("space", "turn around"), ("mouse", "click to turn around")]
+    pointing = False                                   # he plays with the mouse
+    goals = (950, 1900, 3200)
     scene = None
     sounds_like = "summit"
     school = "Sumner High School really is down the hill from us."
@@ -151,14 +153,21 @@ class UntilTheWhistle(Game):
         self.snow = Actor("ball-0", 0, 0, alpha=0, shadow=False)
         self.dark = Actor("dark-0", 0, 0, alpha=0, shadow=False)
         self.thor = Rider("thor-in-6", (31, 62), "thor_paws", 22, 0, {
-            "carrot": (0, -31, 0), "pumpkin": (0, -50, 0), "sock-on": (19, -50, 20), "teal-sock-on": (-19, -50, -20), "sweater-on": (0, 8, 0), "red-sweater-on": (0, 8, 0)})
+            "sock-on": (19, -50, 20), "teal-sock-on": (-19, -50, -20)}, 1)     # only a sock, so everybody sees at once who is Thor
         self.him = Rider("purple-blond", (24, 60), "him_arms", 18, 1, {
             "carrot": (0, -28, 0), "pumpkin": (0, -44, 0), "sock-on": (16, -44, 20), "teal-sock-on": (-16, -44, -20), "sweater-on": (0, 11, 0), "red-sweater-on": (0, 11, 0)})
         self.riders = (self.thor, self.him)
+        # after a lost round everything comes slower, with the same room between it
+        ease = self.ease = 1 + .12 * self.lost_rounds
+        self.woods, self.road, self.fields = [dict(part, speed=part["speed"] / ease, tempo=part["tempo"] / ease) for part in (WOODS, ROAD, FIELDS)]
+        # sure is how often he turned right, and turns is how often he turned since something hit one of them
+        self.tip, self.sure, self.turns, self.down_for = KeyPlate(), 0, 0, 0
+        self.spun = Words("", 0, 0, 2, "#ffe08a", plate=True, layer="air", alpha=0)      # how often they've turned in the air
+        self.you = Words("You", 0, 0, 2, "#8ff0e6", plate=True, layer="air", alpha=0)
         self.whistle_ = Actor("gold-whistle", shadow=False, joint="top")
         self.thor.body.attach(self.whistle_, 26, -20)
         self.ref, self.ref_y, self.steps = Actor("referee-1", 40, 195, joint="bottom", shadow=False), None, 0
-        self.deck, self.rolling, self.teach, self.waited, self.show_, self.counted, self.set = 0, True, False, 0, None, 0, []
+        self.deck, self.rolling, self.teach, self.waited, self.shown, self.counted, self.set = 0, True, False, 0, False, 0, []
         self.flat(WIDE * 3, 0, X=86 - WIDE * 3)
         self.flat(20000, 1)
         self.vy = self.ground(0) - self.base
@@ -199,10 +208,12 @@ class UntilTheWhistle(Game):
     # ---- his hands
 
     def press(self, key):
+        self.pointing = False
         if key == "space":
             self.turn()
 
     def click(self, x, y, thing):
+        self.pointing = True
         self.turn()
 
     def turn(self):
@@ -213,13 +224,21 @@ class UntilTheWhistle(Game):
         if self.ball.turn():
             self.pressed = self.time
             self.sound("whoosh")
+            self.turns += 1
+            if self.turns > 2 and self.things and not (self.teach or self.air or self.scrambles):
+                # two turns bring him back to where he was, so more of them are only luck
+                self.bad(None, minus=10)
+                self.float("Too many turns!", (self.cx + self.r + 76, self.cy), "bad")
         self.rate = 1
 
     # ---- what goes on all the time
 
     def update(self, dt):
         ball = self.ball
-        ball.held = not self.busy and (self.held("space") or self.mouse_down)
+        holds = not self.busy and (self.held("space") or self.mouse_down)
+        self.down_for = self.down_for + dt if holds else 0
+        holds = 0 < self.down_for < 5                    # whoever never lets go doesn't get the rows for free
+        ball.held = holds and self.air is not None      # on the ground one press is one turn, however long it is
         if self.teach:
             self.teacher(dt)
         go = dt * self.rate
@@ -227,9 +246,10 @@ class UntilTheWhistle(Game):
         self.rolled += self.speed * go / self.r * self.rolling
         soon = None
         ahead = self.things[0] if self.things else None
-        if ahead and ahead.row > 1 and self.speed and (ball.held or ball.to > ball.a):
+        if ahead and ahead.row and self.speed and (holds or ahead.row > 1 and ball.to > ball.a):
+            # with Space held he comes out right for everything in a row, the first one too
             soon = max(.02, (ahead.X - self.X) / self.speed)
-            if ball.held and (math.cos(ball.to) > 0) == ahead.high and ball.to - ball.a < .01:
+            if holds and soon < .5 and (math.cos(ball.to) > 0) == ahead.high and ball.to - ball.a < .01:
                 ball.to += math.pi
         ball.half = HALF[self.size]
         ball.step(go, soon)
@@ -250,8 +270,38 @@ class UntilTheWhistle(Game):
             if n > self.air["n"]:
                 self.air["n"] = n
                 self.sound("cloth")
-                self.float(str(n), (self.cx, max(84, self.cy - self.r - 40)), "good")
+                self.spun.text, self.spun.alpha = str(n), 1
+                self.spun.pop(1.3)
+            self.spun.x, self.spun.y = self.cx + self.r + 34, max(84, self.cy - 30)
         self.place(dt)
+        self.helps()
+
+    def helps(self):
+        """The key he needs right now lies on the ball, between the two of them."""
+        ball, air, t, word = self.ball, self.air, self.things[0] if self.things else None, None
+        top = math.cos(ball.to) > 0
+        left = (t.X - self.X) / self.speed if t and self.speed else 9
+        if air:
+            rest = air["long"] - air["t"]
+            if rest > 1.1:
+                word = "Hold"
+            elif top and ball.held:
+                word = "Let go"
+            elif not top and not ball.held:
+                word = "Turn"
+        elif self.scrambles:
+            word = None if top else "Turn"
+        elif t and t.row:
+            word = "Hold" if left < 1.2 else None
+        elif left < 1.3 and top == t.high and self.sure < 8:
+            word = "Turn"
+        if word and not self.busy:
+            self.tip.show("space", word, now=word != "Turn" or self.sure < 4)
+        else:
+            self.tip.show()
+        self.tip.x, self.tip.y = self.cx, self.cy + 9
+        self.you.x, self.you.y = self.thor.at[0], self.cy - self.r - 52
+        self.you.alpha = 1 if self.teach and ball.on_top() and not self.hits else 0
 
     def place(self, dt=0):
         """Everything has a spot on the hill, and what he sees is that minus where the view is."""
@@ -420,6 +470,7 @@ class UntilTheWhistle(Game):
 
     def hit(self, t):
         """It gets whoever is there right now."""
+        self.turns = 0
         top = self.ball.on_top()
         got = self.him if top is not None and top != t.high else self.thor
         good = got is self.him
@@ -428,7 +479,9 @@ class UntilTheWhistle(Game):
         got.shake = 1
         y = max(y, 66)
         # what it says next to whoever is up there, because over them it would go behind the points
-        says = (x + 50, max(86, y + 6)) if t.high or y < 130 else (x, y - 20)
+        says = (x + 56, max(86, y + 6)) if t.high or y < 130 else (self.cx + self.r + 56, y - 4)
+        if says[0] < self.cx + 90 and says[1] > self.cy - 12:      # half way up on the left it would lie on the key
+            says = self.cx + self.r + 56, says[1]
         if not t.high:
             self.spray(x, y + 6, 7, t.what)
             t.pic.remove()
@@ -443,6 +496,8 @@ class UntilTheWhistle(Game):
         self.sound({"heap": "sand", "snowman": "sand", "pumpkin": "fruit", "mailbox": "parts", "hay": "leaves", "fence": "hurdle", "tree": "stick", "sign": "crate", "gate": "metal"}.get(t.what, "cloth"))
         if good:
             self.hits, self.trouble = self.hits + 1, max(0, self.trouble - .5)
+            if not t.row and self.time - self.pressed < 1.5:
+                self.sure += 1
             late = not t.row and self.time - self.pressed < CLOSE
             self.good(says, 20 if late else 10, "Close!" if late else None)
             if late or self.streak == 3:
@@ -450,9 +505,11 @@ class UntilTheWhistle(Game):
             if not self.asked:
                 self.wants()
         else:
-            self.bad(None, minus=20)
+            had = self.score
+            self.bad(None, minus=5 if t.row else 10)
+            self.sure = 0
             self.trouble = min(4, self.trouble + (.3 if t.row else 1))
-            self.float("Ouch!", says, "bad")
+            self.float("Ouch! -%d" % (had - self.score) if had > self.score else "Ouch!", says, "bad")
             self.lifts("red")
         self.shake(3 if t.row else 4, .12)
 
@@ -475,25 +532,27 @@ class UntilTheWhistle(Game):
     def wants(self, text=None, sub=None):
         """What he has to do right now, and how many things have hit the other one."""
         self.asked = text
+        if self.pointing:
+            # the key on the ball says Click then, so this says it too
+            text, sub = [w and w.replace("Press Space", "Click").replace("Hold Space", "Hold the button") for w in (text, sub)]
         self.call(text or "Make him hit it, not you!", sub or "%d so far" % self.hits)
 
     def teacher(self, dt):
         """The first few things wait for him, with the key next to it."""
         ball, t = self.ball, self.things[0] if self.things else None
         wrong = t and self.speed and (t.X - self.X) / self.speed < .5 and (math.cos(ball.to) > 0) == t.high
-        if wrong and self.waited < 4:
+        if wrong and self.waited < 6:
             self.waited += dt
             self.rate = .03
-            if not self.show_:
-                self.show_ = Key("space", self.cx + 6, self.cy + 8)
-                self.call("Press Space to turn around!", "The branch would hit you." if t.high else "The snow would hit you.")
+            if not self.shown:
+                self.shown = True
+                self.call("%s to turn around!" % ("Click" if self.pointing else "Press Space"), "The branch would hit you." if t.high else "The snow would hit you.")
         else:
             if wrong:
                 self.turn()
             self.rate, self.waited = 1, 0
-            if self.show_:
-                self.show_.remove()
-                self.show_ = None
+            if self.shown:
+                self.shown = False
                 self.wants()
 
     def bigger(self, size):
@@ -506,14 +565,14 @@ class UntilTheWhistle(Game):
     def first_row(self):
         """The first time six things come in a row, he hears how that goes."""
         self.rowed = True
-        self.wants("Hold Space!", "High and low in turns.")
+        self.wants("Hold Space until they're past!", "He gets all of them.")
         yield self.until(lambda: not self.things or self.things[0].row != 1, 4)
         yield 1.4
         self.wants()
 
     def first_kick(self):
         self.kicked = True
-        self.wants("He turns you too!", "Turn back!")
+        self.wants("He can turn you too!", "Press Space and turn back.")
         yield 2.6
         self.wants()
 
@@ -544,7 +603,8 @@ class UntilTheWhistle(Game):
     def extra(self, points, text):
         """Points that don't get doubled."""
         self.score += points
-        self.float("%s +%d" % (text, points), (self.cx, max(84, self.cy - self.r - 46)), "good")
+        # next to the head that's on top
+        self.float("%s +%d" % (text, points), (self.cx + 62 + 3 * len(text), max(84, self.cy - self.r - 8)), "good")
         self.burst("stars", (self.cx, self.cy - self.r - 20), 10)
         self.sound("win" if points >= 100 else "right")
 
@@ -561,7 +621,7 @@ class UntilTheWhistle(Game):
         """He gets out again and again, faster every time. Two seconds on top are a pin."""
         ball, began, i, on = self.ball, self.time, 0, 0
         number, count, before = Words("", 320, 120, 3, "#ffe08a", alpha=0), 0, None
-        self.wants("Keep him down!", "Two seconds and he's pinned.")
+        self.wants("Stay on top for two seconds!", "He turns you. Press Space to turn back.")
         self.scrambles = True
         while self.time - began < most + 2.6:
             if self.time - began > most:
@@ -578,7 +638,7 @@ class UntilTheWhistle(Game):
             if now != count:
                 count = now
                 number.text, number.alpha = str(now) if now else "", 1 if now else 0
-                number.x, number.y = self.cx, self.cy - self.r - 44
+                number.x, number.y = self.cx + 58, self.cy - self.r - 8
                 number.pop(1.5)
                 if now:
                     self.counts(now)
@@ -659,6 +719,7 @@ class UntilTheWhistle(Game):
         yield self.until(lambda: self.air["t"] >= long)
         n, top = self.air["n"], self.ball.on_top()
         self.air, self.deck, self.bx, self.shade.alpha = None, deck, 175, .4
+        self.spun.alpha = 0
         self.vy = self.ground(self.X) - deck - self.base
         self.shake(8, .3)
         self.sound("hull" if deck else "sand")
@@ -670,7 +731,8 @@ class UntilTheWhistle(Game):
         elif not top and n:
             self.thor.shake = 1
             self.bad(None, minus=10)
-            self.float("Face first!", (self.cx, max(84, self.cy - self.r - 40)), "bad")
+            # next to the ball, because over it somebody's face is there
+            self.float("Face first!", (self.cx + self.r + 66, max(84, self.cy - 30)), "bad")
         self.wants()
 
     def go_on(self, part):
@@ -686,14 +748,14 @@ class UntilTheWhistle(Game):
 
     def play(self):
         yield from self.top_of_the_hill()
-        self.clock = 86
-        yield from self.roll(WOODS, (0, 60, 20000))
+        self.clock = round(86 + 58 * (self.ease - 1))
+        yield from self.roll(self.woods, (0, 60, 20000))
         yield from self.fire()
-        yield from self.go_on(ROAD)
-        yield from self.roll(ROAD, (0, 40, 20000))
+        yield from self.go_on(self.road)
+        yield from self.roll(self.road, (0, 40, 20000))
         yield from self.the_bus()
         self.low_to = 1
-        yield from self.roll(FIELDS, (1, 0, 20000))
+        yield from self.roll(self.fields, (1, 0, 20000))
         yield from self.steep()
         yield from self.their_gym()
 
@@ -735,7 +797,7 @@ class UntilTheWhistle(Game):
         self.speed, self.teach = 120, True
         for i, (high, name) in enumerate(((0, "heap"), (1, "tree"), (0, "snowman"), (1, "sign"))):
             self.thing(self.X + 400 + 300 * i, high, 0, WOODS, name)
-        self.wants()
+        self.wants(sub="He's below, so the snow hits him.")
         while self.things:
             self.speed = min(260, self.speed + 180 * self.dt)
             yield
@@ -748,6 +810,7 @@ class UntilTheWhistle(Game):
         him, her = self.stand("boy-knit-hat", X + 160, -2, face="west"), self.stand("girl-curls", X + 264, -2, face="west")
         self.near = (him,)
         yield from self.fly(1.6, 70)
+        self.wants("It's flat here. Get ready!", "You want to be on top when you stop.")
         yield from self.brake(330)
         self.bigger(2)
         if (yield from self.scramble((1.05, .95), 5.4)):
@@ -821,8 +884,8 @@ class UntilTheWhistle(Game):
         self.lumps = [Actor("heap", x, y, shadow=False, joint=(52, 72)) for x, y in ((112, 262), (556, 264))]
         man = Actor("purple-round", 594, 280, face="west", joint="bottom")
         Actor("mop", 624, 287, joint="bottom")
-        yield .4
-        yield from self.fade_out(white, .8)
+        yield .15
+        yield from self.fade_out(white, .7)
         self.snow.pop(1.05)
         yield .5
         man.say("I just mopped.", 1.7)
@@ -952,10 +1015,12 @@ class UntilTheWhistle(Game):
             self.lumps.append(text)
             self.jumps(self.teal)
             yield .55
-        key = Key("space", 520, 186)
+        self.call("Finish the cheer!", "Everybody waits for your word.")
+        key = KeyPlate("space", "Say it", thor)
         self.last = True
         yield self.until(lambda: self.done, 6)
         self.last = False
+        self.call()
         key.remove()
         thor.play("wins", .1, stay=True)
         thor.hop(30)
@@ -982,7 +1047,7 @@ class UntilTheWhistle(Game):
     def demo(self):
         """Somebody plays it who knows how."""
         while self.time < 24:
-            if self.things and self.things[0].row > 1:
+            if self.things and self.things[0].row and self.things[0].X - self.X < self.speed:
                 yield self.hold("space", .2)
             elif self.right():
                 yield self.tap("space")
@@ -999,5 +1064,6 @@ class UntilTheWhistle(Game):
             return None if top else "space"
         if self.things and self.speed:
             t = self.things[0]
-            if (t.X - self.X) / self.speed < (.8 if t.row < 2 else .45) and top == t.high:
+            left = (t.X - self.X) / self.speed
+            if t.row and left < 1 or left < .8 and top == t.high:
                 return "space"

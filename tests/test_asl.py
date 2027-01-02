@@ -31,7 +31,7 @@ class TestBothDays(unittest.TestCase):
                     game, points, stars = played(year, "normal", n)
                     self.assertTrue(game.over)
                     self.assertGreaterEqual(stars, 2, "%d points" % points)
-                    self.assertLess(game.time, 140, "that's too long for one year")
+                    self.assertLess(game.time, 150 if year > 1 else 140, "that's too long for one year")
 
     def test_somebody_who_does_nothing_gets_nothing(self):
         for year in YEARS:
@@ -39,6 +39,12 @@ class TestBothDays(unittest.TestCase):
                 game, points, stars = played(year, "nothing", 0)
                 self.assertTrue(game.over)
                 self.assertEqual(stars, 0)
+
+    def test_the_third_star_at_the_contest_is_only_for_a_very_good_round(self):
+        for who, most in (("normal", 2), ("good", 3)):
+            with self.subTest(who=who):
+                rounds = [played(2, who, n)[2] for n in range(4)]
+                self.assertEqual(max(rounds), most, rounds)
 
     def test_the_people_sit_between_the_two_hands(self):
         pump.load("asl")
@@ -52,9 +58,10 @@ class TestBothDays(unittest.TestCase):
 class TestTheStory(unittest.TestCase):
     """Year 2. A door for the wind, a boat for the sea and a butterfly for a castle, and he runs from A to Z."""
 
-    def tell(self, hands, watch=None):
+    def tell(self, hands, watch=None, fresh=True):
         """Plays only the story. hands(night) says where they should be right now: over, under, front or None."""
-        pump.load("asl")
+        if fresh:
+            pump.load("asl")
         contest, night = __import__("contest"), __import__("night")
         test = self
 
@@ -114,6 +121,40 @@ class TestTheStory(unittest.TestCase):
         game = self.tell(lambda night: None, lambda game, night: most.append(len(game._all)))
         self.assertLess(game.time, 150)
         self.assertLess(max(most), 125)
+
+    def test_he_takes_a_letter_where_he_is_and_not_behind_him(self):
+        """A castle and the sea count when Thor is there, so the lamp is never more than a step away from him."""
+        pump.load("asl")
+        night = __import__("night")
+        far, take = [], night.Night.take
+
+        def taken(part, letter, lamp):
+            if part.phase == "running" and dict(zip(night.LETTERS, [kind for kind, wait, much in night.WAY]))[letter] != "wind":
+                far.append(abs(lamp.x - part.thor.x))
+            take(part, letter, lamp)
+        night.Night.take = taken
+
+        def knows(part):
+            piece = part.phase == "running" and part.next_one()
+            return piece.needs if piece else None
+        try:
+            letters = self.tell(knows, fresh=False).letters
+        finally:
+            night.Night.take = take
+        self.assertGreater(letters, 15)
+        self.assertLess(max(far), 75)
+
+    def test_the_key_hangs_there_for_everything_that_comes(self):
+        seen, last = {}, [None]
+
+        def watch(game, night):
+            piece = night.phase == "running" and night.next_one()
+            # the key is there one picture after the thing
+            new, last[0] = piece is not last[0], piece
+            if piece and not new:
+                seen.setdefault(piece.needs, set()).add(night.plate.text[1:].partition("]")[0])
+        self.tell(lambda night: None, watch)
+        self.assertEqual({needs: keys - {""} for needs, keys in seen.items()}, {"front": {"right"}, "under": {"down"}, "over": {"up"}})
 
     def test_there_is_something_in_the_way_for_every_letter(self):
         pump.load("asl")

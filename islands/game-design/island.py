@@ -8,8 +8,8 @@ from water import arriving
 
 
 person("gamer", "boy-teal-hat", at=(416, 305), facing="north-west")
-person("feeder", "girl-braids", at=(296, 320), facing="north-east")
-person("backpack", "boy-backpack", at=(442, 301), facing="west")
+person("feeder", "girl-braids", at=(284, 322), facing="north-east")
+person("backpack", "boy-backpack", at=(454, 303), facing="west")
 
 
 def tonight(year):
@@ -31,7 +31,7 @@ island(
     },
     after={
         1: ["You played it, changed one thing and played it again. That's how you make a game in this class.",
-            "You can take it in 9th grade, and it's one semester. Next year in Game Design II we make the last boss."],
+            "You can take it in 9th grade, and it's half a year. Next year in Game Design II we make the last boss."],
         2: ["Now they all want to play against him again, and before today everybody gave up.",
             "You can take your own game to SkillsUSA. The state contest has a part just for video games."],
         "senior": ["I'm glad you got to make a game before you graduate."],
@@ -45,7 +45,7 @@ island(
             "Give him fewer hearts if you don't get done before the sun comes up."],
     },
     visitor="Only people who take Game Design this year can go into the game. You can still look around.",
-    board=["Video Game Design I and II are one semester each. You make worlds and characters and program what they do.",
+    board=["Video Game Design I and II are half a year each. You make worlds and characters and program what they do.",
            "You can take the first one from 9th grade on, and you don't need another class before it.",
            "The CS Club meets in {where of cs-club} on {days of cs-club} from {time of cs-club}.",
            until("2027-03-27", "The SkillsUSA state contest is from March 25 to 27, 2027 in Lakewood. You can enter with your own video game.",

@@ -9,6 +9,8 @@ from runners import LANES, LINE, STEP, STRIDE, TOP
 # how many pixels a foot is in the sand
 FOOT = 20
 DOTS = 9
+# how many inches the bar goes up in the high jump
+HIGHER = 3
 # how far before the edge of the white board he should jump, so a little late still counts, and how far over it nobody sees
 SAFE = 40
 OVER = 26
@@ -74,7 +76,7 @@ def long_jump(meet):
 
 def triple_jump(meet):
     """Three jumps in a row into the sand: one on the board, and one more every time he lands."""
-    first = meet.never("triple jump", 2)
+    first = meet.never("triple jump")
     yield from meet.next_up("Triple jump", "Hop, skip and jump.")
     theirs = easier(meet, TRIPLE_JUMP)
     beat = max(theirs)
@@ -171,7 +173,7 @@ def one_triple_jump(meet, board, first):
     jump = skip + HOP_SKIP[1][0]
     meet.leaps = {hop: HOP_SKIP[0], skip: HOP_SKIP[1]}
     # the first time every one of the three waits for him
-    meet.new = {"jump": 3} if first else {}
+    meet.lesson["jump"] = 3 if first else 0
     meet.set_off(steps(board) + [(hop, "jump"), (skip, "jump"), (jump, "jump")])
     if not (yield from meet.his_turn()):
         return 0
@@ -202,7 +204,7 @@ def foul(meet):
     meet.doing = None
     meet.put_away()
     meet.sound("wrong")
-    meet.call("Foul!", "You have to jump before the white board.")
+    meet.call("Foul!", "You were too late. Jump before the white board.")
     meet.thor.show("crouch", 0)
     yield 2.2
     return 0
@@ -253,7 +255,7 @@ def one_jump(meet, board, first):
     thor = meet.thor
     thor.show("crouch", 0)
     meet.end = board + 999
-    meet.new = {"hold": 1} if first else {}
+    meet.lesson["hold"] = 1 if first else 0
     meet.set_off(steps(board) + [(board - SAFE, "hold")])
     if not (yield from meet.his_turn()):
         return 0
@@ -297,6 +299,8 @@ def aim(meet, left, first):
     tapped = False
     alone = meet.time - meet.last_press > 1.5
     top = None
+    # how many degrees a second it goes up
+    meet.swing = (46 if meet.level == 1 else 52) - 5 * min(2, meet.lost_rounds)
     for k in meet.keys:
         k.remove()
     meet.keys = [Actor("key-space", meet.ring.x, 293, layer="floor")]
@@ -317,8 +321,12 @@ def aim(meet, left, first):
             top = top or meet.time
             meet.tell("Now let go!", low=True)
         else:
-            meet.angle += 62 * meet.dt
-        far = 22.5 * FOOT * (meet.v / TOP) ** 1.2 * math.sin(math.radians(2 * meet.angle))
+            meet.angle += meet.swing * meet.dt
+        if meet.angle < (42 if first else 36):
+            meet.tip.show("click" if meet.on_mouse() else "space", "Hold")
+        else:
+            meet.tip.show("click" if meet.on_mouse() else "space", "Let go")
+        far = 22.5 * FOOT * (meet.v / TOP) ** 0.9 * math.sin(math.radians(2 * meet.angle))
         high = far * math.tan(math.radians(meet.angle)) / 4
         for i, d in enumerate(dots):
             k = (i + 1) / DOTS
@@ -347,6 +355,7 @@ def aim(meet, left, first):
             meet.tell("Press", "key", "at the farthest", low=True)
         yield
     meet.tell()
+    meet.tip.show()
     for d in dots:
         d.remove()
     return far
@@ -372,25 +381,31 @@ def fly(meet, left, far):
 # ---- high jump
 
 def high_jump(meet):
-    first = meet.never("high jump", 3)
+    first = meet.never("high jump")
     yield from meet.next_up("High jump", "You go over it backwards.")
+    meet.lesson["jump"] = 0
     theirs = tuple([mark - 2 * int(meet.ease) for mark in HIGH_JUMP[meet.level]])
-    stand_by(meet, LINE + 5 * STEP, 62)
-    bar = LINE + 9 * STEP
+    stand_by(meet, LINE + 3 * STEP, 62)
+    bar = LINE + 7 * STEP
     stand = [Actor("mat", bar + 104, 268, shadow=False), Actor("pole", bar + 20, 222, shadow=False), Actor("pole", bar - 20, 268, shadow=False)]
-    high = need = min(theirs) - 2
+    high = need = min(theirs) + 1
+    helped = False
     while need <= max(theirs):
-        need += 2
+        need += HIGHER
     mine = misses = 0
     while misses < 3 and mine <= max(theirs):
         pole = Actor("bar", bar, 262, z=high - 22, shadow=False)
         meet.call("Jump over %s!" % feet(high), ("Get over %s to win." % feet(need) if mine else "Miss 3 times in a row and you're out.", "That's 1 miss.", "That's 2 misses. This is your last try.")[misses])
+        if misses == 2 and not helped:
+            # once a meet his last try is easier, because the arrow stops in the gold box
+            helped = True
+            meet.lesson["jump"] = 1
         got = yield from one_high_jump(meet, bar, high, first)
         first = False
         if got:
             mine = high
             misses = 0
-            high += 2
+            high += HIGHER
             meet.float("Over!", (bar, 150), "good")
             meet.burst("stars", (bar, 150))
             meet.sound("right")
@@ -401,7 +416,10 @@ def high_jump(meet):
             pole.angle = 24
             pole.z = 4
             meet.sound("wrong")
-        yield 1
+            # so nobody has to guess if that counted
+            meet.call("You hit the bar.", "Next time %s." % ("press only once for each paw" if meet.clumsy else "press Space when the arrow is in the gold box" if meet.wrong else "stay in step, so you're faster and get higher"))
+            yield 0.6
+        yield 0.7
         if misses < 3 and mine <= max(theirs):
             yield from meet.go_dark()
             meet.run(meet.get_light())
@@ -418,8 +436,9 @@ def one_high_jump(meet, bar, high, first):
     thor.show("crouch", 0)
     meet.end = bar + 999
     spot, top = bar - 66, bar + 10
-    meet.new = {"jump": 1} if first else {}
-    meet.set_off([(LINE + STRIDE * n, "paw") for n in range(4)] + [(spot, "jump")])
+    if first:
+        meet.lesson["jump"] = 1
+    meet.set_off([(LINE + STRIDE * n, "paw") for n in range(3)] + [(spot, "jump")])
     if not (yield from meet.his_turn()):
         return False
     meet.go()
@@ -435,7 +454,7 @@ def one_high_jump(meet, bar, high, first):
         return False
     meet.doing = None
     # how high he gets is how fast he was and how close to the mark he jumped
-    reach = 44 + 16 * meet.v / TOP + 8 * clamp(1.4 - abs(meet.offs[-1]) / 0.14, 0, 1)
+    reach = 46 + 16 * meet.v / TOP + 8 * clamp(1.6 - abs(meet.offs[-1]) / 0.18, 0, 1) + 2 * meet.lost_rounds - (16 if meet.clumsy else 0)
     meet.sound("whoosh")
     key = Actor("key-space", top, 293, layer="floor")
     x = thor.x
@@ -452,6 +471,10 @@ def one_high_jump(meet, bar, high, first):
         gone += meet.dt / 1.1
         thor.x = x + (bar + 86 - x) * gone
         meet.ring.x = thor.x
+        if kicked or thor.x > top + 40:
+            meet.tip.show()
+        else:
+            meet.tip.show("click" if meet.on_mouse() else "space", "Again", now=thor.x > top - 24)
         if not kicked and meet.pressed:
             kicked = True
             reach += 6 * clamp(1.4 - abs(thor.x - 9 - top) / 26, 0, 1)

@@ -3,7 +3,7 @@ import math
 import random
 
 from fans import Cheerleader, Fans
-from minigame import Actor, Box, Game, Words, chance, clamp
+from minigame import Actor, Box, Game, KeyPlate, Words, chance, clamp
 from players import EVERY, Guard, Line, Player
 
 GOAL = 546                                             # where the end zone starts. Ten yards are 50 pixels
@@ -16,11 +16,12 @@ SPOT = 488, 238                                        # where the ball stands f
 # what to do better the next time, for whatever went wrong most
 BETTER = {
     "blind": "Wait till he says he's open.",
-    "straight": "Put a sharp turn in his line.",
+    "straight": "Put a turn in his line.",
     "same": "They remember what worked, so go somewhere else.",
     "slip": "Draw round turns when it's raining.",
     "sack": "Throw it before somebody gets to you.",
     "jump": "Jump right before it comes down.",
+    "cross": "Run to the cross as soon as they throw it.",
     "dive": "Jump over the one who dives at you.",
 }
 
@@ -30,7 +31,7 @@ class Football(Game):
     title = "The Black and White game"
     how = "You're the quarterback. Draw where your receiver runs, and throw him the ball when nobody's close. Score touchdowns."
     controls = [("mouse", "draw a line, click to throw"), ("arrows", "draw a line"), ("space", "throw")]
-    goals = (6, 13, 20)
+    goals = (13, 20, 28)
     clock = 62
     sides = ("Black", "White")
     colors = ("#5b616d", "#f0ece0")
@@ -56,6 +57,7 @@ class Football(Game):
     flagged = False                                    # True once the other team did something wrong in the last play
     waiting = False                                    # True while everybody stands still until he presses Space
     reminded = 0                                       # how often he was told that they remember a line
+    coming = False                                     # True once the one who wants to get Thor runs at him
     trick = None                                       # what he should know before a play where he's the receiver
     tries = None                                       # how many plays they get to score, or None for as many as they want
 
@@ -80,6 +82,7 @@ class Football(Game):
         self.tee = False                               # True while the ball stands on its tip
         self.rested = 0                                # when Thor can jump again
         self.tip = None                                # what he should know for the next play
+        self.hint = KeyPlate()                         # the key he needs next, at whoever or whatever it's for
         self.fans = Fans(self.crowd, self.board)
         Player.many = [0, 0]
         self.thor = self.passer = Player(None, self.begin - 58, MIDDLE, speed=126)
@@ -96,6 +99,7 @@ class Football(Game):
         self.ball = Actor("football", self.begin - 6, MIDDLE + 1, z=4)
         self.flew = None                               # where the ball was a moment ago
         self.cross = Actor("chalk_cross", 0, 0, layer="floor", shadow=False, alpha=0)
+        self.tip_of = Actor("black_shirt", 0, 0, layer="floor", shadow=False, alpha=0)     # nobody sees it, the arrow hangs over it
         self.run(self.loud())
 
     # ---- what he does
@@ -111,6 +115,13 @@ class Football(Game):
         """What he pressed since the last time, or None."""
         last, self.last = self.last, None
         return last
+
+    def hang(self, key=None, word="", who=None, x=0, y=0, now=True):
+        """Shows him a key at somebody, or at a place on the field, and takes it away again without one."""
+        self.hint.who, self.hint.aside = who, (x, y)
+        if key and not who:
+            self.hint.x, self.hint.y = clamp(x, 50, 590), y
+        self.hint.show(key, word, now)
 
     # ---- the whole game
 
@@ -244,8 +255,9 @@ class Football(Game):
         self.thor.glide(486, 262, 1.2)
         self.last = None
         yield 1.2
-        self.call("Halftime", "Press Space to jump with the Mini Panthers.", 2.7)
+        self.call("Halftime", "Press Space, or click, to jump with the Mini Panthers.", 2.7)
         self.dancing = True
+        self.hang("space", "Jump", self.thor)
         for beat in range(10):
             if beat == 7:
                 self.announce("Here comes the rain.", 1.2)
@@ -259,6 +271,7 @@ class Football(Game):
                     one.step(self.dt)
                 yield
         self.dancing = False
+        self.hang()
         self.wet = True
         self.drops = [Box(random.randint(0, 680), 300, 1, 9, "#bcd6ee", alpha=0.6, layer="air", z=random.randint(0, 300)) for i in range(26)]
         for n, one in enumerate(small):
@@ -267,6 +280,8 @@ class Football(Game):
             one.glide(-40 - n * 30, one.y, 1.7)
         self.places(1.5)
         self.call("It's raining", "Sharp turns are slippery now, so draw round ones.", 2.6)
+        if self.tip and "sharp turn" in self.tip[0]:
+            self.tip = None                            # that was for dry grass
         self.after(1.8, lambda: [one.remove() for one in small])
         yield 1.4
 
@@ -333,15 +348,18 @@ class Football(Game):
         self.slack = self.behind
         for who in self.receivers:
             who.guard.late = max(0.15, self.late + self.eased())
-            who.guard.speed = self.fast * (1 - 0.1 * min(self.misses, 4)) if self.plays else 60
+            who.guard.speed = self.fast * (1 - 0.1 * min(self.misses, 4)) if not self.easy else 60
             who.guard.slide = 0.5 if self.wet else 0.12
         yield 0.25 if there else 0.65
-        if self.clock <= 10 and self.plays and not self.decided:
-            self.call("Last play")
+
+    @property
+    def easy(self):
+        """True in the first play, and in the first year until the first touchdown. The guard falls down then, so any line works."""
+        return self.plays == 0 or self.level == 1 and not self.touchdowns
 
     def eased(self):
         """How much later the guards see it now. When nothing works they let up a bit, and when everything works they watch better."""
-        return min(self.misses, 4) * self.help - min(self.hot, 4) * 0.07 - min(self.ahead, 4) * 0.09 + self.slack * 0.3
+        return min(self.misses, 4) * self.help - min(self.hot, 4) * 0.07 - min(self.ahead, 4) * 0.09 + self.slack * 0.3 + self.lost_rounds * 0.12
 
     @property
     def needs(self):
@@ -351,7 +369,7 @@ class Football(Game):
     @property
     def behind(self):
         """From 0 to 1, how late he is with his touchdowns. The game gets easier then, but only for somebody who looks where he throws."""
-        return clamp((self.needs * 24 + 10 - self.clock) / 24, 0, 1) if self.looked > self.wild else 0
+        return clamp((self.needs * (30 if self.level == 1 else 24) + 10 - self.clock) / 24, 0, 1) if self.looked > self.wild else 0
 
     @property
     def ahead(self):
@@ -388,24 +406,43 @@ class Football(Game):
         """He draws a line for one of them, with the mouse or with the arrow keys."""
         line = who.line = Line(who.x, who.y, self.chalk[self.receivers.index(who) % len(self.chalk)])
         who.lit = True
-        if self.plays == 0:
-            first = who is self.receivers[0]
-            self.call("Draw where your receiver should run" if first else "Now draw one for the other guy", "Drag the mouse, or use the arrow keys and then Space.")
-            self.point(who)
-        elif self.tip:
+        first = who is self.receivers[0]
+        last = self.clock <= 10 and self.plays and not self.decided
+        several = len(self.homes) > 1                  # then an arrow shows every time whose line it is
+        for one in self.receivers if several else ():
+            if one.old:
+                one.old.fade(0.3 if one is who else 0) # only his own old line, or nobody knows which is which
+        what = ("You run now. Draw your own line" if who is self.thor else "Now draw one for the other guy" if not first else
+                "Last play, draw a line to the end zone" if last else "Draw where he runs, to the end zone")
+        quiet = float("inf")                           # when the box says what to do now, if it doesn't say so yet
+        turn = self.tip and " turn in his line" in self.tip[0]
+        over = not self.clock > 0                      # True once he was told that the time is up
+        if self.easy:
+            self.call("Draw where your receiver should run" if first else what, "Drag the mouse, or use the arrow keys and then Space.")
+        if self.easy or several:
+            self.point_at(who)
+        if self.easy:
+            pass
+        elif self.tip and not last and who is not self.thor:       # when he runs himself, that's what he has to know
             self.call(*self.tip, 6)
-        # after that the box says what he's here for, as soon as Mr. Olson is done talking in the window behind it
-        quiet = float("inf") if self.plays == 0 else self.time + (6 if self.tip else 0)
+            quiet = self.time + 6
+        else:
+            quiet = self.time + (1 if self.fans.booth.bubble else 0)       # Mr. Olson talks in the window behind it
         self.tip = None
         self.last = None
         dragged = False
-        idle, show = 0, 4 if self.plays else 1.2       # how long he hasn't done anything, and when he gets to see how it's done
+        idle, show = 0, 1.2 if self.easy or turn else 4 # how long he hasn't done anything, and when he gets to see how it's done
         x, y = line.points[-1]                         # where the chalk is
         while True:
             yield
-            if self.time > quiet and not self.fans.booth.bubble:
+            if self.time >= quiet:
                 quiet = float("inf")
-                self.call("Score a touchdown", "Get the ball to the end zone on the right.")
+                self.call(what, "Drag the mouse, or use the arrow keys and then Space.")
+            if not over and not self.clock > 0:
+                # the clock ran out while he was still drawing, and this play still counts
+                over, quiet = True, float("inf")
+                idle, show = min(idle, 17), min(idle, 17) + 2   # and who hasn't started yet gets a few more seconds for it
+                self.call("This is the last play" if self.level == 1 else "The time is up, but this play counts", "Draw his line to the end zone, and then throw.")
             if line.long < EVERY:
                 idle += self.dt
                 if idle > show:
@@ -427,20 +464,36 @@ class Football(Game):
                 step = 300 * self.dt * (0.72 if across and down else 1)
                 x, y = x + across * step, y + down * step
             corners = len(line.corners)
-            x, y = clamp(x, 14, 626), clamp(y, TOP, LOW)
+            x, y = clamp(x, 14, 612), clamp(y, TOP, LOW)
             line.draw_to(x, y)
+            if several and not self.easy and line.long > 40:
+                self.point()
             if not line.chalk > 0:
                 x, y = line.points[-1]
             if self.wet and len(line.corners) > corners:
                 self.warn(line, line.corners[-1])
+            if line.long > 40 and not dragged:
+                # with the keys he has to say when the line is done
+                self.hang("space", "Run", None, x, y + 34 if y < 212 else y - 16, now=not (across or down))
+        self.hang()
         who.lit = False
         self.point()
+
+    def point_at(self, who):
+        """The arrow over a receiver. He bends down and another one stands right behind him, so it hangs lower and points at his helmet."""
+        if who is self.thor:
+            return self.point(who)
+        self.tip_of.x, self.tip_of.y = who.x + 8, who.y + 12
+        self.point(self.tip_of)
 
     def show_him(self, who):
         """A pointer draws a line for him, until he starts to draw one himself."""
         line, x, y = Line(who.x, who.y, self.chalk[self.receivers.index(who) % len(self.chalk)]), who.x, who.y
         hand = Actor("pointer", x, y, layer="air", shadow=False)
-        for ax, ay in ((x + 100, y), (x + 106, y + (80 if y < MIDDLE else -80))):
+        side = 1 if y < MIDDLE else -1
+        # a sharp turn, or a round one in the rain
+        for ax, ay in ((70, 0), (94, 8), (112, 26), (120, 50), (122, 80)) if self.wet else ((100, 0), (106, 80)):
+            ax, ay = x + ax, y + ay * side
             while who.lit and who.line.long < EVERY and not hand.toward(ax, ay, 150 * self.dt):
                 line.draw_to(hand.x, hand.y)
                 yield
@@ -459,15 +512,23 @@ class Football(Game):
 
     def snap(self):
         """From the snap to the whistle. Gives back how it ended: "touchdown", "tackled", "missed" or "lost"."""
-        self.call(*("Throw it when nobody's close to him", "Click, or press Space.") if self.plays == 0 else ())
+        me, several = self.thor in self.receivers, len(self.receivers) > 1
+        word = "Catch" if me else "Throw"
+        self.call("Wait until you're open" if me else "Wait until one says he's open" if several else "Wait until he says he's open", "Then click, or press Space.")
+        for who in self.receivers if len(self.homes) > 1 else ():
+            if who.old:
+                who.old.fade(0)
         self.sound("pick")
         self.ball.toss(self.passer.x + 10, MIDDLE + 1, 0.2, 6, 26)
         self.live, self.stopped, self.last = True, False, None
-        if self.plays == 0:
+        if self.easy:
             # in the first play nobody is anywhere near him, so it works with any line
             self.receivers[0].guard.fall(9)
-            self.float("Oops", self.receivers[0].guard)
-        gone = waited = opened = ready = 0
+            guard = self.receivers[0].guard
+            self.float("Oops", (guard.x + 8, guard.y + 18) if guard.y > MIDDLE else guard)     # where nobody runs in front of it
+        gone = waited = ready = 0
+        self.coming, told = False, None
+        under = (0, 104) if len(self.receivers) == 1 else (-72, 50)    # with two of them it hangs behind him, or it covers the other one
         while True:
             yield
             gone += self.dt
@@ -476,19 +537,37 @@ class Football(Game):
                 return (yield from self.throw(self.wanted(last)))
             for who in self.receivers:
                 self.shout(who)
-            if self.touchdowns == 0 and self.level == 1:
-                # the first times an arrow hangs over him when it's time to throw
-                first = next((who for who in self.receivers if who.open), None)
-                opened = opened + self.dt if first else 0
-                if opened > 0.35 and self._aimed is not first:
-                    self.point(first)
+            free = [who for who in self.receivers if who.open]
+            if free:
+                if self.hint.who not in free:
+                    self.hang("space", word, max(free, key=lambda r: self.aim(r)[3]), *under)
+            elif not waited and not self.coming:
+                self.hang()
+            self.speak()
             if ready or any(who.open for who in self.receivers):
                 ready += self.dt
-            if self.rush and (ready > self.patient or gone > self.patient + 2.4) and self.rusher.sprint(self.passer.x + 14, self.passer.y, self.dt):
-                return (yield from self.sack())
+            if self.rush and (ready > self.patient or gone > self.patient + 2.4):
+                if not self.coming:
+                    self.coming = True
+                    self.call("They almost have him. Catch it now" if me else "Somebody's coming, so throw it now", "Click, or press Space.")
+                    if not free:
+                        self.hang("space", word, self.wanted("space"), *under)
+                if self.rusher.sprint(self.passer.x + 14, self.passer.y, self.dt):
+                    return (yield from self.sack())
             if all(r.went > r.line.long for r in self.receivers):
+                if told != bool(free) and not self.coming and (free or told or waited > 0.7):
+                    # he can get open again, or not be open any more, while he stands at the end of his line. Often he's
+                    # open a moment after he gets there, so nobody tells him right away to throw it anyway
+                    told = bool(free)
+                    self.call("You're open, so catch it now" if free and me else "He's open, so throw it now" if free else
+                              "Try it anyway, maybe you get it" if me else "Throw it anyway, maybe he gets it", "Click, or press Space.")
+                    if not free:
+                        self.hang("space", word, self.wanted("space"), *under)
+                elif told is None and not self.coming:
+                    self.hang("space", word, self.wanted("space"), *under, now=False)      # pale, so it's nearly time
                 waited += self.dt
-            if waited > 2:
+            if waited > (3 if self.level == 1 else 2):
+                self.hang()
                 self.float("Too late", self.passer, "bad")
                 self.sound("wrong")
                 return "missed"
@@ -496,10 +575,14 @@ class Football(Game):
     @property
     def patient(self):
         """How long the one who wants to get Thor waits. He waits longer after every time he got him."""
-        return self.rush + min(3, self.wrong.get("sack", 0)) * 0.4 + self.slack * 0.8
+        return self.rush + min(3, self.wrong.get("sack", 0)) * 0.4 + self.slack * 0.8 + self.lost_rounds * 0.4
 
     def sack(self):
+        self.hang()
         self.live = False
+        for who in self.receivers:
+            who.hush()
+            who.open = who.lit = False
         self.passer.fall(0.8)
         self.rusher.fall(0.8)
         self.shake()
@@ -514,20 +597,29 @@ class Football(Game):
     def wanted(self, last):
         """Who he throws to: the one next to his click, or whoever is more open."""
         if isinstance(last, tuple):
-            return min(self.receivers, key=lambda r: (r.x - last[0]) ** 2 + (r.y - 30 - last[1]) ** 2)
+            near = min(self.receivers, key=lambda r: (r.x - last[0]) ** 2 + (r.y - 30 - last[1]) ** 2)
+            if self.hint.who not in self.receivers or abs(near.x - last[0]) < 50 and abs(near.y - 30 - last[1]) < 60:
+                return near
+        if self.hint.who in self.receivers:
+            return self.hint.who                       # the one the key hangs at
         return max(self.receivers, key=lambda r: self.aim(r)[3])
 
     def shout(self, who):
-        """An open receiver lights up and says so."""
+        """Finds out whether he's open."""
         if who.went > LOOKS and self.aim(who)[3] > OPEN:
             # it counts a moment longer, because nobody clicks as fast as he sees it
             who.until = self.time + 0.4
-        opened = self.time < who.until
-        if opened and not who.open:
-            who.say("I'm open!", None)
-        elif who.open and not opened:
-            who.hush()
-        who.open = who.lit = opened
+        who.open = self.time < who.until
+
+    def speak(self):
+        """An open receiver lights up and says so. When two of them are open, only the one who gets the ball does."""
+        for who in self.receivers:
+            lit = who.open and who is self.hint.who
+            if lit and not who.lit:
+                who.say("I'm open!", None)
+            elif who.lit and not lit:
+                who.hush()
+            who.lit = lit
 
     def aim(self, who):
         """Where the ball comes down if he throws it now, how long it takes, and how far away the guard still is then."""
@@ -548,12 +640,13 @@ class Football(Game):
         """The clock stops while the ball is in the air."""
         x, y, seconds, gap = self.aim(who)
         sure = self.time < who.until + 0.25            # nobody has to be faster than his eyes
-        waited = who.went >= max(LOOKS, who.line.long) # he ran all of his line, and nobody left him alone
+        waited = who.went >= max(LOOKS, who.line.long) or self.coming      # he ran all of his line, or the box said to throw it
         self.blind = 0 if sure or waited else self.blind + 1
         self.looked += sure
         self.wild += self.blind > 0
         self.stopped = True
         self.point()
+        self.hang()
         for r in self.receivers:
             r.hush()
             r.lit = r.open = False
@@ -573,13 +666,11 @@ class Football(Game):
         if self.blind > 1:
             return (yield from self.intercepted(who.guard))
         self.went_wrong("blind" if not waited else "same" if who.line.sharp else "straight")
-        if not who.line.sharp and not self.wet:
-            self.tip = ("Put a sharp turn in his line.", "The guy on him can't turn that fast.")
-        else:
-            self.tip = ("Wait until he says he's open.", "Then click, or press Space.")
+        if not who.line.sharp:
+            self.tip = ("Put a round turn in his line.", "The guy on him slides too far on the wet grass.") if self.wet else ("Put a sharp turn in his line.", "The guy on him can't turn that fast.")
         self.sound("slap")
         self.announce("They knocked it down.")
-        self.float("He wasn't open", who, "bad")
+        self.float("Too early" if who.went < LOOKS else "You weren't open" if who is self.thor else "He wasn't open", who, "bad")
         self.ball.toss(x + 14, min(LOW, y + 12), 0.4, 10)
         yield 0.5
         return "missed"
@@ -618,15 +709,17 @@ class Football(Game):
         self.sound("catch")
         self.burst("stars", (who.x, who.y - 40))
         if guard.fooled:
-            self.float("He fell for it", guard, "good")
-        if not who.old and self.reminded < 2:
+            self.float("He fell for it", (who.x - 40, who.y - 84), "good")     # over his head, so the ball stays in sight
+        if self.level == 1 and self.easy:
+            self.tip = ("Now put a sharp turn in his line.", "The guy on him thinks he runs the same way again.")
+        elif not who.old and self.reminded < 2:
             self.reminded += 1
             self.tip = ("They remember that line now.", "Start it the same way, and then go somewhere else.")
         elif who.old and who.old is not who.line:
             who.old.wipe()
         who.old = who.line
         guard.speed = 172 - 40 * self.slack
-        if self.plays == 0:
+        if self.easy:
             # the first time he gets up again and catches him right before the end zone
             guard.lying = 0.1
             guard.speed = 126 + (abs(who.x - guard.x) + abs(who.y - guard.y)) / clamp((GOAL - 30 - who.x) / 126, 0.3, 1)
@@ -663,7 +756,6 @@ class Football(Game):
         self.cheer([])
         self.burst("confetti", (who.x, who.y - 40), 30)
         self.banner("Touchdown!", None, 1.2)
-        self.announce("Touchdown!")
         self.fans.roar(2.2)
         self.fans.shows("TOUCH", "DOWN!", 3)
         # when the time is up, nobody kicks for a point that doesn't change anything
@@ -672,6 +764,9 @@ class Football(Game):
             self.line_up_to_kick(who)
         up = []
         yield from self.letters(up)
+        if kick and self.kicks == 0:
+            while up:
+                up.pop().remove()                      # the box at the top needs their place now
         if kick:
             yield from self.extra_point()
         else:
@@ -764,9 +859,10 @@ class Football(Game):
         ball, dots = self.ball, [Box(0, 0, 4, 4, "#ffffff", layer="air") for n in range(9)]
         posts = [Box(POSTS + side, 110, 3, 101, "#ffd75e", layer="air", alpha=0) for side in (-18, 18)]
         ghost = Actor("football", 0, 0, layer="air", shadow=False)
-        swing = clamp(2.5 + 0.5 * max(0, self.short) + 0.15 * min(0, self.short) + 0.7 * self.behind - 0.1 * self.level, 1.7, 3.6)
+        swing = clamp(2.5 + 0.5 * max(0, self.short) + 0.15 * min(0, self.short) + 0.7 * self.behind + 0.3 * self.lost_rounds - 0.1 * self.level, 1.7, 3.6)
         if self.kicks == 0:
-            self.call("Kick it between the posts", "Press Space, or click.")
+            self.call("Kick when it's between the posts", "Press Space, or click.")
+        self.hang("space", "Kick", self.thor)
         self.tee = True
         self.last = None
         gone, late = 0, swing * (2.2 if self.kicks else 3.2)
@@ -788,6 +884,7 @@ class Football(Game):
                 break
         self.kicking = None
         self.call()
+        self.hang()
         for one in dots + posts + [ghost]:
             one.remove()
         self.kicks += 1
@@ -908,6 +1005,7 @@ class Football(Game):
             self.sound("whoosh")
             self.float("He slipped", who, "bad")
             self.went_wrong("slip")
+            self.tip = ("Draw round turns in the rain.", "He slips wherever the line gets red.")
 
     def fall_down(self, dt):
         """The rain."""

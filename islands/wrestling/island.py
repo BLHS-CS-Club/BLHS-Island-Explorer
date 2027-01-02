@@ -30,7 +30,7 @@ island(
     },
     after={
         1: ["That's a lot of wrestling for one night. Nobody gets cut here, so you can join even if it's all new to you.",
-            "You need a physical exam, and practice starts in November. Next year you can help me with the little kids."],
+            "First a doctor checks you, that's a physical. Practice starts in November. Next year you can help with the little kids."],
         2: ["They'll sleep well tonight. They practice at Mountain View Middle School, and some of them wrestle here later.",
             "Next year we wrestle Sumner, the school down the hill. That's a big night for everybody here."],
         3: ["I've never seen anybody end up in their gym before. When we wrestle Sumner, it's full on both sides.",
@@ -52,7 +52,7 @@ island(
             "Every mat has its own whistle. Keep going until you hear ours."],
     },
     visitor="Only people on the team can wrestle today. You can still look around.",
-    board=["Wrestling is a winter sport for girls and boys. Nobody gets cut, and you need a physical exam first.",
+    board=["Wrestling is a winter sport for girls and boys. Nobody gets cut, and you need a physical first, a checkup at the doctor.",
            until("2027-11-15", "First practice: Monday, November 15, 2027.", "Practice starts in the middle of November."),
            until("2027-02-20", "Mat Classic, the state tournament: February 19 and 20, 2027, in the Tacoma Dome.", "Mat Classic, the state tournament, is every February in the Tacoma Dome."),
            "Panther Junior Wrestling: from five years on, at Mountain View Middle School."],

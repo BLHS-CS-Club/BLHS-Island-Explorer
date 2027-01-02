@@ -1,4 +1,4 @@
-"""The jobs of year 4. Each one is a place of its own, one word, and about five seconds."""
+"""The jobs of year 4. Each one is a place of its own, one word, and about seven seconds."""
 import math
 import random
 
@@ -19,20 +19,25 @@ pictures("h_corn.png", 80, 80, "corn0 corn1 corn2", whole=True)
 pictures("h_raccoon_run.png", 91, 45, " ".join("rr%d" % k for k in range(11)), whole=True)
 
 
+PALE = .7                                                  # a key whose turn it isn't yet
+
+
 class Job:
     """One job. It has a word, a month, a place, and a few seconds."""
-    word = month = line = keys = ""
+    word = month = line = ""
     place = "h_pier"
     seconds = 5.2
     dark = 0
-    keys_at = 320                                           # where the keys are shown, along the bottom
+    reading = .75                                           # so long the big word is there, and his time doesn't run yet
+    taps = False                                            # True when every press counts, so hammering the keys is no help
     counted = False                                         # True when he gets his hours on the way and not at the end
     drift = None                                            # what flies through the air: pictures, how fast, seconds between two, tint
 
     def __init__(self, game, nr):
         self.game, self.x0 = game, nr * WIDE
         self.all, self.bits = [], []
-        self.time = self.age = self.next_drift = 0
+        self.time = self.age = self.next_drift = self.on_for = 0
+        self.ease = min(3, game.lost_rounds)                # everything's a bit slower after a lost round
         self.over = False
         self.put(self.place, 320, -42, joint="top", layer="floor", shadow=False)
         self.set_up()
@@ -93,6 +98,7 @@ class Job:
                 self.blow()
         self.live(dt)
         if on:
+            self.on_for += dt
             self.time += dt if self.begun() else 0
             self.go(dt)
             if self.time >= self.seconds or self.ready():
@@ -108,8 +114,8 @@ class Job:
         return (self.game.mouse[0] - self.x0, self.game.mouse[1]) if self.game.mouse else None
 
     def begun(self):
-        """The clock waits for him in the very first job."""
-        return True
+        """The clock waits until he has read the big word."""
+        return self.on_for > self.reading
 
     # ---- what each job fills in
     def set_up(self):
@@ -133,15 +139,24 @@ class Job:
     def hours(self):
         return 0
 
+    def hint(self):
+        """The key he needs now: key, word, if it's time already, and where it hangs."""
+        return None
+
+    def how_much(self):
+        """What he got done, when it wasn't all of it."""
+        return ""
+
     def end(self):
         yield .35
 
 
 class Bus(Job):
     """He hangs on a big sponge and rubs until it shines."""
-    word, month, line, keys = "SCRUB!", "September", "Scrub all the mud off the bus", "[left] [right]"
+    word, month, line = "SCRUB!", "September", "Scrub the mud off the bus"
     place = "h_pier"
-    seconds = 5.6
+    seconds = 7
+    reach = 52                                              # how far up and down the sponge gets
     thing, size, at, dirt = "h_bus", (373, 146), (330, 274), "mud"
     spots = [(38 + 58 * (k % 6), 44 if k < 6 else 98) for k in range(12)]
     need, top, low = 300, 150, 236
@@ -163,6 +178,7 @@ class Bus(Job):
         self.swing = self.spin = self.shake = self.was = self.foam = 0
         self.way = 0
         self.clean = 0
+        self.side = -1                                      # where the next mud is
         self.follow()
 
     def follow(self):
@@ -186,7 +202,22 @@ class Bus(Job):
         self.follow()
 
     def begun(self):
-        return self.x0 > 0 or self.foam > 0 or self.clean > 0 or self.age > 8
+        """In the very first job it waits until he rubs."""
+        return Job.begun(self) and (self.x0 > 0 or self.foam > 0 or self.clean > 0 or self.age > 11)
+
+    def hint(self):
+        left = [one.sx for one in self.dirty if not one.gone]
+        if not left:
+            return None
+        x = self.hand.x - self.x0
+        if x <= max(80, min(left) - 20):
+            self.side = 1
+        elif x >= min(570, max(left) + 20):
+            self.side = -1
+        return "left" if self.side < 0 else "right", "Scrub", True, x, self.hand.y - 52
+
+    def how_much(self):
+        return "%d of %d spots are clean" % (self.clean, len(self.spots))
 
     def go(self, dt):
         x, y = self.hand.x, self.hand.y
@@ -199,7 +230,7 @@ class Bus(Job):
         hx, hy = self.hand.x - self.x0, self.hand.y
         on = False
         for one in self.dirty:
-            if not one.gone and abs(one.sx - hx) < 56 and abs(one.sy - hy) < 52:
+            if not one.gone and abs(one.sx - hx) < 56 and abs(one.sy - hy) < self.reach:
                 on = True
                 one.worn += far
                 one.alpha = 1 - min(.55, one.worn / self.need * .55)
@@ -241,12 +272,13 @@ class Bus(Job):
 
 class Whale(Bus):
     """The same thing with a whale, and he's ticklish."""
-    word, month, line, keys = "SCRUB!", "May", "Scrub the whale, he's ticklish", "[left] [right]"
+    word, month, line = "SCRUB!", "May", "Scrub the whale, he's ticklish"
     place = "h_deck"
-    seconds = 6
+    seconds = 8
+    reach = 96
     thing, size, at, dirt = "h_whale", (416, 190), (330, 262), "weeds"
     spots = [(48, 74), (118, 42), (176, 40), (236, 52), (292, 80), (62, 124), (112, 140), (184, 98), (246, 112), (168, 150), (222, 152), (330, 112)]
-    need, top, low = 205, 130, 222
+    need, top, low = 290, 130, 222
     drift = (("blossom",), 24, 34, .3, None)
 
     def set_up(self):
@@ -277,10 +309,11 @@ class Whale(Bus):
 
 class Dog(Job):
     """A dog as big as a pony, and he wants to go somewhere."""
-    word, month, line, keys = "HOLD ON!", "October", "Pull back when the dog pulls", "[left]"
+    word, month, line = "HOLD ON!", "October", "Pull back when the dog pulls"
     place = "h_woods"
-    seconds = 6.6
+    seconds = 10
     ways = (1, 1, 1)
+    warns = .85                                             # so long the dog looks before he runs
     drift = (("yellow-leaf", "red-leaf", "maple-leaf"), -30, 46, .22, None)
     ground = 276
 
@@ -289,7 +322,7 @@ class Dog(Job):
         self.dog = self.put("dog0", 345, self.ground)
         self.thor = self.thor_at(200, self.ground + 8)
         self.rope = self.line_of("#8d3a2c", 3)
-        self.phase, self.left, self.nr, self.got = "walk", .5, 0, 0
+        self.phase, self.left, self.nr, self.got = "walk", 1.1, 0, 0
         self.strain = self.early = 0
         self.dog_x = 345
         self.rival = None
@@ -331,8 +364,12 @@ class Dog(Job):
         self.rope.points = [(ax + (bx - ax) * k / 6, ay + (by - ay) * k / 6 + sag * math.sin(math.pi * k / 6)) for k in range(7)]
         if self.rival:
             r = self.rival
-            r.x += self.side * 210 * dt
-            r.picture = "rr%d" % (int(t * 18) % 11)
+            edge = self.x0 + (598 if self.side > 0 else 42)
+            if abs(edge - r.x) > 210 * dt and (edge - r.x) * self.side > 0:
+                r.x += self.side * 210 * dt
+                r.picture = "rr%d" % (int(t * 18) % 11)
+            else:                                           # it stops there and looks back at him, so he sees what the dog wants
+                r.x, r.picture, r.flip = edge, "rr0", self.side > 0
 
     def go(self, dt):
         holds = self.holds()
@@ -341,7 +378,7 @@ class Dog(Job):
         if self.phase in ("walk", "sit"):
             if self.phase == "walk" and self.early > .4 and self.left < .4:
                 self.phase = "sit"                          # nobody walks when the leash is tight all the time
-                self.dog.say("?", .6)
+                self.game.float("Too early", (self.thor.x, self.thor.y - 90))
             elif self.phase == "sit" and not holds:
                 self.left -= dt
                 if self.left <= 0:
@@ -380,13 +417,15 @@ class Dog(Job):
                     self.game.shake(4, .2)
                 self.phase, self.left = "sit", .34
                 if self.rival:
-                    self.rival.remove()
-                    self.rival = None
+                    r, self.rival = self.rival, None
+                    r.flip = self.side < 0
+                    r.glide(r.x + self.side * 110, r.y, .3)
+                    self.game.after(.35, r.remove)
 
     def warn(self):
         self.side = self.ways[self.nr]
-        self.phase, self.left = "warn", .46
-        self.dog.say("!", .46, big=True)
+        self.phase, self.left = "warn", self.warns * (1 + .15 * self.ease)
+        self.dog.say("!", self.left, big=True)
         self.game.sound("deny")
 
     def ready(self):
@@ -395,12 +434,21 @@ class Dog(Job):
     def hours(self):
         return 2 if self.got == 3 else 1 if self.got else 0
 
+    def hint(self):
+        if self.phase not in ("warn", "pull"):
+            return None
+        return "left" if self.side > 0 else "right", "Pull", True, self.x, self.ground - 100 - 62 * self.air
+
+    def how_much(self):
+        return "You held him %d of 3 times" % self.got
+
 
 class Chase(Dog):
     """He has seen a raccoon, and it isn't always on the same side."""
-    word, month, line, keys = "HOLD ON!", "April", "Pull away from the raccoon", "[left] [right]"
+    word, month, line = "HOLD ON!", "April", "Pull away from the raccoon"
     place = "h_green"
-    seconds = 6.8
+    seconds = 10
+    warns = .7
     drift = (("yellow-butterfly", "butterfly"), 26, 14, .8, None)
     ground = 280
 
@@ -416,22 +464,22 @@ class Chase(Dog):
 
 class Shine(Job):
     """The lights are out, and they only walk where they can see something."""
-    word, month, line, keys = "SHINE!", "November", "Light their way to the door", "[left] [right]"
+    word, month, line = "SHINE!", "November", "Light their way to the door"
     place = "h_dark"
-    dark = .72
-    seconds = 6.4
+    dark = .62
+    seconds = 9
     doors = ((42, 156), (384, 274), (603, 489))
     who = ("grandmother", "judge-man-gray", "judge-woman-green")
     calls = ("Hello?", "Over here!", "I can't see!")
 
     def set_up(self):
-        self.hand = self.put(None, 320, 236, shadow=False, shines=100)
-        self.thor = self.put("t32", 320, 312, shadow=False, shines=34)
-        self.out, self.home = [], 0
+        self.lamp_on(236, 124)
+        self.out, self.home, self.goal = [], 0, None
         for k in range(3):
             x, door = self.doors[k]
             one = self.put(self.who[k], x, 246, face="south")
-            one.door, one.inside, one.next = door, False, .2 + k * .5
+            one.door, one.inside, one.next, one.lit_up = door, False, .2 + k * .5, False
+            self.glow(door, 204, .42, 46)                       # a lamp at the door they want to go to
             one.word = self.calls[k]
             self.out.append(one)
         self.rain = []
@@ -443,8 +491,35 @@ class Shine(Job):
             self.rain.append(one)
         self.flash = 2.6
 
+    def glow(self, x, y, big, far):
+        """Warm light on a wall, behind the people."""
+        return self.put("hunger_warm", x, y, joint="middle", layer="floor", shadow=False, scale=big, shines=far)
+
+    def lamp_on(self, y, far):
+        """He stands down in front with a flashlight, and where it points it's bright."""
+        self.hand = self.put(None, 320, y, shadow=False, shines=far)
+        self.spot = self.glow(320, y - 26, .95, 0)
+        self.thor = self.put("t32", 320, 312, shadow=False, shines=40)
+        self.beam = self.put("hunger_beam", 0, 20, joint="left", layer="screen", shadow=False, alpha=.7)
+        self.torch = self.put("flashlight", 0, 313, shadow=False)
+        self.points()
+
+    def points(self):
+        """The flashlight turns to where the light is."""
+        at = self.hand.x
+        self.thor.x = self.x0 + 320 + (at - self.x0 - 320) * .35
+        if abs(at - self.thor.x) > 14:
+            self.thor.flip = at < self.thor.x
+        x, y = self.thor.x + (-20 if self.thor.flip else 20), 262
+        way = math.atan2(self.spot.y - y, at - x)
+        self.spot.x = at
+        self.torch.angle = self.beam.angle = math.degrees(way)
+        self.torch.x, self.torch.z = x, self.torch.y - y
+        self.beam.x, self.beam.z = x + 13 * math.cos(way) - self.game.camera, self.beam.y - y - 13 * math.sin(way)
+        self.beam.scale = clamp(math.sqrt((at - x) ** 2 + (self.spot.y - y) ** 2) / 150, .45, 1.2)
+
     def live(self, dt):
-        self.thor.x = self.x0 + 320 + (self.hand.x - self.x0 - 320) * .35
+        self.points()
         for one in self.rain:
             one.y += 620 * dt
             one.x -= 190 * dt
@@ -463,10 +538,14 @@ class Shine(Job):
         for one in self.out:
             if one.inside:
                 continue
-            one.lit_up = abs(one.x - self.hand.x) < 62
-            if one.lit_up:
+            lit = abs(one.x - self.hand.x) < 72
+            if lit and not one.lit_up and self.on_for > .9:     # not under the big word
+                one.say("Stay with me!", 1.1)
+                one.next = .8
+            one.lit_up = lit and self.on_for > .9
+            if lit:
                 way = 1 if self.x0 + one.door > one.x else -1
-                one.x += way * 128 * dt
+                one.x += way * 118 * dt
                 if abs(one.x - self.x0 - one.door) < 4:
                     self.arrive(one)
             else:
@@ -481,7 +560,7 @@ class Shine(Job):
         self.home += 1
         self.game.sound("door_close")
         self.game.sound("right")
-        self.put(None, one.door, 214, shadow=False, shines=52)
+        self.glow(one.door, 204, .6, 64)
         self.game.burst("hearts", (one.x, one.y - 70), 3)
         one.remove()
 
@@ -489,7 +568,22 @@ class Shine(Job):
         return self.home == 3
 
     def hours(self):
-        return 2 if self.home == 3 else 1 if self.home else 0
+        return 2 if self.home == 3 else 1 if self.home == 2 else 0
+
+    def hint(self):
+        """To the nearest one who's still outside, and then along with her."""
+        if not self.goal or self.goal.inside:
+            out = [one for one in self.out if not one.inside]
+            if not out:
+                return None
+            self.goal = min(out, key=lambda one: abs(one.x - self.hand.x))
+        far = self.goal.x - self.hand.x
+        if abs(far) < 26:
+            return None
+        return "left" if far < 0 else "right", "Follow" if self.goal.lit_up else "Light", True, self.hand.x - self.x0, 140
+
+    def how_much(self):
+        return "%d of 3 got home" % self.home
 
     def end(self):
         if self.home == 3:
@@ -500,15 +594,14 @@ class Shine(Job):
 
 class Waltz(Shine):
     """The storm is over, the lights still don't work, and now they want to dance."""
-    word, month, line, keys = "SHINE!", "May", "Keep your light on the dancers", "[left] [right]"
+    word, month, line = "SHINE!", "May", "Keep your light on the dancers"
     place = "h_dock"
-    dark = .74
-    seconds = 6
+    dark = .6
+    seconds = 7.5
     long = 3.7                                              # how many seconds of dancing it takes
 
     def set_up(self):
-        self.hand = self.put(None, 320, 238, shadow=False, shines=92)
-        self.thor = self.put("t32", 320, 312, shadow=False, shines=30)
+        self.lamp_on(238, 116)
         self.rain, self.danced, self.lost = [], 0, 0
         self.pair = [self.put("grandmother", 300, 252), self.put("judge-man-gray", 336, 252), self.put("judge-woman-green", 320, 236)]
         self.turn = random.choice((-1, 1))
@@ -516,15 +609,16 @@ class Waltz(Shine):
 
     def where(self):
         s = self.danced
-        return 320 + self.turn * (190 * math.sin(s * 1.75) + 54 * math.sin(s * 4.6))
+        slow = 1 - .12 * self.ease
+        return 320 + self.turn * (190 * math.sin(s * 1.6 * slow) + 36 * math.sin(s * 4.2 * slow))
 
     def live(self, dt):
-        self.thor.x = self.x0 + 320 + (self.hand.x - self.x0 - 320) * .35
+        self.points()
 
     def go(self, dt):
         self.hand.steer(520, (self.x0 + 30, 238, self.x0 + 610, 238))
         x = self.x0 + self.where()
-        if abs(self.hand.x - x) < 64:
+        if abs(self.hand.x - x) < 72:
             self.danced += dt
             self.spin += dt * 7
             self.lost = 0
@@ -532,7 +626,7 @@ class Waltz(Shine):
                 self.bit("note", x - self.x0 + random.randint(-30, 30), 170, random.randint(-20, 20), -50, .9)
         else:
             self.lost += dt
-            if self.lost > .5:
+            if self.lost > .5 and self.long - self.danced > 1 and self.seconds - self.time > 1.3:
                 self.lost = -1
                 self.pair[0].say("Where did you go?", .9)
         x = self.x0 + self.where()
@@ -545,7 +639,16 @@ class Waltz(Shine):
         return self.danced >= self.long
 
     def hours(self):
-        return 2 if self.danced >= self.long * .93 else 1 if self.danced > self.long * .45 else 0
+        return 2 if self.danced >= self.long * .93 else 1 if self.danced > self.long * .5 else 0
+
+    def hint(self):
+        far = self.where() - (self.hand.x - self.x0)
+        if abs(far) < 34:
+            return None
+        return "left" if far < 0 else "right", "Follow", True, self.hand.x - self.x0, 140
+
+    def how_much(self):
+        return "They were in the dark too long"
 
     def end(self):
         if self.ready():
@@ -556,31 +659,34 @@ class Waltz(Shine):
 
 class Fives(Job):
     """Winter night, and you look out of his eyes. The little kids hop up, and his big paw claps."""
-    word, month, line, keys = "HIGH FIVE!", "December", "High five every kid who hops up", ""
+    word, month, line = "HIGH FIVE!", "December", "High five the kids"
     place = "h_yard"
-    seconds = 7
+    seconds = 12
     drift = (("h_flake",), -14, 40, .12, None)
     spots = (150, 320, 490)
-    beat = .62
+    taps = True
+    beats = (1.4, 1.3, 1.2, 1.1, .95, .85, .75, .68)           # how long each kid is up, and they get faster
 
     def set_up(self):
         faces = shuffled(range(8))
-        self.kids, last = [], 1
-        for k in range(9):
+        self.kids, last, at = [], 1, .1
+        for k in range(8):
             col = random.choice([c for c in range(3) if c != last]) if k else 0
             last = col
             one = self.put("kid%d" % faces[k % 8], self.spots[col], 470, shadow=False)
-            one.col, one.at_time, one.got = col, .25 + k * self.beat, None
+            one.col, one.at_time, one.got = col, at, None
+            one.long = self.beats[k] * (1 + .15 * self.ease)
+            at += one.long
             self.kids.append(one)
         self.paw = self.put("h_paw", 560, 330, joint=(304, 46), layer="air", shadow=False, flip=True, angle=40)
         self.home = (560, 292, 40)
         self.signs = [self.put(None, 0, 0, alpha=0, shadow=False)]
         for key, x in zip(("left", "up", "right"), self.spots):
-            one = Words("[%s]" % key, self.x0 + x, 168, size=2, plate=True)
+            one = Words("[%s]" % key, self.x0 + x, 168, size=2, plate=True, alpha=PALE)
             self.all.append(one)
             self.signs.append(one)
         self.reach, self.goal = 0, None
-        self.got = self.wait = 0
+        self.got = self.wait = self.waited = 0
 
     def live(self, dt):
         self.wait = max(0, self.wait - dt)
@@ -601,16 +707,26 @@ class Fives(Job):
         self.paw.angle += (angle - self.paw.angle) * fast
         for one in self.kids:
             t = self.time - one.at_time
-            long = self.beat + .28
-            if 0 < t < long:
+            long = one.long + .28
+            if 0 < t < long and not self.over:
                 up = math.sin(math.pi * t / long)
                 up = min(1, up * 1.35)
                 one.y = 470 - 148 * up - (16 * math.sin(self.age * 20) ** 2 if one.got else 0)
             else:
                 one.y = 480
+        now = [one.col for one in self.kids if one.got is None and 0 < self.time - one.at_time < one.long + .1]
+        for k in range(3):                                  # the key where a kid is up gets bright
+            sign, bright = self.signs[k + 1], k in now
+            if bright and sign.alpha < 1:
+                sign.pop(1.5)
+            sign.alpha = 1 if bright else PALE
 
     def go(self, dt):
-        pass
+        """The first two kids stay up a little, until he has seen how it goes."""
+        for one in self.kids[:2]:
+            if one.got is None and one.long * .6 < self.time - one.at_time < one.long and self.waited < 2.4:
+                self.waited += dt
+                self.time -= dt
 
     def clap(self, col):
         if self.wait > 0:
@@ -618,7 +734,7 @@ class Fives(Job):
         x = self.spots[col]
         self.goal = (x + (34 if col == 0 else 40 if col == 1 else 34), 176, (-38, 58, 38)[col], col != 0)
         self.reach = .2
-        hit = [one for one in self.kids if one.col == col and one.got is None and .1 < self.time - one.at_time < self.beat + .2]
+        hit = [one for one in self.kids if one.col == col and one.got is None and .08 < self.time - one.at_time < one.long + .25]
         if hit:
             one = hit[0]
             one.got = True
@@ -638,20 +754,24 @@ class Fives(Job):
         self.clap(0 if x < 235 else 1 if x < 405 else 2)
 
     def ready(self):
-        return self.time > self.kids[-1].at_time + self.beat + .1
+        return self.time > self.kids[-1].at_time + self.kids[-1].long + .1
 
     def hours(self):
-        return 2 if self.got >= 7 else 1 if self.got >= 4 else 0
+        return 2 if self.got >= (7 if self.ease else 8) else 1 if self.got >= 3 else 0
+
+    def how_much(self):
+        return "You got %d of 8 kids" % self.got
 
 
 class Push(Job):
     """The truck rocks forward and back, and he pushes when it goes forward."""
-    word, month, line, keys = "PUSH!", "January", "Push when the truck rolls forward", "[space]"
+    word, month, line = "PUSH!", "January", "Push when it rolls forward"
     place = "h_snow"
-    seconds = 6.4
+    seconds = 9
     drift = (("h_flake",), -40, 60, .1, None)
-    beat, street, spray, pile = 1.0, 284, "#e6f0ff", "h_bank"
+    beat, street, spray, pile = 1.4, 284, "#e6f0ff", "h_bank"
     need = 4
+    taps = True
 
     def set_up(self):
         self.at_x = 250
@@ -663,11 +783,19 @@ class Push(Job):
         self.driver = self.put("judge-man", self.at_x + 127, self.street - 3, z=40, face="east", shadow=False)
         self.piles = [self.put(self.pile, self.at_x + far, self.street + 6, shadow=False) for far in (52, 184)]
         self.thor = self.thor_at(self.at_x - 30, self.street + 2)
-        self.phase, self.good, self.lean, self.fell, self.out = -.6, 0, 0, 0, 0
+        self.beat = self.beat * (1 + .15 * self.ease)
+        self.phase, self.good, self.lean, self.fell, self.out = -3.4, 0, 0, 0, 0
         self.pushed = -9
 
     def forward(self):
-        return math.cos(self.phase) > .35
+        return math.cos(self.phase) > .1
+
+    def hint(self):
+        """Pale while it rolls back, and bright a moment before it comes forward."""
+        if self.out or self.fell > 0:
+            return None
+        soon = math.cos(self.phase + .2 * 2 * math.pi / self.beat) > .1
+        return "space", "Push", (soon or self.forward()) and self.phase - self.pushed > 2.6, self.thor.x - self.x0 - 30, self.street - 104
 
     def live(self, dt):
         self.phase += dt * 2 * math.pi / self.beat
@@ -700,19 +828,23 @@ class Push(Job):
         if key not in ("space", "right", "up", "enter") or self.out or self.fell > 0 or self.phase - self.pushed < 2.6:
             return
         self.pushed = self.phase
-        if self.forward():
-            self.good += 1
+        close = math.cos(self.phase) > -.45
+        if self.forward() or close:
+            self.good += 1 if self.forward() else .5
             self.lean = .26
+            if not self.forward():
+                self.game.float("A bit early" if math.sin(self.phase) < 0 else "A bit late", (self.thor.x - 20, self.street - 112))
             self.game.sound("motor")
             self.game.sound("right")
             self.game.shake(3 + self.good, .2)
-            for i in range(7 + self.good * 2):
+            for i in range(7 + int(self.good * 2)):
                 self.bit("puff", self.at_x + random.randint(-10, 40), self.street - 12, -random.randint(60, 330), -random.randint(60, 300), .8, 560, tint=self.spray)
             if self.good >= self.need:
                 self.out = .01
                 self.game.sound("whoosh")
         else:
             self.fell = .45
+            self.game.float("It rolled back", (self.thor.x - 20, self.street - 112))
             self.good = max(0, self.good - 1)
             self.game.sound("deny")
             self.bit("puff", self.at_x - 40, self.street - 20, -60, -80, .6, tint=self.spray)
@@ -721,7 +853,10 @@ class Push(Job):
         return self.out > .35
 
     def hours(self):
-        return 2 if self.good >= self.need else 1 if self.good >= 2 else 0
+        return 2 if self.good >= self.need else 1 if self.good >= 1.5 else 0
+
+    def how_much(self):
+        return "You got it half out" if self.good >= 1.5 else "The truck is still stuck"
 
     def end(self):
         """All the snow comes down on him."""
@@ -741,11 +876,11 @@ class Push(Job):
 
 class Mud(Push):
     """In the spring it's mud, and this time the truck takes him along."""
-    word, month, line, keys = "PUSH!", "March", "Push when the truck rolls forward", "[space]"
+    word, month, line = "PUSH!", "March", "Push when it rolls forward"
     place = "h_wheat"
-    seconds = 5.6
+    seconds = 7.6
     drift = (("thin-leaf", "curled-leaf"), 430, 30, .09, None)
-    beat, street, spray, pile = .78, 282, "#8a5230", "h_mudbank"
+    beat, street, spray, pile = 1.0, 282, "#8a5230", "h_mudbank"
 
     def live(self, dt):
         Push.live(self, dt)
@@ -763,12 +898,14 @@ class Mud(Push):
 
 class Jump(Job):
     """He bounces from one awning to the next one. The better he times it, the higher it goes."""
-    word, month, line, keys = "JUMP!", "February", "Jump from awning to awning", "[space]"
+    word, month, line = "JUMP!", "February", "Jump from awning to awning"
     place = "h_street"
-    seconds = 6
+    seconds = 9
     drift = (("blossom",), 22, 40, .2, None)
     ways = ((130, 232), (264, 186), (398, 140))
-    long, low = .62, .5
+    taps = True
+    long, low = .74, .98
+    early = .32                                             # so long before he lands it counts already
     apart = 1
 
     def set_up(self):
@@ -780,6 +917,7 @@ class Jump(Job):
             self.awnings.append(one)
         self.set_goal()
         self.thor = self.thor_at(self.ways[0][0], self.ways[0][1], "t18")
+        self.long, self.low = self.long * (1 + .12 * self.ease), self.low * (1 + .12 * self.ease)
         self.on, self.to, self.t, self.high = 0, 0, .12, 34
         self.pressed = None
         self.late = 0
@@ -828,12 +966,24 @@ class Jump(Job):
             return
         self.awnings[self.on].dip = 1
         self.top = max(self.top, self.on)
-        if self.pressed is not None and self.age - self.pressed < .23:
+        if self.pressed is not None and self.age - self.pressed < self.early:
             self.leap()
         else:
-            self.to, self.high, self.late = self.on, 30, .12
+            if self.pressed is not None:
+                self.game.run(self.too_early(min(self.thor.x + 84, self.x0 + 586), self.thor.y - 30))
+            self.to, self.high, self.late = self.on, 48, .2
             self.game.sound("cloth")
         self.pressed = None
+
+    def too_early(self, x, y):
+        """It says so on a plate of its own, on the side where the key doesn't hang."""
+        sign = Words("Too early", x, y, size=2, color=CREAM, plate=True, layer="air")
+        self.all.append(sign)
+        sign.pop(1.3)
+        flight = self.flight
+        yield self.game.until(lambda: self.to != self.on or self.flight > flight, .9)
+        if not sign.gone:
+            sign.remove()
 
     def leap(self):
         self.to = self.on + 1
@@ -853,6 +1003,18 @@ class Jump(Job):
             self.leap()
         elif self.pressed is None:
             self.pressed = self.age
+
+    def hint(self):
+        """Bright when he's about to land, that's when it counts."""
+        if self.done:
+            return None
+        left = (self.long if self.on != self.to else self.low) - self.t
+        time = left < self.early + .06 or (self.late > 0 and self.on == self.to)
+        x, y = self.thor.x - self.x0, self.thor.y
+        return "space", "Jump", time and self.pressed is None, x - 74 if x > 120 else x + 74, y - 46
+
+    def how_much(self):
+        return "You got to awning %d of 3" % (self.top + 1)
 
     def caught(self):
         self.game.sound("win")
@@ -884,12 +1046,13 @@ class Jump(Job):
 
 class Bunch(Jump):
     """Five balloons, five awnings, and then the balloons take him along."""
-    word, month, line, keys = "JUMP!", "April", "Jump and catch the balloons", "[space]"
+    word, month, line = "JUMP!", "April", "Jump and catch the balloons"
     place = "h_market"
-    seconds = 6
+    seconds = 9
     drift = None
     ways = ((84, 236), (196, 200), (308, 240), (420, 200), (532, 238))
-    long, low = .56, .42
+    long, low = .7, .92
+    early = .28
 
     def set_goal(self):
         self.floats, self.mine = [], []
@@ -925,7 +1088,10 @@ class Bunch(Jump):
         return self.done
 
     def hours(self):
-        return 2 if len(self.mine) >= 4 else 1 if len(self.mine) >= 2 else 0
+        return 2 if len(self.mine) >= (4 if self.ease else 5) else 1 if len(self.mine) >= 2 else 0
+
+    def how_much(self):
+        return "You caught %d of 5 balloons" % len(self.mine)
 
     def end(self):
         if len(self.mine) >= 4:

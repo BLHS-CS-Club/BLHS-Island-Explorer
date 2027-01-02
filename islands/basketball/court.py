@@ -123,6 +123,7 @@ class Court(Game):
     was_down = slips = False                           # the button was down a moment ago, and he pushed another one while it still was
     fidget = 1                                         # when somebody in the seats moves the next time
     loose_for = 0                                      # how long he has touched no button
+    word_size = 1                                      # how big those words are
     said = None                                        # the dark sign over somebody, and there's only one at a time
 
     def start(self):
@@ -145,7 +146,7 @@ class Court(Game):
         else:
             self.crowd = [Actor(name, x, 200, layer="behind", face="south", holds=thing) for name, x, thing in FANS]
         self.nets = [Actor("net", x + (4 if x > 320 else -4), FLOOR, z=RING - 37, layer="air", shadow=False, flip=x > 320) for x in HOOPS]
-        self.board = [Words(text, 320, y, size=2, color="#ffd35a", layer="floor") for text, y in zip(self.last_game, (68, 90))]
+        self.board = [Words(text, 320, y, size=2, color="#ffd35a", layer="floor") for text, y in zip(self.last_game, (82, 102))]
         self.sign = Words("", 320, 292, size=2, plate=True, layer="air", alpha=0)
         self.big_words = []                            # what's written over the people right now
         self.reads = None
@@ -195,7 +196,7 @@ class Court(Game):
         if self.time < 0.9 and lines:                  # the kit still says "Go!" there
             self.big_words = []
             return self.after(0.9 - self.time, lambda: self.reads == text and self.write(text))
-        self.big_words = [Words("\n".join(lines), 320, (108 if self.inside else 88) + 21 * len(lines), size=2, plate=True, layer="air")] if lines else []
+        self.big_words = [Words("\n".join(lines), 320, (108 if self.inside else 98) + 21 * len(lines), size=2, plate=True, layer="air")] if lines else []
 
     def news(self, title, text, seconds=2.4):
         """Something new happens: what it's called, and under it what he does now. The game goes on meanwhile."""
@@ -321,8 +322,9 @@ class Court(Game):
             return Game.float(self, text, at, tone)
         self.take_down()
         x, y = at if isinstance(at, tuple) else (at.x, at.y - at.z - 118)
-        high = 130 if self.board and 180 < x < 460 else 70      # it never covers what's on the score board
-        self.said = sign = Words(text, clamp(x, 105, 535), max(y, high), plate=True, color="#c8f5cf" if tone == "good" else "#ffd9c9", layer="air")
+        high = 126 + 7 * self.word_size if self.board and 180 < x < 460 else 70      # it never covers what's on the score board
+        half = max(105, 14 + 4.3 * self.word_size * len(text))
+        self.said = sign = Words(text, clamp(x, half, 640 - half), max(y, high), size=self.word_size, plate=True, color="#c8f5cf" if tone == "good" else "#ffd9c9", layer="air")
         sign.glide(sign.x, sign.y - 12, 0.3)
         self.after(1.5, sign.remove)
 

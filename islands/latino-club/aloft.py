@@ -37,7 +37,7 @@ class Swing:
         # everything of the town that isn't in the painting, and where it stands
         self.things = [(one, one.z, 1.) for one in [k.who for k in g.nines if k.who.y < 290]] + [(g.crown, g.crown.z, 1.12)] + [(p, p.z, 1.3) for p in g.pots] + [(g.near, g.near.z, 1.3)]
         self.crew = [g.nines[2].who, g.nines[4].who, g.thor, g.nines[0].who, g.nines[6].who, g.nines[8].who]
-        self.riders = [Actor("ride%d-0" % n, 320, 263 + n * 0.1, joint=(42, 64), shadow=False, alpha=0) for n in range(6)]
+        self.riders = [Actor("thor" if n == HIS else "ride%d-0" % n, 320, 263 + n * 0.1, joint=(42, 64), shadow=False, alpha=0) for n in range(6)]
         self.flock = [g.kite] + g.nines
         for k in self.flock:
             k.layer, k.from_ = "floor", (k.x, k.y)
@@ -50,6 +50,14 @@ class Swing:
         while True:
             self.step(self.g.dt)
             yield
+
+    def shows(self, n, i):
+        """Picture i of the twenty each of them has. His are a move of thor's, so he keeps the color of his own shirt."""
+        one = self.riders[n]
+        if n == HIS:
+            one.playing, one.frame = "ride", i
+        else:
+            one.picture = "ride%d-%d" % (n, i)
 
     def step(self, dt):
         g = self.g
@@ -84,7 +92,7 @@ class Swing:
                 i = 12 if up < 0.06 or up > 0.78 else 13 + int((up - 0.06) * 10) % 5 if up < 0.6 else 18 + int((up - 0.6) * 10) % 2
             else:
                 i = int(t * 9 + n * 5) % 12
-            one.picture = "ride%d-%d" % (n, i)
+            self.shows(n, i)
             r = SEATS[n]
             one.x = x + r * c
             one.z = one.y - (y + r * s) + lifts
@@ -100,7 +108,7 @@ class Swing:
                 y1 = one.y - one.z
                 one.y = 300 if f < 0.4 else 263 + HIS * 0.1
                 one.x, one.z = x0 + (one.x - x0) * f, one.y - (y0 + (y1 - y0) * f - 200 * f * (1 - f))
-                one.picture = "ride%d-%d" % (HIS, 14 if 0.15 < f < 0.85 else 12)
+                self.shows(HIS, 14 if 0.15 < f < 0.85 else 12)
         if self.gull:
             self.gull.x, self.gull.z, self.gull.angle = x - END * c, self.gull.y - (y - END * s + 2), -math.degrees(a) * 0.7
         self.last = self.w
@@ -115,7 +123,7 @@ class Swing:
                 q = self.time * 0.8 + n * math.pi / 5
                 kx, ky = big.x + math.cos(q) * 262, 62 + math.sin(q) * 46
                 f = soft(self.far)
-                k.x, k.y, k.angle = k.from_[0] + (kx - k.from_[0]) * f, k.from_[1] + (ky - k.from_[1]) * f, math.cos(q) * 16
+                k.x, k.y, k.angle = k.from_[0] + (kx - k.from_[0]) * f, k.from_[1] + (ky - k.from_[1]) * f, math.cos(q) * 16 + getattr(k, "turned", 0)
         for n, one in enumerate(self.low):
             one.x -= 20 * dt
             if one.x < 320 - 688:

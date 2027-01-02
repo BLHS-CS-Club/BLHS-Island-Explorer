@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Line, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 
 from street import under_the_line
 
@@ -10,7 +10,7 @@ FEET, LEFT, RIGHT = 222, 188, 452                   # the planks he runs on, and
 TALL, FLAT = 60, 28                                 # how high he is when he stands, and when he slides on his back
 RUN, JUMP, AIR = 235, 58, 0.6
 LOW, MIDDLE, HIGH = 12, 37, 59                      # how high over the planks a balloon hits the wall
-CLOSE, FAR = 56, 104                                # closer than this pays one more, and nobody pays for one that's farther away
+CLOSE, FAR = 56, 130                                # closer than this pays one more, and nobody pays for one that's farther away
 SLOT = 68, 156                                      # where the coins go into the roof of the house
 WINDOWS, EACH = 8, 28                               # how many windows it has, and how many dollars light one up
 TUB_Y = 68                                          # how high the middle of the tub hangs
@@ -45,6 +45,8 @@ class Shot:
         self.kind, self.x, self.high, self.pays = kind, x, high, pays
         self.begins, self.seconds, self.start, self.arc, self.color = begins, seconds, start, arc, color
         self.turns = self.waits = self.turned = self.first = False             # hers turn at the end, and the very first one waits until he has moved
+        self.away = 0                               # which way the key over his head sends him, so it doesn't change its mind
+        self.shows = None                           # the one that shows him a key waits right in front of him until he has done it
         self.row = None                             # the ones that come together, they only pay when all of them have missed
         self.gone = False
 
@@ -56,10 +58,11 @@ class Shot:
 class Soak(Game):
     title = "Soak the Panther"
     how = "People pay a dollar to throw a water balloon at you. If they miss, they pay again, so stay dry."
-    controls = [("left right", "run"), ("up", "jump"), ("down", "slide"), ("mouse", "run there, click to jump")]
+    controls = [("left right", "run"), ("up", "jump"), ("down", "slide"), ("mouse", "run there, click to jump, go low to slide")]
+    arrows_by = "mouse"
     scene = "soak_fair"
     moves = ["birds", ("glitter", 122, 150, 48, 48), ("glitter", 470, 150, 92, 48), ("sway", 590, 26, 50, 90), ("steam", 97, 26)]
-    goals = (160, 300, 600)
+    goals = (100, 320, 620)
     sounds_like = "fair"
     called = "the fair"
     school = "Key Club asks every member for one hour of helping and one dollar for Ronald McDonald House."
@@ -72,12 +75,14 @@ class Soak(Game):
         self.paid = self.hits = self.close = 0      # all the dollars so far, how often he got wet, and how often it was close
         self.told = self.fidget = self.turn = 0
         self.dry, self.price = 0, 1                 # how many missed him in a row, and what one throw costs right now
-        self.ease = 1.0                             # after every hit the shadows come a little earlier
+        self.calm = self.ease = 1 + 0.2 * min(2, self.lost_rounds)         # after every hit the shadows come a little earlier, and after a lost round all of them
+        self.sure = {"up": 0, "down": 0, "run": 0}  # how many times in a row he got it right, and then he doesn't need to see the key
+        self.safe = None                            # where the gap is
         self.grip = 15
         self.wall = Actor("soak_wall", 320, 216, shadow=False)
         self.bulbs = Actor("bulbs0", 320, 216.4, z=-23.6, shadow=False)
         self.twinkle = Actor("twinkle0", 320, 228, layer="floor", shadow=False)
-        self.sign = Words("1 dollar", 437, 146, color="#ffe9b8", plate=True, layer=None)
+        self.sign = Words("A miss: 1 dollar", 562, 72, color="#ffe9b8", plate=True, layer=None)
         self.house = Actor("house0", 68, 226, shadow=False)
         self.lanterns = []
         for x, y in ((148, 52), (494, 40)):
@@ -87,6 +92,11 @@ class Soak(Game):
         self.wants = None                           # the key that does something with the rope
         self.got = False
         self.thor = Actor("t9", 326, FEET)
+        # a beam on the wall behind him, and where it lands on the planks
+        self.light = [Box(0, 217, 74, 134, "#ffdf9a", shadow=False), Box(0, FEET + 12, 74, 16, "#ffdf9a", layer="floor", shadow=False)]
+        for b in self.light:
+            b.alpha = 0
+        self.tip = KeyPlate(who=self.thor)
         self.vx = self.steps = 0
         self.jumpy = self.lazy = 0.0                # how much of the last seconds he was in the air, and flat on the planks
         self.way, self.air, self.flat, self.flat_for, self.asks, self.by_mouse = 1, None, False, 0, -1, False
@@ -148,6 +158,7 @@ class Soak(Game):
         for s in self.shots[:]:
             self.flies(s, dt)
         self.lives_on(dt)
+        self.helps()
         # what's only there to look at takes turns, so it stays fast on a small laptop
         self.turn = (self.turn + 1) % 4
         for b in self.folks[self.turn::4]:
@@ -231,14 +242,49 @@ class Soak(Game):
             look, t.z = 9, 2.5 * abs(math.sin(self.time * 6))
         t.picture, t.flip = "t%d" % look, self.way < 0
 
-    def hint(self, key, who, seconds=3.5):
-        """Shows a key next to somebody until he has pressed it, or for a few seconds when he plays with the mouse."""
-        k, end = Key(key, who.x, who.y), self.time + seconds
-        while self.time < end and not self.held(key):
-            side = -44 if key == "left" else 44
-            k.x, k.y = who.x + side, who.y - who.z - 30 + 2 * math.sin(self.time * 8)
-            yield
-        k.remove()
+    def helps(self):
+        """The key he needs next hangs over his head. Once he got the same thing right a few times it stays away, until he gets wet."""
+        if self.part in ("tub", "end"):
+            return
+        key, word, now = self.needs() if self.state == "free" else (None, "", True)
+        kind = key if key in ("up", "down") else "run"
+        if self.by_mouse and kind != "run":
+            key, word = "mouse", word if kind == "up" else "Go low, slide"
+        if not key or self.sure[kind] > 4 + 4 * self.lost_rounds and not (self.safe and kind == "run"):
+            return self.tip.show()
+        self.tip.show(key, word, now)
+
+    def needs(self):
+        """What gets him away from the next one that would hit him, and if it's time for that."""
+        t = self.thor
+        if self.safe and [s for s in self.shots if s.row]:
+            far = self.safe - t.x
+            return ("right" if far > 0 else "left", "To the light", True) if abs(far) > 16 else (None, "Stay here", True)
+        near = [s for s in self.shots if not s.turns and abs(s.x - t.x) < 32 and s.lands - self.time < 2.6]
+        if not near:
+            return None, "", True
+        s = min(near, key=lambda s: s.lands)
+        left = s.lands - self.time
+        if s.kind == "wall" and s.high == LOW:
+            return (None, "", True) if self.air is not None else ("up", "Jump", left < 0.58)
+        if s.kind == "wall" and s.high == HIGH:
+            return "down", "Slide", left < 1.0
+        # the nearest place to both sides where nothing comes down
+        wet = [o.x for o in self.shots if (o.kind == "rain" or o.high == MIDDLE) and not o.turns and abs(o.lands - s.lands) < 0.4]
+        away = s.away or (1 if s.balloon.x < t.x else -1)
+        for far in range(8, 270, 8):
+            for way, more in ((away, 0), (-away, 40)):       # only towards the balloon when that's a lot shorter
+                x = t.x + way * (far - more)
+                if far > more and LEFT <= x <= RIGHT and min([abs(x - o) for o in wet]) > 34:
+                    s.away = way
+                    return "right" if way > 0 else "left", "Run", True
+        return None, "", True
+
+    def learns(self, s):
+        """He got past that one the right way."""
+        kind = "run" if s.kind == "rain" or s.high == MIDDLE else "up" if s.high == LOW else "down"
+        if kind == "run" or (self.air is not None if kind == "up" else self.flat):
+            self.sure[kind] += 1
 
     # ---- what they throw
 
@@ -270,8 +316,14 @@ class Soak(Game):
                 s.begins += dt                      # it hangs up there until he has moved
             else:
                 s.waits = False
+        if s.shows and s.lands - self.time < 0.32:
+            done = self.air is not None and self.air > 0.1 if s.high == LOW else self.flat
+            if done or abs(s.x - self.thor.x) > 60 or self.time > s.shows:
+                s.shows = None
+            else:
+                s.begins += dt                      # right in front of him, until he jumps over it or lies down
         q = (self.time - s.begins) / s.seconds
-        if s.turns and s.seconds * (1 - q) < 0.48 * self.ease ** 1.5:
+        if s.turns and s.seconds * (1 - q) < min(s.seconds * 0.7, 0.75 * self.ease ** 1.5):
             s.turns, s.turned = False, True
             s.x = clamp(self.thor.x + random.uniform(-26, 26), LEFT, RIGHT)
             self.sound("whoosh")
@@ -307,6 +359,8 @@ class Soak(Game):
         else:
             low, top = (0, FLAT) if self.flat else (t.z, t.z + TALL)
             hit = far < (38 if self.flat else 21) and s.high + big > low and s.high - big < top
+            if s.high == LOW and t.z > 8:
+                hit = False                         # his feet are off the planks, and that's good enough
         hit = hit and self.state in ("free", "slips")
         if s.thing:
             self.falls_down(s)
@@ -317,6 +371,8 @@ class Soak(Game):
             self.run(self.gets_wet(s))
         elif self.state in ("free", "slips") and (far < FAR or s.first):
             near = far < CLOSE
+            if near:
+                self.learns(s)
             if s.row is None:
                 self.misses(s, near)
         if s.row:
@@ -330,13 +386,13 @@ class Soak(Game):
         t = self.thor
         self.close += near
         self.dry += 1
-        self.ease = max(1, self.ease - 0.01)
+        self.ease = max(self.calm, self.ease - 0.01)
         if self.dry in (8, 18):
             self.price += 1
-            self.sign.text = "%d dollars" % self.price
+            self.sign.text = "A miss: %d dollars" % self.price
             self.sign.pop(1.5)
             self.sound("right")
-            self.float("Now it's %d dollars!" % self.price, (t.x, FEET - 84 - t.z), "good")
+            self.float("Now it's %d dollars!" % self.price, (t.x, FEET - 122 - t.z), "good")
             self.told = self.time + 1.2
         if s.row:
             for b in shuffled(self.folks)[:4]:
@@ -344,7 +400,7 @@ class Soak(Game):
         n = self.price * s.row["pays"] if s.row else (self.price + near) * s.pays
         if near and self.dry not in (8, 18) and self.time > self.told:
             self.told = self.time + 0.5
-            self.float("%s %d dollars" % ("All of them!" if s.row else "Close!", n), (t.x, FEET - 84 - t.z), "good")
+            self.float("%s %d dollars" % ("All of them!" if s.row else "Close!", n), (t.x, FEET - 122 - t.z), "good")
         self.earns(n, t.x if s.row else s.x, 40 if s.row else s.high)
 
     def bursts(self, s, hit):
@@ -383,7 +439,8 @@ class Soak(Game):
     def stays_wet(self, picture, x, middle, tall=104):
         w = Actor(picture, x, 217, z=217 - FEET + middle - tall / 2, shadow=False)
         self.spots_on_wall.append(w)
-        if len(self.spots_on_wall) > 9:
+        w.alpha = 0.7                               # a wall full of dark spots would hide him
+        if len(self.spots_on_wall) > 5:
             self.run(self.dries(self.spots_on_wall.pop(0)))
         return w
 
@@ -399,15 +456,16 @@ class Soak(Game):
         self.state = "wet"
         self.hits += 1
         self.ease = min(2.3, self.ease + 0.3)
+        self.sure = {"up": 0, "down": 0, "run": 0}
         self.dry = 0
         if self.price > 1:
             self.price = 1
-            self.sign.text = "1 dollar"
+            self.sign.text = "A miss: 1 dollar"
         lost = min(1 if self.ease > 1.7 else 2, self.score)       # whoever gets hit again and again pays less back
         self.score -= lost
         self.count()
         if lost:
-            self.float("They get %d back" % lost if lost > 1 else "They get 1 back", (t.x, FEET - 84), "bad")
+            self.float("They get %d back" % lost if lost > 1 else "They get 1 back", (t.x, FEET - 122), "bad")
         look = 2 if self.flat else 1 if self.air is not None else 0
         high = t.z
         self.freeze(0.07)
@@ -445,11 +503,11 @@ class Soak(Game):
         self.sound("whoosh")
         self.sound("laugh")
         self.burst("drops", (t.x, FEET), 12)
-        lost = min(5, self.score)
+        lost = min(3, self.score)
         self.score -= lost
         self.count()
         if lost:
-            self.float("You slipped! They get %d back" % lost, (t.x, FEET - 84), "bad")
+            self.float("You slipped! They get %d back" % lost, (t.x, FEET - 122), "bad")
         for k in (41, 42, 43, 44, 45, 46, 47, 45, 46, 44, 42):
             if self.state != "slips":
                 return
@@ -500,7 +558,6 @@ class Soak(Game):
         s = self.throw(t.x, MIDDLE, 1, 1.9, start=(girl.x, 190), arc=64)
         s.waits, s.first, s.color = 5.0, True, "red"
         girl.hop(20)
-        self.run(self.hint("left", t, 6))
         yield self.until(lambda: s.gone)
         yield 0.5
         girl.face = "north-east"
@@ -519,21 +576,24 @@ class Soak(Game):
         return self.state != "free"
 
     def first_row(self):
+        """One after the other. First he runs, then the first low one waits for him, and then the first high one."""
         self.part = "row"
-        self.tells("Don't get wet")
-        end, taught = self.time + 16, False
-        while self.time < end:
-            if self.rests():
-                yield 0.1
-                continue
-            gone = 16 - end + self.time
-            low = gone > 6.5 and (not taught or random.random() < 0.42)
-            if low and not taught:
-                taught = True
-                self.tells("Jump over the low ones")
-                self.run(self.hint("up", self.thor))
-            self.throw(self.aims(), LOW if low else self.kind(MIDDLE), 1, 1.7 - 0.026 * gone)
-            yield (1.2 - 0.022 * gone) * self.ease ** 0.7
+        self.tells("Run away from the balloons")
+        for n in range(8):
+            yield self.until(lambda: not self.rests())
+            lesson = {2: LOW, 4: HIGH}.get(n)
+            if lesson:
+                self.tells("Jump over the low ones" if lesson == LOW else "Slide under the high ones")
+            elif n == 6:
+                self.tells("Stay dry, every miss is a dollar")
+            high = lesson or self.kind(*[MIDDLE, MIDDLE, LOW, HIGH][:2 if n < 3 else 3 if n < 5 else 4])
+            s = self.throw(self.aims() if not lesson else self.thor.x, high, 1, 1.9 - 0.04 * n)
+            if lesson:
+                s.shows = self.time + 7
+                yield self.until(lambda: s.gone)
+                yield 0.3
+            else:
+                yield (1.75 - 0.05 * n) * self.ease ** 0.7
 
     def kind(self, *kinds):
         """How high the next one comes. They see it when he always does the same."""
@@ -550,11 +610,11 @@ class Soak(Game):
 
     def purple(self):
         self.part = "purple"
-        self.tells("They play baseball and pay double")
+        self.tells("The baseball team pays double")
         ace = self.ace = Actor("soak_ace_set", 540, 440, tint="#9e85b8", shadow=False)
         yield ace.glide(540, 320, 0.45)
         ace.say("We pay two dollars.", 1.8)
-        end, taught, n = self.time + 14.6, False, 0
+        end, n = self.time + 14.6, 0
         while self.time < end:
             if self.rests():
                 yield 0.1
@@ -563,15 +623,11 @@ class Soak(Game):
             ace.picture = "soak_ace_up"
             yield 0.34
             kind = HIGH if n == 3 else self.kind(MIDDLE, MIDDLE, HIGH, LOW) if n > 3 else MIDDLE
-            if kind == HIGH and not taught:
-                taught = True
-                self.tells("Slide under the high ones")
-                self.run(self.hint("down", self.thor))
             ace.picture = "soak_ace_throw"
             self.sound("whoosh")
-            self.throw(self.aims(), kind, 2, 1.15 if n < 5 else 0.95, start=(606, 142), arc=6)
-            if n > 6 and self.ease < 1.4:
-                self.throw(self.thor.x + random.choice((-60, 60)), MIDDLE, 1, 0.95)
+            self.throw(self.aims(), kind, 2, 1.5 if n < 4 else 1.25, start=(606, 142), arc=6)
+            if n > 6 and self.ease < 1.1:
+                self.throw(self.thor.x + random.choice((-60, 60)), MIDDLE, 1, 1.25)
             yield 0.3
             ace.picture = "soak_ace_done"
             yield 0.32 * self.ease
@@ -582,7 +638,7 @@ class Soak(Game):
 
     def the_robot(self):
         self.part = "robot"
-        self.tells("Get into the gap")
+        self.tells("Here come five at once")
         r = self.rob = Actor("robot2", -30, 224)
         r.glide(146, 224, 0.9)
         self.sound("motor")
@@ -597,28 +653,44 @@ class Soak(Game):
             if n % 2 == 0:
                 row = {"left": 0, "dry": True, "pays": 5}
                 gap = random.choice([g for g in (225, 288, 350, 414) if abs(g - self.thor.x) > 40])
-                self.tells("Get into the gap")
+                self.tells("Stand in the light, it stays dry there")
+                self.run(self.shines(gap))
                 for k in range(7):
                     x = 200 + k * 41
                     if abs(x - gap) > 38:
-                        self.throw(x, MIDDLE, 1, 1.5, start=(160, 190), arc=40 + k * 6, row=row)
-                yield 2.0 * self.ease
+                        self.throw(x, MIDDLE, 1, 1.9 if n else 2.3, start=(160, 190), arc=40 + k * 6, row=row)
+                yield (2.2 if n else 2.6) * self.ease
             else:
                 high, way = self.kind(LOW, HIGH), random.choice((1, -1))
-                self.tells("Jump" if high == LOW else "Slide under them")
+                self.tells("Jump over them" if high == LOW else "Slide under them")
                 row = {"left": 0, "dry": True, "pays": 4}
                 for k in range(5):
-                    self.throw(200 + 60 * k if way > 0 else 440 - 60 * k, high, 1, 1.25, start=(160, 190), arc=24 + k * 5, row=row)
+                    self.throw(200 + 60 * k if way > 0 else 440 - 60 * k, high, 1, 1.6, start=(160, 190), arc=24 + k * 5, row=row)
                     yield 0.13
-                yield 1.35 * self.ease
+                yield 1.55 * self.ease
             n += 1
         self.sound("motor")
         yield r.glide(-40, 224, 0.8)
         r.remove()
 
+    def shines(self, x):
+        """A lamp shows where the gap is, until all of them have burst."""
+        self.safe = x
+        for b in self.light:
+            b.x = x
+        yield 0.1
+        while self.safe == x and [s for s in self.shots if s.row]:
+            for b in self.light:
+                b.alpha = 0.34 + 0.08 * math.sin(self.time * 7)
+            yield
+        if self.safe == x:
+            self.safe = None
+            for b in self.light:
+                b.alpha = 0
+
     def tuba(self):
         self.part = "tuba"
-        self.tells("Watch the shadows on the floor")
+        self.tells("Get off the shadows on the floor")
         for p in self.puddles:
             p.alpha = 0.75
         self.grip = 5.5
@@ -641,8 +713,8 @@ class Soak(Game):
             for k in range(6):
                 if self.rests():
                     break
-                self.throw(self.thor.x + (0 if k % 3 == 0 else random.uniform(-100, 100)), 0, 1, 1.3, kind="rain")
-                yield 0.44 * self.ease ** 0.7
+                self.throw(self.thor.x + (0 if k % 3 == 0 else random.uniform(-100, 100)), 0, 1, 1.6, kind="rain")
+                yield 0.5 * self.ease ** 0.7
             yield 0.3
         boy.say("I think it's full.", 1.4)
         self.burst("drops", (508, 140), 12)
@@ -653,7 +725,7 @@ class Soak(Game):
     def lady(self):
         """She's from Kiwanis, and hers turn once more right before they hit."""
         self.part = "lady"
-        self.tells("Hers turn at the last second")
+        self.tells("Her balloons turn, and then you run")
         self.crate.x, self.crate.y = 212, 330
         self.crate.glide(212, 284, 0.4)
         she = self.she = Actor("grandmother", 212, 330, face="north", shadow=False)
@@ -666,17 +738,17 @@ class Soak(Game):
             if n in (0, 5):
                 she.say("Hold still, dear.", 1.6)
             she.hop(10)
-            s = self.throw(self.aims(), MIDDLE, 2, 1.15, start=(she.x, 196), arc=46)
+            s = self.throw(self.aims(), MIDDLE, 2, 1.5, start=(she.x, 196), arc=46)
             s.turns = True
             n += 1
-            yield 1.12 * self.ease ** 0.7
+            yield 1.4 * self.ease ** 0.7
         she.toss(196, 380, 0.5, 20)
         self.after(0.6, she.remove)
         self.crate.glide(212, 340, 0.4)
 
     def everybody(self):
         self.part = "all"
-        self.tells("Jump and slide, they all throw now")
+        self.tells("All of them throw now, stay dry")
         self.folks[4].say("This is my last dollar!", 1.8)
         self.grip = 7
         end, n = self.time + 14, 0
@@ -687,24 +759,25 @@ class Soak(Game):
                 continue
             q = (0, 1, 2, 1, 0, 2, 1)[n % 7]
             if n in (2, 5):
-                self.throw(self.aims(), MIDDLE, 1, 1.5, thing=("soak_shoe", "soak_toy_duck")[n == 5])
+                self.throw(self.aims(), MIDDLE, 1, 1.7, thing=("soak_shoe", "soak_toy_duck")[n == 5])
             row = {"left": 0, "dry": True, "pays": 4}
             if q == 0:
                 gap = random.choice([g for g in (230, 320, 410) if abs(g - self.thor.x) > 30])
+                self.run(self.shines(gap))
                 for k in range(7):
                     x = 200 + k * 41
                     if abs(x - gap) > 38:
-                        self.throw(x, MIDDLE, 1, 1.3, arc=20, row=row)
-                yield 1.3 * self.ease
+                        self.throw(x, MIDDLE, 1, 1.7, arc=20, row=row)
+                yield 1.6 * self.ease
             elif q == 1:
                 high = self.kind(LOW, HIGH)
                 for k in range(6):
-                    self.throw(200 + 48 * k, high, 1, 1.1, arc=16, row=row)
+                    self.throw(200 + 48 * k, high, 1, 1.4, arc=16, row=row)
                     yield 0.09
-                yield 0.75 * self.ease
+                yield 0.95 * self.ease
             else:
                 for k in range(5):
-                    self.throw(self.thor.x + (0 if k % 2 == 0 else random.uniform(-80, 80)), 0, 1, 1.1, kind="rain")
+                    self.throw(self.thor.x + (0 if k % 2 == 0 else random.uniform(-80, 80)), 0, 1, 1.4, kind="rain")
                     yield 0.24
                 yield 0.4 * self.ease
             n += 1
@@ -753,7 +826,8 @@ class Soak(Game):
         t = self.thor
         self.part, self.wants, self.got = "tub", None, False
         self.grip = 9
-        self.tells("Look up")
+        self.tells("This time you want to get wet")
+        self.tip.show()
         self.sign.alpha = 0
         self.sound("hull")
         tub = self.big_tub = Actor("soak_tub", 760, 224, z=224 - TUB_Y, joint="middle", shadow=False)
@@ -766,18 +840,24 @@ class Soak(Game):
         she.glide(516, 223, 1.0)
         yield 0.9
         she.say("If that lands on you, I'll double all of it.", None)
-        yield 0.9
+        yield 2.2
+        she.hush()                                  # the key over his head needs the room
         self.rope = Actor("soak_rope", 0, 225, joint="top", shadow=False)
         self.rope.x, self.rope.z = tub.x - 95, 225 - TUB_Y - 14
         self.sound("rope")
         self.wants = "up"
-        self.tells("Pull the rope, and it all doubles")
-        key = Key("up", self.rope.x - 26, 150)
-        yield self.until(lambda: self.got, 7)
-        key.remove()
+        self.tells("Pull the rope and your money doubles")
+        end = self.time + 7 + 2 * self.lost_rounds
+        while self.time < end and not self.got:
+            far = self.rope.x - t.x
+            if abs(far) < 50:
+                self.tip.show("mouse" if self.by_mouse else "up", "Pull the rope")
+            else:
+                self.tip.show("right" if far > 0 else "left", "To the rope")
+            yield
+        self.tip.show()
         himself = self.pulled = self.got
         self.wants = None
-        she.hush()
         if himself:
             yield from self.swings()
         else:
@@ -818,11 +898,11 @@ class Soak(Game):
         t.picture = "t17"
         yield t.toss(self.rope.x, FEET, 0.26, 26, z=8)
         self.sound("rope")
-        self.tells("Swing until it tips")
+        self.tells("Swing both ways until it tips")
         self.run(self.dangles())
         for n, way in enumerate((1, -1, 1)):
             self.wants, self.got = "right" if way > 0 else "left", False
-            key = Key(self.wants, t.x + way * 52, 150)
+            key = KeyPlate(self.wants, "Swing", x=self.rope.x + way * 84, y=168)
             yield self.until(lambda: self.got, 1.5)
             key.remove()
             self.wants = None
@@ -874,6 +954,7 @@ class Soak(Game):
         t, h = self.thor, self.hangs
         x = clamp(self.rope.x if himself else t.x, LEFT, RIGHT)
         h["tips"], h["tilt"] = True, -118
+        self.tip.show()
         self.state = "gone"
         self.rope.alpha = self.ropes[0].alpha = 0
         self.sound("hull")
@@ -914,7 +995,7 @@ class Soak(Game):
     def after_it(self, himself):
         """One second of nothing. Then all of them scream."""
         x = self.small.x
-        self.call("...")
+        self.call()
         yield 0.9
         last = Actor("soak_ice", x, 224, z=190, shadow=False)
         yield last.toss(x, 224, 0.4, 0, z=60)

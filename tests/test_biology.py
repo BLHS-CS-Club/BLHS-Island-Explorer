@@ -21,6 +21,12 @@ def game_of(year, seed=1):
     return getattr(__import__(file), name)(year)
 
 
+def goes_on(game, seconds):
+    """The game runs for a while, and nobody presses anything."""
+    for i in range(int(seconds / pump.minigame.STEP)):
+        game._step(pump.minigame.STEP)
+
+
 def played(year, who="normal", n=0, look=None):
     """A whole round. look(game) gets called all the time while it runs."""
     game = game_of(year, n + 1)
@@ -69,6 +75,96 @@ class Biology(unittest.TestCase):
             self.assertEqual([], wrong)
             self.assertEqual(game.score, game.many)
 
+    def test_the_drop_waits_until_he_has_split_once(self):
+        """Nobody has to hurry in the beginning. The key hangs there as long as he's full, and the clock waits for him."""
+        game = game_of(1)
+        pump.begin(game)
+        goes_on(game, 5)
+        for i in range(3):
+            for ball in game.balls:
+                ball.x, ball.y = game.aimer.x, game.aimer.y
+            goes_on(game, 1)
+        self.assertEqual(1, game.many)
+        goes_on(game, 6)
+        self.assertEqual((1, None), (game.many, game.clock))
+        self.assertEqual("[space] Split", game.tip.text)
+        game.splits()
+        goes_on(game, 0.5)
+        self.assertEqual("", game.tip.text)
+        self.assertEqual(2, game.many)
+        self.assertTrue(game.clock)
+
+    def test_he_swims_as_soon_as_his_eyes_are_open(self):
+        game = game_of(1)
+        pump.begin(game)
+        goes_on(game, 2.4)
+        self.assertTrue(game.awake)
+
+    def test_the_card_says_what_would_have_helped_the_most(self):
+        game = game_of(1)
+        pump.begin(game)
+        for eaten, dried, waited, says in ((30, 4, 0, "blue hair"), (4, 30, 0, "light"), (0, 0, 200, "Press Space"), (0, 0, 20, "at the start")):
+            game.eaten, game.dried, game.waited, game.parted = eaten, dried, waited, 100
+            self.assertIn(says, game.what_helps())
+        game.knocked, game.eaten, game.dried = 12, 11, 4
+        self.assertIn("pink ones knocked 12", game.what_helps())
+
+    def test_only_a_cell_that_never_came_back_counts_as_knocked_out(self):
+        game = game_of(1)
+        pump.begin(game)
+        game.awake = True
+        from drop import Cell
+        game.cells[:] = [Cell(300 + 6 * i, 150) for i in range(8)]
+        game.knocks_out(game.cells[-1], 1, 0)
+        game.knocks_out(game.cells[-1], -1, 0)
+        back, gone = game.loose
+        back.x, back.y, back.vx = game.cells[0].x, game.cells[0].y, 0
+        back.till = game.time + 3
+        gone.x, gone.y, gone.till = 620, 40, game.time - 1
+        game.picks_up(0.02)
+        self.assertEqual(([], 1), (game.loose, game.knocked))
+
+    def test_hammering_on_space_feeds_nobody(self):
+        """One press too early costs nothing. After four in a row they can't eat for a second, and he reads why."""
+        game = game_of(1)
+        pump.begin(game)
+        goes_on(game, 5)
+        game.clock, game.presses = 60, 5
+        told = []
+        game.call = lambda text=None, *more, **others: told.append(text)
+        for presses, food in (1, 1), (4, 1), (0, 2):
+            goes_on(game, 1.3)
+            for i in range(presses):
+                game.splits()
+            for thing in game.balls + game.clumps:
+                thing.x, thing.y = 600, 270
+            game.ball(game.aimer.x, game.aimer.y)
+            goes_on(game, 0.4)
+            self.assertEqual(food, game.cells[0].food)
+            self.assertEqual(presses == 4, "Too early! Eat first, then press Space" in told)
+            del told[:]
+            for ball in game.balls:
+                ball.x, ball.y = 600, 270
+
+    def test_no_food_stays_behind_the_line_on_top(self):
+        game = game_of(1)
+        pump.begin(game)
+        high = game.clump(320, 20, 0, 0, 0, 30)
+        goes_on(game, 2)
+        self.assertGreater(high.y, 60)
+
+    def test_he_reads_who_eats_his_cells(self):
+        game = game_of(1)
+        pump.begin(game)
+        from drop import Cell, Mouth
+        game.awake, game.bear = True, game.cells[0]
+        game.cells += [Cell(300, 150) for i in range(5)]
+        told = []
+        game.call = lambda text=None, *more, **others: told.append(text)
+        game.gets_eaten(game.cells[-1], Mouth(game.bear, 300, 150, 120, 5600))
+        self.assertEqual(5, game.many)
+        self.assertIn("The bear eats your cells. Swim away!", told)
+
     def test_four_together_can_eat_a_paramecium_and_one_alone_cannot(self):
         game = game_of(1)
         pump.begin(game)
@@ -96,9 +192,32 @@ class Biology(unittest.TestCase):
             game.is_seen(1 / 60)
         self.assertEqual([], caught)
         game.flat, game.breath = None, 0
+        for i in range(90):
+            game.is_seen(1 / 60)
+        self.assertEqual([], caught, "before he has hidden once nobody catches him")
+        game.seen, game.hides = 0, 1
         for i in range(60):
             game.is_seen(1 / 60)
+        self.assertEqual([], caught, "he has more than a second")
+        for i in range(30):
+            game.is_seen(1 / 60)
         self.assertTrue(caught)
+
+    def test_the_key_over_him_says_when_to_hide_and_when_to_let_go(self):
+        """In every place the key is there with its word, and it never hangs behind the line on top."""
+        read, high = {}, []
+
+        def looks(game):
+            if game.tip.text and game.tip.alpha:
+                read.setdefault(game.place, set()).add(game.tip.text)
+                high.append(game.tip.y)
+        played(2, "slow", 3, looks)
+        self.assertIn("[space] Hide", read["hall"])
+        self.assertIn("[space] Hold", read["hall"])
+        self.assertTrue({"[space] Hold", "[space] Let go"} <= read["sea"])
+        self.assertTrue({"[space] Duck", "[space] Let go"} <= read["ride"])
+        self.assertTrue({"[space] Hold", "[space] Let go"} <= read["leap"])
+        self.assertGreater(min(high), 100)
 
     def test_he_sees_every_place_on_the_way_home(self):
         for who in "slow", "normal":
@@ -186,6 +305,46 @@ class Biology(unittest.TestCase):
         game.fills(game.way_of(8))
         self.assertEqual({}, game.done)
 
+    def test_the_key_he_needs_hangs_over_his_head(self):
+        """Never the one on the block below, and the answer blinks in the hole."""
+        import run
+        game = game_of(3)
+        pump.begin(game)
+        game.lay(-4, 48, [8])
+        game.long, game.late, game.mode, game.helps = 0.4, 0.3, "copy", 3
+        for col, now in ((5.5, False), (7.5, True)):
+            game.col = col
+            game.moves_ladder()
+            game.next_key()
+            self.assertEqual("[%s] Fill" % game.way_of(8), game.tip.text)
+            self.assertEqual(now, game.tip.now)
+        low, top = game.columns[8]
+        self.assertEqual("glass-" + game.way_of(8), top.picture)
+        self.assertEqual("glass-" + run.OPPOSITE[game.way_of(8)], low.picture)
+
+    def test_close_counts_a_little(self):
+        import run
+        game = game_of(3)
+        pump.begin(game)
+        game.lay(-4, 48, [8])
+        game.long, game.late, game.mode, game.col = 0.4, 0.34, "copy", 7.5
+        game.fills(game.way_of(8))
+        self.assertEqual("right", game.done[8])
+        self.assertEqual(5, game.score)
+
+    def test_whoever_steps_into_two_holes_gets_more_room_and_the_answers(self):
+        game = game_of(3)
+        pump.begin(game)
+        game.lay(-4, 48, [i for i in range(0, 48, 2) if game.strand[i]])
+        game.long = 0.33
+        game.steps_in()
+        game.steps_in()
+        self.assertTrue(game.helps >= 3)
+        for i in range(0, 20):
+            game.puts(i)
+        left = sorted(i for i in game.holes if i < 20)
+        self.assertTrue(all(b - a >= 3 for a, b in zip(left, left[1:])), left)
+
     def test_only_his_own_lines_are_the_ones_of_the_hair(self):
         """The cat has one of them, the cook two, the robot has no DNA, and he has all five."""
         for n in range(4):
@@ -213,6 +372,37 @@ class Biology(unittest.TestCase):
             places = game.places(many)
             self.assertEqual(many, len(set(places)))
             self.assertTrue(all(run.TANK - 118 < x < run.TANK + 118 and 60 < y < 162 for x, y in places))
+
+    def test_one_push_of_the_mouse_is_enough_for_the_hair_and_the_lamp(self):
+        """They go all the way to where the mouse is, also when it stands still again, and while it's still moving too."""
+        game = game_of(3)
+        pump.begin(game)
+        import run
+        game.left, game.strip_x, game.pulled_to, game.sees_whose = 20, run.LANES[0], None, lambda: None
+        game.light, game.last, game.spots, game.stares = run.Actor("eyes", 320, 160), 99, [], []
+        game.shows_how, game.found = game.light, 0
+        game.mouse, seen = (run.LANES[3], 60), []
+        for i in range(120):
+            game.mouse_moved = i < 5
+            game.pulls(1 / 60)
+            game.shines_on(1 / 60)
+            seen.append(game.light.x)
+        self.assertEqual(run.LANES[3], round(game.strip_x))
+        self.assertNotEqual(320, seen[3])
+        self.assertLess(abs(game.light.x - run.LANES[3]) + abs(game.light.y - 72), 12)
+
+    def test_a_mouse_that_stops_too_early_holds_nobody_up(self):
+        """He pulls the lines of the hair almost to the end and lets go of the mouse. They go the rest of the way alone."""
+        game = game_of(3)
+        import run
+
+        def hands(game):
+            if game.mode == "who":
+                hands.mouse = (run.LANES[5] - 20, 150, False)
+        hands.mouse = (run.LANES[0], 150, False)
+        pump.play(game, hands)
+        self.assertIn(5, game.tried)
+        self.assertTrue(game.over)
 
     def test_everybody_sees_all_of_his_spots_and_then_the_fish_is_gone(self):
         """Also somebody who never touches the lamp. But only the spots he finds himself give points."""
@@ -269,6 +459,35 @@ class Biology(unittest.TestCase):
         smooth = flight.Thing("smooth", 8, 0, 100)
         self.assertEqual([True, False, True], [thing.way < game.hears(thing) for thing in (near, far, smooth)])
 
+    def test_the_bat_always_shows_the_next_key(self):
+        game = game_of(4)
+        import flight
+        pump.begin(game)
+        game.flying, game.asleep, game.stuck, game.by_mouse = True, False, 0, False
+        game.x, game.high, game.way, game.wave, game.owls = 0, 120, 0, None, []
+        game.moths = [flight.Thing("smooth", 5, 90, 120)]
+        game.hints(0.1)
+        self.assertEqual("[space] Call", game.tip.text)            # nothing is lit up, so he has to call
+        game.moths[0].lit = 2
+        game.hints(1)
+        self.assertEqual("[right] Fly", game.tip.text)
+        owl = flight.Thing("owl", 5, 20, 120)
+        game.owls = [owl]
+        game.hints(0.1)
+        self.assertEqual("[left] Dodge", game.tip.text)            # the owl comes first
+        game.owls, game.caught, game.misses = [], 20, 0
+        game.hints(1)
+        self.assertEqual("", game.tip.text)                        # by now he knows where to fly
+
+    def test_after_a_lost_round_the_forest_is_slower_and_the_bat_hears_more(self):
+        game = game_of(4)
+        import flight
+        pump.begin(game)
+        fast, moth = game.slower(), flight.Thing("furry", 5, 0, 100)
+        self.assertFalse(moth.way < game.hears(moth))
+        game.easy = 2
+        self.assertTrue(game.slower() < fast and moth.way < game.hears(moth))
+
     def test_he_only_stretches_for_a_moth_he_was_flying_to(self):
         game = game_of(4)
         import flight
@@ -309,5 +528,38 @@ class Biology(unittest.TestCase):
         game = game_of(4)
         pump.begin(game)
         game.caught, game.score = 2, 1
-        game.owl_has_him()
+        import flight
+        said = []
+        game.float = lambda text, at, tone="plain": said.append(text)
+        owl = flight.Thing("owl", 0.99, 0, 150)
+        owl.took, owl.size, owl.side, game.way, game.x, game.high, game.owls = 0, None, 1, 0, 0, 150, [owl]
+        game.moves_owl(owl, 1 / 60)
         self.assertEqual((0, 0), (game.caught, game.score))
+        self.assertEqual([], said)                                 # the owl is still in front of him
+        for _ in range(30):
+            if game.owls:
+                game.moves_owl(owl, 1 / 60)
+        self.assertEqual(["Owl -1"], said)                         # only as many as he really had
+
+    def test_a_red_moth_says_what_it_costs(self):
+        game = game_of(4)
+        import flight
+        pump.begin(game)
+        said, lines = [], []
+        game.float = lambda text, at, tone="plain": said.append(text)
+        game.news = lambda text, *more: lines.append(text)
+        red = flight.Thing("tiger", 5, 0, 120)
+        game.way = 0
+        game.sees_red(red)
+        self.assertEqual([], lines)                                # it's still dark, so nobody knows about it
+        red.lit = 1
+        game.sees_red(red)
+        game.sees_red(red)
+        self.assertEqual(["Red moths taste bad. Fly around them!"], lines)
+        game.score = 1
+        for light in ("blue", "gold", "gold"):
+            game.light = light
+            game.eats("tiger")
+            game.score = max(game.score, int(len(said) == 1))
+        self.assertEqual((["Yuck -1", "Yuck -1", "Yuck"], 0), (said, game.score))
+        self.assertEqual(2, len(lines))

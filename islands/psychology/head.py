@@ -92,24 +92,27 @@ class Eye(Place):
     """Everything is slow in here, so he finds out how it works."""
     back, tree, near, hasty = "eye", "cell_violet", "near_eye", False
     spot = 4, 40
-    ROWS = [(145, 178, "sway", 1.0, 30, 2.6), (140, 140, "sway", 0.85, 36, 2.4), (145, 125, "sway", 0.8, 42, 2.3), (150, 158, "sway", 0.75, 46, 2.2)]
+    ROWS = [(145, 178, "sway", 1.3, 62, 3.4), (140, 140, "sway", 1.1, 50, 3.0), (145, 125, "sway", 0.95, 50, 2.7), (150, 158, "sway", 0.85, 50, 2.5)]
 
     def set_up(self):
-        self.ride = self.way(self.ROWS, first=(232, 196), ring=True)
-        self.game.call("Wait for your arm, then jump!", "Space or a click, when it points at the next cell.")
-        # under him, because his arm is everywhere else
-        self.game.show_key("space", self.add(Actor(None, self.start + 232, 270, shadow=False)))
+        self.ride = self.way(self.ROWS, first=(232, 196), rests=(99, 1.5, 0.5))      # the first time his arm waits for him
+        self.game.call("Jump when your arm is at the ring!", "Press Space or click.")
+
+    @property
+    def slower(self):
+        # the pencil waits a few seconds too, until he has done it once
+        return 0 if self.ride.on == 0 and self.time < 9 else 1
 
     def lands(self, cell, n):
         self.hasty = False
-        self.game.call("Wait for your arm, then jump!", "In your eye everything is upside down.")
+        self.game.call("Jump when your arm is at the ring!", "The pencil on the left is falling. Hurry up." if n < 3 else "In your eye everything is upside down.")
 
     def misses(self, cell):
         self.hasty = self.ride.tries >= HASTY
         if self.hasty:
             self.game.call("Don't press yet.", "Wait until your arm points at the ring.")
         else:
-            self.game.call("Wait for your arm, then jump!", "Too %s. Press when it points at the ring." % ("late" if self.ride.late else "early"))
+            self.game.call("Jump when your arm is at the ring!", "Too %s. Press when it points at the ring." % ("late" if self.ride.late else "early"))
 
     def update(self, dt):
         Place.update(self, dt)
@@ -125,20 +128,20 @@ class FastLane(Place):
     spot, air, tint = (24, 34), ("gold_spark", 6, -240, 0), "#6f86e0"
 
     def set_up(self):
-        self.ride = Lane(self, self.start + 150, 190, 15, 0.5, 0.29)
-        self.sign = self.add(Words("2 miles an hour", 0, 250, size=2, plate=True))
-        self.game.call("Press on every gap!", "Every right one makes you faster.")
+        self.ride = Lane(self, self.start + 150, 190, 12, 0.95 + 0.1 * min(2, self.game.lost_rounds), 0.29)
+        self.sign = self.add(Words("2 miles an hour", 0, 104, size=2, plate=True))
+        self.game.call("Press when you reach the ring!", "Every right one makes you faster.")
 
     def look(self):
         return max(self.start, self.game.thor.x - 200)
 
     def gap(self, lane, n):
-        fast = 2 + round(min(1, lane.good / 11) * 240)
+        fast = 2 + round(min(1, lane.good / 9) * 240)
         self.sign.text = "%d miles an hour" % fast
         self.sign.pop(1.2)
         if lane.good == 6:
             self.game.fade("streaks", 1, 1)
-            self.game.call("Press on every gap!", "Some nerves outrun a race car.")
+            self.game.call("Press when you reach the ring!", "Some nerves outrun a race car.")
 
     def update(self, dt):
         Place.update(self, dt)
@@ -148,7 +151,7 @@ class FastLane(Place):
 class Sight(Place):
     """The back of the head puts the picture together: first the lines, then how far away it is, the colors and what moves."""
     back, tree, near = "nerves_dark", "cell_violet", "near_nerves"
-    spot, cap, tint = (56, 28), 24, "#55508c"
+    spot, cap, tint = (56, 28), 20, "#55508c"
     ROWS = [(125, 158, "sway", L, 50, 2.6), (120, 127, "sway", Q, 50, 1.9), (125, 149, "sway", Q, 52, 1.9), (125, 182, "round", Q, 360, 1.9),
             (145, 214, "sway", L, 52, 2.6), (125, 231, "round", Q, 360, 1.9), (125, 202, "sway", Q, 52, 1.9), (150, 165, "round", Q, 360, 1.9),
             (125, 133, "big", 0, 5), (125, 117, "sway", L, 54, 2.6), (125, 143, "round", Q, 360, 1.9), (125, 176, "sway", Q, 54, 1.9),
@@ -161,7 +164,7 @@ class Sight(Place):
         self.ride = self.way(self.ROWS, first=(225, 190))
         self.parts = 0
         self.lamps = []
-        self.game.call("Light up the picture! (0 of 4)", "You see with the back of your head.")
+        self.game.call("Light up the picture! (0 of 4)", "Keep jumping. Every few cells bring back a part of it.")
 
     def lands(self, cell, n):
         while self.parts < 4 and n >= self.PARTS[self.parts][0]:
@@ -177,7 +180,6 @@ class Sight(Place):
             self.game.call("Light up the picture! (%d of 4)" % self.parts, words)
             self.game.sound("lamp_on")
         if cell.kind == "big":
-            self.game.show_key("space", self.game.thor)
             self.game.call("Press fast until it lets go!", "A cell only fires at -55 millivolts.")
 
     def fired(self, cell):
@@ -201,11 +203,13 @@ class Memory(Place):
         self.start += 160       # further to the right, where the sea horse is
         self.game.camera = self.start
         self.ride = self.way(self.ROWS, first=(50, 232), skips=False, ahead=7)
-        self.ride.stuck = True
+        self.ride.stuck = self.ride.dark = True
+        self.ride.ring.alpha = 0
+        self.seen = 0           # how well he can see the next one
         self.lid = self.add(Actor("eyelid", self.start + 590 - 48, 172, joint="middle", layer="floor", shadow=False))
         for c in self.ride.cells:
             c.tree.scale = 0.8
-        self.game.call("Remember the way!", "About seven things fit.")
+        self.game.call("Remember the way!", "Watch which cells light up. Then it gets dark.")
         self.game.run(self.show())
 
     def look(self):
@@ -218,21 +222,40 @@ class Memory(Place):
             c.tree.picture = "cell_green_bloom"
             c.tree.pop(1.2)
             self.game.sound("blooms")
-            yield 0.36
-        yield 0.35
+            yield 0.42
+        yield 0.4
         for c in cells[1:]:
             c.tree.picture = "cell_green"
             c.tree.alpha = 0
         self.ride.age = 0
         self.ride.stuck = False
-        self.game.call("The same way again, in the dark!", "This is the hippocampus. It saves new memories.")
+        self.game.call("Jump the same way in the dark!", "If you forgot it, wait. The next cell lights up again.")
+
+    def update(self, dt):
+        """Whoever remembers it goes right away. For everybody else the next one comes back after a moment."""
+        Place.update(self, dt)
+        ride = self.ride
+        if ride.stuck or ride.done or ride.flies:
+            return
+        self.seen += dt * (1 + self.game.lost_rounds)
+        if ride.dark and self.seen > 1:
+            ride.next.tree.alpha = min(0.7, ride.next.tree.alpha + dt)
+            if ride.next.tree.alpha > 0.5:
+                ride.dark = False
+                ride.aims()
 
     def misses(self, cell):
-        cell.tree.alpha = 0.55
+        self.seen = max(1, self.seen)
+        cell.tree.alpha = max(cell.tree.alpha, 0.5)
 
     def lands(self, cell, n):
+        self.seen = 0
+        self.ride.dark = True
+        self.ride.ring.alpha = 0
+        if n == 2:
+            self.game.call("Jump the same way in the dark!", "This is the hippocampus. It saves new memories.")
         if n == 4:
-            self.game.call("The same way again, in the dark!", "Hippocampus means sea horse.")
+            self.game.call("Jump the same way in the dark!", "Hippocampus means sea horse.")
         if n == len(self.ride.cells) - 1:
             self.lid.alpha = 0
             self.game.burst("sparks", (self.lid.x, self.lid.y), 8)
@@ -242,7 +265,7 @@ class Memory(Place):
 class Fear(Place):
     """Something black comes after him and puts out every tree. Every miss lets it come closer."""
     back, tree, near = "canyon", "cell_red", "near_canyon"
-    spot, cap, air = (26, 42), 23, ("red-leaf thin-leaf curled-leaf", 7, 230, 40, 300)
+    spot, cap, air = (26, 42), 20, ("red-leaf thin-leaf curled-leaf", 7, 230, 40, 300)
     HIGH = 207, 234, 202, 165, 133, 118, 144, 181, 214, 231, 199, 162, 130, 118, 147, 185, 219, 187
     ROWS = [(150 if i % 4 == 0 else 130, y, "sway" if i % 4 == 0 else "round", L if i % 4 == 0 else Q, 56 if i % 4 == 0 else 360, 2.6 if i % 4 == 0 else 1.8) for i, y in enumerate(HIGH)]
 
@@ -252,16 +275,16 @@ class Fear(Place):
         self.lead = 1.9         # so many cells it's behind him
         self.blanked = 9999     # when he got caught, and then the line says so for a while
         self.beat = 0
-        self.game.call("Get away before it all goes blank!", "What if you forget it all?")
+        self.game.call("Jump away from the bear!", "If it gets you, your mind goes blank.")
 
     def lands(self, cell, n):
         self.lead = min(1.7, self.lead + 0.3)
         if n == 4 or n > 4 and self.game.time > self.blanked + 4:
             self.blanked = 9999
-            self.game.call("Get away before it all goes blank!", "This is the amygdala. It sounds the alarm.")
+            self.game.call("Jump away from the bear!", "This is the amygdala. It sounds the alarm.")
 
     def misses(self, cell):
-        self.lead -= 0.7
+        self.lead -= 0.5
 
     def update(self, dt):
         Place.update(self, dt)
@@ -288,10 +311,10 @@ class Fear(Place):
     def caught(self):
         """For a moment there's nothing at all, and then he's two cells further."""
         self.lead = 1.7
-        self.game.blank(0.6)
+        self.game.blank(1)
         self.game.fall += 2
         self.blanked = self.game.time
-        self.game.call("Get away before it all goes blank!", "Blank. That cost two seconds.")
+        self.game.call("Jump away from the bear!", "Your mind went blank. That cost two seconds.")
         ride = self.ride
         ride.tries = 1
         ride.flies = None
@@ -301,7 +324,7 @@ class Fear(Place):
 class Deciding(Place):
     """The front of the head. Lunch, sleep and a goose get in the way, and then he needs the right answer."""
     back, tree, near = "terrace", "cell_gold", "near_terrace"
-    spot, cap, air = (6, 22), 17, ("petal blossom", 7, -46, 30, 140)
+    spot, cap, air = (6, 22), 15, ("petal blossom", 7, -46, 30, 140)
     ROWS = [(140, y, "round", 0.62, 360, 2.0) for y in (160, 136, 158, 190, 166, 192, 158, 172)]
     WAITS = [None, "dream_donut", "dream_pillow", "dream_goose", None, "dream_clock", "dream_donut", "dream_pillow", None]
     SAYS = {"dream_donut": "Donuts!", "dream_pillow": "Yawn!", "dream_clock": "Hurry!", "dream_goose": "Honk!"}
@@ -315,7 +338,7 @@ class Deciding(Place):
                 a = self.add(Actor(name, (cells[i].x + cells[i + 1].x) / 2, 0, joint="middle", shadow=False))
                 a.way, a.name, a.turned = i, name, i * 1.3
                 self.things.append(a)
-        self.game.call("Which part saves new memories?", "Get past what else is on his mind.")
+        self.game.call("Keep jumping past the donut!", "When your arm points at the ring, the way is free.")
 
     def update(self, dt):
         Place.update(self, dt)
@@ -341,6 +364,8 @@ class Deciding(Place):
             a.angle = self.time * 60 if a.name == "dream_donut" else math.sin(self.time * 5) * 14
 
     def bumps(self, thor):
+        if self.ride.sure:
+            return 0
         for a in self.things:
             if a.way == self.ride.on and a.alpha and distance(a, thor) < 27:
                 a.pop(1.4)
@@ -378,6 +403,14 @@ class Lamps:
         """In how many seconds it points at the right one."""
         return ((self.lamps[2].way - self.turn + 40) % 360 - 40) / (135 * self.game.easy)
 
+    def hints(self):
+        tip, a = self.game.tip, self.at()
+        tip.x, tip.y = self.cell.x, self.cell.y + 84
+        if self.done or self.flies or self.out > 0:
+            tip.show()
+        else:
+            tip.show("space", "Jump", now=bool(a))
+
     def press(self):
         if self.done or self.flies or self.out > 0:
             return
@@ -399,7 +432,7 @@ class Lamps:
             thor.y += dy * 430 * dt
             self.went += 430 * dt
             self.game.light.leave()
-            if a and distance(thor, a) < 20 or self.went > 165:
+            if a and distance(thor, a) < 20 or self.went > (165 if a else 90):
                 self.lands(a)
             return
         if self.out > 0:
@@ -448,7 +481,7 @@ class Answer(Place):
         for a in self.game.place.things:
             a.glide(a.x, -60, 0.6)          # nothing on his mind any more but the question
         self.ride = Lamps(self, self.game.place.ride.cell)
-        self.game.call("Which part saves new memories?", "Jump when it points at the right one.")
+        self.game.call("Which part saves new memories?", "Press when your arm is at it. It was the sea horse cave.")
 
     def look(self):
         return self.ride.cell.x - 320
@@ -467,7 +500,6 @@ class Shaft(Place):
         self.ride.told(self.ride.cell)
         self.went = 0
         self.scroll()
-        self.game.show_key("space", self.game.thor)
         self.game.call("Press fast until it lets go!", "The left half moves his right paw.")
 
     def look(self):
@@ -487,8 +519,8 @@ class Shaft(Place):
             cell = ride.cell.tree
             cell.glide(cell.x, -120, 0.5)
             ride.number.alpha = 0
-            self.ride = Lane(self, self.start + 320, 145, 26, 0.42, 0.2, 100, down=True)
-            self.game.call("Down to the paw!", "Press on every gap, faster and faster.")
+            self.ride = Lane(self, self.start + 320, 145, 15, 0.8, 0.2, 100, down=True)
+            self.game.call("Down to the paw!", "Press when the ring reaches you.")
         elif not isinstance(ride, Way):
             self.went = (ride.n + max(0, ride.part)) * 100
             self.drift.dy = -90 / ride.long

@@ -48,6 +48,7 @@ class Live(Court):
     holds = False                                      # he pressed and hasn't let go yet
     ran = stuck = False                                # he has dribbled, and he has stopped and can't do it again
     fallen = 0                                         # how long the one who guards him still lies there
+    easy = 1                                           # how much his throws forgive, and 2 is twice as much
     inside = True
     sounds_like = "gym"
     party = False                                      # True while everybody jumps because they won
@@ -165,7 +166,7 @@ class Live(Court):
         if far < 45 and thor.since < thor.rise * 0.85:
             self.float("Hold it till you're at the rim", thor, "bad")
             return self.let_go(thor, hoop, worth=2, late=-0.4)
-        ball = self.let_go(thor, hoop, worth=3 if far > HOOPS[1] - THREE else 2, dunk=far < 45)
+        ball = self.let_go(thor, hoop, worth=3 if far > HOOPS[1] - THREE else 2, dunk=far < 45, easy=self.easy)
         if far < 45:
             self.shake(6, 0.3)
             self.float("Dunk!", (hoop, 90), "good")

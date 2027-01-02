@@ -65,6 +65,7 @@ class Line:
         self.points = [(a + far, b) for a, b in self.points]
         for dot in self.dots:
             dot.x += far
+            dot.color = "#ffffff"                      # so it doesn't look like the new one
         self.fade(0.3)
 
     def fade(self, alpha):
@@ -136,6 +137,8 @@ class Player(Actor):
         """Goes to where the next play starts."""
         self.glide(x, self.home if y is None else y, seconds)
         self.line = None
+        if self.open:
+            self.hush()                                # after a sack he still said that he's open
         self.open = self.lit = False
         self.went = self.lying = self.vx = self.vy = self.until = 0
 

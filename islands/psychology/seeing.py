@@ -5,7 +5,7 @@ air for the lamps, the petals and the moths."""
 import math
 import random
 
-from minigame import Actor, Board, Button, Game, Key, Line, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Board, Button, Game, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 
 FRIENDS = {"l": "girl-goggles", "r": "boy-letterman", "u": "girl-red-braids"}
 READERS = ["host_boy", "girl-curls", "boy-knit-hat", "boy-red-hair"]              # whoever has the red notebook. It's never the same one
@@ -31,14 +31,19 @@ for soft, wide, tall in (("soft_glow", 72, 72), ("net", 128, 80), ("hub_arrow", 
     pictures(soft + ".png", wide, tall, soft, whole=True)
 
 # Under every step of a test stands who throws in it: l left, r right, u from above, d is the owl, and two letters are two right behind
-# each other. With a capital letter the arrow points to the wrong side first
+# each other. With a capital letter the arrow points to the wrong side first. A dot is a rest, and a rest is what somebody slow needs to turn
 TESTS = {  # steps in a minute, how long a thing is in the air, and who throws
-    1: (88, 1.15, [". ll l r r u uu u rr r ll l rr uu l d", ". rr l r u u lr l rl r lu l ur ul u d"]),
-    2: (100, 0.5, [". u . r . l . d", ". ll l u u r ll l uu u rr r ll uu r d", ". rr r l u r uu l rr u ll r uu ll r d"]),
-    3: (112, 0.5, [". ll l u r r uu u ll r uu l rr ll u d", ". RR r . L u .. R uu . LL l uu .. R d"]),
+    1: (76, 1.5, [". l ll r r u u . d", ". ll l u u r rr . d"]),
+    2: (98, 0.6, [". uu . r r . ll l . d", ". l ll . uu u . r rr", ". r l l uu . r r ll l u . d"]),
+    3: (105, 0.6, [". Rr r . ll l . uu u r . d", ". Ll l . r rr u u l ll . d", ". Rr r l u uu r l . d"]),
 }
-LEAD, EARLY, LATE = 0.95, 0.06, 0.1                 # the arrow shows a side this long before, and so much too early or too late still counts
-MOST, KNOT = 4, 0.9                                 # more turns into nothing than that in a second and a half, and for so long his head is in his own net
+EASIER = 0.06                                       # every lost round makes everything so much slower
+LEAD, FLIP, EARLY, LATE = 1.1, 0.75, 0.08, 0.2      # the arrow shows a side this long before, a wrong one turns around FLIP before, and so much too early or too late still counts
+MOST, KNOT = 4, 1.3                                 # more turns into nothing than that in a second and a half, and for so long his head is in his own net
+SIDES = {"l": ("left", "Left", 206, 268), "r": ("right", "Right", 434, 268), "u": ("up", "Up", 392, 158), "d": ("down", "Duck", 320, 294)}
+STORM = 16                                          # so many fly around him at the end
+SURE = 8                                            # after so many in a row he doesn't need to see every key any more
+STARS = ("a star", "two stars", "three stars")
 SHOUTS = {"l": "Left!", "r": "Right!", "u": "Up!", "d": "Duck!"}
 
 HUB = (320, 128)
@@ -89,7 +94,9 @@ class Fly:
         if early < 0 or t >= self.until:
             return None
         if self.got is None or t < self.at:
-            x, y = arc(FROM[self.side], NET[self.side], early / self.air, self.high)
+            x, y = arc(FROM[self.side], NET[self.side], min(1, early / self.air), self.high)
+            if early > self.air:                     # too late for the middle of the net, but it isn't at his head yet
+                x, y = arc((x, y), (320, HEAD - 6), min(0.6, (early - self.air) * 3), 0)
             return x, y, self.spin * (t - self.when) + self.rest, 1
         late = t - self.at
         if self.got:
@@ -100,7 +107,7 @@ class Fly:
                 return self.place[0], self.place[1], self.rest, 1
             x, y = arc(NET[self.side], self.place, u, 52)
             return x, y, self.rest + self.spin * (1 - u) * 0.6, 1
-        start = NET[self.side]
+        start = arc(NET[self.side], (320, HEAD - 6), 0.6, 0)
         if late < 0.09:
             x, y = arc(start, (320, HEAD - 6), late / 0.09, 6)
             return x, y, self.rest, 1
@@ -118,12 +125,14 @@ class Fly:
 class Seeing(Game):
     title = "Seeing Things"
     how = "Friends throw things at you from three sides. Catch them with your net."
-    controls = [("arrows", "turn the net"), ("down", "duck"), ("mouse", "points the net")]
+    controls = [("left up right", "turn the net"), ("down", "duck under the owl"), ("mouse", "points the net, and down to duck")]
+    arrows_by = "mouse"
     scene = "garden"
     moves = []
-    goals = ("Catch 85", "Catch 110", "Catch 132")
+    goals = ("Catch 52", "Catch 82", "Catch 95")
+    first_star = ("Catch 50", "Catch 48")
     sounds_like = "garden"
-    school = "In Intro to Psychology you do a research project of your own (2024-25 catalog)."
+    school = "In Intro to Psychology you do a research project of your own."
     called = "the test"
 
     # ---- the place
@@ -145,7 +154,9 @@ class Seeing(Game):
         self.bear_from = self.spins_from = FAR
         self.loot = self.pressed = self.last_way = None
         self.seen = self.wheel_time = self.sheet_time = self.caught_bear = None
-        self.all = 4 + sum(len([c for c in row if c not in ". "]) for n in TESTS for row in TESTS[n][2]) + 24
+        self.all = 4 + sum(len([c for c in row if c not in ". "]) for n in TESTS for row in TESTS[n][2]) + STORM
+        self.tips = [KeyPlate(), KeyPlate()]         # the key for the next one, and a pale one for the one after that
+        self.easy = 1 + EASIER * self.lost_rounds
 
         self.front = Actor("hedge", 320, 346, shadow=False)
         self.banner_ = Actor("banner_small", 156, 206, shadow=False)
@@ -185,7 +196,7 @@ class Seeing(Game):
     def first_four(self):
         """Four slow ones that wait for him. The first test comes right behind them, so both are in one list."""
         self.deck = []
-        self.flies = [Fly(1.3 + 2.0 * i, side, self.next_thing(), 1.3) for i, side in enumerate("lrud")]
+        self.flies = [Fly(1.5 + 2.0 * i, side, self.next_thing(), 1.3) for i, side in enumerate("lrud")]
         self.waits = 4                               # so many of them still wait
 
     def next_thing(self):
@@ -196,7 +207,7 @@ class Seeing(Game):
     def load(self, n):
         """Writes down everything that gets thrown in this test."""
         speed, air, rows = TESTS[n]
-        step, steps = 60 / speed, " ".join(rows).split()
+        step, air, steps = 60 / speed * self.easy, air * self.easy, " ".join(rows).split()
         self.step, start = step, self.T + 2 * step
         more = []
         for k, who in enumerate(steps):
@@ -221,9 +232,9 @@ class Seeing(Game):
             if last and self.groups[-1][2] == f.side and f.when - last.when < 0.7 and not getattr(f, "first_wrong", False):
                 self.groups[-1][1] = f.when
             else:
-                shows = max(f.when - LEAD, last.when + 0.05 if last else 0)
+                shows = max(f.when - LEAD * self.easy, last.when + 0.05 if last else 0)
                 other = None
-                if getattr(f, "first_wrong", False) and f.when - 0.5 > shows + 0.1:
+                if getattr(f, "first_wrong", False) and f.when - FLIP > shows + 0.1:
                     other = {"l": "r", "r": "l", "u": random.choice("lr")}[f.side]
                 self.groups.append([f.when, f.when, f.side, other, shows, False])
             last = f
@@ -246,7 +257,7 @@ class Seeing(Game):
         self.swings, self.knot = [], self.T + KNOT
         self.knots += 1
         self.turns.append((self.T, self.turns[-1][2], "0"))
-        self.float("Slower!", (320, 108))        # short words are twice as big
+        self.float("Slower!", (320, 168))        # short words are twice as big
         self.sound("caught")
         self.shake(3, 0.2)
 
@@ -321,6 +332,7 @@ class Seeing(Game):
         if self.part in ("first", "test"):
             self.judge()
         self.see()
+        self.show_keys()
 
     def hang(self):
         """The first four stay in the air next to him until he turns the right way."""
@@ -330,6 +342,11 @@ class Seeing(Game):
                 if not right and self.patience > 0 and self.T > f.when - 0.16:
                     self.T = f.when - 0.16
                     self.patience -= self.dt
+                    # only the thing in the air stands still. he gets up again and the net still turns
+                    when, was, now = self.turns[-1]
+                    self.turns[-1] = (when - self.dt, was, now)
+                    if self.downs:
+                        self.downs[-1] = [at - self.dt for at in self.downs[-1]]
                 return
 
     patience = 7
@@ -380,6 +397,8 @@ class Seeing(Game):
         f.got, f.at = False, self.T
         self.row = 0
         self.hits.append((self.T, f.what))
+        left = [t for t, was, now in self.turns[-3:] if was == f.side and f.when - 0.4 < t < f.when]
+        self.float("Too early" if left else "Too late", SIDES[f.side][2:] if f.side == "d" else (266 if f.side == "u" else SIDES[f.side][2], 176))
         self.sound("wings" if f.side == "d" else SOUND[f.what])
         self.shake(3, 0.15)
         if f.side != "d":
@@ -393,7 +412,42 @@ class Seeing(Game):
 
     def tell(self):
         if self.part == "test":
-            self.call(self.line, "%d of %d" % (self.count, self.all))
+            self.call(self.line, self.so_far())
+
+    def so_far(self):
+        """How many he has, and how many the next star costs."""
+        for much, stars in zip(self.wanted, STARS):
+            if self.count < much:
+                return "%d of %d for %s" % (self.count, much, stars)
+        return "%d caught" % self.count
+
+    def show_keys(self):
+        """The key for the next one hangs on the side it comes from. Later the arrow says it, and a key only comes back after a miss."""
+        tip, later = self.tips
+        side = after = None
+        if self.part in ("first", "test") and self.T >= self.knot:
+            if self.part == "first" or self.nth == 1:
+                for f in self.flies:
+                    if f.got is None:
+                        if self.T < f.when - f.air + 0.1:
+                            break
+                        if not side:
+                            side = f.side
+                        elif f.side != side:
+                            after = f.side
+                            break
+            elif self.groups and self.arrow.alpha == 1 and (self.row < 2 or self.lost_rounds or self.shows == "d" and self.nth == 2):
+                side = self.shows
+        sure = self.part == "test" and self.row >= SURE
+        for plate, which, now in ((tip, side, not sure or side == "d"), (later, None if sure else after, False)):
+            if which:
+                key, word, plate.x, plate.y = SIDES[which]
+                plate.layer = "screen" if self.part == "test" and self.nth == 3 else "air"
+                if which == "u" and plate.layer == "screen":
+                    plate.x, plate.y = 478, 142      # next to the lantern and not behind it
+                plate.show(key, word, now)
+            else:
+                plate.show()
 
     # ---- everything where it belongs at this moment
 
@@ -591,9 +645,9 @@ class Seeing(Game):
                     arrow.alpha = 0.35
                     arrow.scale = 1
                     return
-                turned = other and t >= first - 0.5
+                turned = other and t >= first - FLIP
                 now = other if other and not turned else side
-                since = t - (first - 0.5 if turned else shows)
+                since = t - (first - FLIP if turned else shows)
                 arrow.alpha, arrow.angle, arrow.scale = 1, POINTS[now], 1 + 0.22 * math.exp(-since * 14)
                 self.shows = now
                 if not told or turned and told != "again":
@@ -636,17 +690,11 @@ class Seeing(Game):
     # ---- the story
 
     def play(self):
-        self.call("Catch everything!", "Turn the net with the arrow keys")
-        key = None
-        for f, name in zip(self.flies[:4], ("left", "right", "up", "down")):
-            yield self.until(lambda: self.T > f.when - 0.75)
-            x, y = {"l": (244, 184), "r": (396, 184), "u": (364, 164), "d": (320, 288)}[f.side]
-            key = Key(name, x, y)
-            self.call("Catch everything!", {"l": "Left arrow, or point there", "r": "Now right", "u": "Now up", "d": "Now duck under the owl"}[f.side])
+        for f in self.flies[:4]:
+            self.call({"l": "Catch it! Press left.", "r": "Now press right.", "u": "Now press up.", "d": "An owl! Press down to duck."}[f.side], "Or point there with the mouse")
             yield self.until(lambda: f.got is not None)
-            key.remove()
         yield 0.5
-        yield from self.test(1, "Catch everything!")
+        yield from self.test(1, "Turn the net to what's coming!")
         yield from self.back_in_time()
         yield from self.test(2, "Watch the arrow!")
         yield from self.still_wheel()
@@ -663,14 +711,15 @@ class Seeing(Game):
         self.part = "test"
         self.tell()
         if n == 1:
-            self.bear_from = start + 12 * self.step
+            self.bear_from = start + 7 * self.step
             self.bear = Actor("bear", 0, 247, alpha=0)
             self.prize = Actor("donut", 0, 248, joint="middle", alpha=0)
         if n == 2:
             self.spins_from = self.T
             self.sound("wheel_starts")
-            yield self.until(lambda: self.T > start + 24.5 * self.step)
-            self.shouts, self.line = 1, "Don't believe the shouts!"
+            quiet = len(" ".join(TESTS[2][2][:2]).split())
+            yield self.until(lambda: self.T > start + (quiet - 0.5) * self.step)
+            self.shouts, self.line = 1, "Trust the arrow, not the shouts!"
             self.tell()
         yield self.until(lambda: self.T > end + 0.15)
         self.shouts = 0
@@ -680,8 +729,8 @@ class Seeing(Game):
         self.part, now = "back", self.T
         self.pace = self.drift = 0
         self.sound("tape")
-        self.call("Hold left, turn the time back.", "Or hold the mouse button")
-        key = Key("left", 320, 294)
+        self.call("Who walked by? Go back and look!", "Hold the left arrow or the mouse button")
+        key = KeyPlate("left", "Hold", self.thor)
         goal = self.bear_from + (BEAR_IN - BEAR_X) / BEAR_WALKS + 0.9
         alone = 0
         while self.T > goal:
@@ -720,11 +769,11 @@ class Seeing(Game):
         self.bear.remove()
         self.prize.remove()
 
-    def measure(self, seconds=12, deaf=1.0):
+    def measure(self, word, seconds=12, deaf=1.0, **where):
         """How long it takes until he presses Space. Keys that are still from before don't count."""
         yield deaf
         self.pressed, self.asks = None, True
-        key = Key("space", 320, 294)
+        key = KeyPlate("space", word, **where)
         gone = 0
         while self.pressed is None and gone < seconds:
             gone += self.dt
@@ -735,6 +784,9 @@ class Seeing(Game):
 
     def still_wheel(self):
         """Not one thing moves on the whole screen, and for him the wheel still turns."""
+        self.groups, self.arrow.alpha = [], 0
+        self.call("Look at the middle of the wheel.")
+        yield 1.2                                    # until the owl has gone and nothing sits on his head any more
         self.part = "still"
         self.pace = self.drift = 0
         if self.downs:
@@ -747,9 +799,9 @@ class Seeing(Game):
         for i in range(18):
             pale.alpha = (i + 1) / 18
             yield
-        yield 1.6
-        self.call("Now look at your own hand.", "Press Space when nothing turns.")
-        yield from self.measure()
+        yield 1.2
+        self.call("Now look at your real hand!", "Does it turn? Press Space when it stands still.")
+        yield from self.measure("It stands still", who=self.thor)
         self.wheel_time = self.took + 1.9 if self.took else 0
         self.pale = pale
         self.sound("pencil")
@@ -777,7 +829,7 @@ class Seeing(Game):
                 if self.lit > 5 - lamps:
                     self.burst("smoke", (x, y + 30), 4)
                 self.light(min(self.lit, 5 - lamps))
-                self.darkness = lamps * 0.17
+                self.darkness = lamps * 0.155
             yield
         for one in both:
             one.remove()
@@ -812,8 +864,8 @@ class Seeing(Game):
         self.count += 1
         self.sound("caught")
         self.dips.append((self.T, 4))
-        self.number.text = str(len(self.bag))
-        self.call("Spin! Press any arrow!", "%d of 24" % len(self.bag))
+        self.number.text = "+%d" % len(self.bag)
+        self.call("Spin! Move the mouse in circles!" if self._mousy else "Spin! Press the arrows, fast!", self.so_far())
 
     def reached(self):
         """A star he has earned waits while his eyes get used to the bear, so nothing on the screen changes."""
@@ -836,12 +888,12 @@ class Seeing(Game):
         self.flies, self.going = [], []
         self.part, self.spun, self.last_way = "storm", 0, None
         self.swirl = []
-        for i in range(24):
+        for i in range(STORM):
             one = Actor(self.next_thing(), 320, 256, joint="middle", layer="screen")
             one.turn_, one.wide_, one.high_ = i * 2.4, random.uniform(92, 218), random.uniform(-26, 26)
             self.swirl.append(one)
-        self.number = Words("0", 320, 128, 3, "#ffffff")
-        self.call("Spin! Press any arrow!", "0 of 24")
+        self.number = Words("", 320, 128, 3, "#ffffff")
+        self.call("Spin! Move the mouse in circles!" if self._mousy else "Spin! Press the arrows, fast!", self.so_far())
         gone = 0
         while gone < 5 and self.swirl:
             gone += self.dt
@@ -856,7 +908,7 @@ class Seeing(Game):
             for i, one in enumerate(self.bag):
                 far = 4.6 * math.sqrt(i)
                 one.x += (self.ring[0] + far * math.cos(i * 2.4) - one.x) * 0.4
-                one.y = 258 + i * 0.02
+                one.y = 254 + i * 0.02               # behind him, so nothing covers his face
                 high = one.y - (self.ring[1] + far * math.sin(i * 2.4))
                 one.z += (high - one.z) * 0.4
             yield
@@ -874,16 +926,16 @@ class Seeing(Game):
             one.layer = None
         for wait, name in ((0.05, "pins"), (0.3, "wardrobe_close"), (0.55, "metal"), (0.8, "bell"), (1.5, "cork_pop")):
             self.after(wait, self.sound, name)
-        sheet = Actor("sheet", 320, 342 - 390, layer="screen", shadow=False)
+        sheet = Actor("sheet", 320, 2 - 390, z=-340, layer="screen", shadow=False)
         paw = Actor("sheet_paw", 320, 343, z=343 - 120, layer="screen", shadow=False, alpha=0)
         yield 0.25
         self.sound("sail")
-        yield sheet.glide(320, 342, 0.16)
+        yield sheet.glide(320, 2, 0.16)
         paw.alpha = 1
         self.call("Look at the paw and blink.", "Don't look away.")
         yield 2.6
-        self.call("Do you see a pink bear?", "Press Space when it's gone.")
-        yield from self.measure(12, 0.5)
+        self.call("Do you see a pink bear there?", "Press Space when you see no bear.")
+        yield from self.measure("No bear", 12, 0.5, x=320, y=286, layer="screen")
         self.sheet_time = self.took + 2.6 if self.took else 0
         self.sound("pencil")
         self.call("Nobody painted a bear on there.", "Your eyes made it for %.1f seconds." % self.sheet_time if self.sheet_time else "Some people see a pink one.")
@@ -911,7 +963,7 @@ class Seeing(Game):
         self.part = "jump"
         self.sound("sail")
         self.call()
-        self.sheet.glide(320, 760, 0.45)
+        self.sheet.glide(320, 420, 0.45)
         yield 0.3
         yield 0.15
         self.sheet.remove()
@@ -920,8 +972,8 @@ class Seeing(Game):
             if i % 2:
                 bear.hop(7, 0.16)
             yield 0.17
-        self.call("This one's real. Catch him!", "Up")
-        key = Key("up", 252, 176)
+        self.call("This one's real. Catch him!", "Point up" if self._mousy else "Press up")
+        key = KeyPlate("up", "Catch him", self.thor, side="under")
         bear.picture = "bear_up"
         self.sound("whoosh")
         gone = 0
@@ -976,7 +1028,7 @@ class Seeing(Game):
                     one.hop()
             if i == 1:
                 self.friends["r"].glide(140, 262, 0.7)
-            yield 1.5
+            yield 1.3
         yield 0.6
         board.remove()
         self.call("Did you ever read the banner?", "Read it again, slowly.")

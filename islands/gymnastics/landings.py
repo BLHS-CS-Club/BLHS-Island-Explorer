@@ -10,7 +10,9 @@ from vault import GROUND, LOWS, ROUND, SLOW, SPIN
 FLOOR, HALF = 340, 215                                  # from the last bar to the middle of the blue floor, and how far that goes to each side
 JUMPS = ((1.6, 150, 1), (1.9, 214, 2), (2.6, 390, 4))                 # up from the floor: how long, how high, how many flips. the last one goes out at the top
 MOVES = ((), (), (0.65,), (0.7, 1.4))                   # when the light goes on while he's up there
-WIDE_LIGHT, STEERS = (50, 50, 45, 40), 190              # how far the light goes to each side, smaller every time, and how fast he moves up there
+WIDE_LIGHT, STEERS = (50, 50, 34, 20), 190              # how far the light goes to each side, smaller every time, and how fast he moves up there
+EASY_LIGHT = (50, 50, 48, 46)                           # and after a lost round
+SIDE = {-1: "left", 1: "right"}
 BEAM, BEAM_HIGH, OFF = 330, 97, 176                     # from the middle of the floor to the beam, how high that is, and how far away he comes down again
 UP, PUSH, DRAG, TOO_FAR = 2.8, 185, 1.7, 44             # how he tips on the beam: by himself, by the key, and when it's over
 BIRD, SITS = 86, 1.9                                    # how much a parrot pulls, and how long it stays
@@ -26,7 +28,7 @@ class Landings:
     def touches(self):
         """Down on the blue floor, and it throws him up again, higher every time."""
         game = self.game
-        good = abs(self.x - self.light) < WIDE_LIGHT[self.jumps]
+        good = abs(self.x - self.light) < self.wide[self.jumps]
         if self.jumps == 0:
             self.vault.remove()                          # when he fell off the bars it's still there
             self.rests = game.mouse and game.mouse[0] - game.camera
@@ -38,10 +40,10 @@ class Landings:
         else:
             self.good[2] = False
             game.sound("mat")
+            game.reads("Next to the light counts as a fall", self.x, 76 if self.jumps == 3 else 150)
         self.miss = not good
         if self.jumps == 3:
             self.done(2)
-            self.arrows(0, 0, 0, False)
             self.flight((self.beam, GROUND - BEAM_HIGH - LOWS["balance"], 0), 1.45, 46, 2 if good else 1, "beam")
             return
         self.air, self.high, self.turns = JUMPS[self.jumps]
@@ -71,17 +73,25 @@ class Landings:
             angle, opens = -50 + 160 * self.t, False
         self.body.be(self.x, self.y, angle, "long" if opens else "tuck", flies=not opens)
         self.angle = 0
-        off, near = self.light - self.x, WIDE_LIGHT[self.jumps] * 0.6
-        self.arrows(-1 if off < -near else 1 if off > near else 0, self.x, self.y - 6 if self.y > 40 else GROUND - 34)
+        off, near = self.light - self.x, max(14, self.wide[self.jumps] * 0.6)
+        self.needs_arrow(-1 if off < -near else 1 if off > near else 0, dt)
+        if self.need:                                    # when he's out of the picture it hangs over his shadow
+            word = ("Move " if self.game.by_mouse else "") + SIDE[self.need]
+            far = 112 if self.game.by_mouse else 84
+            self.arrow(word[0].upper() + word[1:], self.x + far * self.need, max(80, self.y + 8) if self.y > 40 else GROUND - 40)
         if left <= 0:
             self.y = GROUND - LOWS["long"]
             self.touches()
 
-    def arrows(self, way, x, y, on=True):
-        """The two arrow keys next to him, and the one he needs is bright."""
-        for i, key in enumerate(self.keys):
-            key.x, key.y = x + (46 if i else -46), y + 14
-            key.alpha = 0 if not on else 1 if way == (1 if i else -1) else 0.3
+    def needs_arrow(self, way, dt):
+        """-1 is left, 1 is right, and 0 is that he's fine."""
+        self.need = way
+        self.calm = 0 if way else self.calm + dt
+
+    def arrow(self, word, x, y):
+        """The arrow he needs, on the side where it takes him."""
+        self.tip.x, self.tip.y = x, y
+        self.key = "mouse" if self.game.by_mouse else SIDE[self.need], word, True
 
     def shine(self, dt):
         """The sun through the glass, on the spot where he has to land, and his shadow."""
@@ -89,7 +99,7 @@ class Landings:
         for one, much in ((self.ray, 0.75), (self.spot, 0.95)):
             one.alpha += ((much if on else 0) - one.alpha) * min(1, dt * 8)
             one.x += (self.light - one.x) * min(1, dt * 9)
-        self.spot.scale += (WIDE_LIGHT[self.jumps] / 50 - self.spot.scale) * min(1, dt * 9)
+        self.spot.scale += (self.wide[self.jumps] / 50 - self.spot.scale) * min(1, dt * 9)
         up = clamp((GROUND - LOWS["long"] - self.y) / 330, 0, 1)
         self.shade.x, self.shade.scale = self.x, 0.62 - 0.22 * up
         self.shade.alpha += ((0.8 if on else 0) - self.shade.alpha) * min(1, dt * 10)
@@ -101,7 +111,7 @@ class Landings:
         self.x, self.y, self.angle = self.beam, GROUND - BEAM_HIGH - LOWS["balance"], 0
         self.w = random.choice((-7, 7))
         self.v, self.first = self.w * 2, random.choice((-1, 1))
-        self.pulls, self.beat, self.free = 0, 0, False
+        self.pulls, self.beat, self.free, self.need = 0, 0, False, 0
         self.rests = self.game.mouse and self.game.mouse[0] - self.game.camera
         self.game.sound("grab")
         self.game.burst("dust", (self.beam, GROUND - BEAM_HIGH), 8)
@@ -174,20 +184,22 @@ class Landings:
             if bird.side:
                 bird.rides(self.body, bird.side, self.w)
         if self.free:
-            self.arrows(0, 0, 0, False)
-            self.tells("flip off!", at=(self.beam + 52, foot + 14))
+            self.need = 0
+            self.tells("Hold", at=(self.beam + 76, foot + 14))
         else:
-            self.arrows(-1 if self.w + 9 * self.pulls > 6 else 1 if self.w + 9 * self.pulls < -6 else 0, self.beam, foot - 8)
+            tips = self.w + 9 * self.pulls
+            self.needs_arrow(-1 if tips > 6 else 1 if tips < -6 else self.need if tips * self.need < -1 else 0, dt)     # it stays until he's up again
+            if self.need:
+                self.arrow("Lean " + SIDE[self.need], self.beam + 112 * self.need, foot - 30)
         if abs(self.w) > TOO_FAR:
-            self.falls(3)
+            self.falls(3, "Lean as soon as an arrow shows", 76)
             self.vy, self.angle = -60, self.w
             self.birds_go()
             self.goes("tumbles")
 
     def birds_go(self):
         """Up they go. One comes back and sits down on the beam, because it's free now."""
-        self.arrows(0, 0, 0, False)
-        self.free = False
+        self.need, self.free = 0, False
         self.game.sound("flap")
         one, two = self.birds
         one.goes(lambda: (self.beam, GROUND - BEAM_HIGH + 1), 2.2, 130)
@@ -240,14 +252,15 @@ class Landings:
         self.body.be(self.x, self.y, 0 if opens else -self.turn, "long" if opens else "tuck", flies=not opens)
         ok = self.rest() > self.needs() + 0.06
         self.mark.alpha = 0.15 if not ok else 0.95 if self.rest() - self.needs() > 0.55 else 0.55 + 0.45 * math.sin(self.game.time * 26)
-        self.tells("let go!" if rolls and self.rest() - self.needs() < 0.65 else "keep holding", self.game.hands())
+        lets = rolls and self.rest() - self.needs() < 0.65
+        self.tells("Let go" if lets else "Hold", self.game.hands(), now=lets)
         if k == 1:
             self.mark.alpha = 0
             wrong = abs((self.turn + 180) % 360 - 180)
             self.x, self.y, self.angle = self.beam - OFF, GROUND - LOWS["long"], 0
             if self.game.hands() or wrong > 50:
                 self.body.thump(3)
-                self.falls(3)
+                self.falls(3, "Let go a bit sooner")
             else:
                 self.body.thump(2)
                 self.game.burst("sparks", (self.x, GROUND), 16)

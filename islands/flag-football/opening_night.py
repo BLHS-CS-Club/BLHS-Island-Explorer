@@ -1,7 +1,7 @@
 """The first game ever, December 2, 2025, against Spanaway Lake. We get the ball six times, every time they try something else, and the last run decides it."""
 import math
 import random
-from minigame import Actor, chance, clamp, crowd, pictures, shuffled
+from minigame import Actor, KeyPlate, Words, chance, clamp, crowd, pictures, shuffled
 from field import DEEP, FAR, FEET, LONG, PAST, SKY, WIDE, YARD, ZONE
 from first_game import LAKE, TWO, FirstGame
 from players import BIG, EARLY, REACH, RUN, Flag, Girl, Player, team
@@ -20,15 +20,19 @@ pictures("fans.png", 64, 80, ["%s-%s" % (who, what) for who in HOME + AWAY for w
 # what the people from Spanaway Lake wear
 GUESTS = "#e8e4dc #a32a32 #5b2230 #3a4152 #8d93a0"
 # every time we have the ball: what the line on top says, what's under it, and who comes at him, one row after the other
-DRIVES = (("Run to the end zone!", "You have two tries.", (1, 2, 1, 2)),
+DRIVES = (("Run to the end zone!", "You run by yourself. Press the key you see.", (1, 2, 1, 2)),
           ("Run to the end zone!", "Some of them come from the sides now.", (1, "sides", 1, "sides")),
           ("The grass is wet. Only turn!", "You slip when you spin.", (1,)),
-          ("Everybody guards one spot now.", "Run through the gaps!", ("three", "four")),
-          ("Now five of them come at once!", "Spin when they jump.", (5, 1)))
+          ("Everybody guards one spot now.", "Run through the gap between them.", ("three", "four")),
+          ("Now five of them come at once!", "Spin when the key lights up.", (5, 1)))
 # how fast he runs, a little faster every time, and in the last run
-PACE = (6, 6.4, 6.4, 6.6, 7, 7.5)
+PACE = (5.4, 5.8, 5.8, 6.2, 6.8, 7.4)
 # where the ones stand who guard a spot, so there's a gap between two of them
 SPOTS = {"three": (-9, 0, 9), "four": (-13.5, -4.5, 4.5, 13.5)}
+# how much too early he can press Space, and it still helps
+EARLIER = 0.45
+# how far two or more of them reach for somebody who doesn't spin, or just running to the side would be enough to get past them
+BOTH = 2.3
 # he starts on his own goal line, and for the last run far behind it. This is who comes then, with where on the field he meets them
 START, BACK, LAST = 0, -8, ((2.5, 1), (10.5, "three"), (18.5, 2), (26.5, "four"), (34.5, 5), (41.5, 1), (47.5, "sides"))
 
@@ -66,15 +70,39 @@ class Opponent(Girl):
 
 
 class Rival(Opponent):
-    """One who comes at him. It's 40 degrees and her first game too, so she sees a little late where he goes."""
+    """One who comes at him. It's 40 degrees and her first game too, so she sees a little late where he goes.
+
+    When she's alone she makes up her mind a moment before she's there. From then on she runs to where he would be, so a turn fools her.
+    """
     late, thinks = 0.3, 0
+    # how long before they meet she makes up her mind, where she thinks he is after that and how fast he goes, and the way he should turn
+    sure, guess, goes, way = 0, None, 0, 0
 
     def chase(self, him, dt):
+        if self.alone and self.does in ("runs", "jumps"):
+            if self.guess is None and self.up - him.field.up < self.sure * (him.fast + self.fast):
+                self.decides(him)
+            if self.guess is not None:
+                return self.runs_there(him, dt)
         self.thinks += (him.rush - self.thinks) * min(1, dt / self.late)
         was, him.was = him.was, self.thinks
         what = Girl.chase(self, him, dt)
         him.was = was
+        if what == "missed" and not self.alone and not him.spins and abs(self.side - him.side) < BOTH:
+            return "got it"
         return what
+
+    def decides(self, him):
+        self.guess, self.goes = him.side, him.rush
+
+    def runs_there(self, him, dt):
+        """She runs to where he would be if he went on like that."""
+        self.guess = clamp(self.guess + self.goes * dt, 0.6 - WIDE, WIDE - 0.6)
+        side, was = him.side, him.was
+        him.side, him.was = self.guess, self.goes / 1.6
+        what = Girl.chase(self, him, dt)
+        him.side, him.was = side, was
+        return what and ("got it" if abs(self.side - side) < REACH and not him.spins else "missed")
 
 
 class Post(Opponent):
@@ -104,7 +132,9 @@ class Post(Opponent):
             self.does = "stays"
             return None
         self.does, self.z, self.leap = "lies", 0, 1
-        return "got it" if close < REACH and not him.spins else "missed"
+        # somebody who runs straight through the gap has more room than somebody who only runs to the side
+        reach = REACH + (0.6 if abs(him.rush) > 7 else 0)
+        return "got it" if close < reach and not him.spins else "missed"
 
     @property
     def seen(self):
@@ -136,8 +166,18 @@ class OpeningNight(FirstGame):
     title = "The first game ever"
     how = "You have the ball. Run to the end zone before somebody pulls one of your flags. We get the ball six times, so score more than Spanaway Lake."
     clock = None
-    goals = ("Score two touchdowns", "Get more than 23 points", "Beat Spanaway Lake")
+    goals = ("Score two touchdowns", "Get more than 25 points", "Beat Spanaway Lake")
     sounds_like = "stadium"
+    # the key he needs next hangs beside him the whole time
+    guides = True
+    # that key, who he pressed Space for a moment too early, the words on the plate, and how much easier it is because he lost before
+    tip = soon = note = None
+    easy = hammers = extra_spins = 0
+    # how much harder the end is for somebody who scores nearly every time, and how much too early Space still helps now
+    sharp, early = 0, EARLIER
+
+    # True while the game plays by itself behind the start sign
+    demoing = False
 
     def start(self):
         # which drive it is, if he slips on this one, and how many missed him in this moment
@@ -154,7 +194,9 @@ class OpeningNight(FirstGame):
         self.puddles, self.team = [], []
         # what stands around the field, as (what, side, how far up, how big, how high), and where he was when it rolled the last time
         self.scenery, self.rolled, self.turn = [], None, 0
+        self.easy = min(3, self.lost_rounds)
         FirstGame.start(self)
+        self.thor.rest = 0.2
         self.digits = [Actor("digit0", 0, 0, joint="middle", shadow=False) for i in range(4)]
         self.sets(START, self.rows(START))
 
@@ -247,7 +289,101 @@ class OpeningNight(FirstGame):
         if self.live and self.wet:
             self.sound("whoosh")
             return self.falls("slips", "You slipped!")
+        what, girl, left = self.next_one()
+        if what in ("turn", "spin", "gate") and self.thor.long < left < self.thor.long + self.early and not self.thor.spins:
+            # a moment too early is fine, he starts when it helps. Hammering on the key isn't
+            self.hammers = self.hammers + 1 if self.soon is girl else 0
+            self.soon = girl
+            if self.hammers < 2:
+                return
+        elif self.live and (self.thor.dizzy > 0.15 or self.thor.spins and self.thor.spun > 0.25):
+            # one more spin while he's still in the last one or dizzy from it. Pressing twice quickly is fine, but not the whole time
+            self.extra_spins += 1
+            if self.extra_spins > 1:
+                self.sound("whoosh")
+                return self.falls("sits", "Too many spins!")
         FirstGame.does(self)
+
+    def press(self, key):
+        # he runs up the field by himself, so nobody should spin because he wants to go up
+        if key != "up" or not self.guides:
+            FirstGame.press(self, key)
+
+    def next_one(self):
+        """What helps against the next one, who she is, and how many seconds until she's there."""
+        up = self.field.up
+        ahead = [g for g in self.girls if g.up > up + 0.5 and (g.does in ("runs", "jumps") or isinstance(g, Post) and g.does == "waits")] if self.live else ()
+        if not ahead:
+            return None, None, 9
+        girl = min(ahead, key=lambda g: g.up)
+        what = "gap" if isinstance(girl, Post) else "gate" if isinstance(girl, Gate) else "turn" if girl.alone else "spin"
+        return what, girl, (girl.up - up - 0.5) / (self.pace + girl.fast)
+
+    def gap(self, girl):
+        """The middle of the closest gap in her row."""
+        row = sorted(g.post for g in self.girls if isinstance(g, Post) and abs(g.up - girl.up) < 1)
+        gaps = [(a + b) / 2 for a, b in zip(row, row[1:])] + ([-13, 13] if len(row) == 3 else [])
+        return min(gaps, key=lambda side: abs(side - self.thor.side))
+
+    def helps(self):
+        """Hangs the key he needs next beside him. It's pale when it comes and bright when it's time."""
+        if not self.guides or self.hint:
+            return
+        thor = self.thor
+        what, girl, left = self.next_one()
+        if self.soon and (girl is not self.soon or left <= thor.long - 0.05):
+            if girl is self.soon:
+                FirstGame.does(self)
+            self.soon = None
+        if what == "gap" and left < 2.4:
+            far = self.gap(girl) - thor.side
+            if abs(far) > 1.4:
+                return self.hangs("right" if far > 0 else "left", "Gap")
+        elif what == "turn" and girl.guess is not None and not thor.spins:
+            way = self.way_for(girl)
+            if thor.rush * way < 3 and abs(thor.side - girl.guess) < REACH + 0.7:
+                return self.hangs("right" if way > 0 else "left", "Turn")
+        elif what in ("spin", "gate") and left < thor.long + self.early and not thor.spins:
+            return self.hangs("space", "Spin", left < thor.long + 0.1)
+        self.hangs()
+
+    def way_for(self, girl):
+        """Which way he should turn: back when he runs to one side, or to where there's more room."""
+        if not girl.way:
+            thor = self.thor
+            girl.way = (-1 if thor.rush > 0 else 1) if abs(thor.rush) > 2 else -1 if thor.side > 1 else 1
+        return girl.way
+
+    def demo(self):
+        """The start sign hangs on the right, so the key goes to his left."""
+        self.demoing = True
+        yield from FirstGame.demo(self)
+
+    def hangs(self, key=None, word="", now=True):
+        """The key is on the side he should go to, and not over his head, because that's where they come from."""
+        if not self.tip:
+            if not key:
+                return
+            self.tip = KeyPlate(key, word, self.thor, 84, 72)
+        if key:
+            self.tip.aside = (-84 if key == "left" or self.demoing else 84), 78
+        self.tip.show(key, word, now)
+
+    def shows_key(self, key=None):
+        """The same key while everything waits for him."""
+        if not self.guides:
+            return FirstGame.shows_key(self, key)
+        self.hangs(key, "Spin" if key == "space" else "Turn")
+        self.hint = self.tip if key else None
+        if key:
+            self.tip.key = key
+
+    def tells(self, what, tone="bad", seconds=1.3):
+        """A few words on a dark plate, high enough that nobody runs behind them."""
+        if self.note:
+            self.note.remove()
+        self.note = note = Words(what, 320, 84, size=2, color="#ffb09a" if tone == "bad" else "#ffe08a", plate=True, layer="screen")
+        self.after(seconds, note.remove)
 
     def guarding(self, why):
         """Spinning around for nothing twice makes him so dizzy that he has to sit down."""
@@ -260,7 +396,7 @@ class OpeningNight(FirstGame):
         way = -1 if thor.rush < 0 else 1
         self.down_there = one = Actor("slips0" if how == "slips" else "thor_sits", thor.x, thor.y + 1, scale=BIG, flip=way < 0, tint=self.field.air)
         thor.alpha = 0
-        self.float(why, (thor.x, 150), "bad")
+        self.tells(why)
         self.sound("splash" if how == "slips" else "fall_grass")
         self.glad(self.lake, 1)
         self.run(self.slides(one, way) if how == "slips" else self.sits(one))
@@ -291,17 +427,19 @@ class OpeningNight(FirstGame):
     def teaches(self, across):
         """True while everything waits until he does what helps. It waits when they're so close that it works right then."""
         thor = self.thor
-        near = [g for g in self.girls if g.does == "runs" and g.up - self.field.up < 0.5 + 0.41 * (self.pace + g.fast)] if self.live else []
-        what = near and ("gate" if isinstance(near[0], Gate) else "turn" if near[0].alone else "spin")
-        if what not in self.lesson:
+        what, girl, left = self.next_one()
+        if what not in self.lesson or left > (girl.sure if what == "turn" else thor.long - 0.1):
             return False
-        way = -1 if thor.was > 2 or thor.side > 6 and thor.was > -2 else 1
+        way = self.way_for(girl)
+        if what == "turn":
+            girl.decides(thor)
         self.waited += self.dt
         if self.waited > 6 or thor.spins or what == "turn" and across * way > 0:
             self.learned(what)
             return False
         if not self.hint:
-            self.call({"turn": "She's close. Turn!", "spin": "Two of them. Spin!", "gate": "One on every side. Spin!"}[what])
+            self.call(*{"turn": ("She's close. Turn!", "Run past her on the other side."), "spin": ("Two of them. Spin!", "Nobody gets your flag while you spin."),
+                        "gate": ("One on every side. Spin!", "Nobody gets your flag while you spin.")}[what])
             self.shows_key("space" if what != "turn" else "left" if way < 0 else "right")
         return True
 
@@ -311,7 +449,13 @@ class OpeningNight(FirstGame):
         self.thor.fast = self.pace
 
     def why(self, girl):
-        return "Run through the gap!" if isinstance(girl, Post) else FirstGame.why(self, girl)
+        if isinstance(girl, Post):
+            return "Run through the gap!"
+        if self.thor.dizzy > self.thor.rest:
+            return "You spun too early"
+        if not girl.alone:
+            return "Spin when they're close!"
+        return "Turn a bit sooner!" if self.thor.rush * girl.way > 3 else "Turn when she's close!"
 
     def update(self, dt):
         # he sprints when nobody's left between him and the end zone
@@ -319,6 +463,7 @@ class OpeningNight(FirstGame):
         self.push = 0 if any(g.up > up + 0.3 and g.does in ("waits", "runs", "jumps") for g in self.girls) else 0.1
         if self.meets is not None and not self.live:
             self.thor.side += clamp(self.meets - self.thor.side, -9 * dt, 9 * dt)
+        self.helps()
         FirstGame.update(self, dt)
         if self.misses:
             self.gets_past(self.misses)
@@ -377,11 +522,13 @@ class OpeningNight(FirstGame):
         girl.thump(1)
 
     def gets_past(self, many):
-        """A whole row of them missed him."""
+        """A whole row of them missed him, unless somebody has his flag now. Then the words say why."""
+        if any(g.has for g in self.girls):
+            return
         self.sound("right")
         self.glad(self.ours, 0.7)
         if many > 1:
-            self.float("Both missed!" if many == 2 else "All five missed!", (320, 102), "good")
+            self.tells("Both missed!" if many == 2 else "All five missed!", "good", 0.8)
         if many > 3:
             self.shake(5)
 
@@ -396,7 +543,7 @@ class OpeningNight(FirstGame):
         """Who comes at him, as (where he meets them, who). It's about a second until the next ones, and a little less when he's good."""
         if self.last:
             return LAST
-        kinds, apart = DRIVES[self.nth][2], self.pace * ((1.05 if self.wet else 1.25) - self.tough * 0.045)
+        kinds, apart = DRIVES[self.nth][2], self.pace * (1.6 + self.easy * 0.1 - self.tough * 0.055)
         rows, up = [], line + 8
         while up < LONG - 2:
             rows.append((up, kinds[len(rows) % len(kinds)]))
@@ -408,7 +555,7 @@ class OpeningNight(FirstGame):
         return meet + fast * min((meet - self.field.up) / self.pace, sees / (self.pace + fast))
 
     def add_row(self, up, many):
-        fast, names = 2.2 + self.tough * 0.35, shuffled(LAKE)
+        fast, names = 2.2 + self.tough * 0.35 - self.easy * 0.2, shuffled(LAKE)
         if many == "sides":
             up = self.waits_at(up, 13, fast)
             some = [Gate(who, way, up, fast) for way, who in zip((-1, 1), names)]
@@ -423,6 +570,7 @@ class OpeningNight(FirstGame):
             some = [Rival(who, side, up, (i - (many - 1) / 2) * 2 if many > 1 else None, fast) for i, who in enumerate(names[:many])]
         for girl in some:
             girl.late = 0.31 - self.tough * 0.012
+            girl.sure = self.sure
         self.girls += some
 
     def clean(self, line):
@@ -435,6 +583,15 @@ class OpeningNight(FirstGame):
     def sets(self, line, rows):
         """Everybody stands where the play starts."""
         self.clean(line)
+        # the better he is, the later he can see what they do
+        tough = min(7, self.tough) if self.last else self.tough
+        # the last two drives and above all the last run are for whoever scores nearly every time. After a lost round they aren't
+        self.sharp = 0 if self.easy or self.nth < 3 else clamp((self.tough - 5) / 3, 0, 1) * (1 if self.last else 0.5)
+        self.early = EARLIER - self.sharp * 0.25
+        self.sure = 1.2 - tough * 0.06 + self.easy * 0.12 - self.sharp * 0.06
+        if self.last:
+            self.pace *= 1 + self.sharp * 0.03
+        self.thor.long = 0.75 - tough * 0.03 + self.easy * 0.08
         for up, many in rows:
             self.add_row(up, many)
         self.field.roll()
@@ -445,13 +602,13 @@ class OpeningNight(FirstGame):
         for girl in self.girls:
             girl.shown(0)
             girl.stands(self.field, *girl.seen)
-        self.ready = True
+        self.ready, self.hammers = True, 0
 
     def down(self, line, rows):
         if not self.ready:
             self.sets(line, rows)
         self.ready = False
-        yield 0.35
+        yield 0.7
         self.live = self.thor.runs = True
         yield self.until(lambda: not self.live)
 
@@ -459,7 +616,7 @@ class OpeningNight(FirstGame):
 
     def play(self):
         for self.nth in range(len(DRIVES)):
-            self.pace = PACE[self.nth]
+            self.pace = PACE[self.nth] * (1 - self.easy * 0.05)
             if self.nth == 1:
                 self.lesson.append("gate")
             if self.nth == 2:
@@ -475,14 +632,14 @@ class OpeningNight(FirstGame):
     def drive(self):
         """Two tries to get to the end zone. The second one starts where he lost his flag."""
         job, why, kinds = DRIVES[self.nth]
-        self.line = START
+        self.line, self.extra_spins = START, 0
         for which in (why, "This is your last try."):
             self.asks(job, which)
             yield from self.down(self.line, () if self.ready else self.rows(self.line))
             self.asks()
             if self.scored:
                 break
-            yield 1.3 if self.down_there else 0.7
+            yield 1.4
         self.tough = clamp(self.tough + (2 if self.scored else -1.5), 0, 8)
         if self.scored:
             yield from self.touchdown()
@@ -503,6 +660,7 @@ class OpeningNight(FirstGame):
 
     def touchdown(self):
         """Six points, and then he tries for two more."""
+        self.extra_spins = 0
         self.score += 6
         self.touchdowns += 1
         self.counts()
@@ -526,7 +684,7 @@ class OpeningNight(FirstGame):
 
     def counts(self):
         """Which stars he has now. The third one is only there in the last run."""
-        for n, yes in ((1, self.touchdowns > 1), (2, self.score > 23)):
+        for n, yes in ((1, self.touchdowns > 1), (2, self.score > 25)):
             if yes:
                 self.earn(n)
 
@@ -582,7 +740,7 @@ class OpeningNight(FirstGame):
         """The team comes over for a moment, because it's cold."""
         self.half, self.meets = True, 0
         self.asks()
-        self.banner("Halftime", "In the real game it was 16 to 14 now." if (self.score, self.theirs) != (16, 14) else "16 to 14, just like in the real game.", 2.4)
+        self.banner("Halftime", "We were ahead 16 to 14 in the real game." if (self.score, self.theirs) != (16, 14) else "We are ahead 16 to 14, just like in the real game.", 2.4)
         self.comes(OURS[1:5], ((-128, 0), (-64, 6), (64, 6), (128, 0)))
         yield 1
         for one in self.team:
@@ -633,7 +791,8 @@ class OpeningNight(FirstGame):
 
     def last_run(self):
         """One try over the whole field, with everybody on their feet."""
-        self.last, self.pace = True, PACE[-1]
+        self.extra_spins = 0
+        self.last, self.pace = True, PACE[-1] * (1 - self.easy * 0.05)
         self.sets(BACK, LAST)
         crowds = self.home + self.guests
         for one in crowds:
@@ -726,8 +885,15 @@ class OpeningNight(FirstGame):
 
     def loses(self):
         """Somebody has his flag, so her team runs to her, and his team comes to him anyway."""
-        thor, star = self.thor, [girl for girl in self.girls if girl.has][0]
+        thor, star = self.thor, next((girl for girl in self.girls if girl.has), None)
         yield 0.6
+        if not star:
+            # he sat down from all the spinning, so nobody has a flag. He gets up, and whoever was next is happy
+            star = min([g for g in self.girls if g.up > self.field.up] or [Rival(LAKE[0], 0, self.field.up + 6)], key=lambda g: g.up)
+            star.does, star.hand, star.z = "has it", 1 if star.side > thor.side else -1, 0
+            if self.down_there:
+                self.down_there.remove()
+                self.down_there, thor.alpha = None, 1
         # her side of the field and his side
         way = 1 if star.side > thor.side else -1
         self.meets, star.beside = -way * 7, way * 5.5

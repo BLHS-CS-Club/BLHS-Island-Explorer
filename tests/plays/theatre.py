@@ -190,7 +190,8 @@ def forest(me, game):
         if abs(far) > 14:
             me.hold("right" if far > 0 else "left", "crown")
     elif game.part == "hill":
-        danger = game.bright > game.time or game.time < game.busy and str(game._shown.get("call")).find("Never say") > 0
+        danger = game.bright > game.time or game.time < game.busy and str(game._shown.get("call")).find("thunder") > 0
+        danger = danger or game.tip.alpha == 1 and "[space]" in game.tip.text             # the key over his head says so
         for t in [thor] + game.line:
             for s in (0, 0.25, 0.5) if me.name == "good" else (0, 0.3, 0.6):
                 x, y = t.x - game.lx - game.goes[0] * s, t.y - game.ly - game.goes[1] * s

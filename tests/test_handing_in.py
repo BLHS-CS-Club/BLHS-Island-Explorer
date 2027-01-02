@@ -695,6 +695,14 @@ class ThePretendPlayer(unittest.TestCase):
         self.assertEqual(self.through("13-four-years", "if self.level >= 3:", "if self.level >= 3 and self.orchard:"),
                          ["island.py line 21 uses self.orchard, and nothing in your game makes it. Write self.orchard = 0 in start, or whatever it is at the beginning. That's in year 3."])
 
+    def test_a_mistake_that_only_somebody_sees_who_lost(self):
+        self.assertEqual(self.through("13-four-years", "        self.things = [", "        if self.lost_rounds:\n            self.orchard.x = 3\n        self.things = ["),
+                         ["island.py line 19 uses self.orchard, and nothing in your game makes it. Write self.orchard = 0 in start, or whatever it is at the beginning."])
+
+    def test_a_mistake_that_only_comes_after_the_second_lost_round(self):
+        self.assertEqual(self.through("13-four-years", "        self.things = [", "        if self.lost_rounds == 2:\n            self.orchard.x = 3\n        self.things = ["),
+                         ["island.py line 19 uses self.orchard, and nothing in your game makes it. Write self.orchard = 0 in start, or whatever it is at the beginning."])
+
     def test_a_mistake_in_a_key_and_one_in_a_click(self):
         self.assertEqual(self.through("10-jump", "self.thor.jump(", "self.thor.jmup("),
                          ["island.py line 23 uses .jmup, and it has nothing called that. Did you mean .jump?"])

@@ -12,14 +12,15 @@ EVENTS = {
     4: ("high_jump", "long_jump", "hurdle_race", "relay_final"),
 }
 # nobody runs a set time. they stay close to him, but nobody is slower than SLOWEST or faster than FASTEST, in pixels a second
-SLOWEST = (270, 262, 248)
+# the first one is hard to beat, and the last one is easy
+SLOWEST = {1: (321, 256, 210), 2: (308, 258, 226), 3: (312, 262, 230), 4: (308, 258, 226)}
 FASTEST = {1: 362, 2: 370, 3: 374, 4: 378}
 # the same with hurdles in the way
-HURDLES = 0.88
-LONG_JUMP = {1: (190, 178, 166), 4: (200, 186, 172)}
-TRIPLE_JUMP = {2: (364, 356, 352)}
-HIGH_JUMP = {3: (60, 56, 54), 4: (62, 58, 56)}
+HURDLES = (0.925, 0.88, 0.88)
+LONG_JUMP = {1: (234, 180, 150), 4: (218, 188, 156)}
+TRIPLE_JUMP = {2: (366, 356, 343)}
+HIGH_JUMP = {3: (66, 58, 54), 4: (68, 60, 56)}
 # how fast the other team's last runner is at the end of a final
-KICKS = {2: 372, 3: 376, 4: 380}
+KICKS = {2: 377, 3: 379, 4: 390}
 # how many seconds something new waits for him before it goes by itself, and how many once he has seen that
 PATIENCE = (7, 1.2)

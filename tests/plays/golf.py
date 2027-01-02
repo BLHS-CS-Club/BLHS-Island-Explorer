@@ -17,18 +17,18 @@ def nine(me, game):
     """He looks at the dots, pulls back about that far, and presses when the ball is over the hole."""
     if game.fall:
         one = game.bells.get(game.i - 1) if game.state == "tree" else None
-        if one and "at" in one and not game.made and me.knows("bells", 0.95):
-            now_or(me, game, "bell %d" % game.i, (one["at"] - game.fx) / (game.fast or 1), 24 / abs(game.fast or 1))
+        if one and "at" in one and not game.made and game.tip.text:             # the key hangs next to the bell
+            now_or(me, game, "bell %d" % game.i, (one["at"] - game.fx) / (game.fast or 1) / game.gentle, 24 / abs(game.fast or 1))
         return
     if game.state == "fly":
         f = game.flight
-        if f.rolls or f.heavy or f.held or f.over or not me.knows("drop", 0.8):
+        if f.rolls or f.heavy or f.held or f.over or not game.tip.text:                     # the key hangs over the hole
             return
         key = "drop %d %d" % (game.n, game.tries)
         if getattr(me, "seen", None) != key:
             me.seen, me.fine = key, goes_in(f)
         if not me.fine and abs(f.vx) > 1:
-            now_or(me, game, key, (f.cup() - f.x) / f.vx, 0.3)
+            now_or(me, game, key, comes(game, f), 0.3)
         return
     if game.state != "aim" or game.early:
         return
@@ -42,8 +42,8 @@ def nine(me, game):
     steep, much = max(3, steep + me.guess[0]), min(1, max(0.05, much * me.guess[1]))
     if me.clicks:
         if game.hand is None:
-            me.aim(320, 150)
-            if abs(me.hand[0] - 320) + abs(me.hand[1] - 150) < 30:
+            me.aim(320, 150)                            # anywhere is fine, he only needs some room to pull
+            if abs(me.hand[0] - 320) + abs(me.hand[1] - 150) < 90:
                 me.hold("mouse", key)
         else:
             x = game.hand[0] - game.side * math.cos(math.radians(steep)) * 110 * much
@@ -53,11 +53,11 @@ def nine(me, game):
         return
     off = steep - game.turn
     if abs(off) > 18 and not game.filled and not game.putting():
-        me.hold("up" if off > 0 else "down", key + "turn", till=0.28 + (abs(off) - 14) / 55)
+        me.hold("up" if off > 0 else "down", key + "turn", till=0.28 + (abs(off) - 14) / 32)
     elif abs(off) > {"slow": 6, "normal": 3, "good": 2}[me.name] and not game.filled and not game.putting():
         me.press("up" if off > 0 else "down", key + "tap%d" % round(game.turn))
     else:
-        me.hold("space", key, till=much * 0.95 - game.filled if game.filled else 1)
+        me.hold("space", key, till=much * game.full - game.filled if game.filled else 1)
 
 
 def now_or(me, game, key, into, early):
@@ -65,16 +65,25 @@ def now_or(me, game, key, into, early):
     if into > early + 0.5:
         return
     if me.clicks:
-        me.click(game.thor if game.fall else game.flag, key, into=into)
+        if getattr(me, "spot", (None,))[0] != key:
+            me.spot = key, tuple(me.hand)                # a click counts anywhere, so the mouse stays where it is
+        me.click(me.spot[1], key, into=into)
     else:
         me.press("space", key, into=into)
+
+
+def comes(game, f):
+    """How long until the ball is over the hole. On its way down it's slower."""
+    from nine import SLOWER
+    left, up = (f.cup() - f.x) / f.vx, 0 if f.calm else max(0, -f.vy / 560)
+    return left if left < up else up + (left - up) / (SLOWER - 0.06 * game.lost_rounds)
 
 
 def goes_in(f):
     """Would this one go in without him doing anything?"""
     from flight import Flight
     g = Flight(dict(f.hole), f.x, f.y, f.vx, f.vy, f.clock)          # the browser's python has no copy.copy for this
-    for one in ("rolls", "heavy", "over", "skips", "held", "told", "age"):
+    for one in ("rolls", "heavy", "over", "skips", "held", "told", "age", "calm", "falls_in"):
         setattr(g, one, getattr(f, one))
     for _ in range(420):
         word = g.step(1 / 60)
@@ -106,10 +115,10 @@ def the_range(me, game):
         if not me.goal:
             me.turn = None
             return
-        x, hold = me.goal.x, held_for(me.goal.yards - 5)
+        x, hold = me.goal.x, held_for(me.goal.yards, game.stay)
     else:
-        under = game.part == "umbrella" and game.under_umbrella(game.now) and (me.knows("under", 0.6) or game.shows_how and me.name != "slow")
-        hold = 0.02 if under else held_for(cart[1] - 4)
+        under = game.part == "umbrella" and game.under_umbrella(game.now) and (me.knows("under", 0.6) or game.tip.text.endswith("Tap"))
+        hold = 0.02 if under else held_for(min(205, cart[1] + (22 if game.part == "long" else 0)), game.stay)
         x = max(40, min(540, cart[0] + ((game.light.x if game.light.alpha else cart[0]) - cart[0]) * me.lead))
     if game.fill is None and not ring_goes(me, game, x, turn):
         return
@@ -126,7 +135,7 @@ def ring_goes(me, game, x, what):
     # when he's close he lets go of the arrow, and the ring does the rest by itself
     off = x - game.rx
     if abs(off) > 44:
-        me.hold("right" if off > 0 else "left", "%s %d" % (what, off > 0), till=(abs(off) - 26) / (400 if abs(off) > 100 else 200))
+        me.hold("right" if off > 0 else "left", "%s %d" % (what, off > 0), till=(abs(off) - 26) / ((240 if game.lost_rounds or game.part in ("aim", "longer") else 360) if abs(off) > 100 else 200))
         return False
     return True
 
@@ -148,15 +157,11 @@ def putt(me, game):
 
 
 def edge(me, game):
-    """From side to side with the count."""
-    import math as m
-    beat = 0.95
-    n = max(0, m.ceil((game.time - game.first) / beat - 0.1)) if hasattr(game, "first") else 0
-    into = game.first + n * beat - game.time if hasattr(game, "first") else 9
-    if into < 0.5 and n not in game.used:
-        side = "left" if game.went > 0 else "right"
-        if me.clicks:
-            if into < 0.12:
-                me.aim(190 if side == "left" else 450, 200)
-        else:
-            me.press(side, "edge %d" % n, into=into)
+    """From side to side with the count, always to the sign that's bright right now."""
+    side = "left" if game.went > 0 else "right"
+    if not game.keys[side == "right"].now:
+        return
+    if me.clicks:
+        me.aim(190 if side == "left" else 450, 200)
+    else:
+        me.press(side, "edge %d" % len(game.used))

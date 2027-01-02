@@ -2,13 +2,13 @@ ISLAND
 A round hill that is one big school stand. Four curved rows of wide low wooden benches with teal and white fronts go around its front like big steps, all empty. One wide straight stone staircase goes up through the middle to a flat round top of pale paving, and nothing stands on it or beside it. At the back a ship's mast towers over everything, and a whole giant bright teal T-shirt with a white paw hangs from its beam like a sail, on two clothespins. Small teal, white and peach flags run down from it. Left of the mast is a small gym, red brick below, cream metal above, with teal double doors. Right of it a long white paper with teal brush strokes hangs on a frame. Around the foot runs a dark street with a yellow line, a teal food truck with a giant pink donut on its roof at its left end and an orange one with a giant corn dog at the right. Red flowers, lamps, firs, a landing with a notice board, a dock.
 
 GAME
-The big stand of a school gym, seen exactly from the front.
+The big stand of a school gym in the golden light of the evening, seen exactly from the front.
 
-Five long straight rows of empty light wooden benches go across the whole picture from the left edge to the right edge, one above the other like five wide steps, each with a plain grey front. They are calm and even and all the same, without any stairs, rails or gaps in them.
+Five long straight wooden benches go across the whole picture from one big stone pillar at the left edge to another one at the right edge, one above the other like five wide steps, each on short grey legs, with a dark teal wall behind them. They are calm and even and all empty, without any stairs, rails or gaps in them.
 
-Below the first row is a strip of the gym floor: smooth light wood with one thin black and one thin teal line along it, flat and completely empty.
+Below the first bench is a strip of the gym floor: polished warm wood with one thin teal line along it, flat and completely empty. The light of the windows lies on it in four bright patches.
 
-Above the last row is a wall of plain cream painted blocks with one thin teal and one thin black line. Four plain white cloth banners hang on it, and in the middle is one small dark scoreboard without any lights on. High up on the right the wall is open, and behind a grey green railing lies a second, small gym with a basketball hoop in warm light. No posts and no teal walls.
+Above the last bench is a wall of warm cream blocks. Four high windows with round tops are in it, and the low sun shines through them. Long teal banners hang between them, and in the middle hangs one small dark scoreboard without any lights on. A string of small teal and white flags goes along under the dark roof beam. Soft light falls from the upper right to the lower left.
 
 THINGS
 street: one side of a street in a small town on a fall evening from the side, a wide picture, 688x212. Four small wooden houses with lit windows behind a lawn, strings of small teal, white and peach flags from lamp to lamp, a thick row of dark firs behind them and a sunset, orange behind the firs and violet above them. It goes on over both ends

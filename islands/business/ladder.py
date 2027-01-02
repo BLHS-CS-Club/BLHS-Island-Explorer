@@ -2,21 +2,21 @@
 import math
 import random
 
-from minigame import Actor, chance, clamp, pictures
+from minigame import Actor, KeyPlate, chance, clamp, pictures
 from till import STUDENTS, Till
 
 pictures("window_rain.png", 56, 260, "rain_1 rain_2 rain_3", whole=True)
 
 PLACES = (105, 186, 267, 348, 429, 510)                # six places on every board
 BOARDS = (102, 166, 228)                               # the three boards, and things stand on them
-PEOPLE = (80, 193, 306, 419, 532)                      # where the customers stand, with their backs to us
+PEOPLE = (64, 193, 306, 419, 552)                      # where the customers stand, with their backs to us
 LEFT, RIGHT = 74, 541                                  # the ends of the brass rail
-FEET, DOWN, BACKS = 263, 262, 322                      # the foot of the ladder, where things get caught, and the feet of the customers
+FEET, DOWN, BACKS = 263, 266, 332                      # the foot of the ladder, where things get caught, and the feet of the customers
 LAMPS = ((2, 0), (4, 1), (2, 2))                       # a lamp stands there, and nothing gets sold
 TOYS = {(3, 0): "toy_panther", (0, 1): "folded"}
-PAYS = {"chips": 2, "beanie": 12, "shirt": 15, "black_shirt": 20, "hoodie": 30}
+PAYS = {"chips": 2, "beanie": 12, "white_shirt": 15, "black_shirt": 20, "hoodie": 30}
 FAST, PUSH, FALLS = 430, 1300, 640
-BEFORE = {(0, 0): "hoodie", (5, 0): "shirt", (0, 2): "chips", (3, 1): "hoodie", (5, 2): "chips", (1, 1): "shirt"}
+BEFORE = {(0, 0): "hoodie", (5, 0): "white_shirt", (0, 2): "chips", (3, 1): "hoodie", (5, 2): "chips", (1, 1): "white_shirt"}
 
 
 class Ladder(Till):
@@ -24,8 +24,9 @@ class Ladder(Till):
     scene = "den"
     how = "You work in the student store. Roll to what people want, grab it, and drop it into their hands before they give up."
     asks = "Give them what they want: $%d so far"
-    controls = [("left right", "roll"), ("up down", "climb"), ("space", "take it, and drop it"), ("click", "does it all")]
-    goals = (300, 450, 650)
+    controls = [("left right", "roll"), ("up down", "climb"), ("space", "take it, and drop it"), ("click", "where he should go, he takes it or drops it there")]
+    arrows_by = "click"
+    goals = (220, 480, 700)
     school = "In Retail Management you run the student store, and you pick what goes on the shelves."
     darkness = 0.12
     day = 92
@@ -37,13 +38,17 @@ class Ladder(Till):
         self.errand = None                             # where a click sent him, and who's waiting there
         self.ladder = Actor("ladder", 330, FEET - 1, shadow=False)
         self.thor = Actor("thor", 330, FEET, face="north", shadow=False)
-        self.board, self.speed, self.high, self.slips = 2, 0, FEET - BOARDS[2] - 24, 900
+        self.board, self.speed, self.high, self.slips = 2, 0, FEET - BOARDS[2] - 24, 900 + 250 * self.lost_rounds
         self.arm, self.shelf, self.crates, self.lights = [], {}, [], []
         self.line, self.back = [None] * 5, [0] * 5     # who stands at the counter, and when the next one comes
-        self.lunch, self.wants, self.waits_for = False, ("chips", "chips", "chips", "shirt", "hoodie"), 24
+        self.lunch, self.wants, self.waits_for = False, ("chips", "chips", "white_shirt"), 26 + 6 * self.lost_rounds
         self.run_of = self.stood = self.count = 0
         self.torch, self.first, self.dark, self.pointer = None, None, False, None
         self.spark, self.rolling = 0, False
+        self.tip = KeyPlate("space", "Take it", self.thor, 0, 0)
+        self.tip.show()
+        self.mark = Actor(None, 0, 0, shadow=False)    # the arrow over a customer hangs here, so it's above what they want
+        self.sure, self.did, self.target, self.wrong, self.told, self.row, self.arrow = 0, 0, None, -9, False, 0, None
         for place, what in BEFORE.items():
             self.puts(place, what)
         for (c, b), what in TOYS.items():
@@ -76,34 +81,36 @@ class Ladder(Till):
     # ---- the day
 
     def play(self):
-        """The first one waits as long as it takes."""
-        self.first = who = self.comes(1, "chips")
-        chips = self.shelf[0, 2]
-        self.point(chips)
-        self.call("Roll to the chips")
-        yield self.until(lambda: self.arm or self.here() and self.here() in self.shelf and self.shelf[self.here()].what == "chips")
-        if not self.arm:
-            self.call("Press Space to take a bag")
-            yield self.until(lambda: self.arm)
-        self.point(who)
-        self.call("Roll to the customer, and press Space when the dots are there")
-        yield self.until(lambda: self.count)
-        self.point()
-        self.first, self.clock = None, self.day
+        """Two people come before the bell rings, one for the chips and one for a shirt further up. They wait as long as it takes."""
+        for i, what, name in ((3, "chips", "the chips"), (4, "white_shirt", "the white shirts")):
+            self.first = who = self.comes(i, what)
+            many, said = self.count, None
+            while self.count == many:
+                has = what in [thing.what for thing in self.arm]
+                line = ("Roll to " if self.target and self.target in self.shelf.values() and self.which_board(self.target) == self.board else "Climb up to ") + name
+                key = "Click" if self.errand or self.pointer else "Press Space"
+                now = said if who.served else key + " to drop it" if self.buyer() else "Roll to the customer" if has else key + " to take one" if self.takes_here() else line
+                if now != said and (self.target or now != line):      # he knows where to only after the first look
+                    said = now
+                    self.call(now)
+                yield
+        self.first, self.clock, self.did = None, self.day, self.time
         self.sound("school_bell")
         self.news("10:27, first lunch", "You can carry three things at once", 5)
+        self.back = [self.time + 8, 0, self.time + 1, self.time + 2, self.time + 15]
         self.lunch = True
         yield from self.when(80)
-        self.news("Sell three without stopping the ladder", "That's $10 more every time", 5)
-        yield from self.when(66)
+        self.wants = ("chips", "chips", "white_shirt", "hoodie", "hoodie")
+        self.news("Now they want hoodies too", "A hoodie is $30", 4)
+        yield from self.when(62)
         yield from self.truck()
-        self.wants, self.waits_for = ("chips", "chips", "chips", "chips", "shirt", "hoodie", "beanie"), 21
+        self.wants, self.waits_for = ("chips", "chips", "chips", "chips", "white_shirt", "hoodie", "beanie"), 23 + 6 * self.lost_rounds
         self.sound("school_bell")
-        self.news("11:28, second lunch", "Everybody wants chips", 4)
+        self.news("11:28, second lunch", "Most people want chips", 4)
         self.lunch = True
-        yield from self.when(39)
-        self.slips = 330
-        self.news("The roof leaks", "The rail's wet now, so the ladder rolls a lot farther", 5)
+        yield from self.when(40)
+        self.slips = 330 + 250 * self.lost_rounds
+        self.news("The roof leaks", "The ladder rolls a lot farther now", 5)
         self.run(self.drips())
         yield from self.when(29)
         for dark in (0.6, 0.12, 0.7, 0.12):
@@ -122,12 +129,12 @@ class Ladder(Till):
     def comes(self, i, wants=None):
         """The next one steps up to the counter."""
         have = [row.what for row in self.shelf.values() if row]
-        what = wants or random.choice([w for w in self.wants if w in have])
+        what = wants or random.choice([w for w in self.wants[min(self.lost_rounds, 2) if self.wants[2] == "chips" else 0:] if w in have])
         easy = self.ahead() if self.clock else 0
-        if easy < 0 and not wants and chance(0.5):
-            # when it doesn't go well, the next one wants something he has already
-            what = next((t.what for t in self.arm if not t.crate and t.what in self.wants), what)
-        who = Actor(self.faces.pop(0), PEOPLE[i], BACKS + 70, face="north", shadow=False, i=i, wants=what, served=False, left=self.waits_for - 3 * easy, phone=None)
+        if (easy < 0 or self.lost_rounds) and not wants and chance(0.5 + 0.15 * self.lost_rounds):
+            # when it doesn't go well, or didn't last time, the next one wants something he has already
+            what = max([t.what for t in self.arm if not t.crate and t.what in self.wants] or [what], key=lambda it: PAYS[it])
+        who = Actor(self.faces.pop(0), PEOPLE[i], BACKS + 70, face="north", shadow=False, i=i, wants=what, served=False, left=self.waits_for - 3 * easy, phone=None, warned=False, leaving=False)
         who.glide(who.x, BACKS, 0.3)
         who.say(None, None, what)
         if self.dark:
@@ -137,9 +144,12 @@ class Ladder(Till):
 
     def leaves(self, who):
         """Away from the counter, and a second later it's the next one's turn."""
+        if who.leaving:
+            return
+        who.leaving = True
         if self.line[who.i] is who:
             self.line[who.i] = None
-            self.back[who.i] = self.time + 0.8
+            self.back[who.i] = max(self.back[who.i], self.time + 0.8)
         who.hush()
         who.bar, who.lit = None, False
         if who.phone:
@@ -157,7 +167,7 @@ class Ladder(Till):
                 self.run(self.leaves(who))
 
     def truck(self):
-        """Three crates come in while everybody's in class, and where he puts them is up to him."""
+        """Three crates come in while everybody's in class, and where he puts them is up to him. The clock stands still."""
         self.everybody_out()
         self.sound("door_open")
         for i in range(12):
@@ -165,7 +175,8 @@ class Ladder(Till):
             leaf.turn(leaf.angle + random.choice((-400, 400)), 2.6)
             self.after(2.7, leaf.remove)
             leaf.glide(random.randint(60, 420), 300 + random.randint(0, 40), 1.6 + random.random())
-        self.news("The truck's here", "Put the hoodies next to the chips", 9)
+        left, self.clock = self.clock, None
+        self.call("Roll to a crate and take it", "The truck's here, and nobody else comes until you're done")
         for i, what in enumerate(("hoodie", "beanie", "black_shirt")):
             crate = Actor("crate_" + what, 720 + 90 * i, FEET + 17, shadow=False, what=what, home=PEOPLE[1] + 113 * i)
             self.crates.append(crate)
@@ -176,7 +187,14 @@ class Ladder(Till):
                 if self.is_free((c, b)):
                     light = Actor("glow", PLACES[c], BOARDS[b] + 6, layer="floor", shadow=False, alpha=0.0, place=(c, b))
                     self.lights.append(light)
-        yield self.until(lambda: not self.crates and not [t for t in self.arm if t.crate], 12)
+        end, said = self.time + 16 + 3 * self.lost_rounds, None
+        while self.time < end and (self.crates or [t for t in self.arm if t.crate]):
+            now = "Put it next to the chips" if [t for t in self.arm if t.crate] else "Roll to a crate and take it"
+            if said and now != said:
+                self.call(now, "What's next to the chips sells too")
+            said = now
+            yield
+        self.call()
         for crate in self.crates + [t for t in self.arm if t.crate]:
             # whatever he leaves goes into the last corner by itself
             free = max([light.place for light in self.lights if light.place not in self.shelf], key=lambda p: min(abs(p[0] - c) + 3 * abs(p[1] - b) for (c, b), row in self.shelf.items() if row and row.what == "chips"))
@@ -188,6 +206,7 @@ class Ladder(Till):
         for light in self.lights:
             light.remove()
         self.lights = []
+        self.clock, self.did = left, self.time
 
     def bursts(self, crate, place):
         """A crate goes onto a board and falls apart, and four of them hang there."""
@@ -220,9 +239,9 @@ class Ladder(Till):
         self.call()
         yield 1.3
         self.torch = Actor(None, self.thor.x, 200, shines=78)
-        self.wants, self.waits_for = ("black_shirt",) * 6 + ("chips",), 20
+        self.wants, self.waits_for, self.sure = ("black_shirt",) * 6 + ("chips",), 22 + 6 * self.lost_rounds, 0
         self.lunch = True
-        self.news("The power's out", "Tonight is the Blackout game, so everybody needs a black shirt", 6)
+        self.news("The power's out", "Most people need a black shirt for tonight", 6)
         self.run(self.storm())
         self.cat_goes()
         yield from self.when(0.1)
@@ -274,13 +293,17 @@ class Ladder(Till):
         self.rain.picture = "rain_%d" % (1 + int(self.time * 9) % 3)
         self.rolls(dt)
         self.reaches()
+        self.guides()
         for i, who in enumerate(self.line):
             if who:
                 far = self.ladder.x - who.x
                 who.face = "north-west" if far < -90 else "north-east" if far > 90 else "north"
                 if self.lunch and not who.served and who is not self.first:
                     who.left -= dt
-                    who.bar = who.left / self.waits_for if who.left < 6 else None
+                    who.bar = who.left / 8 if who.left < 8 else None
+                    if who.left < 5 and not who.warned:
+                        who.warned = True              # the bar is small, so they move too
+                        who.wiggle()
                     if who.left < 0:
                         who.served = True
                         who.say("Never mind", 1)
@@ -371,7 +394,7 @@ class Ladder(Till):
         """Somebody who's right where it comes down and wants something he has."""
         x = self.lands()[0]
         have = [thing.what for thing in self.arm if not thing.crate]
-        them = [who for who in self.line if who and not who.served and who.wants in have and abs(who.x - x) < 42]
+        them = [who for who in self.line if who and not who.served and who.wants in have and abs(who.x - x) < 42 + 6 * self.lost_rounds]
         return min(them, key=lambda who: abs(who.x - x)) if them else None
 
     def reaches(self):
@@ -397,6 +420,93 @@ class Ladder(Till):
             return None
         return next((crate for crate in self.crates if abs(crate.x - self.ladder.x) < 48), None)
 
+    # ---- what helps him
+
+    def takes_here(self):
+        """The row right next to him, when somebody down there still needs one of those."""
+        row = self.shelf.get(self.here()) if self.here() else None
+        return row if row and len(self.arm) < 3 and row.what in self.missing() else None
+
+    def missing(self):
+        """What people want and he doesn't have yet, and whoever leaves first is first."""
+        have, need = [thing.what for thing in self.arm], []
+        for who in sorted([who for who in self.line if who and not who.served], key=lambda who: who.left):
+            if who.wants in have:
+                have.remove(who.wants)
+            else:
+                need.append(who.wants)
+        return need
+
+    def next_step(self):
+        """Where he could go now, and on which board that is. It stays the same until it's done."""
+        have = [thing.what for thing in self.arm if not thing.crate]
+        if len(have) < len(self.arm):
+            free = [light for light in self.lights if self.is_free(light.place)]
+            them = [light for light in free if self.next_to_chips(light.place)] or free
+        elif self.crates:
+            them = self.crates
+        else:
+            them = [who for who in self.line if who and not who.served and who.wants in have]
+            need = self.missing()[:1]
+            if not them:
+                them = [row for row in self.shelf.values() if row and row.what in (have if len(have) > 2 else need)]
+        if self.target not in them:
+            x = self.ladder.x
+            self.target = min(them, key=lambda it: abs(it.x - x) + 60 * abs(self.which_board(it) - self.board)) if them else None
+        return self.target
+
+    def which_board(self, it):
+        """The board he has to be on for it. Customers catch it from everywhere."""
+        return 2 if it in self.crates else self.board if it in self.line else it.place[1]
+
+    def guides(self):
+        """The key he needs hangs over him, and an arrow shows where to go. That's for somebody new, after a mistake, and when he stands around."""
+        busy = self.lunch or self.first or self.lights
+        step = self.next_step() if busy and not self.over else None
+        new = self.first or self.lights or self.sure < 5 + 3 * self.lost_rounds or self.time - self.did > 6
+        mouse = self.errand or self.pointer
+        key = "click" if mouse else "space"
+        held = next((thing for thing in self.arm if thing.crate), None)
+        if not step or not new:
+            self.arrow = None
+            self.point()
+            return self.tip.show()
+        self.tip.aside = 0, 0
+        if not self.board and self.time < self.quiet and abs(self.ladder.x - 320) < 190:
+            self.tip.aside = 92, 69                    # all the way up the news would be in front of it
+        self.arrow = None
+        if self.tip.text[:7] in ("[space]", "[click]") and self.tip.text != "[click] the arrow" and self.tip.now:
+            self.point()                               # he's there, and the arrow would hang in front of the words
+        elif step in self.line:
+            self.mark.x, self.mark.y, self.mark.z = step.x, BACKS, BACKS - 222
+            self.point(self.mark)
+            self.arrow = step, 222, 290
+        else:
+            self.point(step)
+            self.arrow = (step, FEET - 38, 250) if step in self.crates else (step, step.y - (0 if step in self.lights else 34), step.y - 14)
+        if held and self.here() and self.is_free(self.here()):
+            self.tip.show(key, "Put it here", now=step.place == self.here())
+        elif self.crate_here():
+            self.tip.show(key, "Take it")
+        elif self.buyer():
+            self.tip.show(key, "Drop it")
+        elif not held and self.takes_here():
+            self.tip.show(key, "Take it")
+        elif len(self.arm) > 2 and not held and step is self.shelf.get(self.here()):
+            self.tip.show(key, "Put it back")
+        elif mouse:
+            self.tip.show("click", "the arrow")
+        elif self.which_board(step) != self.board:
+            self.tip.show("up" if self.which_board(step) < self.board else "down", "Climb")
+        else:
+            side = 1 if step.x > self.ladder.x else -1
+            self.tip.show("right" if side > 0 else "left", "Roll", now=self.speed * side < 60)
+
+    def loses(self, at, why, tip, dollars=0):
+        """After a mistake the keys come back for a while."""
+        self.sure = min(self.sure, 3)
+        Till.loses(self, at, why, tip, dollars)
+
     # ---- what he does
 
     def climbs(self, board):
@@ -413,7 +523,9 @@ class Ladder(Till):
             self.does()
 
     def click(self, x, y, thing):
-        """He rolls to where somebody clicks, and does it there."""
+        """He rolls to where somebody clicks, and does it there. A click on the arrow means what it points at."""
+        if self.arrow and abs(x - self.arrow[0].x) < 22 and self.arrow[1] - 48 < y < self.arrow[1] + 6:
+            x, y = self.arrow[0].x, self.arrow[2]
         who = next((who for who in self.line if who and not who.served and abs(who.x - x) < 46), None) if y > 214 else None
         crate = next((crate for crate in self.crates if abs(crate.x - x) < 40), None) if y > 190 else None
         shelf = min(PLACES, key=lambda place: abs(place - x))
@@ -467,9 +579,10 @@ class Ladder(Till):
         """Off the shelf and onto his arm. There's room for three."""
         if len(self.arm) > 2:
             same = next((t for t in self.arm if t.what == row.what), None)
-            return self.goes_back(same, row) if same else self.topples()
+            return self.goes_back(same, row) if same else self.full()
         thing = Actor(row.what, row.x, FEET + 1, z=FEET + 1 - row.y, shadow=False, what=row.what, place=row.place, crate=False)
         self.arm.append(thing)
+        self.did = self.time
         row.pop(1.12)
         thing.pop(1.3)
         self.sound("paper" if row.what == "chips" else "cloth")
@@ -482,12 +595,20 @@ class Ladder(Till):
         self.after(0.21, lambda: row.pop(1.15))
         self.sound("cloth")
 
-    def topples(self):
-        """A fourth one is too much, and all of it comes down."""
-        things, self.arm = self.arm, []
-        self.shake(3)
-        for n, thing in enumerate(things):
-            self.after(0.07 * n, lambda thing=thing, n=n: self.run(self.breaks(thing, "That was one too many" if not n else "", 12)))
+    def twice(self):
+        """Was that the second wrong key in a row? He gets the first one for free."""
+        again, self.wrong = self.time - self.wrong < 5, self.time
+        self.row = self.row + 1 if again else 0
+        return again
+
+    def full(self):
+        """There's no room for a fourth one. When he keeps trying, one of them falls down."""
+        if self.twice():
+            return self.run(self.breaks(self.arm.pop(0), "Your arms were full"))
+        self.sound("wrong")
+        self.float("You can only carry three", (self.thor.x, 150), "bad")
+        for thing in self.arm:
+            thing.wiggle()
 
     def drops(self, who):
         """It falls the way he rolls, and two hands catch it."""
@@ -503,13 +624,21 @@ class Ladder(Till):
         return thing.toss(x, FEET + 40, self.lands()[1], (DOWN - BOARDS[self.board] + 8) / 4, FEET + 40 - DOWN)
 
     def falls(self):
-        """Nobody down there wants it, so it lands on the counter and rolls off."""
+        """Nobody down there wants it, so it lands on the counter and rolls off. He keeps it when that was close, or the first time in a while."""
+        x, have = self.lands()[0], [thing.what for thing in self.arm]
+        near = [who.x - x for who in self.line if who and not who.served and who.wants in have and abs(who.x - x) < 80]
+        if not self.twice():
+            self.sure = min(self.sure, 3)
+            self.sound("wrong")
+            self.arm[0].wiggle()
+            far = min(near, key=abs) if near else 0
+            return self.float("Too far left" if far > 0 else "Too far right" if far else "Nobody there wants that", (self.thor.x, 150), "bad")
         self.run(self.breaks(self.arm.pop(0)))
 
-    def breaks(self, thing, why="Nobody wanted that", dollars=6):
+    def breaks(self, thing, why="Nobody wanted that"):
         yield self.down(thing, clamp(self.lands()[0] + random.randint(-14, 14), 20, 620))
         if why:
-            self.loses(thing, why, "You can only carry three." if dollars > 6 else "Only let go when somebody down there lights up.", dollars)
+            self.loses(thing, why, "Only let go when somebody down there lights up.", 6 * clamp(self.row, 1, 6))
         thing.rolls = True
         yield thing.toss(thing.x + random.choice((-50, 50)), FEET + 80, 0.5, 24)
         thing.remove()
@@ -517,6 +646,7 @@ class Ladder(Till):
     def catches(self, who, thing, moving):
         yield self.down(thing, who.x)
         self.count += 1
+        self.sure, self.did = self.sure + 1, self.time
         who.hush()
         who.bar = None
         who.lift(thing)
@@ -526,6 +656,9 @@ class Ladder(Till):
         self.earns((who.x, 236), PAYS[thing.what])
         self.burst("stars", (who.x, DOWN), 4)
         self.run_of = self.run_of + 1 if moving else 0
+        if self.run_of == 1 and self.count > 7 and not self.told and not self.dark:
+            self.told = True                           # he just did the first one, so now he knows what that means
+            self.news("Don't stop the ladder", "Three sales while it rolls are $10 more", 5)
         if self.run_of and self.run_of % 3 == 0:
             self.burst("sparks", (self.ladder.x, 46), 10)
             self.cheer([])

@@ -48,19 +48,11 @@ def unfinished(me, game):
     if game.floor and game.wall == 1280 and not game.gate_open:
         # the button first, and then through the gate
         x = game.top.x + game.top.wide / 2
-        if legs.on is game.floor:
-            if legs.x > x + 8:
-                me.hold("left")
-            elif legs.x > x - 74:
-                me.hold("right")
-                # whoever misses it hops again
-                me.press("space", ("hop", game.pushed, int(game.t / 1.2)))
-            else:
-                me.hold("right")
-        elif not legs.on:
-            me.hold("right" if legs.x < x else "left") if abs(legs.x - x) > 5 else None
-        else:
-            me.press("space", ("again", game.pushed)) if game.then else me.hold("right")
+        if "space" in game.tip.text:
+            # the key is over his head, and whoever misses it presses it again
+            me.press("space", ("hop", game.pushed, int(game.t / 1.2)))
+        if legs.on is not game.top and abs(legs.x - x) > 8:
+            me.hold("right" if legs.x < x else "left")
         return
     if game.back and legs.on is game.back:
         return

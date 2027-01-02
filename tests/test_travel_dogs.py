@@ -24,9 +24,20 @@ class Dogs(unittest.TestCase):
             if until and until() or game.over:
                 break
 
-    def test_the_first_friend_sits_right_in_the_way(self):
+    def first_one(self):
+        """he has picked up the first friend, and the lesson with the tree is over"""
         game = self.begin()
-        self.goes(game, 9, until=lambda: game.riders)
+        self.goes(game, 9, down=("up",), until=lambda: game.riders)
+        self.goes(game, 9, until=lambda: game.trees)
+        self.goes(game, 9, down=("down",), until=lambda: game.gap_trees)
+        return game
+
+    def test_the_dogs_wait_until_he_drives_up_to_the_first_friend(self):
+        game = self.begin()
+        self.goes(game, 5)
+        self.assertEqual((game.tip.text, game.riders), ("[up] Pick up", []))
+        self.assertLess(game.speed, 40)
+        self.goes(game, 9, down=("up",), until=lambda: game.riders)
         self.assertEqual([who.who for who in game.riders], ["girl-curls"])
         self.assertEqual(game.crashes, 0)
 
@@ -37,13 +48,36 @@ class Dogs(unittest.TestCase):
             self.assertTrue(game.over)
             self.assertEqual(game.stars, 0)
 
+    def test_the_key_says_which_way_around_a_tree_is_and_goes_away(self):
+        game = self.first_one()
+        game.gap_trees, game.next_tree, game.next_friend, game.trees = 0, 1e9, 1e9, []
+        game.lane = dogs_middle = 246
+        self.goes(game, 1)
+        game.tree(game.base + 460, dogs_middle - 8)
+        self.goes(game, 0.05)
+        self.assertEqual(game.tip.text, "[down] Around")
+        self.goes(game, 0.4, down=("down",))
+        self.assertEqual(game.tip.text, "")
+
+    def test_it_gets_slower_after_lost_rounds(self):
+        pump.load("travel-club")
+        import dogs
+        speeds = []
+        for lost in (0, 1, 2):
+            game = dogs.SledDogs(3)
+            game._easier(lost)
+            pump.begin(game)
+            game.part(200, 200, 1, 400, 0)
+            speeds.append((game.fast, -game.gap_trees))
+        self.assertEqual(speeds, sorted(speeds, reverse=True))
+
     def test_a_tree_costs_a_friend_and_he_waits_further_ahead(self):
-        game = self.begin()
-        self.goes(game, 9, until=lambda: game.riders)
+        game = self.first_one()
         game.gap_trees, game.next_tree = 0, 1e9
         tree = game.tree(game.base + 260, game.row)
         self.goes(game, 2, until=lambda: tree.hit)
         self.assertEqual((game.riders, len(game.balls), game.crashes), ([], 1, 1))
+        self.assertIn("A tree!", game.told[0])
         self.goes(game, 4, until=lambda: not game.balls)
         self.assertIn("girl-curls", [who.who for who in game.sitting])
 
@@ -57,8 +91,7 @@ class Dogs(unittest.TestCase):
         self.assertIsNone(game.dragged)
 
     def test_yelling_for_nothing_costs_a_friend_the_second_time(self):
-        game = self.begin()
-        self.goes(game, 9, until=lambda: game.riders)
+        game = self.first_one()
         game.gap_trees, game.next_tree = 0, 1e9
         self.goes(game, 1)
         self.goes(game, 0.1, press=100)

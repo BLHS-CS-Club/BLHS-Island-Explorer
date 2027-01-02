@@ -24,17 +24,28 @@ def plays(me, game):
             if who not in sent:
                 return me.use(who) if me.clicks else me.go(who.x, near=20)
             held.remove(dish)
-    # the cards on the counter show what everybody still wants
-    wanted = [dish for who in waiting for dish in who.wants if who not in sent]
+    # the arrow comes when he's stuck, and it shows him what to do next
+    if game.arrow in game.stoves and game.arrow not in sent and me.thinks((game.arrow, "arrow"), 0.4):
+        return me.use(game.arrow)
+    # the bubbles show what everybody wants now, and the cards on the counter what they want after that
+    now = [dish for who in waiting for dish in (who.wants[:1] if game.level == 3 else who.wants) if who not in sent]
+    cook(me, game, now, held, sent) or cook(me, game, [dish for who in waiting for dish in who.wants if who not in sent], held, sent)
+
+
+def cook(me, game, wanted, held, sent):
+    """The next thing to do at the pans, or None when there's nothing to do for what they want."""
     pans = [s for s in game.stoves if s not in sent]
-    done = [s for s in pans if s.picture == s.dish and (s.dish in wanted and s.dish not in held or s.good < 99 and len(held) + s.plates < 8)]
+    done = [s for s in pans if s.picture == s.dish and (s.dish in wanted and s.dish not in held)]
     if done:
-        return me.use(min(done, key=lambda s: s.bar if s.bar is not None and s.good < 99 else 1))
+        me.use(min(done, key=lambda s: s.bar if s.bar is not None and s.good < 99 else 1))
+        return True
     # the pan he has just sent a cook to is taken care of
     busy = [cook.stove for cook in game.cooks] + sent
     for s in pans:
         if s.picture == "mess":
-            return me.use(s)
+            me.use(s)
+            return True
         soon = sum(o.plates for o in game.stoves if o.dish == s.dish and o is not s and (o.picture != o.empty or o in busy))
         if wanted.count(s.dish) > held.count(s.dish) + soon and (s.by_hand or s.picture == s.empty and s not in busy):
-            return me.use(s)
+            me.use(s)
+            return True

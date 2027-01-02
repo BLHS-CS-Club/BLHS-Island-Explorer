@@ -92,6 +92,8 @@ class Runner(Actor):
         self.fast = 0
         # how long he has been spinning, if that fooled somebody, how long he's still dizzy, and how long ago he wanted the next one
         self.spun, self.good, self.dizzy, self.wants = None, False, 0, 9
+        # how long one spin takes, and how long he needs after one that fooled somebody
+        self.long, self.rest = SPIN, REST
         # how many spins fooled nobody in this run
         self.wasted = 0
         self.flags = [Flag(self, -1), Flag(self, 1)]
@@ -127,8 +129,8 @@ class Runner(Actor):
         if self.spins:
             self.spun += dt
             wild = 1.35
-            if self.spun >= SPIN:
-                self.spun, self.dizzy = None, REST if self.good else DIZZY
+            if self.spun >= self.long:
+                self.spun, self.dizzy = None, self.rest if self.good else DIZZY
                 self.wasted += not self.good
         self.look()
         for flag in self.flags:
@@ -142,7 +144,7 @@ class Runner(Actor):
         self.x = 320 + self.side * YARD + math.cos(self.age * 40) * moves + sways
         self.y = FEET + math.sin(self.age * 40) * moves
         if self.spins:
-            self.face = ROUND[int(self.spun / SPIN * 8) % 8]
+            self.face = ROUND[int(self.spun / self.long * 8) % 8]
         else:
             self.face = "north-west" if self.rush < -4 else "north-east" if self.rush > 4 else "north"
         self.ball.x, self.ball.y = self.x + 15 * BIG, self.y - 0.4

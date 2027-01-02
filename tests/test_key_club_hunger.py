@@ -80,7 +80,9 @@ class Hunger(unittest.TestCase):
         fed(game, 4)
         game.stage = "eats"
         game.run(game.slap())
-        go(game, 1.4)
+        go(game, .6)
+        self.assertEqual(game.tip.text, "[%s] Run" % ("right" if game.thor.x >= game.hands[0].x else "left"))
+        go(game, 1.5)
         self.assertEqual(game.stack, [])
         self.assertEqual(game.busy, "flat")
         go(game, 1.6)
@@ -91,9 +93,31 @@ class Hunger(unittest.TestCase):
         fed(game, 4)
         game.stage = "eats"
         game.run(game.slap())
-        go(game, 1.3, ("right",))
+        go(game, 2.2, ("right",))
         self.assertGreaterEqual(len(game.stack), 4)
         self.assertIsNone(game.busy)
+
+    def test_the_first_can_and_the_first_mouth_wait_for_him(self):
+        game = night()
+        go(game, 9)
+        self.assertEqual(game.stage, "wakes")
+        self.assertEqual(game.tip.text, "[right] Catch")
+        go(game, .4, ("right",))
+        go(game, .3)
+        self.assertEqual(len(game.stack), 1)
+        self.assertEqual(game.tip.text, "[space] Hold")
+        go(game, 1.5, ("space",), "space")
+        self.assertEqual(game.letting.text, "[space] Let go")
+        go(game, 1)
+        self.assertEqual(game.eaten, 1)
+        self.assertEqual(game.letting.text, "")
+
+    def test_no_mouth_opens_while_the_first_hands_come_down(self):
+        game = night()
+        for step in range(28 * 60):
+            go(game, 1 / 60, ("right",) if step < 20 or step // 50 % 2 else ("left",))
+            if game.town < 3 and not game.sucks and any(h.falls for h in game.hands):
+                self.assertFalse([f for f in game.faces if f.open and not f.coming])
 
     def test_he_gets_chewed_when_he_stands_too_close(self):
         game = night()
@@ -143,6 +167,20 @@ class Hunger(unittest.TestCase):
         game.lost, game.stage = 0, "bites"
         game.drops_bag()
         self.assertIs(game.lets_go, True)
+
+    def test_up_there_a_key_points_to_the_next_can(self):
+        game = night()
+        go(game, 1)
+        game.stage, game.flying, game.fly_x, game.fly_y = "flies", [], 200, 150
+        game.can_flies_up()
+        can = game.flying[0]
+        for x, key in ((320, "[right] Steer"), (80, "[left] Steer"), (205, "")):
+            can.x = x
+            game.hints(.03)
+            self.assertEqual(game.tip.text, key)
+        can.x, can.speed_, can.z = 320, -100, can.y - 260       # this one has fallen past him
+        game.hints(.03)
+        self.assertEqual(game.tip.text, "")
 
     def test_whoever_does_nothing_gets_no_star(self):
         game = night()

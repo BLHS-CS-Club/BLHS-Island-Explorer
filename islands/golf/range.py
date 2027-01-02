@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, Words, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, pictures
 
 pictures("y2_thor.png", 150, 120, "y2_ready y2_hit y2_through y2_done", whole=True)
 pictures("y2_host.png", 106, 70, " ".join("y2_host%d" % n for n in range(13)))
@@ -29,10 +29,12 @@ def row(yards):
 
 
 ROUND = [(math.cos(a * math.pi / 9), math.sin(a * math.pi / 9)) for a in range(19)]
-SHORT, LONG = 25, 215                                  # a tap goes 25 yards, and after a second it's 215
+SHORT, LONG = 38, 215                                  # a tap goes 38 yards, and it never goes farther than 215
+CLIMB = 190                                            # so many yards the ring goes up in a second
+STAY = 0.32                                            # and so long it waits on every lawn, so he has time to let go
 LATE = 0.05                                            # a screen and a keyboard are this much behind his hand
 REST = 0.5                                             # so long until he can hit again
-ROLL = 24                                              # a ball that comes down too early rolls this far
+ROLL = 24                                              # so far a ball rolls under the umbrella, and everywhere else a quarter of it
 MAT = 362, 290
 HAND = {"y2_ready": (-37, -51), "y2_hit": (-39, -53), "y2_through": (-14, -46), "y2_done": (-46, -50)}
 SIGNS = [(FIRST, 182), (FIRST, 312), (MIDDLE, 240), (MIDDLE, 388), (LAST, 292), (LAST, 436)]
@@ -41,15 +43,23 @@ HALF = {"l": 76, "m": 46, "s": 30}                     # half as wide as the car
 SPOTS = [("y2_part_lamp_l", -52, -31), ("y2_part_horn", -93, -61), ("y2_part_bumper", 4, 9), ("y2_part_lamp_r", 49, -31), ("y2_part_pipe", -88, -109)]
 
 
-def ring_at(held):
-    """How far it goes when he has held it so long: up in one second, a moment at the top, and down again."""
-    held = held % 2.2
-    much = held if held < 1 else 1 if held < 1.2 else 2.2 - held
-    return SHORT + (LONG - SHORT) * much
+def ring_at(held, stay=STAY, first=0.05):
+    """How far it goes when he has held it so long. It waits on every lawn and on top, and then it starts again."""
+    at = SHORT
+    held -= first
+    for lawn, waits in ((FIRST, stay), (MIDDLE, stay), (LAST, stay), (LONG, 0.7)):
+        if held <= 0:
+            return at
+        if held < (lawn - at) / CLIMB:
+            return at + held * CLIMB
+        held -= (lawn - at) / CLIMB + waits
+        at = lawn
+    return at if held <= 0 else ring_at(held, stay, first)
 
 
-def held_for(yards):
-    return max(0, (yards - SHORT) / (LONG - SHORT))
+def held_for(yards, stay=STAY):
+    """How long he has to hold it for that. On a lawn it's the middle of the time the ring waits there."""
+    return 0.05 + max(0, yards - SHORT) / CLIMB + sum(stay * (0.5 if abs(yards - lawn) < 12 else yards > lawn) for lawn in (FIRST, MIDDLE, LAST))
 
 
 def air(yards):
@@ -92,8 +102,8 @@ class Shot:
         self.high = high or 64 + yards * 0.4
         self.to = (x - 320) / small(yards)
         self.actor = Actor("y2_gold" if gold else "y2_ball", *begin)
-        self.line = Line([], "#ffd75e" if gold else "#fff4d6", 2 if mine else 1, alpha=0.8)
-        self.trail, self.rolls, self.lift = [], None, 0
+        self.line = Line([], "#ffd75e" if gold else "#fff4d6", 3 if mine else 1, alpha=0.9 if mine else 0.3)
+        self.trail, self.rolls, self.off = [], None, None
 
     def place(self, x, yards, high):
         k = small(yards)
@@ -113,7 +123,7 @@ class Shot:
         else:
             q = min(1, (self.t - self.rolls) / 0.5)
             hop = abs(math.sin(q * 7)) * 12 * (1 - q) * small(self.yards)
-            self.place(self.to, self.yards + ROLL * (1 - (1 - q) ** 2), hop)
+            self.place(self.to, self.yards + self.game.roll() * (1 - (1 - q) ** 2), hop)
             if self.game.rolled_into(self) or q >= 1:
                 return False
         self.draw()
@@ -131,12 +141,14 @@ class Shot:
 
 class Range(Game):
     title = "The Range"
-    how = "You're at golf practice. Hold longer and it goes farther. Hit the signs and the cart as often as you can."
+    how = "You're at golf practice. Hold longer and the ring goes farther. Let go when it's gold. Hit the signs and the cart."
     controls = [("left right", "aim"), ("space", "hold, let go"), ("mouse", "aim and hold")]
+    arrows_by = "mouse"
     scene = "y2_valley"
     sounds_like = "field"
     sign = "left"
-    goals = (28, 45, 68)
+    goals = (30, 60, 85)
+    first_star = (24, 24, 24)                                  # below that somebody who only hits every key would get one
     moves = ["birds", ("glitter", 190, 172, 270, 28)]
 
     # ---- everybody in their place
@@ -152,17 +164,19 @@ class Range(Game):
         self.mat = Actor("y2_mat", MAT[0] + 10, 286, joint=(54, 18), shadow=False)
         self.basket = Actor("y2_basket", 600, 298)
         self.crow = Actor("pigeon", 606, 232, tint="#4b5066", scale=0.8, shadow=False, flip=True, there=True)
-        self.host = Actor("y2_host0", 88, 274)
+        self.host = Actor("y2_host0", 52, 274)               # left of every gold mark
         self.thor = Actor("y2_hit", 452, 304)
         self.club = Actor("y2_club", joint=(3, 2), shadow=False, angle=48)
         self.thor.attach(self.club, *HAND["y2_hit"], behind=True)
         self.tee = Actor("y2_ball", *MAT, shadow=False)
         self.halo = Actor("y2_shine", MAT[0], MAT[1] + 28, shadow=False, alpha=0)
         self.spare = [Actor("y2_ball", 384 + 11 * n, 297, shadow=False) for n in range(4)]
-        self.ring = Line([], "#fff4d6", 2)
+        self.dark_ring = Line([], "#1a2030", 5, alpha=0.6)
+        self.ring = Line([], "#fff4d6", 3)
+        self.mark = Line([], "#ffcf4a", 3)
         self.dots = Line([], "#fff4d6", 2, alpha=0.55)
         self.drawn = None
-        self.word = Words("", 0, 0, color="#fff4d6", alpha=0)
+        self.says, self.said = Words("", 0, 0, size=2, plate=True, layer="air", alpha=0), 9
         self.boards = [self.board(yards, x) for yards, x in SIGNS]
         for one in self.boards:
             if one is not self.boards[1]:
@@ -175,8 +189,11 @@ class Range(Game):
         self.shows_how = False
         self.hits, self.line_of, self.gold, self.since_hit, self.swung, self.yelled = 0, 0, False, 0, 9, 0
         self.by_mouse, self.front, self.shines, self.swings, self.went, self.speed = False, None, None, 0, 0, 200
-        self.key = Key("space", MAT[0], MAT[1] - 26)
-        self.tell("Hold it, let go, hit the sign")
+        self.stay = STAY + 0.12 * self.lost_rounds              # after a lost round the ring waits longer and she drives slower
+        self.gentle = 1 - 0.1 * self.lost_rounds
+        self.sure, self.still = 0, 0                            # how many he hit in a row, and how long he has done nothing
+        self.tip = KeyPlate("space", "Hold", x=300, y=276)
+        self.tell("Hold, and let go on the sign")
 
     def board(self, yards, x):
         name = {FIRST: "y2_sign50_%d", MIDDLE: "y2_sign100_%d", LAST: "y2_sign150_%d"}[yards]
@@ -188,22 +205,30 @@ class Range(Game):
         self.call(self.what, "%d hits" % self.hits if self.hits != 1 else "1 hit")
 
     def chapter(self, name, what=None):
-        self.part, self.begun = name, self.now
+        self.part, self.begun, self.sure = name, self.now, 0
         if what:
             self.tell(what)
 
     # ---- the morning, one thing after the other
 
     def play(self):
-        yield self.until(lambda: self.hits, 6)
-        yield self.until(lambda: self.now > 4)
-        self.chapter("signs", "Hit the signs")
-        self.key.remove()
-        self.key = None
+        # one sign at a time: first only hold and let go, then aim, then hold longer
+        yield self.until(lambda: self.hits, 12)
+        for n, name, what in ((0, "aim", "Now move the ring to this sign"), (2, "longer", "This one is farther, hold longer")):
+            yield self.until(lambda: not self.out, 1)
+            for one in self.boards:
+                if one.down <= 0:
+                    self.run(self.lies_down(one, 99999))
+            self.chapter(name, what)
+            self.run(self.stands_up(self.boards[n]))
+            had = self.hits
+            yield self.until(lambda: self.hits > had, 9)
+        self.chapter("signs", "Put the ring on a sign, let go")
         for one in self.boards:
-            self.run(self.stands_up(one))
+            if one.down > 0:
+                self.run(self.stands_up(one))
             yield 0.12
-        yield self.until(lambda: self.now > 20)
+        yield self.until(lambda: self.now > self.begun + 14)
         yield from self.she_comes()
         yield from self.she_climbs()
         yield from self.umbrella()
@@ -219,31 +244,37 @@ class Range(Game):
         for one in self.boards:
             self.run(self.lies_down(one, 99999))
             yield 0.08
-        self.chapter("far", "Hit the cart")
-        self.bring("s", pace=64)
-        end = self.way.drive(540, LAST, self.now, (200, 64), (430, 64), (190, 64), (330, 64), (560, 170))
+        self.chapter("far", "Hit the gold mark ahead of the cart")
+        self.bring("s")
+        end = self.drive(540, LAST, (200, 64), (430, 64), (190, 64), (330, 64), (560, 170))
         self.host.say("There she is.", 2)
         yield self.until(lambda: self.now >= end)
 
     def she_climbs(self):
         """One lawn closer, twice as fast, and she has seen that somebody hits her. Smoke comes before she brakes."""
-        self.chapter("middle", "Black smoke means she brakes")
-        self.bring("m", pace=112)
-        end = self.way.drive(570, MIDDLE, self.now, (330, 118), (300, 30), (110, 170), (210, 112), (235, 28), (450, 175), (340, 112), (312, 28), (90, 185), (270, 118), (300, 30), (590, 200))
-        for begin, _, x, to, *_ in self.way.legs[-12:]:
-            self.after(max(0, begin - self.now - 0.5), self.smokes)
+        self.chapter("middle", "Stay on the gold mark")
+        self.host.say("Black smoke means she brakes.", 3.5)
+        self.bring("m")
+        end = self.drive(570, MIDDLE, (330, 118), (300, 30), (110, 170), (210, 112), (235, 28), (450, 175), (340, 112), (312, 28), (90, 185), (270, 118), (300, 30), (590, 200))
+        for begin, till, x, to, *_ in self.way.legs[-12:]:
+            if abs(to - x) / (till - begin) < 40:
+                self.after(max(0, begin - self.now - 0.5), self.smokes)
         yield self.until(lambda: self.now >= end)
+
+    def drive(self, x, yards, *legs):
+        """From now on she drives there, a bit slower after a lost round."""
+        return self.way.drive(x, yards, self.now, *[(to, speed * self.gentle) for to, speed in legs])
 
     def umbrella(self):
         """Right below them, with an umbrella on top. Whatever comes from above bounces off, only a short one rolls under it."""
-        self.chapter("umbrella", "Tap it, so it rolls under the umbrella")
-        self.bring("l", pace=124)
+        self.chapter("umbrella", "Only tap. It rolls under the umbrella")
+        self.bring("l")
         self.host.say("That's our umbrella.", 2)
         self.shade = Actor("y2_umbrella", shadow=False)
         self.cart.attach(self.shade, 4, -122)
         now = self.now
         self.covered = [(now - 1, now + 4.6), (now + 5.8, now + 9.8), (now + 11, now + 20)]
-        end = self.way.drive(620, FIRST, now, (180, 122), (400, 122), (110, 132), (395, 136), (190, 142), (-120, 210))
+        end = self.drive(620, FIRST, (180, 122), (400, 122), (110, 132), (395, 136), (190, 142), (-120, 210))
         swings, hits = self.swings, self.hits
         yield self.until(lambda: self.now >= end or self.swings > swings + 2 or self.hits > hits)
         if self.hits == hits and self.now < end:
@@ -274,7 +305,7 @@ class Range(Game):
         self.honk()
         self.shake(6, 0.4)
         self.next_part()
-        self.chapter("smash", "Hit what shines")
+        self.chapter("smash", "Hit the part under the arrow")
         yield self.until(lambda: self.now > self.begun + 8)
         self.shines, self.glow.alpha = None, 0
         self.point()
@@ -347,20 +378,21 @@ class Range(Game):
 
     def runaway(self):
         """Nobody at the wheel, down the whole valley."""
-        self.chapter("runaway", "Nobody's driving, hit the cart")
+        self.chapter("runaway", "Nobody's driving, hit the gold mark")
         self.sound("engine")
         self.run(self.trots(532, 297, 1.1))
         self.bring("l", "y2_roll_")
-        t = self.way.leg(self.now, 4.2, 236, 60, FIRST, ease=1.5)
+        slow = 1.2 / self.gentle
+        t = self.way.leg(self.now, 4.2 * slow, 236, 60, FIRST, ease=1.5)
         t = self.way.leg(t, 0.6, 60, 110, FIRST, MIDDLE, up=34)
-        t = self.way.leg(t, 3.8, 110, 470, MIDDLE, ease=1.35)
+        t = self.way.leg(t, 3.8 * slow, 110, 470, MIDDLE, ease=1.35)
         t = self.way.leg(t, 0.6, 470, 446, MIDDLE, LAST, up=24)
-        end = self.way.leg(t, 2.5, 446, 272, LAST, ease=1.3)
+        end = self.way.leg(t, 2.5 * slow, 446, 272, LAST, ease=1.3)
         yield self.until(lambda: self.now >= end)
 
     def over_the_lake(self):
         """The trunk at the end of the road is a ramp."""
-        self.chapter("long", "One more, as far as you can")
+        self.chapter("long", "One more, hold as far as you can")
         self.host.say("One more!", 2)
         self.gold = True
         self.sound("wheel")
@@ -491,8 +523,7 @@ class Range(Game):
 
     # ---- the cart
 
-    def bring(self, size, look="y2_cart_", pace=0):
-        self.pace = pace
+    def bring(self, size, look="y2_cart_"):
         if self.cart:
             self.cart.remove()
             self.lamp.remove()
@@ -526,8 +557,8 @@ class Range(Game):
         half = HALF[size] * c.scale
         self.lamp.x, self.lamp.y, self.lamp.z = x + (half if right else -half) * 0.8, c.y + 1, c.z + half * 0.3
         self.lamp.scale = min(1, half / 50 + 0.2)
-        # her lamps shine onto the grass in front of her, just as far as she gets until a ball comes down
-        later = self.way.at(self.now + air(yards)) if wild else (x + self.pace * air(yards) * (1 if right else -1), yards, 0, right)
+        # her lamps shine onto the grass in front of her, just where a ball meets her that he hits now
+        later = self.way.at(self.now + air(yards))
         self.light.alpha = 0.95 if later and 10 < later[0] < 620 else 0
         if later:
             self.light.x, self.light.y, self.light.scale = later[0], row(later[1]) + 9 * small(later[1]), clamp(small(later[1]) + 0.1, 0.2, 1)
@@ -536,7 +567,6 @@ class Range(Game):
                 self.heaps.remove(heap)
                 heap.remove()
                 self.sound("cork_pop")
-                self.float("pop pop", (x, c.y - half - 14))
         for ball in self.lying[:]:
             if abs(ball.y - c.y) < 9 and abs(ball.x - x) < half * 0.6:
                 self.lying.remove(ball)
@@ -565,6 +595,10 @@ class Range(Game):
     def update(self, dt):
         self.now += dt
         self.since_hit += dt
+        self.said += dt
+        self.says.alpha = clamp((1.3 - self.said) * 4, 0, 1)
+        if self.says.text[:4] == "Gold" and self.rx > 436:
+            self.says.alpha = 0             # the key under the ring hangs there
         self.swung += dt
         self.rest = max(0, self.rest - dt)
         self.stock = min(5, self.stock + dt / 1.1)
@@ -582,7 +616,7 @@ class Range(Game):
             self.front.x = 236 + 18 * math.sin(self.now * 2.2) + math.sin(self.now * 70) * (1 + self.jolt * 5)
             self.front.angle = math.sin(self.now * 3.1) * 1.5
             self.glow.alpha = 0.55 + 0.45 * math.sin(self.now * 9) if self.shines else 0
-        if self.now > 6 and random.random() < dt * 0.9 and self.part not in ("baa", "comes", "smash", "long", "end"):
+        if random.random() < dt * 0.6 and self.part in ("signs", "far", "middle", "umbrella", "runaway"):
             self.somebody_else()
 
     def aims(self, dt):
@@ -593,12 +627,14 @@ class Range(Game):
         if way:
             self.by_mouse = False
             # it gets faster the longer he holds the arrow, and slows down wherever there's something to hit
-            self.speed = clamp(self.speed + 1500 * dt, 220, 500) if way == self.went else 220
-            if any(abs(x - self.rx) < 34 for x in self.marks()):
-                self.speed = min(self.speed, 170)
+            self.speed = clamp(self.speed + 1500 * dt, 220, 260 if self.part in ("first", "aim", "longer") or self.lost_rounds else 420) if way == self.went else 220
+            if any(abs(x - self.rx) < 48 for x in self.marks()):
+                self.speed = min(self.speed, 150)
             self.rx += way * self.speed * dt
         elif self.by_mouse and self.mouse:
-            self.rx += clamp(self.mouse[0] - self.rx, -480 * dt, 480 * dt)
+            # pointing a bit beside it is good enough, like with the arrows
+            to = min([x for x in self.marks() if abs(x - self.mouse[0]) < 34] or [self.mouse[0]], key=lambda x: abs(x - self.mouse[0]))
+            self.rx += clamp(to - self.rx, -480 * dt, 480 * dt)
         else:
             # arrows are clumsy, so the ring slides the last bit by itself and stays with what drives away
             goals = [x for x in self.marks() if abs(x - self.rx) < 48]
@@ -606,7 +642,7 @@ class Range(Game):
                 near = min(goals, key=lambda x: abs(x - self.rx))
                 self.rx += clamp(near - self.rx, -240 * dt, 240 * dt)
         self.went = way
-        self.rx = clamp(self.rx, 24, 560)
+        self.rx = clamp(self.rx, 24, 560) if self.cart else clamp(self.rx, 140, 480)
         down = self.held("space") or self.mouse_down
         if self.part == "smash":
             if down and not self.was_down and self.rest <= 0:
@@ -622,6 +658,35 @@ class Range(Game):
             self.lets_go()
         self.was_down = down and (self.was_down or self.fill is not None or self.part == "smash" or self.rest <= 0)
         self.draw_ring()
+        self.still = 0 if down or way or self.mouse_moved else self.still + dt
+        self.hints()
+
+    def reach(self):
+        """Where the ring is for as long as he has held it. It waits longer down there when a tap is right."""
+        return ring_at(self.fill or 0, self.stay, 0.4 if self.part == "umbrella" else 0.05)
+
+    def hints(self):
+        """The key he needs next, right under the ring: an arrow until it's in line, then hold, and let go when it's gold."""
+        marks = self.marks()
+        if self.part in ("baa", "end", "comes") or not marks:
+            self.tip.show()
+            return
+        x = min(marks, key=lambda x: abs(x - self.rx))
+        off = x - self.rx
+        smash = self.part == "smash"
+        taps = self.cart and self.part == "umbrella" and self.under_umbrella(self.now + 0.6)
+        if self.is_gold:
+            self.tip.show("space", "Let go")
+        elif self.fill is not None:
+            self.tip.show("space", "Hold", now=False)
+        elif self.sure > 2 and self.still < 3 and not smash:
+            self.tip.show()
+        elif abs(off) > (30 if smash or not self.cart else 46):
+            self.tip.show("right" if off > 0 else "left", "Aim")
+        else:
+            self.tip.show("space", "Hit it" if smash else "Tap" if taps else "Hold")
+        # by the mat his ball would be under it
+        self.tip.x, self.tip.y = (clamp(self.rx, 176, 270), 292) if smash else (self.rx, row(self.reach()) + 40)
 
     def marks(self):
         """Where there's something to hit right now."""
@@ -633,23 +698,34 @@ class Range(Game):
 
     def draw_ring(self):
         if self.part in ("baa", "end", "comes"):
-            self.ring.points, self.dots.points, self.word.alpha, self.drawn = [], [], 0, None
+            self.mark.points, self.ring.points, self.dark_ring.points, self.dots.points, self.drawn, self.is_gold = [], [], [], [], None, False
             return
         if self.part == "smash":
             x, y, k = self.rx, 262 + (self.shines.off[1] if self.shines else -90), 0.8
-            self.word.alpha, self.dots.points = 0, []
+            self.dots.points = []
             flat = 1
         else:
-            yards = ring_at(self.fill or 0)
+            yards = self.reach()
             x, y, k, flat = self.rx, row(yards), small(yards) + 0.06, 0.34
-            self.word.text = self.club_for(yards)
-            self.word.x, self.word.y, self.word.alpha = x + 34 * k + 22, y + 7, 1 if self.fill is not None else 0
             self.dots.points = self.arc(x, yards) if self.fill is not None else []
-        on = self.fill is not None and self.meets(self.rx, ring_at(self.fill), held=0)
-        self.ring.color = "#ffd75e" if on else "#fff4d6"
+        self.is_gold = self.fill is not None and bool(self.meets(self.rx, yards))
+        self.ring.color = self.dots.color = "#ffd75e" if self.is_gold else "#fff4d6"
+        self.marks_it()
         if self.drawn != (x, y, k):
             self.drawn, wide, deep = (x, y, k), 32 * k, 32 * k * flat
             self.ring.points = [(x + wide * a, y + deep * b) for a, b in ROUND]
+            self.dark_ring.points = list(self.ring.points)
+
+    def marks_it(self):
+        """Four gold corners on the grass in front of the cart, right where the ring has to be."""
+        if not self.cart or not self.light.alpha or self.part == "long":
+            self.mark.points = []
+            return
+        x, y, k = self.light.x, self.light.y - 9 * self.light.scale, self.light.scale
+        wide, deep = 34 * k + 8, 12 * k + 5
+        self.mark.points = []
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            self.mark.points += [(x + a * wide, y + b * deep * 0.3), (x + a * wide, y + b * deep), (x + a * wide * 0.55, y + b * deep), None]
 
     def arc(self, x, yards):
         """Dots from the mat to the ring, the way the ball would go."""
@@ -665,7 +741,8 @@ class Range(Game):
         return "wedge" if yards <= 70 else "iron" if yards <= 130 else "DRIVER"
 
     def lets_go(self):
-        yards, self.fill = ring_at(max(0, self.fill - LATE)), None
+        self.fill = max(0, self.fill - LATE)
+        yards, self.fill = self.reach(), None
         self.rest, self.swung = REST, 0
         self.stock -= 1
         self.swings += 1
@@ -677,10 +754,11 @@ class Range(Game):
         if target:
             x, yards = target
         shot = Shot(self, x, yards, self.gold)
+        shot.part = self.part
         self.gold = self.part == "long"
         self.out.append(shot)
         self.burst("dust", MAT, 3)
-        if x < 128 and yards < 80 and not target and self.now > self.yelled + 6:
+        if x < 128 and yards < 80 and not target and self.cart and self.now > self.yelled + 6:
             # that one goes past her head, and on a golf course you have to yell then
             self.yelled = self.now
             self.thor.say("Fore!", 1)
@@ -691,18 +769,36 @@ class Range(Game):
         yield 0.5
         self.host.turn(0, 0.2)
 
-    def meets(self, x, yards, held=None):
+    def meets(self, x, yards):
         """Where the ball ends up when something is close enough: it goes there by itself. From further away when he's behind."""
-        behind = clamp((0.42 * self.now - self.hits) / 10, 0, 1)
-        wide, deep = 14 + 16 * behind + (0 if self.by_mouse else 7), 14 + 9 * behind      # arrows are clumsy
+        behind = clamp((0.42 * self.now - self.hits) / 10 + 0.3 * self.lost_rounds, 0, 1)
+        wide, deep = 14 + 16 * behind + (0 if self.by_mouse else 7), 11 + 6 * behind      # arrows are clumsy
         for one in self.boards:
-            if one.down <= 0 and abs(one.yards - yards) < deep and abs(one.x - x) < one.half + wide:
+            if yards >= 44 and one.down <= 0 and abs(one.yards - yards) < deep and abs(one.x - x) < one.half + wide:
                 return one.x, one.yards
         spot = self.way.at(self.now + air(yards)) if self.cart else None
-        if spot and spot[2] < 60 and not (self.part == "umbrella" and self.under_umbrella(self.now + air(yards)) and yards < 44):
+        if spot and spot[2] < 60 and abs(spot[0] - x) < HALF[self.size] + wide:
             half = HALF[self.size]
-            if abs(spot[1] - yards) < deep and abs(spot[0] - x) < half + wide:
-                return spot[0] + clamp(x - spot[0], -half * 0.5, half * 0.5), spot[1]
+            there = spot[0] + clamp(x - spot[0], -half * 0.5, half * 0.5)
+            if self.part == "umbrella" and self.under_umbrella(self.now + air(yards)):
+                return (there, yards) if yards < 44 else None            # only what rolls gets her now
+            if yards >= 44 and abs(spot[1] - yards) < (34 if self.part == "long" else deep):
+                return there, spot[1]
+        return None
+
+    def roll(self):
+        return ROLL if self.part == "umbrella" else ROLL / 4
+
+    def what_was_off(self, x, yards):
+        """Two words for a ball that comes down next to everything."""
+        spot = self.way.at(self.now) if self.cart else None
+        things = [(spot[0], spot[1], HALF[self.size])] if spot else [(one.x, one.yards, one.half) for one in self.boards if one.down <= 0]
+        lined = [t for t in things if abs(t[0] - x) < t[2] + 20]
+        if lined:
+            far = yards - min(lined, key=lambda t: abs(t[1] - yards))[1]
+            return "So close" if abs(far) < 9 else "Too short" if far < 0 else "Too far"
+        if things:
+            return "Too far left" if x < min(things, key=lambda t: abs(t[0] - x))[0] else "Too far right"
         return None
 
     def lands(self, shot):
@@ -711,6 +807,7 @@ class Range(Game):
         if not shot.mine:
             shot.rolls = shot.t
             return True
+        shot.off = self.what_was_off(x, yards) if shot.part == self.part else None
         for one in self.boards:
             if one.down <= 0 and abs(one.yards - yards) < 6 and abs(one.x - x) < one.half + 6:
                 self.dong(one, shot)
@@ -732,7 +829,7 @@ class Range(Game):
 
     def rolled_into(self, shot):
         a = shot.actor
-        yards = shot.yards + ROLL * (1 - (1 - min(1, (shot.t - shot.rolls) / 0.5)) ** 2)
+        yards = shot.yards + self.roll() * (1 - (1 - min(1, (shot.t - shot.rolls) / 0.5)) ** 2)
         if not shot.mine:
             if shot.t - shot.rolls >= 0.5:
                 self.stays(a)
@@ -758,7 +855,12 @@ class Range(Game):
 
     def missed(self, shot):
         if shot.mine:
-            self.line_of = 0
+            self.line_of = self.sure = 0
+            if shot.off:
+                # big enough to read, right where the ball came down
+                wide = len(shot.off) * 5 + 12
+                self.says.text, self.said = shot.off, 0
+                self.says.x, self.says.y = clamp(shot.actor.x, wide, 640 - wide), shot.actor.y - 12
         return False
 
     def counts(self, shot, at, much=1):
@@ -770,10 +872,12 @@ class Range(Game):
         self.hits += much
         self.score = self.hits
         self.since_hit = 0
+        self.sure += 1
         self.float("+%d" % much, at, "good" if much > 1 else "plain")
         self.line_of = 0 if gold else self.line_of + 1
         if self.line_of >= 3:
             self.line_of, self.gold = 0, True
+            self.says.text, self.says.x, self.says.y, self.said = "Gold ball, 3 points", 548, 224, -0.5
         self.tell()
 
     def dong(self, one, shot):
@@ -781,13 +885,15 @@ class Range(Game):
         self.burst("sparks", (one.x, one.y - 40 * small(one.yards)), 6)
         self.freeze(0.04)
         self.counts(shot, (one.x, one.y - 70 * small(one.yards)))
-        self.run(self.lies_down(one, 2.4, 3))
+        self.run(self.lies_down(one, 2.4 if self.part == "signs" else 99999, 3))
 
     def lies_down(self, one, seconds, spins=0):
         """It spins around, falls on its back, and after so many seconds it gets up again."""
         one.down = seconds
         for n in range(spins):
             for look in (1, 2, 1, 0):
+                if one.down != seconds:
+                    return                                  # somebody has put it up again already
                 one.picture = one.look % look
                 yield 0.035
         one.picture = one.look % 3
@@ -846,6 +952,7 @@ class Range(Game):
     def boing(self, shot):
         """Off the umbrella and back onto their own roof."""
         self.sound("boing")
+        shot.off = "Only tap"
         self.missed(shot)
         self.shade.pop(1.1)
         ball = Actor("y2_ball", shot.actor.x, shot.actor.y, z=80, shadow=False, layer="air", scale=0.8)
@@ -963,19 +1070,21 @@ class Range(Game):
     def demo(self):
         # the start card hangs right where she stands
         self.host.x = 218
-        yield self.hold("space", 0.12)
-        yield self.until(lambda: self.now > 4.5)
-        # a far one, a close one and one in the middle, so everybody sees what holding does
-        turn = 0
+        # and the signs on the left would be behind the card or behind her
+        for one, x in zip(self.boards, (290, 350, 300)):
+            one.x = x
         while True:
-            one = self.boards[(4, 1, 3)[turn % 3]]
-            turn += 1
+            up = [one for one in self.boards if one.down <= 0]
             spot = self.way.at(self.now) if self.cart else None
+            if not spot and not up:
+                yield 0.1
+                continue
+            one = up[self.swings % len(up)] if up else None
             yards = spot[1] if spot else one.yards
             for _ in range(14):
                 off = (self.light.x if spot else one.x) - self.rx
                 if abs(off) < 6:
                     break
                 yield self.hold("right" if off > 0 else "left", 0.05 if abs(off) < 60 else 0.12)
-            yield self.hold("space", held_for(yards - 5) + LATE)
+            yield self.hold("space", held_for(yards, self.stay) + LATE)
             yield 1.5

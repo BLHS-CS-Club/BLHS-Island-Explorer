@@ -22,10 +22,10 @@ def to(me, job, thing, x, y, near=12):
         me.hold("down" if dy > 0 else "up")
 
 
-def tap(me, game, what, into=None, key="space", at=(320, 170)):
+def tap(me, game, what, into=None, key="space", at=None):
     """Once, with the key or with the mouse."""
     if me.clicks:
-        me.click((game.job.x0 + at[0], at[1]), what, into=into)
+        me.click((game.job.x0 + at[0], at[1]) if at else tuple(me.hand[:2]), what, into=into)     # the sign says a click anywhere is enough
     else:
         me.press(key, what, into=into)
 
@@ -43,7 +43,7 @@ def scrub(me, game, job):
 
 
 def dog(me, game, job):
-    if job.phase == "pull":
+    if job.phase in ("warn", "pull"):                       # the key hangs there as soon as the dog looks at something
         me.hold("mouse" if me.clicks else "left" if job.side > 0 else "right", job.nr)
 
 
@@ -60,7 +60,7 @@ def waltz(me, game, job):
 def fives(me, game, job):
     for one in job.kids:
         t = job.time - one.at_time
-        if one.got is None and 0.02 < t < job.beat + 0.1:
+        if one.got is None and 0.02 < t < one.long + 0.1:
             tap(me, game, one, None, ("left", "up", "right")[one.col], (job.spots[one.col], 220))
             return
 
@@ -95,7 +95,7 @@ def fly(me, game, job):
 def pickup(me, game, job):
     if job.clocks:
         one = job.clocks[0]
-        tap(me, game, one, (one.px - 206) / 330 - 0.34)
+        tap(me, game, one, (one.px - 206) / -one.vx1 - 0.34)
 
 
 def spout(me, game, job):
@@ -105,8 +105,8 @@ def spout(me, game, job):
 
 def stage(me, game, job):
     for one in job.kids:
-        soon = (one.x - job.thor.x) / 92
-        if one.got is None and -0.2 < soon < 0.6:
+        soon = (one.x - job.thor.x) / 82
+        if one.got is None and -0.2 < soon < 1:
             tap(me, game, one, soon)
             return
 

@@ -15,7 +15,8 @@ class FirstGame(FieldGame):
     """Thor runs up the field. He turns away from one girl and spins between two, and a run only counts when he gets to the end zone."""
     title = "The first game ever"
     how = "You have the ball. Run to the end zone before somebody pulls one of your flags, and get more than their 35 points."
-    controls = [("arrows", "run around them"), ("space", "spin"), ("mouse", "run there, click to spin")]
+    controls = [("left right", "run around them"), ("space", "spin"), ("mouse", "run there, click to spin")]
+    arrows_by = "mouse"
     clock = 90
     sides = ("BLHS", "Spanaway Lake")
     colors = ("#3fb3a6", "#d9dde2")
@@ -105,7 +106,7 @@ class FirstGame(FieldGame):
             if wasted:
                 self.guarding("You can't push their hands away, so that run doesn't count.")
             else:
-                self.float("Too early", thor, "bad")
+                self.tells("Too early")
         field.up += thor.fast * dt
         field.roll()
         self.breathes(dt)
@@ -178,11 +179,15 @@ class FirstGame(FieldGame):
         girl.beside = thor.side + girl.hand * 3
         flag.goes_to(girl, girl.hand)
         girl.has = [flag]
-        self.float(self.why(girl), thor, "bad")
+        self.tells(self.why(girl))
         self.freeze(0.1)
         self.shake(3)
         self.sound("flag_off")
         self.ends(self.field.up)
+
+    def tells(self, what):
+        """What went wrong."""
+        self.float(what, self.thor, "bad")
 
     def why(self, girl):
         """What he should have done."""

@@ -41,6 +41,7 @@ class FourStrokes(unittest.TestCase):
         game.now.remove()
         game.now, game.leg, game.length, game.awake, game.going = medley.Swimmer(n, 900), n, 2 * n if length is None else length, True, True
         game.up(game.now, 200)
+        game.taught = 9                                             # the first two strokes wait for him, and that's another test
         return game
 
     def stroke(self, game, *keys, late=0.0):
@@ -91,6 +92,46 @@ class FourStrokes(unittest.TestCase):
                 self.stroke(game, key)
                 wait(game, 0.05)
             self.assertEqual(good, game.good_ones)
+
+    def test_the_first_two_strokes_wait_for_him_and_cost_nothing(self):
+        game = self.swims(0)
+        game.taught = 0
+        until(game, lambda: game.stands > 1)
+        self.assertEqual((0, 0, "[left] Left"), (game.n, game.missed, game.tip.text))
+        tap(game, "left")
+        self.assertEqual(1, game.good_ones)
+        until(game, lambda: game.stands > 1)
+        tap(game, "left")                                           # the wrong arm, and he only reads that it's the other one
+        self.assertEqual((1, 0, "[right] Right"), (game.n, game.wrongs, game.tip.text))
+        tap(game, "right")
+        wait(game, 2)
+        self.assertEqual((2, 0), (game.good_ones, game.stands))
+
+    def test_when_nobody_is_there_it_goes_on_anyway(self):
+        game = self.swims(2)
+        game.taught = 0
+        wait(game, 9)
+        self.assertGreater(game.n, 2)
+
+    def test_every_new_stroke_shows_what_to_press(self):
+        for n, words in ((1, ("[space] Hold", "[space] Let go")), (2, ("[space] Arms", "[space] Kick"))):
+            game = self.swims(n)
+            game.taught = 2
+            until(game, lambda: game.until_it() < 0.05)
+            self.assertEqual((words[0], 1), (game.tip.text, game.tip.alpha))
+            tap(game, "space")
+            wait(game, 0.1, "space")
+            self.assertEqual(words[1], game.tip.text)
+
+    def test_after_a_lost_round_the_arms_are_slower_and_the_star_is_closer(self):
+        bars = []
+        for lost in (0, 1, 2):
+            game = begin(3)
+            game._easier(lost)
+            game.start()
+            bars.append((-game.bar, -game.room, game.enough))
+            self.assertEqual("%d good strokes" % game.enough, game.goals[0])
+        self.assertEqual(sorted(bars, reverse=True), bars)
 
     def test_both_hands_at_once_are_better_than_one(self):
         one, both = self.swims(2), self.swims(2)
@@ -187,7 +228,7 @@ class FourStrokes(unittest.TestCase):
         self.assertNotIn(3, game._done)
 
     def test_when_he_was_faster_the_light_comes_in_after_him(self):
-        game = self.finish(-200, -400, -600)
+        game = self.finish(-280, -480, -680)
         self.assertIsNone(game.light_at)
         self.assertEqual("still swimming", game.apart.text)
         until(game, lambda: game.light_at is not None, most=3)
@@ -238,6 +279,8 @@ class SeniorSplash(unittest.TestCase):
         """Right over the water, at this spot, with so many good bounces."""
         game, s = self.on_the_board()
         s.level = level
+        if not rolled:
+            s.kind = "sail"                                             # the first one always comes down rolled up
         game.leaves(s)
         s.x, s.up, s.v, s.vx, s.rolled, s.since = x, -20, -400, 0, rolled, game.time - 1
         until(game, lambda: s.state == "in", *(("space",) if rolled else ()))
@@ -262,12 +305,14 @@ class SeniorSplash(unittest.TestCase):
     def test_there_is_one_try_for_every_bounce(self):
         game, s = self.on_the_board()
         self.at(game, -0.3)
+        self.assertEqual(1, s.level)                                    # down here close is good enough
         until(game, lambda: game.time >= s.beat)
         tap(game, "space")
-        self.assertEqual(0, s.level)
+        self.assertEqual(1, s.level)                                    # and a second tap adds nothing
 
     def test_whoever_keeps_it_down_is_off_the_board(self):
         game, s = self.on_the_board()
+        s.kind = "sail"                                                 # the first one only has to jump
         self.at(game, 0)
         until(game, lambda: s.state == "flies", "space", most=2)
         self.assertTrue(s.rolled)
@@ -279,10 +324,10 @@ class SeniorSplash(unittest.TestCase):
             game = self.in_the_air(400, level, True)
             self.assertEqual(min(level, 3), len({fan.row for fan in game.fans if fan.wet}), level)
 
-    def test_with_his_arms_out_only_the_first_row_gets_a_little(self):
-        game = self.in_the_air(400, 5, False)
-        self.assertEqual({0}, {fan.row for fan in game.fans if fan.wet})
-        self.assertLess(game.score, 4)
+    def test_with_his_arms_out_only_a_few_get_wet(self):
+        flat, rolled = self.in_the_air(400, 5, False), self.in_the_air(400, 5, True)
+        self.assertEqual({0, 1}, {fan.row for fan in flat.fans if fan.wet})
+        self.assertLess(flat.score, rolled.score * 0.7)
 
     def test_after_two_of_them_there_is_one_more_row_and_everybody_is_dry(self):
         game = self.in_the_air(400, 5, True)

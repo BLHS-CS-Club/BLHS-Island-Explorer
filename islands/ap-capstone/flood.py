@@ -11,7 +11,8 @@ RUMOR = "There's a pool on the third floor!"
 HOW = "Hold Space to dive, let go to come up"
 BLOCK = 230                                             # from one house to the next, and there are no lamps any more
 HIGHEST, EAVE = 116, 42                                 # the water stands over the roof of the second floor, and there he hangs when it comes
-START, ALL, NEED = 10, 40, 14                           # who believes it at first, how many people live here, how many he needs
+START, ALL, NEED = 10, 40, 15                           # who believes it at first, how many people live here, how many he needs
+MORE = 5                                                # how many more believe it after a wrong window
 FRIENDS = ("boy-red-hair", "girl-goggles", "boy-letterman", "girl-braids", "boy-knit-hat", "girl-blond-curls")
 # where they float and where they sit in the end, first the six of them, then the girl with the clipboard, then Thor. Nobody ever covers a face,
 # and on the left there's room for the signs of the floors
@@ -28,16 +29,30 @@ class School:
 
 
 class Flood(Town):
+    part, need = "waits", NEED
+
     def start(self):
         self.water, self.believe, self.right_ones, self.late, self.told, self.speed_now = [], START, 0, 0, None, 0
         self.pulls, self.was_down, self.wetness, self.boats = 0, False, 0, []
+        self.need = NEED - 2 * min(2, self.lost_rounds)
         super().start()
 
     def floods(self, stop, up):
         """The clock is at zero. The lamps go out, somebody says it, and the water comes up the street."""
         self.part, self.clock, self.case = "water", None, None
+        self.out_of_reach(*[n for n in (1, 2) if n not in self._done])
         self.unpin_all()
         self.run(self.the_water(stop, stop.rooms[0 if up else 1] if stop.rooms else None))
+
+    def _next(self):
+        """The corner says what this part is about. Windows in the water don't count for the first two stars any more."""
+        if self.part in ("waits", "swings"):
+            return super()._next()
+        if 3 in self._missed:
+            return None                                  # and then it says that there are no more stars
+        if 3 in self._done:                              # with nothing in there the corner says he has all three
+            return "You stopped the rumor" if len(self._done) < 3 else None
+        return "Get %d right in time" % self.need
 
     def clears(self, stop):
         """What belongs to the claim before is gone: the next house that was up already, the two papers, the card, and the arms that point there."""
@@ -89,6 +104,7 @@ class Flood(Town):
         if told and told.who:                            # whoever he's with right now has it from there, too
             self.arm(told, first)
         first.face.say(None, 3, "says-dots") if first.up else first.face.say(RUMOR, 3)
+        self.goal(0, self.need)
         self.call(RUMOR, HOW)
         yield 0.5
         self.pour()
@@ -100,7 +116,7 @@ class Flood(Town):
                 self.shake(2, 0.2)
             yield
         self.part, self.speed_now, self.man.y, self.man.vy, self.late, self.houses = "dives", 280, UPPER, -210, 0, 0
-        self.show_key("space", self.thor)
+        self.row = 0
         self.splash(man.x)
         self.every(0.8, self.one_more)
 
@@ -136,8 +152,12 @@ class Flood(Town):
     def one_more(self, many=1):
         if self.part != "dives":
             return
-        self.believe = min(ALL, self.believe + many)
-        self.call(RUMOR, "%d of %d believe it" % (self.believe, ALL) if self.houses else HOW)
+        self.believe = min(ALL - 1 if self.right_ones >= self.need else ALL, self.believe + many)
+        if self.houses in (1, 2):                        # first the key, then what it's for, and then how it goes
+            sub = "Get %d right before all %d believe it" % (self.need, ALL)
+        else:
+            sub = "%d of %d believe it" % (self.believe, ALL) if self.houses else HOW
+        self.call(RUMOR, sub)
         if self.believe >= ALL and self.ahead.kind != "school":
             self.late = 1
 
@@ -248,13 +268,21 @@ class Flood(Town):
         good = room.role == "way"
         if good:
             self.right_ones += 1
-            self.good((stop.x + 95, room.middle - 20), 10)
+            self.row += 1
+            self.goal(min(self.right_ones, self.need), self.need)
+            if self.right_ones >= self.need:             # the last one counts, even when it was that close
+                self.late, self.believe = 0, min(self.believe, ALL - 1)
+            self.good((stop.x + 22, room.middle + 14), 10)          # beside what the one in there says
         else:
             self.bad(self.thor)
-            self.one_more(6)
+            self.row = 0
+            self.one_more(MORE)
+            self.float("%d more believe it" % MORE, (stop.x - 6, room.middle + 14), "bad")
             room.lit = False
         x = stop.x + HOUSE + BLOCK
-        if self.right_ones >= NEED or self.late:
+        if self.right_ones >= self.need or self.late:
+            if self.late:                                # all of them believe it, so the rumor won
+                self.out_of_reach(3)
             self.ahead = self.school_at(x)
         else:
             self.ahead = self.flood_house(x)

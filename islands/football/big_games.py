@@ -17,7 +17,7 @@ class NeonNight(Football):
     colors = ("#1f9aa0", "#7f8fc4")
     scene = "stage-night"
     moves = [("glow", x, 49, 22) for x in (158, 190, 221, 253, 357, 390, 422, 452)]
-    goals = (6, 13, 26)
+    goals = (6, 13, 28)
     clock = 88
     begin = 120
     homes = (186, 282)
@@ -35,11 +35,13 @@ class NeonNight(Football):
     def start(self):
         super().start()
         self.theirs = 10
+        self.late += self.lost_rounds * 0.08           # a bit easier after every lost round
         self.later = [(62, self.trick_play), (34, self.lights_out)]
         self.dark = None                               # what lies over the field while the lights are out
 
     def trick_play(self):
         self.trick = "They're throwing it to you, so draw your own line."
+        self.point(self.thor)
         yield 0
 
     def lights_out(self):
@@ -53,7 +55,7 @@ class NeonNight(Football):
         self.late += 0.25
         self.places()
         self.call("The lights are out", "They can't see much now, so throw it far.", 2.6)
-        for step in (0.5, 0.2, 0.72):
+        for step in (0.5, 0.2, 0.6):
             dark.alpha = step
             yield 0.16
         yield 1.9
@@ -88,12 +90,15 @@ class Olympia(Football):
     """A league game. The other team has the ball first, so Thor plays defense, and later somebody new stands in the middle."""
     title = "The Olympia game"
     how = "You play defense too, and you're one touchdown behind. Take the ball from them, and then score with it."
-    controls = [("mouse", "run, draw and throw"), ("arrows", "run and draw"), ("space", "jump and throw")]
+    controls = [("mouse", "run and draw with it, click to jump and throw"), ("arrows", "run and draw"), ("space", "jump and throw")]
+    arrows_by = "mouse"
     sides = ("Panthers", "Olympia")
     colors = ("#1f9aa0", "#e8e4d8")
     scene = "stage-dusk"
     moves = ["birds", "leaves"]
-    goals = ("Score a touchdown", "Take the ball from them", "Win the game")
+    goals = ("Catch their throw", "Win the game", "Win by two touchdowns")
+    catch_star = 1                                     # which star he gets for catching one of their throws, if any
+    practice = True                                    # the first throw doesn't count, and it waits for him
     clock = 80
     late = 0.7
     help = 0.15
@@ -103,11 +108,13 @@ class Olympia(Football):
     chat = ("They're really fast this year.", "So are we.")
     olson = False
     defense = False                                    # True while the other team has the ball
+    trying = False                                     # True in the throw that doesn't count
+    took = 0                                           # how many of their throws he caught
     second = None                                      # another receiver of theirs, or nobody
     stood = False                                      # True once he has played defense
-    seen = False                                       # True once he has seen how to jump for a ball
     ran_back = False                                   # True once they ran a kick all the way back
     lob = 0.7                                          # how many seconds longer their ball is in the air
+    soon = 0.5                                         # whoever jumps longer than that before the ball comes down only knocks it away
     reach = 26                                         # how close to the cross he has to be to catch it
 
     def start(self):
@@ -115,6 +122,8 @@ class Olympia(Football):
         self.done = []                                 # which stars he has
         self.score, self.theirs = 29, 36
         self.later = [(44, self.one_more)]
+        if self.tries:
+            self.tries += min(self.lost_rounds, 2)
 
     def play(self):
         yield from self.defend("They have the ball first", 3)
@@ -126,7 +135,9 @@ class Olympia(Football):
                 yield from self.defend("Now stop them", 3)
         yield from self.overtime()
         if self.won:
-            self.earn(3)
+            self.earn(2)
+            if self.score - self.theirs > 11:          # without the two kicks
+                self.earn(3)
         yield from self.the_end()
 
     @property
@@ -159,16 +170,12 @@ class Olympia(Football):
         return max(0, self.score - self.theirs) / 7
 
     def eased(self):
-        return super().eased() - min(self.ahead, 2) * 0.12
+        return super().eased() - min(self.ahead, 2) * 0.12 + min(self.lost_rounds, 2) * 0.2
 
     def earn(self, star):
         super().earn(star)
         if star not in self.done:
             self.done.append(star)
-
-    def touchdown(self, who):
-        self.earn(1)
-        yield from super().touchdown(who)
 
     def the_end(self):
         title = "You beat Olympia" if self.won else "It's a tie" if self.score == self.theirs else "Olympia won."
@@ -213,13 +220,12 @@ class Olympia(Football):
     @property
     def quick(self):
         """How fast their receiver is. He's harder to stay with for somebody who's ahead."""
-        return THEIRS * (1 + 0.2 * min(self.ahead, 2))
+        return THEIRS * (0.55 if self.trying else 1 + 0.2 * min(self.ahead, 2) - 0.08 * min(self.lost_rounds, 2))
 
     def defend(self, title, throws):
         """They get that many throws to score. True when he stopped them."""
         self.stopped = True
         self.holder = None
-        self.stops = 0                                 # how many of their balls he knocked down
         us = self.receivers[0]
         self.clean(us)
         if us.old:
@@ -227,15 +233,23 @@ class Olympia(Football):
             us.old = None
         self.at_x = 330 - 60 * min(self.ahead, 2)      # whoever is ahead has them closer to his end zone
         self.they_line_up()
-        how = "Two of them run now, so watch who gets the ball." if self.second else "Stay with their receiver, and jump when the ball comes down."
-        yield from self.tell(title, how, 1.8 if self.stood else 2.6)
+        if self.practice and not self.stood:
+            self.trying = self.defense = True
+            yield from self.tell(title, "Try it once, this throw doesn't count.", 2)
+            yield from self.their_play()
+            self.trying = self.defense = False
+            yield 0.6
+            self.they_line_up()
+            yield from self.tell("Now it counts", "Run after the guy with the arrow again.", 1.8)
+        else:
+            how = "Two of them run now, so watch who gets the ball." if self.second else "Run after the guy with the arrow."
+            yield from self.tell(title, how, 1.8)
         self.stood = True
         for n in range(throws):
             if n:
                 self.they_line_up()
                 yield 0.75
             self.defense = True
-            self.call("Don't let them catch it", "Stay with their receiver.")
             end = yield from self.their_play()
             self.defense = False
             self.plays += 1
@@ -246,8 +260,6 @@ class Olympia(Football):
             if end == "ours" or self.clock <= 0:
                 return True
         self.float("You stopped them", self.thor, "good")
-        if self.stops > 1:
-            self.earn(2)
         self.spot_x = clamp(self.at_x, 100, 300)
         yield 0.8
         return True
@@ -332,15 +344,17 @@ class Olympia(Football):
         thor.speed = 142
         self.stopped, self.last = False, None
         self.point(None if self.second else them)
-        gone, wait = 0, random.uniform(0.9, 1.6)
+        self.call("One of these two gets the ball" if self.second else "Run after the guy with the arrow", "Use the arrow keys or the mouse.")
+        gone, wait = 0, random.uniform(0.9, 1.6) + self.trying
         while gone < wait:
             gone += self.dt
             self.follow(runs)
+            self.which_way(them)
             yield
         them, line = random.choice(runs)
         x, y = line.at(them.went + self.quick)
         # the first one flies slowly, so there's time to look where it comes down. after that it depends on how he does
-        flight = 0.6 + abs(x - passer.x) / 520 + self.lob + 0.2 * self.behind
+        flight = 0.6 + abs(x - passer.x) / 520 + self.lob + 0.2 * self.behind + 0.2 * min(self.lost_rounds, 2) + 0.6 * self.trying
         x, y = line.at(them.went + self.quick * flight)
         x, y = x - 12, y + 8                           # it comes down in front of him, and that's where Thor has to be
         thor.speed = 184                               # he sees where it comes down, and sprints
@@ -348,31 +362,50 @@ class Olympia(Football):
         self.sound("whoosh")
         self.cross.x, self.cross.y, self.cross.alpha = x, y, 0.8
         self.point(self.cross)
+        self.call("Run to the cross and jump", "Press Space right before the ball comes down.")
         self.ball.toss(x, y, flight, 90, 30)
-        start_x, start_y, presses = thor.x, thor.y, 0
+        start_x, start_y, presses, held = thor.x, thor.y, 0, 0
+        early, told = 9, False                         # how long before the ball he jumped
+        self.last = None
         while flight > 0:
             flight -= self.dt
+            there = distance(thor, self.cross) < 30
+            if self.trying and flight < 0.4 and not thor.z and held < 6:
+                # the first ball waits in the air until he's there and jumps
+                if there and not told:
+                    told = True                        # the ball stands still, so nobody should wait for it to come down
+                    self.call("Press Space now to jump", "The ball waits for you this one time.")
+                held += self.dt
+                flight = 0.4
+                self.ball._trip.gone = self.ball._trip.total - 0.4
             self.follow(runs)
-            if not self.seen and flight < 0.42:
-                self.seen = True
-                self.call("Jump!", "Press Space.", 1.2)
-            if self._aimed and distance(thor, self.cross) < 30:
+            if there:
                 self.point()                           # he's there, so nothing hangs in front of him now
-            if self.asked():
+            if thor.z:
+                self.hang()
+            elif not there:
+                self.which_way(self.cross)
+            else:
+                self.hang("space", "Jump", thor, 0, 104, now=flight < 0.5)
+            if self.asked() and (there or not self.trying):
                 presses += 1
-                self.leap(thor)
+                self.leap(thor, 34, clamp(flight + 0.12, 0.5, 0.8))      # early is fine, he stays up a bit longer then
+                early = flight
             if thor.z and distance(thor, self.cross) < 40:
                 thor.toward(self.cross.x, self.cross.y, 100 * self.dt)       # he stretches for it
             yield
+        self.hang()
         self.cross.alpha = 0
         self.point()
         self.call()
         self.stopped = False
-        far, reach = distance(thor, self.cross), self.reach + 14 * self.behind
+        far, reach = distance(thor, self.cross), self.reach + 14 * self.behind + 5 * min(self.lost_rounds, 2)
         # somebody who just stands there or presses all the time only has a chance to knock it down
         luck = presses > 3 or abs(thor.x - start_x) + abs(thor.y - start_y) < 6
-        good = thor.z > 14 and far < reach and not luck
+        good = thor.z > 14 and far < reach and not luck and early < self.soon + 0.1 * min(self.lost_rounds, 2)
         close = good or thor.z > 5 and far < reach + 20
+        if self.trying:
+            return (yield from self.tried(good or close))
         # whoever is ahead gets balls that come down a lot sooner
         self.lob = clamp(self.lob + (-0.25 if close else 0.2), 0.1 - 0.2 * min(self.ahead, 2), 0.8)
         self.looked += close and not luck
@@ -380,13 +413,35 @@ class Olympia(Football):
             return (yield from self.taken())
         if close:
             self.sound("spike")
-            self.stops += not luck
-            self.float("Knocked down", thor, "good")
+            self.float("Knocked down. Jump later to catch it" if far < reach and thor.z and early > self.soon else "You knocked it away", thor, "good")
             self.ball.toss(x + 14, min(LOW, y + 12), 0.4, 10)
             yield 0.5
             return "missed"
-        self.went_wrong("jump")
+        self.went_wrong("jump" if far < reach + 20 else "cross")
         return (yield from self.chase(them, back))
+
+    def tried(self, good):
+        """The end of the throw that doesn't count."""
+        if good:
+            self.holder = self.thor
+            self.sound("catch")
+            self.float("That's how you take it", self.thor, "good")
+        else:
+            self.ball.toss(self.ball.x + 14, min(LOW, self.ball.y + 12), 0.4, 10)
+            self.float("Run to the cross, then jump", self.thor, "bad")
+        self.stopped = True
+        yield 1.1
+
+    def which_way(self, goal):
+        """The arrow key that gets him there, for the throw that doesn't count and for somebody who doesn't run."""
+        thor = self.thor
+        across, down = goal.x - thor.x, goal.y - thor.y
+        if not self.trying and (thor.vx or thor.vy) or abs(across) + abs(down) < 24:
+            self.hang()
+        elif abs(across) > abs(down):
+            self.hang("right" if across > 0 else "left", "Run", thor, 0, 104)
+        else:
+            self.hang("down" if down > 0 else "up", "Run", thor, 0, 104)
 
     def follow(self, runs):
         """One step of their receivers along their lines, and one step of Thor."""
@@ -398,7 +453,9 @@ class Olympia(Football):
     def taken(self):
         """He caught their ball."""
         self.holder = self.thor
-        self.earn(2)
+        self.took += 1
+        if self.catch_star:
+            self.earn(self.catch_star)
         self.cheer([])
         self.fans.roar(1.4)
         self.freeze(0.1)
@@ -413,6 +470,7 @@ class Olympia(Football):
         self.holder = them
         self.sound("wrong")
         self.float("Get him!", them, "bad")
+        self.call("They caught it, so run into him", "Use the arrow keys or the mouse.")
         them.speed, back.speed = 136, 112 + 40 * self.behind
         while them.x > 40:
             them.drive(-1, 0)
@@ -427,6 +485,7 @@ class Olympia(Football):
                     self.shake(3, 0.2)
                     self.sound("pads")
                     self.burst("dust", them)
+                    self.call()
                     self.at_x = max(110, them.x)
                     back.speed = 126
                     yield 0.6
@@ -436,6 +495,7 @@ class Olympia(Football):
         self.theirs += 7
         self.stopped = True
         self.shake()
+        self.call()
         yield self.banner("They scored.", None, 1.4)
         return "touchdown"
 
@@ -461,10 +521,13 @@ class Olympia(Football):
 class StateFinal(Olympia):
     """Husky Stadium, two minutes left. Thor gets the first kick, whoever catches the ball is the player, and at the end the other team has it once more."""
     title = "The state final"
-    how = "You need three touchdowns before the time is up. Catch the kick, run, and jump over whoever dives at you."
-    controls = [("mouse", "run, draw and throw"), ("arrows", "run and draw"), ("space", "jump and throw")]
+    how = "You need three touchdowns before the time is up. Catch the kick, run, and jump over anybody who dives."
+    controls = [("mouse", "run and draw with it, click to jump and throw"), ("arrows", "run and draw"), ("space", "jump and throw")]
+    arrows_by = "mouse"
     sides = ("Panthers", "Champs")
-    goals = ("Score a touchdown", "Take the ball from them", "Win the state final")
+    goals = ("Score a touchdown", "Jump over 6 dives", "Win the state final")
+    catch_star = None
+    practice = False
     clock = 88
     late = 0.45
     help = 0.16
@@ -486,6 +549,8 @@ class StateFinal(Olympia):
         self.hunters = []                              # who runs after the one with the ball
         self.dived = False                             # True once somebody has dived at him
         self.runs = 0
+        self.leapt = 0                                 # how many dives he jumped over
+        self.clock += 8 * min(self.lost_rounds, 2)     # a little more time for somebody who didn't make it
 
     def play(self):
         yield from self.first_kick()
@@ -502,7 +567,7 @@ class StateFinal(Olympia):
                 elif self.score <= self.theirs:
                     yield from self.short_kick()
                 else:
-                    long = self.clock > 34             # somebody who's this fast has to hold them longer
+                    long = self.clock > 34 and not self.lost_rounds      # somebody who's this fast has to hold them longer
                     self.clock = min(self.clock, 24 if long else 12)
                     if (yield from self.defend("Stop them one more time", 5 if long else 2)):
                         break                          # when they score and there's time left, he gets the ball back
@@ -516,17 +581,20 @@ class StateFinal(Olympia):
             for x in (120, 520):
                 self.burst("confetti", (x, 120), 40)
         self.whistle()
-        self.banner(title, None, 2.6)
+        self.banner(title, "You just won the 4A state title." if self.won else None, 3.4)
         if self.won:
-            self.call("You just won the 4A state title.")
             self.run(self.letters([]))
             # the ones who sat on the bench run onto the field too
             self.team += [Player("black_shirt", -30 - n * 24, y) for n, y in enumerate((214, 270, 196, 288))]
         yield from self.party(7 if self.won else 4)
         self.finish(title, self.result, *self.better)
 
+    def touchdown(self, who):
+        self.earn(1)
+        yield from super().touchdown(who)
+
     def one_more_of_them(self):
-        return self.deep[0] if self.won else None
+        return self.deep[0] if self.won and not self.lost_rounds else None
 
     def one_deeper(self):
         """After every touchdown they send one more to the back."""
@@ -566,12 +634,15 @@ class StateFinal(Olympia):
         for one, x, y in zip([self.blocker, self.receivers[0]], (150, 160), (200, 270)):
             one.line_up(x, y, 0.1)
         self.ball.x, self.ball.y, self.ball.z = 600, MIDDLE, 0
-        yield from self.tell("They're kicking it to you", "Run up and down to get around them, and jump when they dive.", 2.4)
+        yield from self.tell("They're kicking the ball to you", "You catch it by yourself, and then you run.", 2.4)
         self.sound("kick")
         yield self.ball.toss(76, MIDDLE, 1.2, 120, 22)
         self.sound("catch")
         self.holder, self.spot_x, self.stopped, self.last = thor, thor.x, False, None
-        if (yield from self.run_with(thor, hunters)) == "touchdown":
+        self.call("Run around them", "Up and down keys, or the mouse.")
+        end = yield from self.run_with(thor, hunters)
+        self.call()
+        if end == "touchdown":
             yield from self.touchdown(thor)
             yield from self.short_kick()
         yield 0.5
@@ -580,7 +651,7 @@ class StateFinal(Olympia):
         """Whoever caught it is the player now."""
         self.caught(who)
         self.runs += 1
-        self.call(*("Run!", "Up and down to get past them, Space to jump.") if self.runs < 3 else ())
+        self.call("Run around them" if who is self.thor else "Steer him around them", "Up and down keys, or the mouse.")
         who.guard.speed = 150 - 56 * self.tired - 30 * self.slack
         end = yield from self.run_with(who, [who.guard] + self.deep)
         self.call()
@@ -589,20 +660,61 @@ class StateFinal(Olympia):
         return end
 
     def run_with(self, who, hunters):
-        """He runs forward by himself. Up, down and the jump are the player's."""
-        self.hunters = hunters
+        """He runs forward by himself. Up, down and the jump are the player's, and the key he needs hangs at him."""
+        end = yield from self.past_them(who, hunters)
+        self.hang()
+        return end
+
+    def float(self, text, at, tone="plain"):
+        """So much happens here that the smallest thing stays unsaid."""
+        if text != "He fell for it":
+            super().float(text, at, tone)
+
+    def over_him(self, one):
+        """He jumped over somebody who dived at him. Six of them are a star."""
+        self.leapt += 1
+        self.sound("whoosh")
+        self.float("Over him, %d of 6" % self.leapt if self.leapt < 7 else "Over him", (one.x, 158), "good")
+        if self.leapt == 6:
+            self.earn(2)
+
+    def show_key(self, who):
+        """Space when somebody is about to dive at him, and before that the way around whoever is in front of him."""
+        if who.z:
+            return self.hang()
+        if any(one.dives > self.time and not one.lying for one in self.hunters):
+            return self.hang("space", "Jump", who, 0, 104)
+        near = [one for one in self.hunters if not one.lying and 0 < one.x - who.x < 190 and abs(one.y - who.y) < 44]
+        if not near:
+            return self.hang()
+        first = min(near, key=lambda one: one.x)
+        way = 1 if who.y > first.y else -1
+        if not TOP + 30 < who.y + way * 20 < LOW - 30:
+            way = 1 if who.y < MIDDLE else -1          # there's no room on that side
+        if self.hint.who is who and self.hint.text and self.time < self.turned:
+            return None                                # it doesn't jump from one side to the other
+        self.turned = self.time + 0.5
+        return self.hang("down" if way > 0 else "up", "Run", who, 0, 104, now=self.runs < 3)
+
+    def past_them(self, who, hunters):
+        self.hunters, self.turned = hunters, 0
         for one in hunters:
-            one.dives = 0
+            one.dives, one.beaten = 0, False
         while who.x < GOAL + 8:
             who.drive(1, self.up_or_down(who))
+            self.show_key(who)
             self.fans.follow(who.x)
             if self.asked():
                 self.leap(who, 34, 0.55)
             for one in hunters:
                 if one.lying and one.dives > self.time and one.near(who, 17) and who.z < 10:
                     self.went_wrong("dive")
+                    self.hang()
                     return (yield from self.tackle(who, one))
                 if one.lying:
+                    if one.dives > self.time and not one.beaten and one.near(who, 24):
+                        one.beaten = True
+                        self.over_him(one)
                     continue
                 if one.dives > self.time:
                     # he bends down first, so there's time to see it coming
@@ -614,12 +726,14 @@ class StateFinal(Olympia):
                         self.dive(one, who)
                 elif one.near(who, 88 if one.x > who.x else 40):
                     # whoever is behind sees it coming a little earlier
+                    one.beaten = False
                     one.dives = self.time + (0.64 if one.x > who.x else 0.4) + 0.15 * self.slack
                     one.say("!", 0.6)
                 else:
                     one.drive_to(who.x + 30, who.y)
             if not TOP - 4 < who.y < LOW + 4:
                 self.stopped = True
+                self.hang()
                 self.float("Out of bounds, the clock stops", who)
                 self.spot_x = clamp(who.x, 70, GOAL - 40)
                 yield 0.6
@@ -641,10 +755,12 @@ class StateFinal(Olympia):
         """Everybody stands still right before the first one dives at him, until he has pressed Space."""
         self.waiting = self.stopped = True
         self.last = None
-        self.call("Jump!", "Press Space.")
+        self.call("He dives at you, so jump over him", "Press Space.")
+        self.hang("space", "Jump", who, 0, 104)
         self.point(one)
         yield self.until(lambda: self.last, 8)
-        self.call()
+        self.hang()
+        self.call("Run around them", "Up and down keys, or the mouse.")
         self.point()
         self.waiting = self.stopped = False
         one.dives = self.time + 0.33
@@ -668,7 +784,8 @@ class StateFinal(Olympia):
                           (self.receivers[0], 110, 286), (self.receivers[0].guard, 480, 286)):
             one.line_up(x, y)
         ball.x, ball.y, ball.z = 130, MIDDLE, 0
-        yield from self.tell("Onside kick", "It can bounce anywhere, so get to it first.", 2.2)
+        yield from self.tell("Get to the ball before they do", "It's a short kick, so anybody can have it.", 2.2)
+        self.call("Run to the ball", "Use the arrow keys or the mouse.")
         self.sound("kick")
         self.point(ball)
         thor.speed = 200
@@ -681,8 +798,9 @@ class StateFinal(Olympia):
             while seconds > 0:
                 seconds -= self.dt
                 self.steer(thor, ball)
+                self.which_way(ball)
                 for one in (self.rusher, self.deep[0]):
-                    one.sprint(ball.x + 6, ball.y, self.dt * (0.45 if n < 2 else 0.6))
+                    one.sprint(ball.x + 6, ball.y, self.dt * ((0.45 if n < 2 else 0.6) - 0.08 * min(self.lost_rounds, 2)))
                 if n and ball.z < 16:
                     if thor.near(ball, 22):
                         return (yield from self.got_it())
@@ -693,7 +811,8 @@ class StateFinal(Olympia):
 
     def got_it(self):
         self.point()
-        self.earn(2)
+        self.hang()
+        self.call()
         self.holder = self.thor
         self.cheer([])
         self.fans.roar(1.4)
@@ -705,9 +824,10 @@ class StateFinal(Olympia):
     def they_got_it(self):
         """They only have to wait, so that costs time."""
         self.point()
+        self.hang()
         self.sound("wrong")
         self.spot_x = self.begin
-        self.clock = max(12, self.clock - 18)
+        self.clock = max(12, self.clock - 18 + 6 * min(self.lost_rounds, 2))
         yield from self.tell("They got it", "They'll run the clock down, and then it's your ball.", 2)
 
     def demo(self):

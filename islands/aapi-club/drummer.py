@@ -3,7 +3,7 @@ import math
 import random
 
 from canal import DRUM, FIRST, GAP, HEAD, Boat, slides_by, smooth
-from minigame import Actor, Game, Key, Line, chance, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Line, chance, clamp, pictures
 
 pictures("little_kids.png", 64, 64, ["little%d_%d" % (i, f) for i in range(3) for f in range(8)], whole=True)
 STANDS, KIDS = ("rest", "right", "left", "up", "down"), 27
@@ -23,10 +23,12 @@ pictures("bay_rows_glow.png", 176, 106, ["rows%d_glow" % n for n in range(21)], 
 pictures("bay_hill_glow.png", 152, 152, ["hill%d_glow" % n for n in range(3)], whole=True)
 pictures("star_glow.png", 72, 72, ["star_glow"], whole=True)
 DUCK, UP = -1, 1
+MOVES = (("up", "Arms up", True), ("left", "Left", True), ("space", "Drum", True), ("right", "Right", True), ("down", "Down", True))
 LINE = 250                                              # where the boat meets the water
 WIDE = 32                                               # half of a bridge
+PLATE = 124                                             # the key over Thor's head
 QUAY = 156                                              # the snow the little kids run on
-SLOPPY = 5                                              # so many pixels less exact with every row further back
+SLOPPY = (4.5, 3.2, 2.2, 1.6)                           # so many pixels less exact with every row further back, and less after every lost round
 CROWD = (12, 11, 21, 3, 10, 24, 1, 14, 26, 22, 16, 19, 8, 13, 17, 23, 25, 2, 20, 0)
 
 
@@ -35,6 +37,7 @@ class Gate:
 
     def __init__(self, x, need, parts):
         self.x, self.need, self.parts, self.row, self.fine, self.dived, self.through = x, need, parts, 9, None, False, 0
+        self.told = False                              # he already knows if he was too late or too early
 
 
 class Row:
@@ -79,8 +82,8 @@ class Drummer(Game):
     title = "They Do What You Do"
     sign = "left"
     how = "You have the drum, and twenty people do what you do. Duck under the bridges so nobody bumps their head."
-    controls = [("space", "drum"), ("down", "duck"), ("up", "paddles up"), ("mouse", "click, low, high")]
-    goals = (150, 320, 500)
+    controls = [("space", "drum"), ("down", "duck"), ("up", "paddles up"), ("mouse", "click to drum, low to duck, high for paddles up")]
+    goals = (225, 375, 525)
     scene = "town_back"
     bounds = (0, 0, 640, 300)
     instruments = "bass-drum"
@@ -97,7 +100,11 @@ class Drummer(Game):
         self.gate_x, self.gate_down, self.shut = None, 0, False
         self.heads = 0
         self.standing, self.done, self.with_us, self.last_move, self.rows, self.crew = False, 0, 20, None, [], []
-        self.hint, self.bay, self.slid = None, None, self.bx
+        self.bay, self.slid = None, self.bx
+        self.sloppy = SLOPPY[min(3, self.lost_rounds)]
+        self.knows, self.tries_left, self.waited = {DUCK: False, UP: False}, {DUCK: 3, UP: 3}, 0
+        self.over_ice = False
+        self.strokes, self.fast_told = 0, -9          # how many times he hit the drum when it was time
         self.town = [Actor(name, 0, i + 2 * n, joint="top", shadow=False, alpha=1 - n) for n, name in enumerate(("town_dusk", "town_night")) for i in range(2)]
         self.snows = [Actor("snow_far" if i < 2 else "snow_near", 320, 178, shadow=False, alpha=0.9) for i in range(4)]
         self.bus = Actor("school_bus", 0, 8, shadow=False)
@@ -106,6 +113,7 @@ class Drummer(Game):
         self.streaks = [Line([(0, 0), (1, 0)], "#c9dcff", 2, layer=None, y=290, z=290, alpha=0) for i in range(6)]
         self.boat = Boat(self, self.bx, LINE, True, "thor_paddles")
         self.boat.boss.lit = True
+        self.tip = KeyPlate(x=self.bx + DRUM, y=PLATE)
         self.looks(0)
 
     # ---- the story
@@ -113,18 +121,16 @@ class Drummer(Game):
     def play(self):
         """First everything once, while the boat still lies next to the bus that's stuck."""
         self.sound("motor")
-        self.call("The buses don't run today, so everybody goes by boat", seconds=3)
+        self.call("No buses today, so we go by boat", seconds=3)
         yield 2.2
         self.boat.boss.say("Do what I do!", 1.6)
         yield 0.6
-        yield from self.asks_for(DUCK, "down", "Hold Down, and they all duck")
-        yield from self.asks_for(UP, "up", "Hold Up, and the paddles go up")
+        yield from self.asks_for(DUCK, "Hold Down, and they all duck")
+        yield from self.asks_for(UP, "Hold Up, and the paddles go up")
         self.asks = "drum"
-        self.call("Hit the drum with Space, and they paddle")
-        self.shows_key("space")
+        self.call("Hit the drum with Space")
         hits = self.hits
         yield self.until(lambda: self.hits > hits + 1, 6)
-        self.hush_key()
         self.asks, self.part = None, "town"
         self.fast = max(self.fast, 120)
         began = self.time
@@ -140,10 +146,9 @@ class Drummer(Game):
         yield from self.to_the_gate()
         yield from self.the_bay()
 
-    def asks_for(self, pose, key, text):
+    def asks_for(self, pose, text):
         self.asks = pose
         self.call(text)
-        self.shows_key(key)
         t = 0
         while t < 0.45:
             t = t + self.dt if self.pose == pose else 0
@@ -153,27 +158,98 @@ class Drummer(Game):
                 break
             yield
         self.lost = 0
-        self.hush_key()
         self.asks = 0
         yield 0.9
 
-    def shows_key(self, key):
-        self.hush_key()
-        self.hint = Key(key, self.bx + DRUM, 138)
+    # ---- the key over his head
 
-    def hush_key(self):
-        if self.hint:
-            self.hint.remove()
-            self.hint = None
+    def far(self):
+        """So far before and behind the middle he has to be down, or the last row still bumps into it."""
+        return WIDE - 10 + self.sloppy * 9
+
+    def says_it(self):
+        """The line on top is about the bridges, and only while ice comes it's about the ice."""
+        if self.part != "town" or self.funny or not self.gates:
+            return
+        at, far = self.way + DRUM, self.far()
+        soon = next((g for g in self.gates if at <= g.x + far), None)
+        ice = soon is not None and soon.need == UP and soon.x - far - at < 2 * max(120, self.fast)
+        if ice != self.over_ice:
+            self.over_ice = ice
+            self.call("Lift the paddles over the ice" if ice else "Drum, and duck under the bridges")
+
+    def shows_key(self):
+        """What he needs next, pale when it's coming and bright when it's time."""
+        self.tip.x, self.tip.y = self.bx + DRUM, PLATE
+        key, word, now = self.next_key()
+        if key and self.with_mouse:
+            word = {"Duck": "Go low", "Paddles up": "Go high", "Keep holding": "Stay there", "Let go": "Back to the middle", "Arms up": "Click high", "Down": "Click low", "Left": "Click left",
+                    "Right": "Click right"}.get(word, word)
+            key = "mouse"
+        self.tip.show(key, word, now)
+
+    def next_key(self):
+        if self.part == "bay":
+            if self.last_hit:
+                return "space", "Drum", True
+            if self.moves_on and self.time - self.last > 0.5:
+                return MOVES[self.done % 5] if MOVES[self.done % 5][0] != self.last_move else MOVES[(self.done + 1) % 5]
+        elif self.asks in (DUCK, UP):
+            return self.pose_key(self.asks)
+        elif self.asks == "drum":
+            return "space", "Drum", self.time - self.last > self.ready
+        elif self.asks == 0:
+            pass
+        elif self.part == "sprint":
+            return "space", "Drum fast", True
+        elif self.funny:
+            last = self.tried[-1] if self.tried else ""
+            if last != "drum":
+                return "space", "Drum", True
+            return ("up", "Paddles up", True) if self.tried[-2:-1] == ["duck"] else ("down", "Duck", True)
+        elif self.part == "town":
+            at, far = self.way + DRUM, self.far()
+            for gate in self.gates:
+                if at > gate.x + far:
+                    if self.pose == gate.need and at < gate.x + far + 220:
+                        return "down" if self.pose == DUCK else "up", "Let go", True
+                    continue
+                soon = (gate.x - far - at) / max(120, self.fast)
+                if soon < 2:
+                    key, word, now = self.pose_key(gate.need)
+                    return key, word, soon < 0.8 or self.pose == gate.need
+                break
+            if self.strokes < 6 or self.time - self.last > 2.2:
+                return "space", "Drum", self.time - self.last > self.ready
+        return None, "", True
+
+    def pose_key(self, need):
+        return "down" if need == DUCK else "up", "Keep holding" if self.pose == need else "Duck" if need == DUCK else "Paddles up", True
+
+    def waits_for_him(self, dt):
+        """In front of the first bridge and the first ice the boat waits until he does it, so nobody bumps a head before he knows how."""
+        at = self.way + DRUM
+        for gate in self.gates:
+            left = gate.x - self.far() - 14 - at
+            if self.knows[gate.need] or left < -40 or left > 260:
+                continue
+            if self.pose == gate.need:
+                self.fast = clamp(self.fast, 200, 260)
+            elif self.waited < 6:
+                self.fast = min(self.fast, max(0, left * 2))
+                if left < 60:
+                    self.waited += dt
+            return
 
     def little_kids(self):
         """Little kids run along next to the water and want to see something funny. Whatever he does counts."""
         self.gates_on = False
         yield self.until(lambda: not self.gates, 5)
-        self.kids = [Actor("little%d_0" % i, 700 + 44 * i, QUAY, scale=0.8, hops=False, shadow=True) for i in range(3)]
+        self.over_ice = False
+        self.kids = [Actor("little%d_0" % i, -130 + 44 * i, QUAY, scale=0.8, hops=False, shadow=True) for i in range(3)]
         self.funny, self.tried = 1, []
-        self.kids[1].say("Do something funny!", 2.6, big=True)
-        self.call("Do something funny! Drum, duck, paddles up")
+        self.kids[0].say("Do something funny!", 2.6, big=True)
+        self.call("Do something funny for the kids!")
         yield self.until(lambda: len(self.tried) >= 7, 8.5)
         self.funny = 0
         self.kids[0].say("Again!", 1.4)
@@ -183,7 +259,7 @@ class Drummer(Game):
         """Somebody else is late too. They copy him as well, but they are half a boat behind, so they duck too early."""
         self.rival = Boat(self, -720, LINE - 42, False, "red-20")
         self.sound("clack")
-        self.call("The red boat copies you too early", seconds=4)
+        self.call("The red boat only copies you", seconds=4)
         self.after(4.2, self.call, "Drum, and duck under the bridges")
         self.copy = 1
 
@@ -191,7 +267,7 @@ class Drummer(Game):
         self.gates_on = False
         yield self.until(lambda: not self.gates, 4)
         self.part, self.copy = "sprint", 0
-        self.call("The gate's shutting! Drum as fast as you can!")
+        self.call("The gate's closing! Drum fast!")
         began = self.time
         for row in ROWS:                                # they stand there already, one part in every step so nothing gets stuck
             self.rows.append(Row(*row))
@@ -201,8 +277,7 @@ class Drummer(Game):
         self.tower = Actor("tower", 0, 176, shadow=False)
         self.door = [Actor("door", 0, y, shadow=False, joint="bottom") for y in (LINE - 14, 300)]
         self.asks = DUCK
-        self.call("Down!")
-        self.shows_key("down")
+        self.call("Duck under the gate!")
         self.fast = max(self.fast, 330)
         self.part = "gate"
         # the points come down behind him row by row, and the last row has a hand's width left
@@ -212,7 +287,6 @@ class Drummer(Game):
             self.fast = max(self.fast, 300)
             yield
         self.asks = None
-        self.hush_key()
         self.gate_down, self.shut = 1, True
         self.sound("door_close")
         self.sound("metal")
@@ -239,7 +313,7 @@ class Drummer(Game):
         # now they hold their lights down until it's their turn
         for row in self.rows:
             row.does(self.time + 0.03 * (14 - row.part), "wait")
-        self.call(self.which_moves(), "650 people do it with you")
+        self.call(self.which_moves(), "650 people are watching you")
         yield 0.5
         self.moves_on = True
         yield self.until(lambda: self.with_us >= 650, 17)
@@ -252,10 +326,8 @@ class Drummer(Game):
         self.sound("gasp")
         yield 1.1
         self.last_hit = True
-        self.call("Now!")
-        self.shows_key("space")
+        self.call("Now hit the drum!")
         yield self.until(lambda: not self.last_hit, 3)
-        self.hush_key()
         self.call()
         self.last_hit = False
         yield from self.boom()
@@ -314,7 +386,7 @@ class Drummer(Game):
             self.after(0.24, self.sound, "cloth")
 
     def which_moves(self):
-        return "Click up, down, left, right, middle" if self.with_mouse else "Left, right, up, down and Space"
+        return "Click anywhere, they all copy you" if self.with_mouse else "Press arrows, they all copy you"
 
     def shows(self, one, pose):
         if one.gone:
@@ -382,8 +454,6 @@ class Drummer(Game):
             parts = [Actor("ice", -200, 303, shadow=False), Actor("gull-standing", -200, 303.1, shadow=False)]
             if chance(0.5):
                 parts[1].flip = True
-        if self.made in (1, 3):
-            parts.append(Key("down" if need == DUCK else "up", 320, 150, alpha=0))
         self.gates.append(Gate(x, need, parts))
 
     def passes(self, gate):
@@ -403,6 +473,9 @@ class Drummer(Game):
                 if need == UP:
                     gate.parts[0].picture = "ice_broken"
                     self.sound("crate")
+        if not gate.told and way + DRUM > gate.x + self.far() + 2:
+            gate.told = True
+            self.tells(gate)
         while gate.row >= 0 and way + FIRST + GAP * gate.row > gate.x + WIDE * 0.4:
             self.row_goes(gate, gate.row)
             gate.row -= 1
@@ -411,9 +484,36 @@ class Drummer(Game):
             for part in gate.parts:
                 part.remove()
 
+    def tells(self, gate):
+        """Right away one word about what was off, so he knows why some of them get snow on their heads."""
+        need, far = gate.need, self.far()
+        fine = self.did(gate.x - far, gate.x + far, need)
+        self.tries_left[need] -= 1
+        self.knows[need] = self.knows[need] or fine or self.tries_left[need] < 1
+        self.waited = 0
+        if fine:
+            return
+        late, early, was = True, True, None
+        for spot, pose in self.track:
+            if pose == need and spot < gate.x + far:
+                was = spot
+                late = spot > gate.x - far
+                early = False
+            elif was is not None and pose != need and gate.x - far < spot < gate.x + far:
+                early = True
+        if was is None:
+            word = "Nobody ducked" if need == DUCK else "Paddles weren't up"
+        elif late and early:
+            word = "Hold it longer"
+        elif late:
+            word = "Too late"
+        else:
+            word = "Up too early" if need == DUCK else "Down too early"
+        self.float(word, (self.boat.x + DRUM, 98), "bad")
+
     def row_goes(self, gate, n):
         """The further back a row sits, the later it ducks and the sooner it comes up again."""
-        room = WIDE - 10 + SLOPPY * (9 - n)
+        room = WIDE - 10 + self.sloppy * (9 - n)
         if self.did(gate.x - room, gate.x + room, gate.need):
             gate.through += 1
             self.score += 2
@@ -421,7 +521,7 @@ class Drummer(Game):
             if gate.through == 10:
                 self.fast += 40
                 self.sound("wave")
-                self.float("All twenty!", (self.boat.x + 230, 150), "good")
+                self.float("All twenty! +20", (self.boat.x + 200, 112), "good")
         else:
             for one in self.boat.all:
                 if one.n == n:
@@ -431,6 +531,8 @@ class Drummer(Game):
             self.burst("stars", (self.boat.x + FIRST + GAP * n, 180), 2)
             if gate.need == DUCK:
                 self.boat.snow_on(n)
+        if n == 0 and 0 < gate.through < 10:
+            self.float("%d of 20 +%d" % (2 * gate.through, 2 * gate.through), (self.boat.x + 200, 112))
         if n == 0 and gate.through < 5:
             self.fast *= 0.75
             self.flow = max(0, self.flow - 3)
@@ -486,12 +588,17 @@ class Drummer(Game):
             self.flow = max(0, self.flow - 4)
             self.fast += 12 if since > self.ready * 0.4 else -10                  # a bit early still helps a bit, drumming like crazy only gets the paddles tangled
             self.sound("clack")
+            self.strokes = min(self.strokes, 4)
+            if self.time - self.fast_told > 2.5:
+                self.fast_told = self.time
+                self.float("Too fast", (boat.x + DRUM, 98), "bad")
             for one in boat.all:
                 one.late = random.uniform(0, 0.4)
                 one.tilt = random.choice((-18, -9, 10, 18))
                 self.after(0.6, setattr, one, "tilt", 0)
         else:
             self.flow = min(10, self.flow + 1) if since < 3 else 1
+            self.strokes += 1
             boat.beat = self.ready
             boat.stroke()
             self.sound("stroke")
@@ -504,7 +611,7 @@ class Drummer(Game):
         if self.funny and (not self.tried or self.tried[-1] != what):
             self.tried.append(what)
             self.score += 4
-            self.float("+4", (self.kids[2].x + 40, 122), "good")
+            self.float("+4", (self.kids[0].x - 34, 112), "good")
             self.sound("pop")
             for kid in self.kids:
                 self.after(0.25, kid.hop, 16)
@@ -525,7 +632,7 @@ class Drummer(Game):
             pose = UP if self.mouse[1] < 134 else DUCK if self.mouse[1] > 208 else 0
         # nobody can hold a paddle up or his head down for long, so staying there doesn't help
         self.asked, self.asked_for = pose, self.asked_for + dt if pose == self.asked else 0
-        if self.asked_for > 1.9 and self.asks is None or self.standing or self.part == "bay":
+        if self.asked_for > 3 and self.asks is None or self.standing or self.part == "bay":
             pose = 0
         self.posed += dt
         if pose != self.pose:
@@ -542,7 +649,8 @@ class Drummer(Game):
         self.adds_gates()
         for gate in list(self.gates):
             self.passes(gate)
-        self.fast = max(self.fast * max(0, 1 - (0.25 if self.pose else 0.8) * dt), 90 if self.part != "quay" else 0)
+        self.fast = max(self.fast * max(0, 1 - (0.25 if self.pose else 0.8) * dt), 120 if self.part != "quay" else 0)
+        self.waits_for_him(dt)
         if self.part == "bay":
             self.fast = 190 if not self.arrived else 0
         self.way += self.fast * dt
@@ -551,6 +659,8 @@ class Drummer(Game):
         self.bx = boat.x = int(self.slid)
         self.boat_moves(dt)
         self.looks(dt)
+        self.says_it()
+        self.shows_key()
 
     def does(self, off, n=0):
         """What somebody does who sits there: at the beginning a moment after him, and later at the spot where he did it."""
@@ -564,7 +674,7 @@ class Drummer(Game):
                     break
                 now = pose
             return now
-        then, room = 0, SLOPPY * n
+        then, room = 0, self.sloppy * n
         for spot, pose in self.track:
             if spot <= self.way + off - room:
                 now = pose
@@ -606,7 +716,7 @@ class Drummer(Game):
         """Twenty more who look over at Thor and do what he does, and a moment later the bridge gets to them."""
         boat = self.rival
         # it stays half a boat behind, so its head never gets close to ours. the slower he drums, the more it catches up
-        want = -150 - clamp((self.fast - 200) * 0.3, 0, 70) if self.copy else -900
+        want = -184 - clamp((self.fast - 200) * 0.3, 0, 70) if self.copy else -900
         self.behind += clamp((want - self.behind) * 1.4, -230, 170) * dt
         boat.x = int(self.bx + self.behind)
         for one in boat.all:
@@ -634,7 +744,7 @@ class Drummer(Game):
         night = clamp((time - 18) / 45, 0, 1)
         self.boat.snow = "#d9d2e2" if night > 0.4 else "#ecd8e0" if night > 0.1 else "#ffdfe0"
         for i, one in enumerate(self.town):
-            one.x, one.z = round(slides_by(way * 0.5, i % 2) + 24), one.y + 42
+            one.x, one.z = round(slides_by(way * 0.5, i % 2) - 24), one.y + 42
             if i > 1:
                 one.alpha = night
         for i, one in enumerate(self.snows):
@@ -666,16 +776,11 @@ class Drummer(Game):
                 back.x, back.z, front.x, front.z = x, 190 - 200, x, 302 - 291
             else:
                 back.x, back.z, front.x, front.z = x, 303 - 306, x + 12, 303 - 276
-            if len(gate.parts) > 2:
-                gate.parts[2].x = x
-                gate.parts[2].alpha = 1 if 12 < x < 628 else 0
         for i, kid in enumerate(self.kids):
             # up on the snow, over everybody's heads and left of the dragon's horns
-            to = self.bx + 292 + 40 * i if self.part == "town" and not self.rival else -90 - 40 * i
+            to = self.bx + 250 + 40 * i if self.part == "town" and not self.rival else -90 - 40 * i
             kid.x += clamp((to - kid.x) * 2, -190, 400) * dt
             kid.picture = "little%d_%d" % (i, int(time * 13 + 3 * i) % 8)
-        if self.hint:
-            self.hint.x = self.bx + DRUM
         if self.gate_x is not None:
             self.gate_looks(dt)
 
@@ -730,7 +835,7 @@ class Drummer(Game):
             for one in self.front:
                 one.tint = "#e8b070"
         if self.sign_now:
-            self.sign_now.alpha = clamp(1.4 - (self.time - self.sign_now.born) * 1.3, 0, 0.95)
+            self.sign_now.alpha = clamp(2 - (self.time - self.sign_now.born) * 1.3, 0, 1)
         if self.crew and self.moves_on and self.time - self.shown > 0.75:
             self.shown = self.time + 99
             self.thor.picture = "me_srest"

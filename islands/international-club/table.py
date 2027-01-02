@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Words, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Words, chance, clamp, people, pictures, shuffled
 
 # the table from above in thirty steps of 4 degrees, and three more for when it's so fast that you only see rings
 pictures("tops.png", 400, 164, ["top%d" % n for n in range(33)], whole=True)
@@ -18,10 +18,14 @@ DRY = ["gimbap", "delight", "dumplings", "tacos", "salad", "melon", "flatbread"]
 SOUPS = ["pho", "red_soup"]
 NAMES = {"gimbap": "gimbap", "delight": "Turkish Delight", "dumplings": "dumplings", "tacos": "tacos", "salad": "salad", "melon": "watermelon",
          "flatbread": "flatbread", "pho": "pho", "red_soup": "borscht", "cake": "cake"}
+DRAGS = {"Hold the right arrow key.": "Drag the front of it to the right.", "Hold the left arrow key.": "Drag the front of it to the left.",
+         "Hold an arrow key, and let go to stop.": "Drag it, and hold still to stop.", "Space stops the table.": "Drag it slowly.",
+         "Scare the gull! Tap one arrow fast.": "Scare the gull! Drag it fast.", "Get it back! Tap one arrow key fast!": "Get it back! Click as fast as you can!"}
 TRUE = {"pho": "People eat pho for breakfast.", "red_soup": "The red comes from beets.", "gimbap": "Gimbap is picnic food.", "delight": "This one tastes like roses."}
 SIDES = ["east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east"]
-CLOUDS = [(320, 236), (112, 286), (52, 178), (92, 106), (184, 95), (456, 95), (548, 106), (588, 178), (528, 286)]
-FEED = "Feed everybody!"
+BACK = 113                                              # the two at the back: right under the line on top, and over everybody's head
+CLOUDS = [(320, 236), (112, 286), (52, 178), (92, 112), (184, BACK), (456, BACK), (548, 112), (588, 178), (528, 286)]
+FEED = "Turn every dish to whoever wants it"
 
 
 def around(angle, far=1):
@@ -32,10 +36,10 @@ def around(angle, far=1):
 
 class Table(Game):
     title = "The Table Turns"
-    how = "Shove the table with Left and Right, and hold it with Space when the right dish is in front of somebody. Feed as many people as you can before 3:30."
-    controls = [("left right", "shove it"), ("space", "hold it"), ("drag", "does both")]
+    how = "Everybody here is thinking of a dish. Turn the table until that dish stands in front of them. Feed as many people as you can before 3:30."
+    controls = [("left right", "turn the table"), ("space", "stop it"), ("drag", "turn the table with it, or click to stop it")]
     scene = "harbor"
-    goals = (20, 40, 56)
+    goals = (20, 44, 62)
     school = "International Club meets {days} in {where}, from {time}."
     moves = []
     darkness = 0.5
@@ -44,21 +48,22 @@ class Table(Game):
         self.turned, self.spin, self.went, self.still, self.stands, self.way = 0, 0, 0, 0, True, 1
         self.grab, self.many, self.fed, self.asked, self.reads, self.part, self.top_speed = None, 1, 0, 0, False, "food", 0
         self.cake, self.gull, self.next_one, self.pushed, self.creaks, self.wet, self.told, self.hears = None, None, None, 0, 0, 0, [], 0
-        self.job, self.stopping, self.pieces, self.by_hand = None, False, 8, False
+        self.job, self.stopping, self.by_hand, self.reading = None, False, False, (None, None)
+        self.lesson, self.taps, self.rests, self.helps, self.wrongs, self.wave = True, False, 0, None, 0, 0
         self.sheets()
         self.table = Actor("top0", CX, 165.4, z=165.4 - 276, shadow=False)
         self.dishes = [None] * SEATS
         self.thor = Actor("thor", CX, 324, face="north", shadow=False, seat=0)
         self.paws = [Actor("paw_left", 0, 0, shadow=False, home=276), Actor("paw_right", 0, 0, shadow=False, home=364)]
-        self.friends = []
+        self.friends, self.named = [], []
         seats = shuffled([1, 2, 3, 4, 6, 7, 8])
         for p in FRIENDS:
             seat = 5 if p == "girl-curls" else seats.pop()
-            f = Actor(p, 0, 0, shadow=False, seat=seat, wants=None, full=0, low=0, lean=0, looks=0)
+            f = Actor(p, 0, 0, shadow=False, seat=seat, wants=None, reads=False, full=0, low=0, lean=0, looks=0)
             f.cloud = Actor("thought", 0, 0, layer="screen", shadow=False, alpha=0)
             f.dot = Actor("thought_dot", 0, 0, layer="screen", shadow=False, alpha=0)
             f.dream = Actor("gimbap", 0, 0, layer="screen", shadow=False, alpha=0)
-            f.word = Words("", 0, 0, color="#fff4d8", layer="screen", alpha=0)
+            f.word = Words("", 0, 0, size=2, color="#fff4d8", plate=True, layer="screen")
             f.mouth = Actor(None, 0, 0, layer="screen", shadow=False)
             self.sit(f, 90 + STEP * seat)
             self.friends.append(f)
@@ -67,6 +72,7 @@ class Table(Game):
         for slot, kind in zip((7, 1, 3, 5, 0), ["dumplings"] + shuffled([k for k in DRY if k != "dumplings"])):
             self.put(kind, slot)
         self.place()
+        self.tip = KeyPlate(None, "", None, CX, 286, layer="screen")
         self.every(0.35, self.life)
 
     def life(self):
@@ -102,7 +108,7 @@ class Table(Game):
         self.light = Actor(None, CX, 150, shines=235)
         self.rains = [Actor("rain", CX, 300 + n, layer="floor", shadow=False, alpha=0.8) for n in range(2)]
         self.ferry = Actor("ferry", 800, 310, z=246, layer="floor", shadow=False, tint="#7d98a6")
-        self.time_now = Words("Monday 2:30", 48, 40, color="#ffd98a", plate=True)
+        self.time_now = Words("Monday 2:30", 606, 34, color="#ffd98a", plate=True)
 
     # ---- who sits where, and what stands where
 
@@ -114,13 +120,20 @@ class Table(Game):
         f.face = self.side(CX - f.x, (CY + 34 - f.y) * 2)
 
     def speaks(self, f, text, seconds):
-        """The two at the back sit right under the line on top, so what they say stands next to them. The ones beside them lean out a little, away from the clouds."""
-        if f.home[1] > 200:
+        """The two at the back sit right under the line on top, so what they say stands next to them, and at the sides it would be in front of somebody else."""
+        if f.home[1] > 250:
             f.say(text, seconds)
             return
         line = len(text) if len(text) < 24 else len(text) / 2 + 1
-        f.mouth.x, f.mouth.y = f.home[0] + math.copysign(27 + (1.8 * line if f.home[1] < 150 else 0), f.home[0] - CX), 112
+        f.mouth.x, f.mouth.y = f.home[0] + math.copysign(27 + (1.8 * line if f.home[1] < 150 or f.home[1] > 200 else 0), f.home[0] - CX), max(112, f.home[1] - 62)
+        for w in self.named:
+            if self.covers(w, f.mouth):
+                w.alpha = 0
         f.mouth.say(text, seconds)
+
+    def covers(self, name, mouth):
+        """The name of a dish is bigger and would be in front of what somebody says right there."""
+        return abs(mouth.x - name.x) < 190 and abs(mouth.y - name.y) < 50
 
     def hushes(self, f):
         f.hush()
@@ -164,38 +177,61 @@ class Table(Game):
     # ---- the story
 
     def play(self):
-        self.ask(self.her, self.dishes[7])
-        self.call("Turn the table until the dumplings are in front of her", "Hold the right arrow key.")
-        hint = Key("right", CX + 88, 262)
-        yield self.until(lambda: self.fed)
-        hint.remove()
-        self.clock = self.length = 98
+        yield from self.first()
+        self.lesson = False
+        self.clock = self.length = 94
         self.many = 2
-        self.tell()
-        yield from self.late(91)
+        self.tell(FEED, "Hold an arrow key, and let go to stop.")
+        self.after(7, self.tell)
+        yield from self.late(88)
         self.many = 3
-        yield from self.late(82)
+        yield from self.late(80)
         yield from self.soup()
-        yield from self.late(64)
+        yield from self.late(63)
         yield from self.bird()
-        yield from self.late(48)
+        yield from self.late(47)
         yield from self.swap()
         self.many, self.reads = 4, True
         yield from self.late(30)
         yield from self.cakes()
 
+    def first(self):
+        """Two people, one after the other: first the right key, then the left one. Nothing can go wrong, because the table stops there by itself."""
+        self.ask(self.her, self.dishes[7])
+        self.call("Turn the dumplings to her!", "Hold the right arrow key.")
+        self.point(self.dishes[7])
+        yield self.until(lambda: self.fed)
+        self.point()
+        yield 1.1
+        two = [f for f in self.friends if f is not self.her and self.front_of(f, self.shift() + 2)]
+        f = random.choice(two)
+        dish = self.front_of(f, self.shift() + 2)
+        self.ask(f, dish)
+        self.call("Now turn the %s to %s!" % (NAMES[dish.kind], "her" if "girl" in f.picture else "him"), "Hold the left arrow key.")
+        self.point(dish)
+        since = self.time
+        yield self.until(lambda: self.fed > 1 or self.time - since > 20)
+        self.point()
+
     def late(self, seconds):
         """Until there's only so much time left, or none at all."""
         yield self.until(lambda: self.clock is None or self.clock < seconds)
 
+    def call(self, text=None, sub=None, seconds=None, over=None):
+        """The line on top says what his hand is on, the keys or the mouse."""
+        self.reading = text, sub
+        if self.by_hand:
+            text, sub = DRAGS.get(text, text), DRAGS.get(sub, sub)
+        super().call(text, sub, seconds, over)
+
     def tell(self, text=None, sub=None):
         """The line on top says what to do. Under it stands how many had something so far, because a line that changes all the time would fade in all the time."""
         self.job = text or FEED
-        self.call(self.job, sub if text else "%d dish%s so far" % (self.score, "" if self.score == 1 else "es"))
+        self.call(self.job, sub if sub or text else "%d dish%s so far" % (self.score, "" if self.score == 1 else "es"))
 
     def soup(self):
         """Two soups come, and those slide."""
-        self.tell("The soup slides when the table's too fast!", "Hold it with Space.")
+        self.tell("Soup! Turn slowly, or it slides off.", "Space stops the table.")
         self.after(5, self.tell)
         self.run(self.thunder())
         empty = [n for n in range(SEATS) if not self.dishes[n]]
@@ -241,12 +277,12 @@ class Table(Game):
             g.picture = "gull_up" if n // 6 % 2 else "gull_down"
             yield
         g.thump(2)
-        self.tell("Shove hard, or the gull eats it all!", "Two or three quick ones.")
+        self.tell("Scare the gull! Tap one arrow fast.", "It only leaves when the table is fast.")
         g.at_angle, g.far, g.eats, fast, since = self.turned + 90, 0.0, 0, 0, self.time
         while fast < 0.35 and self.time - since < 14:
             much = abs(self.spin)
             g.far = clamp(g.far + ((much / 140) ** 2 - 1) * 0.5 * self.dt, 0, 0.62)
-            fast = fast + self.dt if much > 185 else 0
+            fast = fast + self.dt if much > 185 - 20 * self.lost_rounds else 0
             g.eats += self.dt if much < 60 else 0
             g.picture = "gull_screams" if much > 170 else "gull_brakes" if much > 60 else "gull_stands"
             self.stand(g, self.turned + g.at_angle)
@@ -255,10 +291,10 @@ class Table(Game):
                 g.eats = 0
                 self.peck(g)
             yield
-        self.gull = None
+        self.gull, self.went = None, 0
         self.sound("gull")
         self.sound("flock")
-        self.float("Bye!" if fast else "Now it's full.", (g.x, g.y - g.z - 40), "good" if fast else "bad")
+        self.run(self.label("Bye!" if fast else "Now it's full.", CX, CY, 1.1, "#ffe28a" if fast else "#ff9c80"))
         self.burst("smoke", (g.x, g.y - g.z), 6)
         self.run(self.leaves(g))
         self.tell()
@@ -347,6 +383,7 @@ class Table(Game):
         self.shake(5, 0.5)
         self.light.shines = 0
         self.darkness = 0.93
+        self.lantern.glide(CX, -130, 0.8)                    # somebody pulls it up, so the cake isn't behind it
         for n, d in enumerate(self.dishes):
             if d:
                 self.after(0.06 * n, self.clear, d)
@@ -359,18 +396,15 @@ class Table(Game):
         self.flames = [Actor("flame", 0, 0, shadow=False, layer="air", joint="bottom") for i in range(4)]
         self.glow()
         yield from self.falls(c)
-        job = "Bring the cake to the lantern, softly!"
-        self.tell(job, "Too fast, and the candles go out.")
-        self.after(4, self.tell, job)
+        job = "Bring the cake to the orange lantern"
+        self.tell(job, "Slowly, or the candles go out.")
         self.lamp = Actor("lantern-orange", 0, 0, layer="air", joint="top", shadow=False, swings=9, alpha=0)
         for f in self.friends:
-            self.speaks(f, "Me!", 1.1)
             f.hop(12)
             self.sound("huh")
             yield 0.09
         yield 0.5
         until, left = self.time + 21, list(self.friends)
-        self.pieces = 8
         while left and self.time < until:
             near = [f for f in left if 2 <= min(self.far_to(f), 9 - self.far_to(f)) <= 4]
             f = self.next_one = random.choice(near or left)
@@ -395,6 +429,8 @@ class Table(Game):
     def holds_up(self, f):
         """A paper lantern in the dark, so he sees from anywhere who's next."""
         side = 1 if f.home[0] < CX else -1                   # on the side of the table, so nobody's face is behind it
+        if f.home[1] > 250:
+            side = -side                                     # the two in front hold it on the other side, because the key hangs there
         self.lamp.x, self.lamp.y, self.lamp.z = f.x + side * 21, f.y + 1, f.z + 34
         self.lamp.alpha, self.lamp.shines = 1, 46 + 3 * math.sin(self.time * 7)
 
@@ -413,10 +449,6 @@ class Table(Game):
             fl.x, fl.y = c.x + (-17, -7, 5, 16)[n], c.y - c.z - (55, 58, 55, 55)[n]
             fl.angle = lean + 8 * math.sin(self.time * 11 + n * 2)
 
-    def wicks(self):
-        """How many candles still stand on what's left of the cake."""
-        return (1, 1, 1, 2, 3, 3, 3, 4, 4)[self.pieces]
-
     def candles(self, dt):
         """One goes out when the table's too fast for a moment, and he needs a second to light it again."""
         c = self.cake
@@ -432,7 +464,7 @@ class Table(Game):
                 self.burst("smoke", (c.x, c.y - c.z - 58), 3)
         else:
             c.wind = max(0, c.wind - dt)
-            if c.lit_up < self.wicks() and abs(self.spin) < 70:
+            if c.lit_up < 4 and abs(self.spin) < 70:
                 c.again += dt
                 if c.again > 1:
                     c.again = 0
@@ -454,6 +486,7 @@ class Table(Game):
         self.sound("switch")
         self.light.shines = 235
         self.darkness = 0.5
+        self.lantern.glide(CX, 28, 0.6)
         self.lantern.push = 60
         self.birds = []
         for n, (at, far) in enumerate(((95, 0.62), (170, 0.55), (250, 0.6), (310, 0.5), (25, 0.55))):
@@ -468,18 +501,13 @@ class Table(Game):
         self.thor.say("That's my piece!", 1.6)
         yield 0.8
         self.job = "gulls"
-        hints = [Key("left", CX - 88, 262), Key("right", CX + 88, 262)]
         began = self.time
         fly = 0
         while self.birds:
             turns = abs(self.spin) / 6
             self.top_speed = max(self.top_speed, turns)
             easy = max(0, self.time - began - 5) * 30
-            self.call("Get it back! Shove as fast as you can!", "%d turn%s a minute" % (turns, "" if int(turns) == 1 else "s"))
-            if turns > 30 and hints:
-                for h in hints:
-                    h.remove()
-                hints = []
+            self.call("Get it back! Tap one arrow key fast!", "%d turn%s a minute" % (turns, "" if int(turns) == 1 else "s"))
             for g in list(self.birds):
                 self.holds_on(g, max(120, g.limit - easy), g is self.birds[1 if len(self.birds) > 1 else 0])
             fly += self.dt * abs(self.spin) / 80
@@ -491,8 +519,6 @@ class Table(Game):
             if self.time - began > 18:
                 break                                   # even a gull gets full
             yield
-        for h in hints:
-            h.remove()
         yield from self.ends()
 
     def holds_on(self, g, limit, turn):
@@ -555,9 +581,12 @@ class Table(Game):
         f, p = self.letterman, self.piece
         for g in self.friends:
             g.lean = 0
+        for g in self.birds:                                     # the ones that are full leave, too
+            self.run(self.away(g, clamp((g.x - CX) / WIDE, -1, 1)))
+        self.birds = []
         self.slow(1.2, None, 0.35)
         self.sound("whoosh")
-        yield p.toss(f.x, f.y - 42, 0.9, 90)
+        yield p.toss(f.x, f.y - 10, 0.9, 110)
         self.sound("win")
         self.burst("confetti", p, 14)
         self.darkness = 0.12
@@ -590,22 +619,29 @@ class Table(Game):
 
     def dream(self, f, shown):
         x, y = CLOUDS[f.seat % SEATS]
-        word = shown and f.wants and getattr(f, "reads", False)
-        name = NAMES[f.wants] if word else ""
-        big = len(name) > 6                                     # borscht and Turkish Delight need more cloud
-        if big and y > 250:
-            y += 8                                              # and down there it stays off everybody's shoes
         f.cloud.x, f.cloud.y, f.dream.x, f.dream.y, f.dream.z = x, y, x, y + 1, 9
         f.dot.x, f.dot.y = (x + f.home[0]) / 2, (y - 4 + f.home[1] - 58) / 2
         f.dream.picture = f.wants or "gimbap"
-        f.word.text, f.word.size = name.replace(" ", "\n"), 2
-        f.word.x, f.word.y, f.word.z = x, y + 2, 6 if " " in name else 18 if big else 10
-        for a in (f.cloud, f.dot, f.dream, f.word):
+        for a in (f.cloud, f.dot, f.dream):
             a.alpha = 1 if shown else 0
-        f.cloud.picture = "thought_big" if big else "thought"
-        f.cloud.tint = "#7f93b8" if word else None              # a rain cloud, so light letters are easy to read on it
-        if word:
-            f.dream.alpha = 0
+        f.word.text = NAMES[f.wants] if shown and f.reads and f.wants else ""
+        f.word.x, f.word.y = x, y + 12
+        if f.word.text == NAMES["delight"]:                      # so wide that it has to stay away from people's faces
+            f.word.x = clamp(x + (24 if x > CX else -24), 72, 568)
+            f.word.y = {112: 71, 178: 208}.get(y, y + 12)
+            if y == BACK:                                        # no room for it up there, and the picture says it
+                f.word.text = ""
+
+    def label(self, text, x, y, seconds=1.1, color="#fff4d8"):
+        """A few words on a dark plate, so they can be read over the table and over people."""
+        w = Words(text, x, y, size=2, color=color, plate=True, layer="screen")
+        w.pop(1.15)
+        if any(f.mouth.bubble and self.covers(w, f.mouth) for f in self.friends):
+            w.alpha = 0
+        self.named.append(w)
+        yield seconds
+        self.named.remove(w)
+        w.remove()
 
     def wish(self):
         """Somebody gets hungry. Often it fits with what somebody else wants already, so one stop feeds both of them."""
@@ -627,14 +663,21 @@ class Table(Game):
     # ---- the table
 
     def click(self, x, y, thing):
-        self.grab, self.by_hand = self.hand(x, y) - self.turned, True
+        self.grab = self.hand(x, y) - self.turned
+        if not self.by_hand:
+            self.by_hand = True
+            self.call(*self.reading)
         if self.job == "gulls":
             self.shove(self.way)                         # with the mouse every click is a push here
 
     def press(self, key):
-        self.by_hand = False
+        if self.by_hand:
+            self.by_hand = False
+            self.call(*self.reading)
         if key == "left" or key == "right":
-            self.shove(1 if key == "left" else -1)
+            self.taps = False
+            # with the gulls every push helps, even when he takes turns with the two keys
+            self.shove(self.way if self.job == "gulls" and abs(self.spin) > 40 else 1 if key == "left" else -1)
 
     def shove(self, way):
         """Every press is a push on top of what the table's doing already. A cake is heavier than it looks."""
@@ -667,7 +710,7 @@ class Table(Game):
                 self.pushed = max(self.pushed, 0.4)
         else:
             self.grab = None
-            way, walks = -self.arrows[0], 60 if cake else WALKS
+            way, walks = 0 if self.taps else -self.arrows[0], 60 if cake else WALKS
             if self.stopping:
                 self.reach(0, HOLDS * dt)
             elif way and self.spin * way < walks and not storm:
@@ -694,6 +737,10 @@ class Table(Game):
         """Under 50 it clicks into the next seat, the way it was going."""
         way = 0 if self.stopping or self.by_hand else (self.spin > 0) - (self.spin < 0)
         to = round((self.turned + way * 8) / STEP) * STEP
+        # close counts: a bit too far or not far enough, and it still goes to the seat where somebody gets something
+        glad = [g for g in self.goals_near() if abs(g - self.turned) < 31 + 2 * self.lost_rounds]
+        if glad and not self.stopping:
+            to = min(glad, key=lambda g: abs(g - self.turned))
         if abs(to - self.turned) > 0.8:
             self.reach(clamp((to - self.turned) * 10, -60, 60), 900 * dt)
             return
@@ -709,12 +756,17 @@ class Table(Game):
 
     def update(self, dt):
         self.push(dt)
+        if not self.arrows[0]:
+            self.taps = False
         if self.spin:
             before = self.turned // STEP
             self.turned += self.spin * dt
             self.went += abs(self.spin) * dt
             if self.turned // STEP != before:
                 self.sound("tick")
+            if self.lesson:
+                self.catches()
+        self.guide(dt)
         self.slide(dt)
         self.place()
         self.body(dt)
@@ -723,9 +775,80 @@ class Table(Game):
         if self.clock is not None:
             minutes = int(clamp((self.length - self.clock) / (self.length - 8), 0, 1) * 59)
             self.time_now.text = "Monday %d:%02d" % (2 + (30 + minutes) // 60, (30 + minutes) % 60)
-        if self.part == "food" and self.fed and self.time > self.asked and sum(1 for f in self.friends if f.wants) < self.many:
+        if self.part == "food" and not self.lesson and self.time > self.asked and sum(1 for f in self.friends if f.wants) < self.many:
             self.asked = self.time + random.uniform(0.15, 0.4)
             self.wish()
+
+    def nearest(self):
+        """Who he can feed with the shortest turn, which dish that takes, and how many seats it is. More than 0 is the left key.
+        It stays the same one until that one has something, or the key would jump from one side to the other."""
+        ways = []
+        for f in self.friends:
+            dish = self.cake or next((d for d in self.dishes if d and d.kind == f.wants and not d.up), None)
+            if f.wants and dish and not dish.up:
+                ways.append(((f.seat - dish.slot - self.turned / STEP + 4.5) % SEATS - 4.5, f, dish))
+        best = min(ways, key=lambda w: (w[1] is not self.helps, abs(w[0]))) if ways else None
+        self.helps = best and best[1]
+        return best
+
+    def goals_near(self):
+        """Where the table has to stop so that somebody gets something, each of them the closest way round."""
+        goals = []
+        for f in self.friends:
+            if f.wants:
+                slot = self.cake.slot if self.cake else next((d.slot for d in self.dishes if d and d.kind == f.wants and not d.up), None)
+                if slot is not None:
+                    seats = f.seat - slot
+                    goals.append((seats + SEATS * round((self.turned / STEP - seats) / SEATS)) * STEP)
+        return goals
+
+    def catches(self):
+        """In the first two turns the table stops by itself when the dish is there, and it waits until he lets go of the key."""
+        to = self.nearest()
+        if to and abs(to[0]) < 0.12:
+            self.grab = None
+            self.turned, self.spin, self.stands, self.still, self.taps = round(self.turned / STEP) * STEP, 0, True, 1, True
+            self.sound("clack")
+            self.stopped()
+
+    def guide(self, dt):
+        """The key he needs next hangs beside his paw. In the beginning it's always there, later only when he stands still or got something wrong."""
+        self.rests = 0 if abs(self.spin) > 60 and self.rests < 9 else self.rests + dt
+        way = self.spin if abs(self.spin) > 20 else -1
+        if self.part == "gulls" and self.job != "gulls" or self.part == "swap":
+            self.hangs()
+            return
+        if self.job == "gulls" or self.gull and self.job != FEED:
+            self.hangs("left" if way > 0 else "right", "Tap fast!")
+            return
+        if self.part == "food" and abs(self.spin) > SLIPS and any(d and d.wet and not d.up for d in self.dishes):
+            self.hangs("space", "Stop")
+            return
+        to = self.nearest()
+        if not to or self.fed > 5 and self.rests < (2.5 if self.part == "food" else 1.2) / (1 + self.lost_rounds):
+            self.hangs()
+            self.helps = None                                  # next time it's the closest one again
+            return
+        far, f, dish = to
+        if abs(far) < 0.3:
+            self.hangs()
+            if abs(self.spin) < 60:
+                self.rests = 0
+            return
+        self.hangs("left" if far > 0 else "right", "Turn", dish if self.part == "food" else None)
+        self.wave += dt
+        if self.wave > 1.2:
+            self.wave = 0
+            f.cloud.pop(1.15)
+
+    def hangs(self, key=None, word="", dish=None):
+        """The plate beside his paw, and an arrow over the dish it's about."""
+        self.tip.aside = self.tip.x, self.tip.y = CX + (-84 if key == "left" else 84), 286
+        if key and self.by_hand and key != "space":
+            key, word = ("click", word) if self.job == "gulls" else ("drag", "Fast!" if "fast" in word else word)
+        self.tip.show(key, word)
+        if not self.lesson:
+            self.point(dish)
 
     def body(self, dt):
         """His paws go hand over hand, everybody looks at what they want, and the lantern swings."""
@@ -746,10 +869,6 @@ class Table(Game):
             out = f.lean * 12
             f.x = f.home[0] + out * clamp((f.home[0] - CX) / 90, -1, 1) + (random.uniform(-1, 1) if f.lean > 0.6 else 0)
             f.angle = f.lean * 16 * clamp((f.home[0] - CX) / 90, -1, 1)
-            if self.part == "food" and f.wants and f.reads and self.time - f.since > 6:      # he had time to read it, so now he sees it as well
-                f.reads = False
-                self.dream(f, True)
-                f.cloud.pop(1.1)
             f.looks -= 2 * dt
             if f.looks < 0:
                 f.looks = random.uniform(0.15, 0.4)
@@ -826,14 +945,16 @@ class Table(Game):
             if free and not any(e and e.kind == d.kind for e in self.dishes):
                 yield from self.lands(d.kind, random.choice(free))
 
-    def lose(self, why):
+    def lose(self, why, costs=True):
         """Something went wrong, and that's one dish less."""
-        if not self.fed:
+        if self.lesson:
             return
         self.streak = 0
-        if self.score:
+        self.rests = 9                                         # so the key he needs comes right away
+        if self.score and costs:
             self.score -= 1
-            self.float("-1", (CX, 214), "bad")
+            why += " -1"
+        self.run(self.label(why, CX, CY + 12, 1.5, "#ff9c80"))
         self.sound("huh")
         if self.job == FEED:
             self.tell()
@@ -850,26 +971,25 @@ class Table(Game):
         for f in glad:
             self.feed(f, len(glad))
         if len(glad) > 1:
-            self.float("%s at once!" % {2: "Two", 3: "Three", 4: "Four"}.get(len(glad), "All"), (CX, CY), "good")
+            self.run(self.label("%s at once!" % {2: "Two", 3: "Three", 4: "Four"}.get(len(glad), "All"), CX, CY, 1.1, "#ffe28a"))
         turned, self.went = self.went, 0
-        if hungry and not glad and turned > 20 and self.fed and self.part == "food":
+        if hungry and not glad and turned > 20 and not self.lesson and not self.gull and self.part == "food":
             # one seat at a time is fine as long as he's on his way to somebody
             on = [(self.need(f) - self.shift()) * self.way % SEATS for f in hungry if self.need(f) is not None]
             if not any(0 < n <= 2 for n in on):
                 for f in hungry:
                     f.wiggle()
-                self.lose("")
+                self.wrongs += 1
+                self.lose("Nobody here wants that", self.wrongs > 1)
 
     def feed(self, f, many):
         self.streak += 1
+        self.wrongs = 0
         f.full = self.time + 1.6
         kind, f.wants = f.wants, None
         self.dream(f, False)
         dish = self.cake or self.front_of(f)
         if self.cake:
-            self.pieces -= 1
-            dish.picture = "cake%d" % (3, 3, 3, 4, 5, 6, 6, 7, 8)[self.pieces]
-            dish.lit_up = min(dish.lit_up, self.wicks())
             self.hushes(f)
         bite = Actor("slice" if self.cake else kind, dish.x, dish.y, z=dish.z, shadow=False, scale=0.8, layer="air")
         bite.fly_into(f, 0.3, 26)
@@ -878,7 +998,7 @@ class Table(Game):
         self.score += 1
         self.sound("right")
         self.burst("stars", dish, 6)
-        if self.job == FEED or self.fed == 1:
+        if self.job == FEED and not self.lesson:
             self.tell()
         self.after(0.3, self.yum, f, kind)
 
@@ -888,10 +1008,11 @@ class Table(Game):
         if kind in TRUE and kind not in self.told and self.part == "food":
             self.told.append(kind)
             self.speaks(f, TRUE[kind], 2.6)
-            if f.home[1] < 200:
+            if f.home[1] < 250:
                 f.full = max(f.full, self.time + 2.4)         # up there the next cloud comes right where the words are, so it waits
         elif kind != "cake":
-            self.float(NAMES[kind], (f.home[0], f.home[1] - 30))
+            x, y = CLOUDS[f.seat]
+            self.run(self.label(NAMES[kind].replace(" ", "\n"), x, y + 2 if y == BACK else y - 18))
 
     def time_up(self):
         self.clock = None

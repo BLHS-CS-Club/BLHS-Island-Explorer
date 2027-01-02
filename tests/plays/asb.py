@@ -10,7 +10,7 @@ def plays(me, game):
 # ---- the cannon
 
 def spot(row, seat):
-    return 26 + 42 * seat, 232 - 30 * row - 48
+    return 26 + 42 * seat, 244 - 28 * row - 48
 
 
 def point(me, game, row, seat):
@@ -20,7 +20,11 @@ def point(me, game, row, seat):
         x, y = spot(row, seat)
         lit = spot(game.row, game.seat)
         if (game.row, game.seat) != (row, seat) and abs(lit[0] - x) + abs(lit[1] - y) < 80 and me.thinks(("not yet", row, seat), 0.5):
-            x, y = x + (x - lit[0]) * 0.25, y + (y - lit[1]) * 0.25
+            # and when that wasn't enough, a little more every second
+            if getattr(me, "off_by", (None,))[0] != (row, seat):
+                me.off_by = (row, seat), me.now
+            more = 0.25 * (1 + min(4, int(me.now - me.off_by[1])))
+            x, y = x + (x - lit[0]) * more, y + (y - lit[1]) * more
         me.aim(x, y)
     else:
         for ways, far in ((("left", "right"), seat - game.seat), (("down", "up"), row - game.row)):
@@ -54,6 +58,9 @@ def assembly(me, game):
         me.target = None
         me.shot += 1
     me.pushing = game.push is not None
+    if me.pushing and game.tip.text.endswith(("Hold", "Let go")):
+        # the key next to him says what to do until nine people light up
+        me.learns("nine")
     if not me.target:
         me.target = next_one(me, game)
     if me.target:
@@ -103,9 +110,6 @@ def parade(me, game):
     """He walks to the next ones who wave, goes around whoever would cost him some, and squeezes until all of his are past."""
     him = game.me
     GATE = __import__("parade").GATE
-    if game.told and me.thinks("told", 1):
-        # the game said it when he lost the first ones
-        me.learns("the back")
     if game.inside is not None:
         # first in front of the door, and then straight through it with everybody in a line behind him
         me.hold("mouse" if me.clicks else "space", "through")
@@ -118,13 +122,20 @@ def parade(me, game):
     new = [it for it in map(place, game.groups + game.pets + game.lines) if it not in me.seen and him.x - 60 < it[0] < game.camera + 620]
     if new and me.thinks(("sees", min(new)), 0.7):
         me.seen.add(min(new))
+    # an arrow over him says that he walks right at a dog or a food truck, so then he knows it's there
+    if game.danger and "Go around" in game.tip.text and me.thinks(("around", int(game.danger.x)), 0.6):
+        me.seen.update(place(it) for it in game.pets + game.lines if it is game.danger or isinstance(it, list) and it[1][0] is game.danger)
     groups = [one for one in game.groups if place(one) in me.seen]
     # what costs him somebody: numbers over people, dogs and the ones in front of a food truck
     bad = [(one.x, one.y - 6) for one in groups if not one.waves and one.left] + [(dog.x, dog.y) for dog in game.pets if dog.left and place(dog) in me.seen]
     bad += [(line[0], y) for line in game.lines if line[2] and place(line) in me.seen for y in (180, 200, 215)]
     # he looks at Thor, and not everybody thinks of the ones at the back
     back = 26 + many // 4 * 11 if me.knows("the back", 0.5) else 40
-    if [1 for x, y in bad if him.x - back - 20 < x < him.x + 60 and abs(y - game.path.get(int(x) // 8, him.y)) < 54 + 7.5 * many ** 0.5]:
+    # a group with a number only minds when Thor walks into it himself
+    if [1 for x, y in bad[len([one for one in groups if not one.waves and one.left]):] if him.x - back - 20 < x < him.x + 60 and abs(y - game.path.get(int(x) // 8, him.y)) < 54 + 7.5 * many ** 0.5]:
+        me.hold("mouse" if me.clicks else "space", "squeeze")
+    # the key hangs over the next dog or food truck, and whoever reads it holds it until they're past
+    if game.danger and game.tip.text and me.thinks(("plate", int(game.danger.x)), 0.5):
         me.hold("mouse" if me.clicks else "space", "squeeze")
     ahead = [one for one in groups if one.waves and one.who and one.x > him.x - 50]
     one = ahead and min(ahead, key=lambda one: abs(one.x - him.x) + abs(one.y - him.y) * 1.3)
@@ -169,9 +180,14 @@ def pack(me, game):
         me.goes = best_row(me, game, group)
     row, seat = me.goes
     if me.clicks:
-        x, y = 46 + 40 * seat, 200 - 30 * row - 15
+        x, y = 46 + 40 * seat, 194 - 28 * row            # the frames
         me.aim(x, y)
-        there = (game.row, game.seat) == (row, seat)
+        # the seats in the row he wants light up under his hand. When another row lights up, he moves it a bit
+        there = game.row == row and (not game.room() or abs(game.seat - seat) < 2)
+        me.beside = getattr(me, "beside", 0)
+        if not there and me.thinks(("beside", id(group), me.beside), 1):
+            me.beside += 1
+            me._moved = None
         if there and me.thinks(("sits", id(group)), 0.15):
             me.click((x, y), id(group))
     else:
@@ -216,12 +232,17 @@ def sumner(me, game):
         return
     if not hasattr(me, "shot"):
         me.shot, me.target, me.pushing = 0, None, False
+    if "Wave" in game.tip.text:
+        # the key for it hangs next to him
+        me.learns("wave")
     if game.button and me.knows("wave", 0.9):
         return me.click(game.button) if me.clicks else me.press("e", "wave")
     if me.target and game.push is None and me.pushing:
         me.target = None
         me.shot += 1
     me.pushing = game.push is not None
+    if me.pushing and game.tip.text.endswith(("Hold", "Let go")):
+        me.learns("nine")
     if not me.target:
         hold = 0.68 if me.knows("nine", 0.7) else 0.34
         shape = [(r, s) for r in (-1, 0, 1) for s in (-1, 0, 1) if hold > 0.5 or not r or not s]
@@ -234,6 +255,9 @@ def sumner(me, game):
                     if who and who.side != 1:
                         worth += 1 + 0.5 * len([o for o in who.next if o.side == 1])
                 worth += random.uniform(0, {"slow": 8, "normal": 5, "good": 2}[me.name]) - abs(seat - game.seat) * 0.25
+                if game.here == (row, seat):
+                    # there's a gold frame around them
+                    worth += 6
                 if best is None or worth > best[0]:
                     best = worth, row, seat, hold
         me.target = best[1:]

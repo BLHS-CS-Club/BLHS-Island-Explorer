@@ -2,7 +2,7 @@
 it the whole time, and get her flag once she's right next to him."""
 import math
 import random
-from minigame import Actor, Line, clamp, shuffled
+from minigame import Actor, KeyPlate, Line, Words, clamp, shuffled
 from field import YARD
 from first_game import OURS
 from players import FieldGame, Flag
@@ -11,8 +11,14 @@ from practice import EDGE, QUICK, Defender, Lawn, Mate, Rope
 LEAVES = ["yellow-leaf", "maple-leaf", "curled-leaf", "thin-leaf"]
 # how close to his paws a flag has to be, to the side and up the lawn, and how far away she is when she starts to turn away from him
 REACH, CLOSE, NEAR = 2, 3, 6.4
+# how far away to the side she can be when he stands still and jumps over to her
+BESIDE = 2.6
+# what the line on top says for the key next to him
+ORDERS = {"pull": ("Pull her flag!", "Press Space or click"), "run": ("Get in front of her!", "Use the arrows or the mouse")}
 # how far she gets with one turn, and how long it takes
 TURN, TURNS = 4.2, 0.36
+# how fast she runs past him after that, for every team
+PAST = (3, 4, 4.8, 2.6)
 # who they are and what's new, how many yards a second they run, how long two of them need to hand the ball over, how long nobody can see
 # it after that, and for every time they come how far away they are when they do something with it
 TEAMS = (
@@ -42,15 +48,23 @@ class WhoHasIt(FieldGame):
     """First the C team, then JV, then varsity, and in the end all seven of them at once."""
     title = "Who's got the ball?"
     how = "They run at you and hand the ball over on the way. Stay in front of it, and pull her flag when she's right next to you."
-    controls = [("arrows", "run left and right"), ("space", "go for her flag"), ("mouse", "go there, click for her flag")]
-    goals = ("Pull 5 flags", "Pull 7 flags", "Pull 10 flags")
-    needs = (5, 7, 10)
+    controls = [("left right", "run left and right"), ("space", "go for her flag"), ("mouse", "go there, click for her flag")]
+    arrows_by = "mouse"
+    goals = ("Pull 6 flags", "Pull 9 flags", "Pull 13 flags")
+    first_star = ("Pull 5 flags", "Pull 4 flags")
+    needs = (6, 9, 13)
+    # what the first star costs after one lost round and after two
+    cheaper = (6, 5, 4)
     scene = "stage_practice"
     sounds_like = "field"
     # the bush in front moves in the wind
     moves = ["leaves", "birds", ("sway", 500, 266, 124, 76)]
 
     def start(self):
+        # after a lost round everything is slower and wider from the start, and the arrow helps him all the way
+        self.easy = min(2, self.lost_rounds)
+        if self.easy:
+            self.needs = (self.cheaper[self.easy],) + tuple(self.needs[1:])
         self.field = Lawn()
         self.evening = Actor("practice_evening", 320, -42, joint="top", layer="floor", shadow=False, alpha=0)
         self.mist = [Actor("practice_mist", 320, y, layer="floor", shadow=False, alpha=0.5) for y in (178, 196)]
@@ -62,10 +76,17 @@ class WhoHasIt(FieldGame):
         # where he goes by himself in the end, and the way they run when they come one behind the other
         self.middle = self.snake = None
         self.lesson, self.task, self.waited = [], (), 0
-        self.team = self.flags = self.steam = self.cheers = self.slower = 0
+        self.team = self.flags = self.steam = self.cheers = 0
+        self.slower = self.easy
+        # the key next to him, the arrow over whoever has the ball, how long he hasn't been in front of it, and what went wrong
+        self.tip = self.over_her = self.why = self.tried = None
+        self.ordered = None
+        self.teaches, self.done_with, self.away_for, self.tip_side = False, False, 0, 1
         self.high, self.hides, self.hiding, self.comes, self.pace, self.close_by = 1, False, False, False, 5, False
         self.ball = Actor("football", joint="middle", shadow=False)
         self.ball_shade = Actor("football", joint="middle", shadow=False, layer="floor", tint="#04141c", alpha=0)
+        # a bright ring around the ball, because it's small and brown and far away
+        self.glow = Line([(12 * math.cos(i * math.pi / 8), 12 * math.sin(i * math.pi / 8)) for i in range(17)], "#fff0a0", 2, alpha=0)
         self.ring = Line([], "#ffd76a", 2, layer="floor", alpha=0)
         self.things = [(Actor("cone", 0, 0), side, up, 0.8) for side in (-13.8, 13.8) for up in (3, 9, 17)]
         self.piles = [[Actor("practice_pile", 0, 0, shadow=False), side, up, 0.78] for side, up in ((-9.6, 1.4), (9.8, 3.4), (-11.2, 6.5))]
@@ -168,7 +189,7 @@ class WhoHasIt(FieldGame):
         # never right in front of him
         away = [g for g in mine if abs(g.side - self.thor.side) > 3.5]
         self.has = mine[0] if first else random.choice(away or mine)
-        self.high, self.hides, self.steam, self.comes, self.snake = 1, False, 0, False, None
+        self.high, self.hides, self.steam, self.comes, self.snake, self.done_with = 1, False, 0, False, None, False
 
     def in_a_row(self):
         """One behind the other, and nobody can see which one has the ball. They run around the lawn like a snake."""
@@ -209,8 +230,74 @@ class WhoHasIt(FieldGame):
         """How far he's away from where the ball comes down the lawn, more than 0 when he has to go right."""
         return self.has.side - self.thor.side
 
-    def count(self):
-        return "You have %d flag%s" % (self.flags, "" if self.flags == 1 else "s")
+    # ---- what helps him
+
+    @property
+    def seen(self):
+        """True while everybody can see who has the ball."""
+        return bool(self.has and not self.hides and not self.mesh and not self.flight)
+
+    def reach(self):
+        """How far to the side he gets a flag, and it's more when he had bad luck before."""
+        return REACH + self.slower * 0.3
+
+    def helps(self, dt):
+        """The arrow over whoever has the ball, and the key next to him when it's time."""
+        her = None if self.done_with or self.got else self.has
+        if self.team and not self.easy or not self.seen:
+            her = None
+        if her is not self.over_her:
+            self.over_her = her
+            self.point(her)
+        if self.teaches:
+            return
+        far, near = abs(self.off) if self.has else 0, self.close(self.has) if self.has else 99
+        self.away_for = self.away_for + dt if far > 2.6 and self.seen else 0
+        key, now = None, True
+        if self.comes and not self.got and self.thor.free and self.seen and near > -0.6:
+            if far < self.reach() + 0.8 and near < NEAR and self.close_by:
+                key, now = "space", near < CLOSE + 1
+            elif far > self.reach() + 0.8 and self.close_by or far > 2.6 and (not self.team or self.easy or self.away_for > 1):
+                key = "right" if self.off > 0 else "left"
+        self.hangs(key, now)
+        if self.close_by:
+            self.orders(key)
+
+    def hangs(self, key=None, now=True):
+        """Next to him and not over his head, because that's where they come from."""
+        if not self.tip:
+            if not key:
+                return
+            self.tip = KeyPlate(key, "", self.thor, 84, 81)
+        if key == "space":
+            # on the side where she isn't
+            if abs(self.off) > 0.6:
+                self.tip_side = -1 if self.off > 0 else 1
+        elif key:
+            self.tip_side = 1 if key == "right" else -1
+        self.tip.aside = 84 * self.tip_side, 81
+        self.tip.show(key, "Pull" if key == "space" else "Run", now)
+
+    def shows_key(self, key=None):
+        """The same key while everything waits for him."""
+        self.hangs(key)
+        self.hint = self.tip if key else None
+        if key:
+            self.tip.key = key
+
+    def tells(self, what, her):
+        """Why he didn't get it, bright and over her head, but never over the next ones between the trees."""
+        if self.why:
+            self.why.remove()
+        self.why = why = Words(what, clamp(her.x, 130, 510), clamp(her.y - 92 * her.scale - 8, 84, 112), size=2, color="#ffb09a", plate=True, layer="screen")
+        self.after(1.5, why.remove)
+
+    def what_was_wrong(self):
+        """He had nobody's flag when she ran past him."""
+        if self.tried is None:
+            return "Too far away" if abs(self.off) > self.reach() + 1 else "Too late"
+        off, near = self.tried
+        return "Too early" if near > CLOSE else "Too far away" if off > REACH else "Too late"
 
     # ---- his hands
 
@@ -258,6 +345,8 @@ class WhoHasIt(FieldGame):
                 far = min(near, key=abs)
                 way = 0 if abs(far) < 1.3 else 1 if far > 0 else -1
         thor.jumps(way)
+        if self.comes and self.has:
+            self.tried = abs(self.off), self.close(self.has)
         self.sound("whoosh")
 
     def grabs(self):
@@ -266,7 +355,7 @@ class WhoHasIt(FieldGame):
         if not thor.grabs or self.got or not self.comes or self.flight:
             return
         paws = thor.side + thor.way * 1.2
-        near = [g for g in self.wave if -1 < self.close(g) < CLOSE and abs(g.side - paws) < REACH + self.slower * 0.15]
+        near = [g for g in self.wave if -1 < self.close(g) < CLOSE and abs(g.side - paws) < self.reach()]
         if near:
             girl = self.has if self.has in near else min(near, key=lambda g: abs(g.side - paws))
             self.got = girl
@@ -311,6 +400,7 @@ class WhoHasIt(FieldGame):
         if self.flag:
             self.flag.hangs(dt, 0)
         self.puts_ball(dt)
+        self.helps(dt)
         if self.ring.alpha > 0:
             self.ring.alpha = max(0, self.ring.alpha - dt * 2.6)
             wide = 30 + 30 * (1 - self.ring.alpha)
@@ -382,11 +472,11 @@ class WhoHasIt(FieldGame):
     def hands(self, girl):
         """Where she holds the ball: at her belly, or up over her head."""
         size = girl.scale
-        return girl.x - 21 * self.high * size, girl.y + 0.4, girl.z + (28 + 33 * self.high) * size, max(0.62, size * 1.08)
+        return girl.x - 21 * self.high * size, girl.y + 0.4, girl.z + (28 + 33 * self.high) * size, max(0.85, size * 1.25)
 
     def puts_ball(self, dt):
         """It's in somebody's hands, between two of them, or in the air."""
-        ball, shade = self.ball, self.ball_shade
+        ball, shade, glow = self.ball, self.ball_shade, self.glow
         shade.alpha = 0
         if self.flight:
             one, other, gone = self.flight
@@ -409,6 +499,8 @@ class WhoHasIt(FieldGame):
             ball.alpha = clamp(ball.alpha + (-9 if hidden else 12) * dt, 0, self.has.alpha)
         else:
             ball.alpha = 0
+        glow.x, glow.y, glow.scale = ball.x, ball.y - ball.z, ball.scale * 1.1
+        glow.alpha = 0 if self.done_with else ball.alpha * 0.9
 
     # ---- what they do with the ball
 
@@ -508,6 +600,7 @@ class WhoHasIt(FieldGame):
                 way = -1 if off > 0.4 else 1 if off < -0.4 else random.choice((-1, 1))
             if abs(her.side + way * TURN) > EDGE:
                 way = -way
+            wide = TURN * ((0.7, 0.9, 1, 0.9)[self.team] - 0.1 * self.slower)
             # she leans the other way first, and then she's gone
             her.leans = -way * 11
             yield from self.steps_on(0.19 * slow)
@@ -518,7 +611,7 @@ class WhoHasIt(FieldGame):
             while gone < TURNS * slow and not self.got:
                 gone += self.dt
                 k = min(1, gone / (TURNS * slow))
-                her.side = start + way * TURN * (1 - (1 - k) * (1 - k))
+                her.side = start + way * wide * (1 - (1 - k) * (1 - k))
                 yield
             her.leans = 0
             yield from self.steps_on(0.13 * slow)
@@ -546,22 +639,22 @@ class WhoHasIt(FieldGame):
                 if n == 1 and i == 3:
                     self.after(1.2, self.deer, 9)
                 yield from self.comes_down(moves, pace * (1 - 0.08 * self.slower), takes, hides)
-                yield from self.comes_by(2, (1.12, 1, 0.94)[n] + 0.13 * self.slower)
+                yield from self.comes_by(1 if not n or self.slower > 1 else 2, (1.2, 1.05, 0.96)[n] + 0.13 * self.slower)
         yield from self.last_one()
 
     def comes_down(self, moves, pace, takes, hides, shows=0.5):
         """They run at him, and on the way the ball goes from one to the next."""
-        self.asks("Stay in front of the ball!", self.count())
-        self.pace, self.comes = pace, True
+        self.asks("Stay in front of the ball!", *(() if self.team else ("Use the arrows or the mouse",)))
+        self.pace, self.comes, self.tried = pace, True, None
         for girl in self.wave:
             girl.does, girl.fast = "comes", pace
         self.run(self.takes_it_down(shows))
         for far, what in moves:
             if what == "snake":
                 self.hides = True
-                self.asks("Stay in front of the first one!", self.count())
+                self.asks("Stay in front of the line!", "You see the ball when they run apart")
                 yield self.until(lambda: self.got or min([self.close(g) for g in self.wave]) < 10.5)
-                self.asks("Now look for the ball!", self.count())
+                self.asks("Now look for the ball!")
                 yield from self.splits()
                 break
             yield self.until(lambda: self.got or self.close(self.has) < far)
@@ -580,21 +673,20 @@ class WhoHasIt(FieldGame):
     def comes_by(self, times, slow, worth=1):
         """The end of it: she's close, she turns away, and either he has her flag or she's past him."""
         her = self.has
-        self.close_by, self.hides = True, False
+        self.close_by, self.hides, self.ordered = True, False, None
         if not self.got:
-            self.asks("Pull her flag!", self.count())
             if abs(self.off) < 6:
                 her.fast = (2.9 + 2.2 * self.steam) / slow
                 yield from self.turns(her, times, slow)
-            if not self.got:
-                her.fast = 8.4
+            # after that she runs past him, but never so fast that nobody could see it and press a key in time
+            her.fast = max(1.9, PAST[self.team] - 0.6 * self.slower)
             yield self.until(lambda: self.got or self.close(her) < -1)
         yield from self.decides(worth)
 
     def decides(self, worth):
         """Everybody sees now who had the ball."""
         her, got = self.has, self.got
-        self.comes, self.close_by, self.high = False, False, 1
+        self.comes, self.close_by, self.high, self.done_with = False, False, 1, True
         for girl in self.wave:
             girl.does, girl.leans = "comes", 0
             if girl is not got:
@@ -603,6 +695,8 @@ class WhoHasIt(FieldGame):
             self.flags += worth
             self.slower, self.thor.tired = max(0, self.slower - 1), 0
             self.good((her.x, her.y - 92 * her.scale), 10, "Got it!" if worth == 1 else "Two flags!")
+            # flags are what counts here, so there's no x2 next to them
+            self.streak = 0
             self.thor.glad = 0.8
             self.cheers = 1.1
             self.run(self.hangs_up(worth))
@@ -610,19 +704,19 @@ class WhoHasIt(FieldGame):
                 if self.flags >= needs:
                     self.earn(star + 1)
         else:
-            # it only gets easier for somebody who was there
-            if abs(self.off) < 5 and self.thor.tired < 0.9:
+            # it only gets easier for somebody who was there, and with two stars he doesn't need that any more
+            if abs(self.off) < 5 and self.thor.tired < 0.9 and (self.easy or self.flags < self.needs[1]):
                 self.slower = min(2, self.slower + 1)
             self.bad(got or her)
             if got:
                 got.say("I don't have it.", 1)
             else:
-                self.float("Too late", (self.thor.x, self.thor.y - 104), "bad")
+                self.tells(self.what_was_wrong(), her)
             if got:
                 her.fast = 4
         # there are 14 flags altogether
         self.goal(self.flags, ([n for n in self.needs if n > self.flags] or [14])[0])
-        self.asks("Get ready for the next ones!" if self.team < 3 else "What a run!", self.count())
+        self.asks("Get ready for the next ones!" if self.team < 3 else "What a run!")
         yield 0.75
         if got:
             got.fast = 7
@@ -651,11 +745,11 @@ class WhoHasIt(FieldGame):
 
     def first_time(self):
         """The first one shows how it goes. They wait for him, so nothing can go wrong."""
-        self.asks("Get in front of the ball!", "Press left or right")
+        self.teaches = True
+        self.asks("Get in front of the ball!", "Use the arrows or the mouse")
         yield from self.stands_there(1.7, 9)
         self.sound("whistle")
-        self.point()
-        self.asks("Stay in front of the ball!")
+        self.asks("Stay in front of the ball!", "Use the arrows or the mouse")
         self.pace, self.comes = 4.6, True
         for girl in self.wave:
             girl.does, girl.fast = "comes", 4.6
@@ -666,7 +760,6 @@ class WhoHasIt(FieldGame):
             girl.fast = 1.1
         self.pace = 1.1
         yield from self.stands_there(2.2, 6)
-        self.point()
         self.pace = 4.6
         for girl in self.wave:
             girl.fast = 4.6
@@ -676,28 +769,53 @@ class WhoHasIt(FieldGame):
         if not self.got:
             her.fast = 2.4
             yield from self.turns(her, 1, 1.25)
-            yield self.until(lambda: self.got or self.close(her) < 1.7)
+            while not self.got and self.close(her) >= 1.7:
+                self.leads(BESIDE)
+                yield
         if not self.got:
             her.fast = 0
             self.busy = [her]
-            self.asks("Pull her flag!", "Press Space")
-            gone = 0
-            while not self.got and gone < 8:
+            gone, near = 0, False
+            while not self.got and gone < 12:
                 gone += self.dt
-                near = abs(self.off) < REACH
-                self.shows_key("space" if near else "right" if self.off > 0 else "left")
+                # when he can get it he can still be a bit further away, so the key doesn't jump back and forth
+                near = abs(self.off) < BESIDE + 0.2 * near
+                if near:
+                    self.shows_key("space")
+                    self.orders("space")
+                else:
+                    self.leads(0)
                 yield
             self.shows_key()
+            self.teaches = False
             self.busy = []
             her.fast = 8.4
             yield self.until(lambda: self.got or self.close(her) < -1)
+        self.teaches = False
         yield from self.decides(1)
+
+    def leads(self, near):
+        """Shows him the way to her, while he's further away than that."""
+        key = None if abs(self.off) <= near else "right" if self.off > 0 else "left"
+        self.shows_key(key)
+        self.orders(key)
+
+    def orders(self, key):
+        """The line on top says the same as the key next to him."""
+        what = "pull" if key == "space" else "run" if key else None
+        if what and what != self.ordered:
+            self.ordered = what
+            self.asks(*ORDERS[what])
 
     def stands_there(self, near, seconds):
         """Waits until he's in front of the ball, and shows him the key."""
-        self.point(self.has)
         while seconds > 0 and abs(self.off) > near:
             seconds -= self.dt
+            if self.comes and self.close(self.has) < NEAR:
+                # close enough, so they stop until he's there
+                self.pace = 0
+                for girl in self.wave:
+                    girl.fast = 0
             self.shows_key("right" if self.off > 0 else "left")
             yield
         self.shows_key()
@@ -731,7 +849,7 @@ class WhoHasIt(FieldGame):
         self.run(self.sun_goes_down(3))
         self.banner("The last one", "All seven come at once, and this one counts as two flags.", 2.6)
         self.sound("whistle")
-        self.asks("Here come all seven of them!", self.count())
+        self.asks("Here come all seven of them!")
         yield from self.all_seven(40, LAST, 1.2)
         if self.got is not self.has:
             self.banner("One more time!", "It's almost dark.", 1.5)
@@ -745,23 +863,25 @@ class WhoHasIt(FieldGame):
         yield waits
         self.run(self.front_row())
         yield from self.comes_down(moves, 6, 0.9, 0.4, 0.2)
-        self.close_by, self.hides = True, False
+        self.close_by, self.hides, self.ordered = True, False, None
         her = self.has
         if not self.got:
             # one turn, and then she throws it to somebody on the other side
             for girl in self.wave:
                 if not girl.row:
                     girl.fast = 2.6
+            her.fast = 3
             yield from self.turns(her, 1, 1)
             mates = [g for g in self.wave if g is not her and not g.row]
             if mates and not self.got:
                 other = max(mates, key=lambda g: abs(g.side - her.side))
-                other.up = max(other.up, her.up)
+                other.up = max(other.up, her.up, self.thor.deep + 5)
                 way = 1 if other.side > her.side else -1
                 if abs(her.side + way * 6.5) > EDGE - 1:
                     way = -way
                 other.lane = her.side + way * 6.5
                 other.say("Here!", 0.8)
+                self.asks("She throws it! Follow the ball!")
                 yield from self.steps_on(0.3)
                 self.slow(1.6, None, 0.5)
                 for girl in (her, other):
@@ -784,7 +904,7 @@ class WhoHasIt(FieldGame):
     def everybody(self):
         """They all come back to him, and the flags fly."""
         her, won = self.has, self.got is self.has
-        self.asks("You stopped all seven of them!" if won else "She got past you, and that was close.", self.count())
+        self.asks("You stopped all seven of them!" if won else "She got past you, and that was close.")
         self.middle = clamp(self.thor.side, -1.4, 1.4)
         self.wave, spots = [], list(TOGETHER)
         # whoever had the ball stands next to him

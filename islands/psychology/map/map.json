@@ -316,10 +316,10 @@
       "y": 279,
       "r": 14,
       "stand": [
-        406,
-        279
+        421,
+        281
       ],
-      "facing": "south-west",
+      "facing": "west",
       "label": "the dog",
       "meta": {
         "docId": 7

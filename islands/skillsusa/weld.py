@@ -3,7 +3,7 @@ import math
 import random
 
 from iron import BOX, DOTS, JOINT, MIDDLE, SEAM
-from minigame import Actor, Game, Key, Line, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Line, clamp, pictures
 
 pictures("w3_glow.png", 160, 160, "w3_glow", whole=True)
 pictures("w3_dot.png", 17, 17, "w3_dot", whole=True)
@@ -12,16 +12,19 @@ pictures("w3_puffs.png", 32, 28, "puff_1 puff_2 puff_3 puff_4 puff_5")
 
 # where the top left corner of her painting is while she sits
 LEFT, TOP = 190, 50
-# seconds of flame until a dot is white, until it drips through, and until it's cold again. PULL is how near is near enough
-WHITE, DRIPS, COOLS, PULL = 0.62, 1.02, 0.4, 21
+# seconds of flame until a dot is white, until it drips through (before she's awake, and after), and until it's cold again.
+# PULL is how near is near enough, with the keys and with the mouse
+WHITE, DRIPS, COOLS, PULL = 0.62, (1.5, 1.3), 1.4, (21, 34)
 # how far the flame gets in a second: after the mouse, with the arrows, and with the arrows while it burns
 MOUSE, KEYS, SLOW = 420, 250, 120
 # seconds of light until her paw comes (when she wakes up, and in the end), until she has forgotten it, how long the paw takes, and how long he's dizzy
-WANTS, FORGETS, STRIKES, DIZZY = (1.25, 0.95), 1.15, 0.28, 1.5
+WANTS, FORGETS, STRIKES, DIZZY = (1.6, 1.15), 1.15, 0.32, 1.5
+# so often her paw gets him before it also costs a dot, and after so many dots he knows which key it is
+FREE, KNOWS = 2, 10
 LAST, BELLY, COLLAR, ROUND = 34, (58, 72), 76, 94
 # where the crane's hook has him, in his own picture
 HOOK = (22, 28)
-TEAL, HEAT = "#46e6d2", ("#8c2418", "#e0521c", "#ff9a2a", "#ffe06a")
+TEAL, HEAT = "#7dfff0", ("#8c2418", "#e0521c", "#ff9a2a", "#ffe06a")
 # the plates in the order they lie on each other, from the back to the front
 PLATES = ("tail", "leg_r", "chest", "neck", "leg_l", "shoulder", "head", "ear_r", "ear_l")
 
@@ -58,6 +61,11 @@ def far(dx, dy):
     return math.sqrt(dx * dx + dy * dy)
 
 
+def quarter(angle):
+    """in steps nobody can see. Everything that's fixed to her head has to be sent again whenever it turns"""
+    return round(angle * 4) / 4
+
+
 class Dot:
     """One spot he has to weld. hot is how many seconds of flame are in it."""
 
@@ -70,12 +78,10 @@ class Dot:
         self.fast = False
         self.shown = None
 
-    def step(self, on, dt, easy):
+    def step(self, on, dt, drips):
         if on:
             self.hot += dt
-            if self.hot >= DRIPS + (0.25 if self.holes > 1 else 0):
-                if easy:
-                    return None
+            if drips and self.hot >= drips + (0.25 if self.holes else 0):
                 self.hot = self.warm = 0
                 self.holes += 1
                 return "plop"
@@ -114,11 +120,12 @@ class Piece:
 class HoldStill(Game):
     title = "Hold Still"
     how = "You're the welder. Hold the flame on a dot until it's white, then let go. The more dots hold, the better."
-    controls = [("arrows", "move the flame"), ("space", "hold it on"), ("mouse", "does both")]
+    controls = [("arrows", "move the flame"), ("space", "hold it on"), ("mouse", "the flame follows it, hold the button to keep it on")]
+    arrows_by = "mouse"
     scene = "w3_shed"
     clock = None
-    goals = (14, 40, 53)
-    darkness = 0.42
+    goals = (13, 43, 54)
+    darkness = 0.34
     moves = []
     sounds_like = "workshop"
 
@@ -148,7 +155,9 @@ class HoldStill(Game):
         self.look_now, self.look_for = "eyes", 0
         self.blink = 2
         self.wag = 0
+        self.turn = 0
         self.nod = 0
+        self.looks_to = 0
         self.roll = 0
         self.dx = self.dy = 0
         self.legs = [0, 0]
@@ -158,7 +167,11 @@ class HoldStill(Game):
         self.lands = self.bumped = False
         self.rope_up = 0
         self.told = None
-        self.space = None
+        # the key that hangs at his dot, the dot the arrow is over, and how long he's been looking for one
+        self.word = KeyPlate(layer="screen")
+        self.aims_at = None
+        self.seeks = self.on_it = 0
+        self.lit_dot = None
         self.push, self.keys, self.stuck, self.heads_for = 0, (0, 0), 0, None
         self.near_at = 0, 0
         self.hangs = []
@@ -281,7 +294,7 @@ class HoldStill(Game):
         return one
 
     def light(self, d):
-        d.shown = Actor("w3_dot", d.x or -300, d.y, joint="middle", layer="screen", tint=TEAL)
+        d.shown = Actor("w3_arc", d.x or -300, d.y, joint="middle", layer="screen", tint=TEAL)
 
     def swinging(self, one, dt):
         """a piece on its chain swings, and once a dot holds it only turns around that one"""
@@ -330,6 +343,7 @@ class HoldStill(Game):
             self.swinging(one, dt)
         self.looks_for_dots()
         self.weld(dt)
+        self.shows_how(dt)
         self.her(dt)
         self.him(dt)
         self.small(dt)
@@ -413,7 +427,7 @@ class HoldStill(Game):
             # the flame goes along with the dot it's on
             self.fx += near.x - self.near_at[0]
             self.fy += near.y - self.near_at[1]
-        best, how = None, PULL
+        best, how = None, PULL[1 if self.by_mouse else 0]
         for d in self.seen_dots():
             away = far(d.x - self.fx, d.y - self.fy) - (8 if d is self.tip else 0)
             if away < how:
@@ -423,15 +437,17 @@ class HoldStill(Game):
             self.near_at = best.x, best.y
             if best.hot >= WHITE and self.stage_now == "first" and self.told != "let go":
                 self.told = "let go"
-                self.call("Let go now!")
-                if self.space:
-                    self.space.hop(9)
-        easy = self.stage_now == "first"
+                self.call("Let go now")
+        # in the beginning nothing can go wrong, and after a lost round there's more time
+        drips = 0 if self.stage_now == "first" else DRIPS[1 if self.awake else 0] + 0.25 * self.lost_rounds
+        was, self.lit_dot = self.lit_dot, best if self.burning else None
+        if was and not self.burning and was.shown and 0.2 < was.hot < WHITE and self.want < 0.5 and self.hands:
+            self.float("Too early", (was.x, was.y - 12), "plain")
         for one in list(self.hangs):
             for d in one.dots:
                 if d.fast or not d.shown:
                     continue
-                what = d.step(self.burning and d is best, dt, easy)
+                what = d.step(self.burning and d is best, dt, drips)
                 if what == "ping":
                     self.ping(one, d)
                 elif what == "plop":
@@ -444,22 +460,75 @@ class HoldStill(Game):
             self.crackled = self.time + 0.8
             self.sound("welding")
 
+    def shows_how(self, dt):
+        """the key and its word hang at the dot he's on, and when he isn't on one, the arrow is over the next one"""
+        d = self.tip
+        if not self.hands or self.dizzy > 0:
+            self.word.show()
+            self.aims(None)
+            return
+        if d:
+            self.seeks = 0
+            self.on_it = 0 if self.burning else self.on_it + dt
+            self.aims(None)
+            key = "click" if self.by_mouse else "space"
+            # under the torch, where it's never in front of another dot or her eyes
+            beside = 92 if d.y < 130 and not self.lies else 46
+            x, y = d.x - beside * self.side, max(d.y, 54) + 46
+            if self.by_mouse and self.mouse:
+                # the pointer is as big as the plate, so that hangs below it, and left of it when there's no room down there
+                y = max(y, self.mouse[1] + 50)
+                if y > 294:
+                    x = min(d.x, self.mouse[0]) - 58
+            self.word.x, self.word.y = round(clamp(x, 60, 580)), round(min(294, y))
+            if self.burning and (d.hot >= WHITE or self.want > 0.5):
+                if "Let go" not in self.word.text:
+                    self.word.scale = 1.3
+                self.word.show(key, "Let go")
+            elif not self.burning and (self.want > 0.35 or self.paw_at is not None):
+                self.word.show(key, "Wait", now=False)
+            elif self.score < KNOWS or self.on_it > 1.2:
+                self.word.show(key, "Hold")
+            else:
+                self.word.show()
+            return
+        self.on_it = 0
+        self.seeks += dt
+        dots = self.seen_dots()
+        if self.aims_at not in dots:
+            self.aims(None)
+        if dots and not self.aims_at and (self.score < KNOWS or self.seeks > 1.2):
+            self.aims(min(dots, key=lambda q: far(q.x - self.fx, q.y - self.fy)))
+        to = self.aims_at
+        if to and self.score < 3 and not self.by_mouse:
+            x, y = to.x - self.fx, to.y - self.fy
+            way = ("right" if x > 0 else "left") if abs(x) > abs(y) else "down" if y > 0 else "up"
+            self.word.x, self.word.y = self.fx, min(290, self.fy + 44)
+            self.word.show(way, "Move")
+        else:
+            self.word.show()
+
+    def aims(self, d):
+        if d is not self.aims_at:
+            self.aims_at = d
+            self.point(d.shown if d else None)
+
     def show_dot(self, d, near):
         k = d.hot / WHITE
         one = d.shown
         one.x, one.y = d.x, d.y
         if k >= 1:
             one.tint = "#ffffff"
-            one.scale = 1.25 + 0.2 * math.sin(self.t * 50)
+            one.scale = 1.1 + 0.1 * math.sin(self.t * 50)
             one.alpha = 1
         elif k > 0.03:
             one.tint = HEAT[min(3, int(k * 4))]
-            one.scale = 0.7 + 0.5 * k
+            one.scale = 1 + 0.5 * k
             one.alpha = 1
         else:
             one.tint = TEAL
-            one.scale = 0.62 + 0.12 * math.sin(self.t * 4 + d.px)
-            one.alpha = 0.95 if near else 0.75
+            one.scale = 0.72 + 0.1 * math.sin(self.t * 4 + d.px)
+            one.alpha = 1
 
     def ping(self, one, d):
         """it holds"""
@@ -482,7 +551,6 @@ class HoldStill(Game):
                 self.talk(2, "Never look into the flame!")
             self.light(left[0])
             self.told = None
-            self.point(left[0].shown)
         elif good:
             # let go right when it turns white and the sparks jump over to the next one
             other = min(left, key=lambda q: far(q.x - d.x, q.y - d.y))
@@ -616,13 +684,14 @@ class HoldStill(Game):
             self.shade.z = clamp((self.fy - 170) * 0.1, -8, 8) - 0.1
         body = self.body
         if "tail" in self.fixed:
-            body["tail"].angle = 104 * clamp(self.roll / -118, 0, 1) + math.sin(self.wag) * (7 if self.awake else 0)
+            body["tail"].angle = quarter(104 * clamp(self.roll / -118, 0, 1) + math.sin(self.wag) * (7 if self.awake else 0))
         head = body["head"]
         if self.awake:
             lx, ly = turned(self.fx - self.base.x, self.fy - self.base.y, -self.roll)
             to = clamp((lx + bx - 178) * 0.17, -16, 16) * (1 if self.burning else 0.35) if hunts else 0
             to += self.nod - (12 if self.lies else 0)
-            head.angle += (to - head.angle) * min(1, dt * 7)
+            self.looks_to += (to - self.looks_to) * min(1, dt * 7)
+            head.angle = quarter(self.looks_to)
             self.show_eyes(dt, ready)
         if hunts:
             self.hunt(dt, ready)
@@ -656,7 +725,7 @@ class HoldStill(Game):
     def hunt(self, dt, ready):
         """light makes her want it more and more, and in the end her paw comes, right to where the flame is"""
         gone = ROUND - (self.clock or 0)
-        self.wants = WANTS[0] + (WANTS[1] - WANTS[0]) * clamp((gone - 25) / 45, 0, 1)
+        self.wants = WANTS[0] + (WANTS[1] - WANTS[0]) * clamp((gone - 25) / 45, 0, 1) + 0.3 * self.lost_rounds
         if self.lies:
             self.wants *= 0.85
         if self.paw_at is None:
@@ -732,14 +801,17 @@ class HoldStill(Game):
         self.flight = [0, self.tx, self.ty, way]
         self.sparkle(self.fx, self.fy, 10)
         open_now = [(p, d) for p in self.hangs for d in p.dots if d.fast]
-        if open_now:
+        # the first times she only costs him time
+        if not open_now or self.caught <= FREE + self.lost_rounds:
+            self.float("Let go sooner", (self.fx, self.fy - 10), "bad")
+        else:
             p, d = open_now[-1]
             d.fast, d.hot, d.warm = False, 0, 0
             self.light(d)
             if p.beads:
                 p.beads.pop().remove()
             self.score = max(0, self.score - 1)
-            self.float("One came off", (d.x, d.y - 10), "bad")
+            self.float("She knocked a dot off", (d.x, d.y - 10), "bad")
         self.rattles(True)
         self.top_line()
 
@@ -847,12 +919,12 @@ class HoldStill(Game):
 
     def him(self, dt):
         """Thor hangs next to the flame, on the side away from her, and swings after it"""
-        middle = 320 if self.lies else 366 if self.fy < 178 else 328
+        middle = 320 if self.lies else 366 if self.fy < 178 or self.stage_now == "collar" else 328
         if self.fx < middle - 12:
             self.side = 1
         elif self.fx > middle + 12:
             self.side = -1
-        sx, sy = self.fx - 64 * self.side, clamp(self.fy - 16, 40, 246)
+        sx, sy = self.fx - 64 * self.side, clamp(self.fy - 16, 76, 246)
         if self.lands:
             # the crane has put him down next to her
             self.side = -1
@@ -946,14 +1018,17 @@ class HoldStill(Game):
             if self.next_spark <= 0:
                 self.next_spark = 0.07
                 self.spark(self.core.x, self.core.y, random.uniform(-60, 60), random.uniform(-90, 0))
-        for one in self.bits:
+        # what's only there to be pretty takes turns, because everything that moves costs time in every picture
+        self.turn = (self.turn + 1) % 6
+        half, long = self.turn % 2, dt * 2
+        for one in self.bits[half::2]:
             if one[3] <= 0:
                 continue
-            one[3] -= dt
-            one[2] += 420 * dt
+            one[3] -= long
+            one[2] += 420 * long
             a = one[0]
-            a.x += one[1] * dt
-            a.y += one[2] * dt
+            a.x += one[1] * long
+            a.y += one[2] * long
             if a.y > one[5]:
                 a.y = one[5]
                 one[1] *= 0.6
@@ -962,21 +1037,23 @@ class HoldStill(Game):
                 if one[4] > 2:
                     one[3] = 0
             a.alpha = 0 if one[3] <= 0 else min(1, one[3] * 3)
-        for f in self.flakes:
-            f[2] += f[3] * dt * (1 + self.wind)
+        for f in self.flakes[half::2]:
+            f[2] += f[3] * long * (1 + self.wind)
             if f[2] > 290:
                 f[1], f[2] = random.uniform(-1, 1), -6
             f[0].x = 330 + f[1] * (66 + f[2] * 0.17) + 5 * math.sin(self.t + f[4]) - self.wind * f[2] * 0.4
             f[0].y = f[2]
-        for chain, wide in self.hooks:
+        if self.turn % 3 == 0:
+            self.coals.alpha = 0.26 + 0.07 * math.sin(self.t * 2.1) + 0.04 * math.sin(self.t * 5.3) + self.wind * 0.2
+        for chain, wide in self.hooks if self.turn % 3 == 1 else ():
             chain.angle = wide * math.sin(self.t * 1.1 + chain.x) + self.wind * 5
-        for one in self.embers:
-            one[1] += dt
+        for one in self.embers[half::2]:
+            one[1] += long
             k = one[1] / 2.2
             if k > 1:
                 one[1], k = 0, 0
                 one[0].x = random.uniform(70, 94)
-            one[0].x += (8 * math.sin(self.t * 5 + one[0].x) + self.wind * 40) * dt
+            one[0].x += (8 * math.sin(self.t * 5 + one[0].x) + self.wind * 40) * long
             one[0].y, one[0].alpha = 206 - 96 * k, 1 - k
         d = self.drip
         d.y += (60 + (d.y - 70) * 3) * dt
@@ -992,25 +1069,23 @@ class HoldStill(Game):
             cat.z = abs(math.sin(self.t * 11)) * 4 if self.burning and abs(to - cat.x) > 10 else 0
         elif cat.picture != "cat":
             cat.picture = "cat"
-        self.coals.alpha = 0.26 + 0.07 * math.sin(self.t * 2.1) + 0.04 * math.sin(self.t * 5.3) + self.wind * 0.2
         for one in self.people:
             away = "north" if self.burning else ("east" if one.x < 320 else "west")
             if one.face != away:
                 one.face = away
 
     def top_line(self):
-        n = "1 holds" if self.score == 1 else "%d hold" % self.score
+        if self.stage_now == "end":
+            return
         if self.stage_now == "first":
             self.told = None
-            self.call("Hold the flame on the dot" if not self.score else "Now the next one")
+            self.call("Hold the flame on the dot" if not self.score else "Now the next dot")
         elif self.stage_now == "collar":
-            self.call("Weld the collar under her chin", n)
-        elif self.lies:
-            self.call("Let go before she grabs the flame", n)
+            self.call("Weld the round collar under her chin")
         elif self.awake:
-            self.call("Let go when she lifts her paw", n)
+            self.call("Let go when she lifts her paw")
         else:
-            self.call("Let go when it's white", n)
+            self.call("Let go when the dot is white")
 
     def demo(self):
         """the first three dots, and the leg is on"""
@@ -1036,11 +1111,9 @@ class HoldStill(Game):
         self.told = None
         first = self.bring("leg_l", still=True)
         self.top_line()
-        self.space = Key("space", 270, 262)
-        self.point(first.dots[0].shown)
-        yield self.until(lambda: first.done, 14)
-        self.point()
-        self.space.remove()
+        # it only goes on when he has done it once
+        yield self.until(lambda: self.score, 26)
+        yield self.until(lambda: first.done, 16)
         self.stage_now = "plates"
         for d in first.dots:
             if not d.shown and not d.fast:
@@ -1123,6 +1196,8 @@ class HoldStill(Game):
         self.top_line()
         rim = self.bring_thing(RIM)
         yield self.until(lambda: rim.done)
+        if self.stage_now == "end":
+            return
         yield 0.5
         self.looks("eyes_happy", 2)
         self.purrs = 2

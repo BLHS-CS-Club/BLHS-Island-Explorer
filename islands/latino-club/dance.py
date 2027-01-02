@@ -2,14 +2,14 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Words, clamp, people, pictures, shuffled
 
 from giants import Puppet, fade
 
 STEP, GAP = 3, 8                                       # he leaves a spot every 3 pixels, and there are 8 of them between two people
 X, Y = 688, 200                                        # the tree, right where the two pictures of the plaza meet
 BENCH, WIDE, TALL = 205, 88, 38                        # the stone bench around it. its foot is a bit lower than the trunk
-LEFT, TOP, RIGHT, BOTTOM = 34, 126, 1342, 290
+LEFT, TOP, RIGHT, BOTTOM = 34, 146, 1342, 290         # any higher and his head is behind the line on top
 WHO = ("girl-curls boy-green-hoodie girl-braids boy-red-hair girl-headscarf boy-teal-sweater girl-red-braids boy-knit-hat girl-goggles boy-gray-jersey "
        "girl-blond-curls boy-backpack boy-letterman girl-black-headscarf boy-sweater boy-teal-shirt boy-black-hoodie girl-blue-rain-jacket boy-hoodie "
        "boy-blond-letterman girl-rain-jacket boy-teal-hat")
@@ -21,6 +21,7 @@ pictures("hostess.png", 48, 66, "hostess", turns=True)
 FAMILY = "judge-woman cousin judge-man friend judge-woman-green brother"
 # the other lines: when they come, who's in them, how fast they walk, and what the line on top says
 LINES = [(22, "kids", 122), (44, "seniors", 100), (66, "families", 70)]
+FRONT = 228                                            # a giant is so tall that it never goes further back than this
 STREET = (636, 740, 348, 1028, 230, 1146, 101, 1275)   # where the lamps stand in front of the houses, the ones in the middle first
 NAMES = {"kids": "The little kids have their own line!", "seniors": "That's your class over there!", "families": "Here come the families!"}
 
@@ -36,6 +37,12 @@ def around_it(x, y):
         return x, y
     a = math.atan2((y - BENCH) / TALL, (x - X) / WIDE)
     return X + math.cos(a) * WIDE * 1.02, BENCH + math.sin(a) * TALL * 1.02
+
+
+def in_front(x, y):
+    """Where a giant walks. Further back the top of the picture cuts its head off, and it goes around the bench on our side."""
+    k = (x - X) / WIDE
+    return max(y, FRONT, BENCH + TALL * 1.02 * math.sqrt(1 - k * k) if -1 < k < 1 else 0)
 
 
 class Little(Actor):
@@ -67,6 +74,8 @@ class Chain:
         one, far = self.first, self.speed * k * dt
         x, y = around_it(one.x + math.cos(self.way) * far, one.y + math.sin(self.way) * far * 0.8)
         one.x, one.y = clamp(x, LEFT, RIGHT), clamp(y, TOP, BOTTOM)
+        if isinstance(one, Puppet):
+            one.y = in_front(one.x, one.y)
         last = self.path[-1]
         if abs(one.x - last[0]) + abs(one.y - last[1]) >= STEP:
             self.path.append((one.x, one.y, one.z))
@@ -79,6 +88,8 @@ class Chain:
         path, end, far = self.path, len(self.path) - 1, 330 * k * dt
         for i, one in enumerate(self.people + [self.tail] if self.tail else self.people):
             x, y, z = path[max(0, end - (i + 1) * self.gap)]
+            if one is self.tail:
+                y = in_front(one.x, y)
             dx, dy = clamp(x - one.x, -far, far), clamp(y - one.y, -far, far)
             one.x, one.y = one.x + dx, one.y + dy
             one.z = z + abs(math.sin(beat - i * 0.5)) * 3
@@ -95,14 +106,15 @@ class Chain:
 
 class Dance(Game):
     title = "The Long Line"
-    how = "People you walk past get in line behind you. Get in front of another line's first one, and they all come with you. Your longest line counts."
-    controls = [("arrows", "walk"), ("space", "run"), ("mouse", "does both")]
+    how = "People you walk past get in line behind you. Catch the first one of another line, and they all come with you. Your longest line counts."
+    controls = [("arrows", "walk"), ("space", "run, but not for long"), ("mouse", "he walks to it, hold the button to run")]
+    arrows_by = "mouse"
     backs = [("square", -42, 1)]
     bounds = (0, 120, 1376, 292)
     darkness = 0.7
     sounds_like = "plaza"
     moves = ["petals"]
-    goals = (14, 40, 60)                               # there are 64 people altogether
+    goals = (14, 44, 60)                               # there are 64 people altogether
     says = "Get everybody into your line!"
 
     def start(self):
@@ -113,6 +125,12 @@ class Dance(Game):
         self.thor = Actor("thor", 480, 250, shines=130)
         self.mine = Chain(self.thor, 0, 108)
         self.want, self.others, self.waiting, self.loose, self.ring, self.steps = 0, [], [], [], None, 0
+        # over his head: the way to the first one, then what just went wrong, or where he is in a long line
+        self.tip = KeyPlate("right", "Walk to her", self.thor, 0, -18)
+        self.aside = KeyPlate("right", "This way", x=560, y=170)       # at the edge, when the one he has to catch is out of the picture
+        self.aside.show()
+        self.sign = Words("", self.thor.x, 0, size=2, plate=True, layer="air", alpha=0)
+        self.told_him, self.pressed, self.sits = -1, -9, 0
         self.by_mouse, self.safe, self.tired, self.party, self.most = False, 0, 0, 1, 0
         self.todo, self.coming, self.awake = shuffled(WHO.split()), 38, 0
         # twelve lanterns are enough, because only the ones you can see are there. each one has its light on the wet stones
@@ -126,10 +144,11 @@ class Dance(Game):
             self.more()
 
     def play(self):
-        self.call("Walk past them")
+        self.call("Walk past her", "She gets in line behind you")
         self.point(self.host)
         yield self.until(lambda: self.mine.people, 14)
         self.point()
+        self.tip.show()
         self.clock = 90
         self.told()
         self.every((0.9 if len(self.mine.people) < 9 else 1.9), self.more)
@@ -158,8 +177,12 @@ class Dance(Game):
         if self.all_in:
             return
         n = len(self.mine.people)
-        self.says = "Get in front of their first one!" if self.others and n > 7 else Dance.says       # a short line looks for more people first
+        self.says = self.catch() if self.others and n > 7 else Dance.says       # a short line looks for more people first
         self.call(self.says, "%d %s" % (n, "person" if n == 1 else "people"))
+
+    def catch(self):
+        """Who the arrow hangs over. The giant's so tall that you can't always see it, so it gets its name."""
+        return "Catch the giant capybara!" if self.others[-1].who == "families" else "Catch the one with the arrow!"
 
     # ---- people
 
@@ -192,7 +215,7 @@ class Dance(Game):
 
     def shouts(self):
         """Somebody who's standing in the dark tells him where."""
-        far = [o for o in self.waiting if 150 < abs(o.x - self.thor.x) < 330 and o.ready]
+        far = [o for o in self.waiting if 150 < abs(o.x - self.thor.x) and 50 < o.x - self.camera < 590 and o.ready]
         if far and not self.ring:
             random.choice(far).say(random.choice(["Over here!", "I'm over here!", "Is that a light?", "Wait for me!"]), 1.6)
 
@@ -202,12 +225,11 @@ class Dance(Game):
         one.hop(12)
         n = len(self.mine.people)
         self.most = self.score = max(self.most, n)     # the longest line he ever had counts, so a star stays when somebody lets go
-        self.streak += 1
         self.sound("right")
         self.burst("sparks", one, 4)
         if n in (7, 16):
             one.say("Where are we going?", 1.6)
-            self.mine.people[-2].say("No idea!", 1.6)
+            self.after(1.7, self.mine.people[-2].say, "No idea!", 1.6)     # one after the other, they stand too close for two bubbles
         self.told()
 
     def lose(self, many, to=None):
@@ -219,10 +241,11 @@ class Dance(Game):
             to.people += rest
         else:
             for one in rest:
-                one.z, one.swings, one.ready = 0, 4, False
+                one.z, one.swings, one.ready, one.alpha = 0, 4, False, 1
                 self.loose.append(one)
                 self.after(1.2, self.back, one)
         self.told()
+        return many
 
     def back(self, one):
         if one in self.loose:
@@ -243,21 +266,96 @@ class Dance(Game):
             self.tired += dt
             if self.tired > 1.2:
                 self.tired = 0
-                if len(self.mine.people) > 5:
-                    self.float("Too fast for the last one!", self.thor, "bad")
-                self.lose(1)
+                if self.lose(1):
+                    self.tell("Too fast for the last one!")
         self.safe -= dt
         self.awake = max(0, self.awake - dt)           # he only walks when somebody wants him to
         if self.awake:
             self.mine.go(self.want, dt, k)
         self.mine.trail(dt, self.steps, k)
         for one in list(self.waiting):
-            if one.ready and abs(one.x - self.thor.x) < 27 and abs(one.y - self.thor.y) < 21:
+            if one.ready and abs(one.x - self.thor.x) < 30 and -26 < one.y - self.thor.y < 34:
                 self.waiting.remove(one)
                 self.join(one)
         for chain in list(self.others):
             self.wanders(chain, dt)
         self.lights()
+        self.seen()
+
+    def tell(self, text):
+        """What just went wrong, big enough to read and right over his head."""
+        self.sign.text, self.told_him, self.sits = text, self.time + 2.4, 0
+
+    def arrow_over(self):
+        """Where the tip of the gold arrow is, or None. It stays under the line on top."""
+        if not self.others or len(self.mine.people) < 8:
+            return None
+        one = self.others[-1].first
+        if isinstance(one, Puppet):
+            x, y = one.head.x, one.head.y - 96
+        else:
+            x, y = one.x, one.y - one.z - (42 if isinstance(one, Little) else 66)
+        return x, max(y, 112 if abs(x - self.camera - 320) < 140 else 46)
+
+    def places(self, half, tip):
+        """Where his sign can hang: over his head, left or right of the arrow, next to his head, over the arrow, or at his feet."""
+        t = self.thor
+        up, side, x = t.y - t.z - 72, half + 26, clamp(t.x, self.camera + half, self.camera + 640 - half)
+        beside = [(tip[0] - side, up), (tip[0] + side, up)] if tip else [None, None]
+        return [(x, up)] + beside + [(t.x + side, up + 40), (t.x - side, up + 40), (x, tip[1] - 48) if tip else None, (x, t.y + 32)]
+
+    def readable(self, at, half, tip):
+        """Nothing lies over a sign that hangs here, not the line on top and not the arrow."""
+        if not at or abs(at[0] - self.thor.x) > half + 27 or not half <= at[0] - self.camera <= 640 - half:
+            return False
+        x, y = at
+        if not 28 <= y <= 297 or y < 98 and abs(x - self.camera - 320) < half + 122:
+            return False
+        return not tip or abs(x - tip[0]) > half + 22 or y < tip[1] - 46 or y - 28 > tip[1]
+
+    def hang_sign(self):
+        """It stays where it is as long as you can read it there."""
+        half, tip = len(self.sign.text) * 4.5 + 12, self.arrow_over()
+        spots = self.places(half, tip)
+        if not self.readable(spots[self.sits], half, tip):
+            good = [i for i in range(7) if self.readable(spots[i], half, tip)]
+            # of left and right of the arrow the one that's closer to him
+            self.sits = 2 if good[:2] == [1, 2] and self.thor.x > tip[0] else good[0] if good else 0
+        elif self.sits and self.sign.text == "You" and self.readable(spots[0], half + 20, tip):
+            self.sits = 0
+        self.sign.x, self.sign.y = spots[self.sits]
+
+    def seen(self):
+        """He's easy to find in a long line, and nobody stands in front of him or of the one he has to catch."""
+        t, n = self.thor, len(self.mine.people)
+        if self.time > self.told_him:
+            self.sign.text = "You" if n > 9 else ""
+        self.sign.alpha = 1 if self.sign.text else 0
+        if self.sign.text:
+            self.hang_sign()
+        if not self.mine.people:
+            dx, dy = self.host.x - t.x, self.host.y - t.y
+            if self.clock is None or abs(dx) + abs(dy) < 300:
+                self.tip.show(("right" if dx > 0 else "left") if abs(dx) > 24 else "down" if dy > 0 else "up", "Walk to her")
+        away = [c.first.x - self.camera for c in self.others] if n > 7 else []
+        if away and not -6 < away[0] < 646:
+            self.aside.x, self.aside.y = self.camera + (72 if away[0] < 0 else 568), 170
+            self.aside.show("left" if away[0] < 0 else "right", "This way")
+        else:
+            self.aside.show()
+        show = [t] + ([c.first for c in self.others if not isinstance(c.first, Puppet)] if n > 7 else [])
+        for chain in [self.mine] + self.others:
+            for one in chain.people:
+                over = any(abs(one.x - o.x) < 22 and 1 < one.y - o.y < 44 for o in show)
+                if one.alpha != (0.45 if over else 1):
+                    one.alpha = 0.45 if over else 1
+
+    def press(self, key):
+        """Somebody who hammers on the key pulls so hard that the last ones let go."""
+        if key == "space" and not self.ring:
+            if self.time - self.pressed < 0.7 and len(self.mine.people) > 4:
+                self.tired += 0.7
+            self.pressed = self.time
 
     def steer(self):
         dx, dy = self.arrows
@@ -274,6 +372,7 @@ class Dance(Game):
     def lights(self):
         """Every third one carries a lantern, but only the ones you can see, or it gets too much for a small laptop."""
         lit = [(self.thor, 1 if math.cos(self.mine.way) > 0 else -1)]
+        lit += [(c.first, 1 if math.cos(c.way) > 0 else -1) for c in self.others if not isinstance(c.first, Puppet)]
         for chain in [self.mine] + self.others:
             for i, one in enumerate(chain.people):
                 on = i % 3 == 1 and len(lit) < 12 and -60 < one.x - self.camera < 700
@@ -306,7 +405,7 @@ class Dance(Game):
 
     def comes(self, who, speed):
         side = 1 if self.thor.x < X else -1            # from the side where there's more room
-        x, y = clamp(self.thor.x + side * 430, LEFT, RIGHT), random.randint(150, 270)
+        x, y = clamp(self.thor.x + side * 430, LEFT, RIGHT), random.randint(FRONT if who == "families" else 150, 270)
         way = math.pi if side > 0 else 0
         if who == "kids":
             crew = [Little(i, x, y) for i in range(6)]
@@ -318,12 +417,12 @@ class Dance(Game):
             crew = [Little(i % 6, x, y) if q == "little" else Actor(q, x, y) for i, q in enumerate(FAMILY.split() + ["little"] * 3)]
             first = Puppet("capybara", x, y, inside="boy-knit-hat")
             first.robe.shines = 120
-        # whoever missed the last line gets one that's slower and out of breath sooner
-        chain = Chain(first, way, speed * (1 - 0.12 * self.missed), 4.2, 6 if who == "kids" else GAP)
+        # whoever missed the last line, or lost a round, gets one that's slower and out of breath sooner
+        chain = Chain(first, way, speed * (1 - 0.12 * self.missed - 0.08 * self.lost_rounds), 4.2, 6 if who == "kids" else GAP)
         chain.people, chain.who, chain.until, chain.look, chain.goal = crew, who, self.time + 22, 0, way
-        chain.breath = chain.lungs = 1.6 - 0.6 * self.missed
+        chain.breath = chain.lungs = max(0.2, 1.6 - 0.6 * self.missed - 0.4 * self.lost_rounds)
         self.others.append(chain)
-        self.call(NAMES[who], "Get in front of their first one", 4)
+        self.call(NAMES[who], self.catch()[:-1] if len(self.mine.people) > 7 else "With 8 people in your line you can catch them", 4)
         self.after(4, self.told)
         self.sound("crowd")
 
@@ -342,8 +441,8 @@ class Dance(Game):
             x, y = one.x + math.cos(a) * 70, one.y + math.sin(a) * 56
             if self.time > c.until:                    # home
                 a = 0 if one.x > X else math.pi
-            elif not (LEFT + 20 < x < RIGHT - 20 and TOP + 12 < y < BOTTOM - 12):
-                a = math.atan2(Y + random.uniform(-60, 60) - one.y, random.uniform(LEFT + 60, RIGHT - 60) - one.x)
+            elif not (LEFT + 20 < x < RIGHT - 20 and (FRONT - 20 if isinstance(one, Puppet) else TOP + 12) < y < BOTTOM - 12):
+                a = math.atan2((FRONT + 20 if isinstance(one, Puppet) else Y) + random.uniform(-60, 60) - one.y, random.uniform(LEFT + 60, RIGHT - 60) - one.x)
             for q in (30, 90):
                 if self.blocked(c, a, q) and random.random() < 0.95:
                     ways = [c.way + d for d in (0.8, -0.8, 1.5, -1.5, 2.2, -2.2) if not self.blocked(c, c.way + d, q)]
@@ -367,14 +466,15 @@ class Dance(Game):
                 return self.wins(c)
             if self.time > self.warned:                # a short line can't take anybody along yet
                 self.warned = self.time + 2.5
-                self.float("%d more first!" % (8 - len(me.people)), self.thor, "bad")
+                self.tell("You need %d more people first!" % (8 - len(me.people)))
         if self.safe < 0 and c.hit(self.thor.x, self.thor.y):
             self.safe = 3.5
             self.shake(4)
             self.sound("gasp")
-            self.streak = 0
-            self.float("Oops!", self.thor, "bad")
-            self.lose(3, c)
+            lost = self.lose(2 if self.lost_rounds else 3, c)
+            self.tell("That's not the first one!")
+            self.call(self.catch() if len(me.people) > 7 else Dance.says, "%d of yours went with them" % lost if lost else "Walk around the others", 3)
+            self.after(3, self.told)
         if self.time > c.until + 1 and not self.camera - 60 < one.x < self.camera + 700 or self.time > c.until + 9:
             self.leaves(c)
 
@@ -393,6 +493,7 @@ class Dance(Game):
     def wins(self, c):
         self.others.remove(c)
         self.point()
+        self.told_him = -1
         self.freeze(0.1)
         self.sound("crowd")
         self.burst("confetti", (c.first.x, c.first.y - 30), 20)
@@ -417,7 +518,10 @@ class Dance(Game):
         line = self.mine.people + self.waiting + self.loose + [self.sister]
         self.waiting, self.loose, self.mine.people = [], [], []
         for one in line:
-            one.swings, one.shines = 0, 0
+            one.swings, one.shines, one.alpha = 0, 0, 1
+        self.sign.alpha = 0
+        self.tip.show()
+        self.aside.show()
         many = len(line) + 1
         # one ring when there are few of them, and two when there are many. he's in the outer one
         self.inner = line[1:-1:3] if many > 34 else []
@@ -430,10 +534,12 @@ class Dance(Game):
         self.asks = True
         self.call("Now take her hand!")
         self.point(self.sister)
-        self.keys = Key("right", self.thor.x + 44, self.thor.y - 20)
+        # everybody stands close together here, and only the floor in front of him is free
+        self.tip.side, self.tip.aside = "under", (0, 0)
+        self.tip.show("right", "Take her hand")
         yield self.until(lambda: self.closed, 9)
         self.closed, self.asks = True, False
-        self.keys.remove()
+        self.tip.show()
         self.point()
         self.call()
         self.freeze(0.12)
@@ -489,7 +595,6 @@ class Dance(Game):
                 self.by_mouse = True
                 way = 1 if self.mouse and self.mouse[0] > self.thor.x + 8 else way
             self.gap = clamp(self.gap - way * dt * 0.62, 0, 0.95)
-            self.keys.x, self.keys.y = self.thor.x + 44, self.thor.y - 20
             self.closed = self.gap < 0.16
         many = len(self.ring)
         far, beat = 300 * dt, self.steps

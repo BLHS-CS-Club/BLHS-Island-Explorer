@@ -3,7 +3,7 @@ After that it's our turn to bat, and he's still on the wrong side of it."""
 import math
 import random
 
-from minigame import Actor, clamp, people, pictures
+from minigame import Actor, KeyPlate, Words, clamp, people, pictures
 
 from plate import Field, mix, shade
 
@@ -14,6 +14,7 @@ JUMP, KICK = 376, 362                                  # how hard he jumps, and 
 HANG, HANGS_AT = 1.2, 27                               # so long he can hold on to the rail, and how high his feet are then
 STEPS = 92                                             # so far he goes by himself when he let go too early or too late
 NEAR = 26                                              # a ball this close to his glove is his
+SPARE = 4                                              # so often he can jump for one ball, and after that he waits for the next
 DEEP = 4.5                                             # how much bigger a ball is when it flies past us
 GAPS, HOLE = (262, 446), 520                           # where the two loose boards are, and where he goes through
 LIES = 58                                              # how his legs hang out of the hole
@@ -40,9 +41,9 @@ people("fisherman sister boy-gray-jersey")
 UNDER, LOW, OVER, HIGH = 72, 12, 132, 182
 INNINGS = [
     ("Catch it at the fence", [(UNDER, 2.5, .35), (LOW, 2.3, .6), (UNDER, 2.2, .7), (LOW, 2.1, .85)]),
-    ("They hit it over the fence now. Jump!", [(OVER, 2.6, .4), (OVER, 2.2, .65), (HIGH, 2.7, .45), (HIGH, 2.3, .65), (OVER, 2.0, .75)]),
+    ("They hit it over the fence now. Jump!", [(OVER, 3, .4), (OVER, 2.5, .55), (HIGH, 3, .4), (HIGH, 2.6, .55), (OVER, 2.0, .75)]),
     ("The nets want it too. Be faster!", [(OVER, 2.2, .6), (HIGH, 2.2, .7), (LOW, 2.0, .85), (HIGH, 2.1, .7), (OVER, 1.9, .8)]),
-    ("The wind takes the ball with it", [(OVER, 2.1, .6), (HIGH, 2.1, .7), (LOW, 1.9, .85), (HIGH, 2.0, .75), (OVER, 1.9, .9)]),
+    ("The wind moves the ball. Run after it!", [(OVER, 2.1, .6), (HIGH, 2.1, .7), (LOW, 1.9, .85), (HIGH, 2.0, .75), (OVER, 1.9, .9)]),
 ]
 
 
@@ -156,7 +157,8 @@ class Outfield(Field):
     title = "Not Over My Fence"
     how = "You play center field. Catch 8 balls to win a star. When you're in the air, jump again off the boards."
     controls = [("arrows", "run"), ("mouse", "run"), ("space", "jump"), ("click", "jump")]
-    goals = (8, 14, 21)
+    goals = (8, 15, 22)
+    first_star = (6, 6, 6)                             # with less than that you'd win it by hitting all keys
     scene = "april"
     sounds_like = "stadium"
     school = "In April 2026 they won 12 to 2, and the last hit was a home run over center field."
@@ -176,7 +178,14 @@ class Outfield(Field):
         self.under = shade(320, GROUND, 46)
         self.halo = [Actor(None, 320, GROUND - 26, shines=0, shadow=False) for _ in (0, 1)]        # in the storm he'd be dark in front of a dark fence
         self.ring = Actor("ring", 0, 0, layer="floor", shadow=False, alpha=0)
+        # the ring in the air has a dark edge on both sides, or nobody sees it on the yellow sky and the snow
+        self.edges = [Actor("round", 0, 0, layer="air", shadow=False, alpha=0, tint="#101830") for _ in (0, 1)]
         self.mark = Actor("round", 0, 0, layer="air", shadow=False, alpha=0)
+        self.tip = KeyPlate("space", "Jump", self.thor, y=22)     # lower, because his pictures have empty space on top
+        self.tip.show()
+        self.reason, self.told = Words("", 0, 0, size=2, plate=True, layer="air", alpha=0), 0
+        self.lost = min(2, self.lost_rounds)           # after a lost round the balls fly longer, and the rings stay
+        self.leaps, self.jumped, self.knows_it = 0, None, {"Jump": 0, "Again": 0}
         self.got = Actor("baseball", 0, 0, shadow=False, alpha=0, scale=.5)      # the ball in his glove
         self.boats = [Boat(1, "fisherman", 150, 150, 7), Boat(2, "sister", 396, 170)]
         self.mates = [Actor("mate%d_down" % n, x, 352, shadow=False) for n, x in enumerate((38, 140, 520, 606))]
@@ -280,6 +289,14 @@ class Outfield(Field):
         """The first one is a jump, and the second one kicks off the boards."""
         if not self.free:
             return
+        self.leaps += 1
+        if self.leaps > SPARE:                         # whoever only hits the key gets nothing for it
+            if self.leaps == SPARE + 1:
+                self.why("Too many jumps. Wait for the ring")
+            return
+        b = self.ball
+        if b and b.state == "flies":
+            self.jumped = b.left
         if self.part == "boat":
             if self.raft.hop <= 0:
                 self.hop_v = 300
@@ -320,14 +337,14 @@ class Outfield(Field):
     def lines_up(self, want):
         """When he lets go close to where it comes down, he takes the last few steps by himself."""
         b = self.ball
-        if abs(want) > .4 or not b or b.state != "flies" or b.left > 1.8:
+        if abs(want) > .4 or not b or b.state != "flies" or b.left > 1.8 + .3 * self.lost:
             return want
         off = b.to + b.bend - 10 * self.face - self.thor.x
         if b.high < 40:                                # for a low one he stops a bit away from it, and slides
             off -= 54 if off > 0 else -54
             if abs(off) < 54:
                 return 0 if abs(off) < 30 else clamp(off / 20, -.9, .9)
-        return clamp(off / 20, -.9, .9) if abs(off) < STEPS else want
+        return clamp(off / 20, -.9, .9) if abs(off) < STEPS + 20 * self.lost else want
 
     # ---- how he moves
 
@@ -430,6 +447,7 @@ class Outfield(Field):
         elif self.part == "boat":
             self.row(dt)
         self.fly_yellow(dt)
+        self.hints()
         b = self.ball
         if not b:
             return
@@ -462,14 +480,64 @@ class Outfield(Field):
                 b.stops(True)
 
     def show_where(self, b):
-        """In the first two innings a ring closes where it comes down. After that there's only the shadow."""
+        """In the first two innings a ring closes where it comes down. After that there's only the shadow, until he misses one."""
         k = clamp(b.left / b.seconds, 0, 1)
-        shown = clamp((1 - k) * 5, 0, 1) if self.rings else 0
-        self.ring.x, self.ring.y = b.to, GROUND + 14
+        shown = clamp((1 - k) * 5, 0, 1) if self.rings or self.lost or self.missed else 0
+        to = b.to + b.bend
+        self.ring.x, self.ring.y = to, GROUND + 14
         self.ring.alpha = shown * .9 if self.part == "fence" else 0      # behind the fence there's no ground
         self.ring.scale = 1 + .8 * k
-        self.mark.x, self.mark.y, self.mark.scale = b.to, GROUND - b.high + 22 * (.55 + 1.5 * k), .55 + 1.5 * k
-        self.mark.alpha = shown * (.35 + .6 * (1 - k)) if b.high > 60 else 0
+        self.mark.x, self.mark.y, self.mark.scale = to, GROUND - b.high + 22 * (.55 + 1.5 * k), .55 + 1.5 * k
+        self.mark.alpha = shown * (.75 + .25 * (1 - k)) if b.high > 60 else 0
+        for one, size in zip(self.edges, (.09, -.09)):
+            one.scale, one.alpha = self.mark.scale + size, self.mark.alpha
+            one.x, one.y = to, self.mark.y + 22 * size
+
+    def hints(self):
+        """The key over his head when it's time to jump, until he can do it, and again when he missed one."""
+        if self.time > self.told:
+            self.reason.alpha = 0
+        b = self.ball
+        need = self.needs(b) if b and b.state == "flies" and self.free and not self.shown else None
+        if not need or self.leaps >= SPARE or not self.missed and not self.lost and self.knows_it[need] > 1:
+            return self.tip.show()
+        boat = self.part == "boat"
+        now = b.left < (.42 if boat else .62 if need == "Again" else .8 if b.high > 150 else .58)
+        self.tip.show("click" if self.target is not None else "space", need, now)
+        self.tip.alpha = max(0.9, self.tip.alpha)      # the boards and the boats are right behind it
+
+    def needs(self, b):
+        """The word for what he has to do for this ball right now."""
+        if b.left > 1.5 or b.high < 110:
+            return None
+        if self.part == "boat":
+            return "Jump" if b.high > 160 and self.raft.hop <= 0 and abs(b.to - self.raft.middle()[0]) < 60 else None
+        if abs(b.to + b.bend - self.thor.x) > 70:
+            return None
+        if self.z <= 0:
+            return "Jump"
+        return "Again" if b.high > 150 and not self.kicked else None
+
+    def why(self, text, seconds=1.3):
+        """What was off, right under him. Up there the two in the boats talk."""
+        wide = len(text) * 4.5 + 14
+        self.reason.text, self.reason.alpha = text, 1
+        self.reason.x, self.reason.y = clamp(self.thor.x, wide, 640 - wide), 172 if self.part == "boat" else 274
+        self.told = self.time + seconds
+
+    def missed_by(self, b):
+        """Why he doesn't have it, in two or three words."""
+        boat = self.part == "boat"
+        off = b.x - (self.raft.middle()[0] if boat else self.thor.x)
+        if abs(off) > 44:
+            return "Too far left" if off > 0 else "Too far right"
+        if b.high < 110 or boat and b.high < 160:
+            return "Just missed it"
+        if self.jumped is None:
+            return "You have to jump for that one"
+        if not boat and b.high > 150 and not self.kicked and self.leaps < 2:
+            return "Jump twice for a high one"
+        return "You jumped too early" if self.jumped > (.5 if boat else 1 if b.high > 150 else .66) else "You jumped too late"
 
     def reach(self, b):
         """Is it in his glove? The low ones he slides for by himself."""
@@ -483,13 +551,16 @@ class Outfield(Field):
         if abs(b.left) > .12:
             return
         gx, gy = self.hand()
-        near = NEAR + (6 if self.missed > 1 else 0) + (10 if b.high < 100 else 0)
+        near = NEAR + max(6 if self.missed > 1 else 0, 4 * self.lost) + (10 if b.high < 100 else 0)
         if apart((b.x - gx) * .8, b.y - gy) < near or apart((b.x - t.x) * .8, b.y - (GROUND - self.z - 66)) < near - 4:
             self.caught(b)
 
     def caught(self, b):
         b.state = "done"
         self.missed = 0
+        if b.high > 110:
+            self.knows_it["Jump"] += 1
+            self.knows_it["Again"] += b.high > 150
         self.score += 1
         self.sound("glove")
         self.freeze(.07 if b.high > 100 else .04)
@@ -504,6 +575,7 @@ class Outfield(Field):
 
     def gone(self, b):
         """Nobody has it."""
+        self.why(self.missed_by(b))
         self.missed += 1
         if b.high > 110:
             b.state = "over"
@@ -526,6 +598,7 @@ class Outfield(Field):
 
     def netted(self, b, boat):
         """Somebody in a boat has it. That's a home run."""
+        self.why(self.missed_by(b))
         b.state = "done"
         self.missed += 1
         if boat.ball:
@@ -697,7 +770,7 @@ class Outfield(Field):
         if not LEFT + 14 < to < RIGHT - 14:
             to = x - side * far
         to = clamp(to, LEFT + 14, RIGHT - 14)
-        yield from self.hit(to, high, seconds)
+        yield from self.hit(to, high, seconds * (1 + .1 * self.lost))
         b = self.ball
         if self.inning == 2:
             self.nets = None
@@ -720,15 +793,21 @@ class Outfield(Field):
             self.ball.remove()
         self.sound("crack_far")
         self.shake(2, .1)
+        self.leaps, self.jumped = 0, None
         self.ball = Fly(to, high, seconds, 320 + random.uniform(-60, 60) if start is None else start)
         yield
 
     def lets_go(self, b):
         """It's decided, so everything that showed where it goes is gone."""
-        self.ring.alpha = self.mark.alpha = b.shade.alpha = 0
+        self.no_ring()
+        b.shade.alpha = 0
         if self.got.alpha:
             for one in b.tail + [b.ball]:
                 one.alpha = 0
+
+    def no_ring(self):
+        for one in self.edges + [self.ring, self.mark]:
+            one.alpha = 0
 
     def after_ball(self, b):
         self.lets_go(b)
@@ -866,6 +945,7 @@ class Outfield(Field):
         t.y, t.alpha, t.z = 161.2, 1, -50
         self.vx, self.hop_v, self.target, self.climb = 0, 0, None, 0
         self.part, self.free = "boat", True
+        self.tip.aside = 0, 139                        # on the fence under him, because the ball comes down next to his head
         self.sound("splash")
         girl.wants_up, girl.high = 1, 116
         girl.seat, girl.arm = -36, 56                  # she makes room for him
@@ -901,7 +981,7 @@ class Outfield(Field):
             yield
         self.home += 1
         self.flips("home", self.home)
-        self.ring.alpha = self.mark.alpha = 0
+        self.no_ring()
         self.nets = None
         yield .5
 
@@ -993,7 +1073,7 @@ class Outfield(Field):
             yield
         self.home += 1
         self.flips("home", self.home)
-        self.ring.alpha = self.mark.alpha = 0
+        self.no_ring()
         for k in range(54):
             self.kicks()
             yield
@@ -1013,7 +1093,7 @@ class Outfield(Field):
         yield 1.3
 
     def the_end(self):
-        """Ten runs ahead and it's over. With less than that everybody has to stay."""
+        """Ten runs ahead and it's over. With less than that everybody has to stay. The card says who's ahead and what he caught."""
         ahead = self.home - self.visitors
         score = "%d to %d" % (self.home, self.visitors)
         if ahead > 9:
@@ -1026,8 +1106,10 @@ class Outfield(Field):
                 self.burst("confetti", (100 + 150 * k, 70), 12)
             self.banner(score, "Ten runs ahead after five innings, so it's over.", 2.6)
         else:
-            self.sound("groan")
-            runs = "%d run%s" % (abs(ahead), "" if abs(ahead) == 1 else "s")
-            self.banner(score, ("Only %s ahead, so we have to keep playing." if ahead > 0 else "%s behind, and four more innings to go.") % runs if ahead else "It's a tie, so we have to keep playing.", 2.6)
+            if self.score < self.goals[0]:
+                self.sound("groan")
+            self.banner(score, "We're ahead, but not by ten runs." if ahead > 0 else
+                        "They're ahead, and the game goes on." if ahead else "It's a tie, and the game goes on.", 2.6)
         yield 2.8
-        self.finish(score, "You caught %d of 25 balls." % self.score)
+        title = "We win %s" if ahead > 9 else "We're ahead %s" if ahead > 0 else "We're behind %s" if ahead else "It's a tie, %s"
+        self.finish(title % score, "You caught %d of 25 balls.%s" % (self.score, "" if self.score >= self.goals[0] else " You need %d for a star." % self.goals[0]))

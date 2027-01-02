@@ -11,10 +11,11 @@ from tests import pump
 ISLE = next(os.path.join(r, "skillsusa") for r in pump.ROOTS if os.path.isdir(os.path.join(r, "skillsusa")))
 
 
-def begin(year, seed=1):
+def begin(year, seed=1, lost=0):
     random.seed(seed)
     pump.load("skillsusa")
     game = __import__("island").job(year)
+    game._easier(lost)
     pump.begin(game)
     return game
 
@@ -144,6 +145,47 @@ class LookUp(unittest.TestCase):
             wait(game, 0.1)
         self.assertEqual(game.shots, 3)
         self.assertFalse(game.over)
+
+    def test_he_steers_to_three_more_before_the_clock_runs(self):
+        game = begin(1)
+        while game.guided:
+            wait(game, 0.1, h=["space"])
+        self.assertTrue(game.learning)
+        self.assertIsNone(game.clock)
+        wait(game, 0.1)
+        self.assertEqual(game.tip.text, "[space] Hold for smoke")
+        game.plane.x, game.plane.y = 500, 100
+        wait(game, 0.1, h=["space"])
+        self.assertEqual((game.tip.text, game.here.text[-8:]), ("", "Fly here"))
+        for i in range(3):
+            game.light(game.next_one())
+        wait(game, 0.2)
+        self.assertFalse(game.learning)
+        self.assertIsNotNone(game.clock)
+
+    def test_a_lantern_without_smoke_says_why_it_stays_dark(self):
+        game = starts()
+        game.since, game.told = 0, -9
+        it = game.next_one()
+        game.plane.x, game.plane.y = it.x, it.y
+        had = game.score
+        wait(game, 0.1)
+        self.assertEqual(game.score, had)
+        self.assertEqual(game.tip.text, "[space] Hold for smoke")
+
+    def test_no_ad_begins_right_before_the_last_one(self):
+        game = starts()
+        game.clock = 28
+        self.assertEqual(game.what_next(), "panther")
+        game.clock = 30
+        self.assertNotEqual(game.what_next(), "panther")
+
+    def test_a_lost_round_makes_it_slower_and_wider(self):
+        first, later = begin(1), __import__("island").job(1)
+        later._easier(2)
+        pump.begin(later)
+        self.assertLess(later.calm, first.calm)
+        self.assertGreater(later.near, first.near)
 
     def test_nobody_comes_when_he_does_nothing(self):
         game = begin(1)
@@ -286,6 +328,72 @@ class CatchYourself(unittest.TestCase):
         wait(game, 0.1)
         self.assertEqual((game.load, game.pieces), (0, had + 5))
 
+    def test_the_last_slice_stays_on_his_back(self):
+        game = begin(2)
+        for i in range(4):
+            film(game, 3)
+            next_film(game)
+        game.length = 12
+        wait(game, 1 / 60, e=[["press", "down"]])
+        put(game.you, *game.wheel_at())
+        wait(game, 0.1)
+        game.loads(1)
+        x, y, how = game.films[0].at(game.t)
+        put(game.you, x, y)
+        wait(game, 0.1)
+        self.assertEqual(game.load, 1)
+
+    def test_the_key_over_him_says_what_it_does(self):
+        game = begin(2)
+        wait(game, 0.3)
+        self.assertEqual(game.tip.text, "[right] Run")
+        wait(game, 3.5, h=("right",), m=(1, 0))
+        self.assertEqual(game.tip.text, "[up] Jump up")
+        game = begin(2)
+        for i in range(3):
+            film(game, 3)
+            next_film(game)
+        self.assertEqual(game.you.kind, "gran")
+        wait(game, 1 / 60, e=[["press", "space"]])
+        put(game.you, 400, 292)
+        wait(game, 0.5)
+        x, y, how = game.films[-1].at(game.t + 0.2)
+        put(game.you, x + 20, y)
+        wait(game, 0.2)
+        self.assertEqual((game.tip.text, game.tip.now), ("[space] Sweep", True))
+
+    def test_the_mouse_gets_told_where_to_point(self):
+        game = begin(2)
+        wait(game, 0.1, p=(200, 285, False))
+        wait(game, 0.5, p=(330, 285, False))
+        self.assertEqual(game.mode, "run")
+        wait(game, 3.5, p=(330, 285, False))           # he's there and stands still
+        self.assertEqual((game.tip.text, game.there.text), ("", "[mouse] Point up here"))
+        self.assertLess(game.there.y, 204)
+        wait(game, 2, p=(game.there.x, 200, False))
+        self.assertGreater(game.jumps, 0)
+
+    def test_pointing_a_bit_beside_the_cheese_still_gets_it(self):
+        game = begin(2)
+        game.by_mouse, game.mouse = True, (236 - 20, 280)
+        game.back[0] = 99
+        self.assertEqual(game.points_at(), (236, 292))
+        game.mouse = 236 - 70, 280
+        self.assertEqual(game.points_at(), (166, 280))
+
+    def test_after_lost_rounds_the_blue_ones_leave_him_more_slices(self):
+        self.assertEqual([begin(2, lost=lost).keeps for lost in (0, 1, 2, 3)], [1, 2, 3, 3])
+
+    def test_a_lost_round_makes_the_first_star_cheaper(self):
+        prices = []
+        for lost in (0, 1, 2):
+            game = begin(2, lost=lost)
+            prices.append(game.need[0])
+            self.assertTrue(game.goals[0].startswith("%d pieces" % game.need[0]))
+            self.assertEqual(game.need[1:], [100, 125])
+        self.assertEqual(prices, sorted(prices, reverse=True))
+        self.assertLess(prices[2], prices[0])
+
     def test_everybody_is_in_it_at_the_end_and_a_round_without_a_key_gets_no_star(self):
         game = begin(2)
         for i in range(9000):
@@ -393,9 +501,10 @@ class HoldStill(unittest.TestCase):
         dot = game.seen_dots()[0]
         welds(game, dot, 0.4)
         self.assertFalse(dot.fast)
-        wait(game, 0.6)
+        self.assertGreater(dot.hot, 0.2)
+        wait(game, 1.5)
         self.assertEqual(dot.hot, 0)
-        welds(game, dot, 1.1)
+        welds(game, dot, 1.6)
         self.assertEqual((dot.fast, dot.holes), (False, 1))
         wait(game, 0.6)
         welds(game, dot, 0.75)
@@ -423,6 +532,54 @@ class HoldStill(unittest.TestCase):
             if game.missed or game.caught > 1:
                 break
         self.assertEqual((game.caught, game.missed), (1, 1))
+
+    def test_the_key_says_hold_and_let_go_and_the_arrow_shows_the_next_dot(self):
+        game = leg_on()
+        wait(game, 3)
+        game.fx, game.fy = 560, 80
+        wait(game, 0.1)
+        self.assertIn(game.aims_at, game.seen_dots())
+        dot = game.aims_at
+        game.fx, game.fy = dot.x, dot.y
+        wait(game, 0.1)
+        self.assertIn("Hold", game.word.text)
+        self.assertIsNone(game.aims_at)
+        for i in range(45):
+            game.fx, game.fy = dot.x, dot.y
+            wait(game, 1 / 60, h=("space",))
+        self.assertIn("Let go", game.word.text)
+
+    def test_the_pointer_never_lies_on_the_word_at_the_dot(self):
+        game = leg_on()
+        wait(game, 3)
+        for low in (100, 180, 262):
+            for beside, under in ((0, 0), (18, 12), (-18, 12), (12, -18)):
+                dot = game.seen_dots()[0]
+                dot.x, dot.y = 330, low
+                game.by_mouse, game.mouse, game.tip, game.burning = True, (330 + beside, low + under), dot, False
+                game.shows_how(1 / 60)
+                self.assertIn("[click] Hold", game.word.text)
+                # the pointer goes down and to the right from the spot it's on
+                aside, down = game.word.x - game.mouse[0], game.word.y - game.mouse[1]
+                self.assertTrue(aside <= -48 or down >= 40, (low, beside, under))
+
+    def test_a_picture_has_only_so_much_that_moves(self):
+        game = leg_on()
+        wait(game, 3)
+        many = []
+        for i in range(60):
+            many.append(len(minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1}).get("a", ())))
+        self.assertLess(sum(many) / 60, 36)
+
+    def test_her_paw_only_costs_a_dot_from_the_third_time_on(self):
+        game = wide_awake()
+        ear = [p for p in game.hangs if p.name == "ear_l"][0]
+        wait(game, 2)
+        welds(game, ear.dots[0], 0.7)
+        self.assertEqual(game.score, 4)
+        for left in (4, 4, 3):
+            game.catch()
+            self.assertEqual(game.score, left)
 
     def test_the_belly_and_the_collar_come_by_the_clock(self):
         game = leg_on()
@@ -475,10 +632,36 @@ class LetItRun(unittest.TestCase):
         game.press("up")
         self.assertFalse(game.road.mouse)
 
+    def test_the_line_on_top_says_click_to_somebody_with_the_mouse(self):
+        game = begin(4)
+        self.assertEqual("Press down to duck under the plank", game.how_to("D"))
+        game._mousy = True
+        self.assertEqual("Click high to jump over the block", game.how_to("J"))
+
+    def test_with_the_mouse_she_gets_slower_before_a_wrong_line_is_right_in_front_of_her(self):
+        for mouse, slower in ((True, True), (False, False)):
+            game = begin(4)
+            red = type("Red", (), {"x": game.far + 320})()
+            game.ahead, game.wrong, game.lesson, game.want_pace = lambda: [red], lambda p: p is red, 2, 1
+            game.road.mouse, game.row = mouse, []
+            game.runs()
+            self.assertEqual(slower, game.want_pace < 0.5)
+
+    def test_a_click_a_bit_too_low_still_counts(self):
+        game, got = begin(4), []
+        game.press = lambda key, mouse=False: got.append(key)
+        red = type("Red", (), {"kind": "J"})()
+        game.hole_ahead = game.in_trouble = lambda: None
+        game.ahead, game.wrong = lambda: [red], lambda p: True
+        for kind, y in (("J", 182), ("D", 158), ("J", 240), ("D", 90)):
+            red.kind = kind
+            game.click(330, y, None)
+        self.assertEqual(["up", "down", "down", "up"], got)
+
     def test_a_wrong_key_jams_for_a_moment(self):
         game = begin(4)
         game.lesson = 2
-        wait(game, 4)
+        wait(game, 1)
         first = next(p for p in game.ahead() if game.wrong(p))
         bad, good = ("down", "up") if first.kind != "D" else ("up", "down")
         tap(game, bad)
@@ -499,6 +682,60 @@ class LetItRun(unittest.TestCase):
             wait(game, 0.1)
         self.assertEqual(game.crashes, 0)
         self.assertIsNotNone(game.clock)
+
+    def test_the_key_hangs_at_the_red_one_until_he_can_do_it_and_comes_back(self):
+        game = begin(4)
+        wait(game, 3)
+        self.assertEqual(game.tip.text, "[up] Jump")
+        self.assertLess(abs(game.tip.x - game.ahead()[0].x), 40)
+        tap(game, "up")
+        wait(game, 3)
+        self.assertEqual(game.tip.text, "[down] Duck")
+        fixes(game, 6)
+        game.sure = 5
+        while not any(game.wrong(p) for p in game.ahead()):
+            wait(game, 0.05)
+        red = next(p for p in game.ahead() if game.wrong(p))
+        game.far, game.speed = red.x - 500, 300
+        wait(game, 0.02)
+        self.assertEqual(game.tip.text, "")
+        tap(game, "down" if red.kind != "D" else "up")
+        self.assertIn("Jump" if red.kind != "D" else "Duck", game.tip.text)
+
+    def test_she_gets_slower_in_front_of_a_red_one_and_slower_still_after_a_lost_round(self):
+        slow = []
+        for lost in (0, 2):
+            game = begin(4, lost=lost)
+            fixes(game, 8)
+            while game.want_pace == 1:
+                wait(game, 0.02)
+            slow.append(game.want_pace)
+        self.assertLess(slow[0], 1)
+        self.assertLess(slow[1], slow[0])
+
+    def test_hitting_everything_locks_the_keys_until_he_waits(self):
+        game = begin(4)
+        wait(game, 1)
+        game.lesson, game.hurry = 2, 4
+        game.jam = game.time + 0.1
+        for i in range(10):
+            game.press("up")
+            game.time += 0.3
+        self.assertEqual(game.lines, ["."] * 4)
+        game.time += 0.7
+        game.press("up")
+        self.assertIn("J", game.lines)
+
+    def test_space_hangs_at_the_hole(self):
+        game = begin(4)
+        fixes(game, 8)
+        game.clock = 98 - 22
+        while not game.hole_ahead():
+            fixes(game, 0.1, ("break",))
+        wait(game, 0.1)
+        self.assertEqual(game.tip.text, "[space] Leap")
+        tap(game, "space")
+        self.assertNotIn("space", game.tip.text)
 
     def test_a_wrong_line_stays_wrong_until_somebody_fixes_it(self):
         game = begin(4)
@@ -573,6 +810,19 @@ class LetItRun(unittest.TestCase):
             wait(game, 0.05)
         self.assertLessEqual(game.lit, 8)
         self.assertEqual(game.does[0].kind, "L")
+
+    def test_the_bridge_never_throws_her_past_the_last_hole(self):
+        game = begin(4)
+        fixes(game, 8)
+        game.part, game.lead, game.clock = 3, 140, 0.05
+        while not any(p.kind == "E" and p.x < game.far + 350 for p in game.row):
+            fixes(game, 0.1)
+        game.lead = 20
+        for step in range(60):
+            fixes(game, 1)
+            if game.over:
+                break
+        self.assertTrue(game.over)
 
     def test_a_round_without_a_key_ends_and_gets_no_star(self):
         game = begin(4)

@@ -26,7 +26,7 @@ island(
         3: ["We're at Sumner tonight, down the hill from us. Everybody at Bonney Lake wants to beat them.",
             "I'm going to throw the ball really far. Can you catch it at the yellow ring and run to the end zone?"],
         4: ["This is the state final against Skyline, and it's so loud that nobody can hear the plays.",
-            "A girl shows them with her arms: left, right or spin. Do each one with her, and then run it. Can you do that?"],
+            "A girl shows them with her arms: left, right or spin. Do them with her and remember them, and then run. Can you do that?"],
     },
     after={
         1: ["I can't feel my fingers anymore. I didn't think so many people would come and watch us.",
@@ -48,7 +48,7 @@ island(
         2: ["Don't wait in the middle. When nobody is in front of her, she gets faster and faster.",
             "Let her turn twice, and then go for her flag. When you jump too early, you're on the ground for a while."],
         3: ["Look for the yellow ring on the grass. That's where the ball comes down.",
-            "Jump when the two rings meet."],
+            "Jump when the ring turns green."],
         4: ["Do every sign with her before you run. What you've done once is easier to remember.",
             "When she claps, forget everything she showed you before that."],
     },

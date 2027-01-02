@@ -74,8 +74,10 @@ def steer(me, him, x, y, speed, near=16):
 
 
 def state(me, game):
-    beat = 60 / 110
+    beat = 60 / game.tempo
     if game.mode == "push":
+        on_the_beat(me, game.beat)
+    elif game.mode == "alone" and game.beat.shown():
         on_the_beat(me, game.beat)
     elif game.mode == "alone":
         # nobody taps as badly in his own time as he hits what comes along
@@ -93,22 +95,26 @@ def state(me, game):
         if me.thinks(("who", len(game.asked)), 0.6):
             pushes(me, ("who", len(game.asked)), None)
     elif game.mode == "pads" and game.pad and not game.stuck and not game.flying:
-        if me.clicks:
+        # once it lies over the spot the key on the screen says Space, so he lets go of the arrow and the mouse stays where it is
+        there = abs(game.goal_at.x - game.pad.x) < 3
+        if not there and me.clicks:
             me.aim(game.goal_at.x, 250)
-            there = abs(game.goal_at.x - game.pad.x) < 18
-        else:
-            there = steer(me, game.pad, game.goal_at.x, game.pad.y, 170)
+        elif not there:
+            steer(me, game.pad, game.goal_at.x, game.pad.y, 150)
         if there:
             n = int(game.beat.count + 0.1)
-            pushes(me, ("pad", game.pads, n), (n + 0.62 - game.beat.count) * beat)
+            # the hands go up and down all the time, so he sees the next time they're up and the one after it
+            for k in (n, n + 1):
+                pushes(me, ("pad", game.pads, k), (k + 0.62 - game.beat.count) * beat)
     elif game.breath:
         if game.let_go is None:
             me.hold("mouse" if me.clicks else "space", ("breath", game.blown), till=1 - game.blow)
 
 
 def on_the_beat(me, beat):
-    n = beat.last + 1
-    pushes(me, n, (n - beat.count) * 60 / 110 if beat.last >= 0 else None)
+    """He sees two rings: the next one, and the one after it that's still further out."""
+    for n in (beat.last + 1, beat.last + 2)[:2 if beat.last >= 0 else 1]:
+        pushes(me, (id(beat), n), (n - beat.count) * 60 / beat.speed if beat.last >= 0 else None)
 
 
 def pushes(me, what, into):
@@ -165,7 +171,7 @@ def ankle(me, game):
 
 
 def rest(me, game):
-    """He stands where the foot goes by, jumps when it's close, and holds on."""
+    """He stands where the foot goes by, jumps when the key over his head gets bright, and holds on."""
     key = "mouse" if me.clicks else "space"
     if game.hang is not None:
         return me.hold(key, "foot")
@@ -174,7 +180,7 @@ def rest(me, game):
         me.aim(326, 262)
     elif abs(off) > 18:
         me.hold("right" if off > 0 else "left", "under", till=(abs(off) - 6) / 190)
-    if abs(off) < 40 and abs(game.arrow.x - game.thor.x) < 56 and game.swing > 3 and not game.roll:
+    if game.tip.now and "Jump" in game.tip.text and not game.roll:
         me.hold(key, "foot")
 
 

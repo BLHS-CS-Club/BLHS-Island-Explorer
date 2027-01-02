@@ -3,7 +3,7 @@ import math
 import random
 
 from job import Job, counted
-from minigame import Actor, Game, Key, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Words, clamp, people, pictures, shuffled
 from numbers_of import BIG, CROWN, NUMBERS, PARTS
 from stones import FLOOR, Runner, Stone, halves, primes_of, push_apart
 
@@ -13,8 +13,10 @@ SUNK = 408                                             # where the bottom of it 
 GOLD, BAD = "#ffd76a", "#ffab8a"
 # what a prime counts when he knew it himself. A gold one is always 1
 WORTH = {"small": 1, "middle": 2, "large": 3, "big": 4}
-HOP = 3                                                # so many primes hop out of his pockets when he jumps on one that can't break
-FALLS = 12                                             # so often he can fall before it costs a point every time
+HOP = 3                                                # so many primes hop out of his pockets at most when he jumps on one that can't break
+# after 0, 1, 2 and 3 lost rounds: how fast everything rolls, and how long a prime lies there until it turns gold by itself
+CALM, GLOWS = (1, 0.8, 0.65, 0.55), (4, 3, 2, 1.5)
+FALLS = 10                                             # so often he can fall before it costs a point every time, and a bit later two
 REST = 0.6                                             # with every fall he's left alone this much longer after it, up to three seconds
 FRIENDS = people("boy-backpack girl-braids boy-teal-hat")
 SEATS = ((29, 118), (59, 118), (621, 118))             # where they stand, high up on the broken columns
@@ -49,9 +51,10 @@ class Whole:
 class BreakItDown(Job, Game):
     title = "Break It Down"
     how = "Jump on a number and it breaks in two, like 12 into 3 and 4. When it can't break, it's a prime, so grab it."
-    controls = [("arrows", "run"), ("space", "jump"), ("mouse", "works too")]
+    controls = [("arrows", "run"), ("space", "jump"), ("mouse", "he runs to it, click to jump")]
+    arrows_by = "mouse"
     scene = "y2_hall"
-    goals = (26, 40, 70)
+    goals = (17, 45, 75)
     sounds_like = "maw"
     moves = []
     school = "Math Club meets in {where} on {days} from {time}."
@@ -93,27 +96,22 @@ class BreakItDown(Job, Game):
         self.rubble = []                               # what broke when the head fell through the floor
         self.sign, self.many = None, 0                 # what just happened, on a small plate, and how many stones there were
         self.shown = {}                                # numbers somebody has explained to him already
-        self.calm = 1                                  # when he falls over a lot, everything rolls slower
+        self.still = 0                                 # how long he hasn't run anywhere, and then nothing just rolls into his arms
+        self.calm = CALM[self.lost_rounds]             # when he falls over a lot, everything rolls slower
+        self.glows = GLOWS[self.lost_rounds]
+        self.broke = 0                                 # how many he broke himself, without the ones his friends did
+        self.right = 0                                 # how many he broke or grabbed, and after a few of them he knows the keys
+        # under his feet, because over his head it would hang in front of the numbers
+        self.tip = KeyPlate("space", "Jump", self.thor, y=74)
+        self.tip.show()
 
     # ---- what happens
 
     def play(self):
         # the first one lies still, and nothing can go wrong with it
         yield 0.4
-        six = yield from self.spit(6, 1)
-        self.point(six.ball)
-        key = Key("space", 0, 0, layer="air")
-        self.thor.attach(key, 0, -86)
-        yield self.until(lambda: six not in self.stones, 9)
-        if six in self.stones:                         # when he doesn't jump, somebody shows him how it goes
-            self.friends[1].say("Like this!", 1.2)
-            yield from self.jumps_in(self.friends[1], six)
-        key.remove()
-        self.task = "2 and 3 can't break. Run into them!"
-        for stone in self.stones:
-            self.point(stone.ball)
-        yield self.until(lambda: len(self.mine) > 1, 12)
-        self.point()
+        if not (yield from self.first(6, 11)):         # somebody showed him, so now he does one himself
+            yield from self.first(4, 9)
         self.task, self.asleep, self.clock = None, False, 80
         for part, (until, many, numbers) in enumerate(PARTS):
             yield from self.begin_part(part)
@@ -125,15 +123,34 @@ class BreakItDown(Job, Game):
                     yield from self.spit(row.pop(0), random.choice((-1, 1)))
                 yield 0.1
 
+    def first(self, n, seconds):
+        """One number that waits for him, and then the two pieces of it. True when he broke it himself."""
+        self.task = "Jump on the %d" % n
+        stone = yield from self.spit(n, 1 if self.runner.x < MIDDLE else -1, True)
+        self.point(stone.ball)
+        yield self.until(lambda: stone not in self.stones, seconds)
+        himself = stone not in self.stones
+        if not himself:                                # when he doesn't jump, somebody shows him how it goes
+            self.friends[1].say("Like this!", 1.2)
+            yield from self.jumps_in(self.friends[1], stone)
+        a, b = halves(n)
+        self.task = "%d and %d can't break. Run into them!" % (a, b) if a != b else "%d can't break. Run into both!" % a
+        for piece in self.stones:
+            self.point(piece.ball)
+        had = len(self.mine)
+        yield self.until(lambda: len(self.mine) > had + 1, 12)
+        self.point()
+        return himself
+
     def begin_part(self, part):
         """Something new every twenty seconds."""
+        if self.sign:                                  # the news would cover half of it
+            self.sign.left = 0
         if part == 0:
-            self.news("The head has more of them!", "Jump on what breaks, grab what doesn't.", 3)
+            self.news("The head has more of them!", "Jump on the gray ones, run into the gold ones.", 3)
         elif part == 1:
             self.gilded = False
-            for stone in self.stones:
-                self.gild(stone, False)
-            self.news("The gold is gone. Now you have to know it!", "Run into the primes. Big ones count more.", 4)
+            self.news("Now the gold comes late.", "Grab a prime before it's gold and you get more.", 4)
         elif part == 2:
             self.burning = False
             self.sound("hiss")
@@ -151,7 +168,7 @@ class BreakItDown(Job, Game):
             self.news("The big ones!", "Break them all the way down.", 3)
         yield 0.3
 
-    def spit(self, n, side):
+    def spit(self, n, side, waits=False):
         """The head opens its mouth, and a number flies out."""
         self.jaw.open = self.glare = 1
         self.shake(1, 0.2)
@@ -161,9 +178,8 @@ class BreakItDown(Job, Game):
         stone = self.add(Stone(n, MIDDLE + 20 * side, MOUTH, side * random.uniform(60, 95) * self.calm, -120), Whole(n))
         stone.ball.scale = 0.3                         # it's far away in the mouth at first
         stone.ball.grow(1, 0.3)
-        if n == 6:
-            stone.vx, stone.cruise, stone.calm = 14, 14, 0.15
-        self.quiet_for = 0
+        if waits:
+            stone.vx, stone.cruise, stone.calm = 14 * side, 14, 0.15
         return stone
 
     def add(self, stone, whole):
@@ -204,6 +220,10 @@ class BreakItDown(Job, Game):
         push_apart(self.stones, dt)
         for stone in self.stones[:]:
             hard = stone.step(dt)
+            stone.seen += dt
+            if stone.prime and stone.seen > self.glows and "gold" not in stone.ball.picture:
+                self.gild(stone)                       # nobody has to know every prime, he only gets less for it then
+                self.burst("stars", (stone.x, stone.y), 3)
             if hard > 120:
                 self.lands(stone, hard)
             self.meet(stone)
@@ -215,16 +235,48 @@ class BreakItDown(Job, Game):
         self.quiet_for += dt
         if self.crown and not self.crown.gone:
             self.on_the_head(dt)
-        if self.quiet_for > 3.5 and self.clock and not self.gilded and not self.told:
+        if self.quiet_for > 2.5 and self.clock and not self.told:
             self.help()
+        self.hints()
         if self.quiet_for > 6 and self.clock:          # somebody who doesn't dare to jump still gets something to grab
-            self.quiet_for = 0
+            self.quiet_for, self.told = 0, False
             breaks = [s for s in self.stones if not s.prime]
             if breaks:
                 stone = min(breaks, key=lambda s: abs(s.x - self.runner.x))
                 self.run(self.jumps_in(min(self.friends, key=lambda f: abs(f.x - stone.x)), stone))
         self.done_for = self.done_for + dt if self.whole and len(self.whole.mine) >= len(self.whole.all) else 0
-        self.job(self.task or (self.whole.text() if self.whole and self.done_for < 3 else "Jump on the numbers"), counted(self.score, "point") if self.mine else None)
+        what = "You broke it all the way down!" if self.crown and self.crown.gone else "Jump on the head again!" if self.crown else "Jump on gray ones, run into gold ones" if self.gilded else "Jump on what breaks, run into primes"
+        self.job(self.task or what, self.whole.text() if self.whole and self.done_for < 3 and not self.asleep else None)
+
+    def hints(self):
+        """The key he needs next hangs under him, until he has done it a few times, and again when he doesn't know what to do."""
+        him, key = self.runner, None
+        if self.leaving or not him.ground or him.down > 0 or self.waits_for_head():
+            return self.tip.show()
+        if self.crown:
+            far = self.crown.x - him.x
+            key = ("space", "Jump") if abs(far) < 170 else ("run", "To the head")
+            if self.steady and him.floor < FLOOR and "jump" not in self.task:
+                key = None
+        elif self.right < 5 or self.quiet_for > 2.5:
+            # only what he can see: a gold one, a gray one as long as the primes are gold, or one somebody told him about
+            known = [s for s in self.stones if s.seen > 0.3 and ("gold" in s.ball.picture or not s.prime and (self.gilded or s.n in self.shown))]
+            if known:
+                stone = min(known, key=lambda s: abs(s.x - him.x))
+                far = stone.x - him.x
+                key = ("run", "Grab it") if stone.prime else ("space", "Jump") if abs(far) < stone.r + 85 else ("run", "Run")
+        if not key:
+            return self.tip.show()
+        name, word = key
+        if self.by_mouse:
+            name = "mouse" if name == "run" else "click"
+        elif name == "run":
+            name = "right" if far > 0 else "left"
+        self.tip.show(name, word)
+
+    def waits_for_head(self):
+        """While the head comes down there's nothing to do."""
+        return not self.clock and not self.asleep and (not self.crown or self.crown.gone)
 
     def run_about(self, dt):
         him, way = self.runner, self.arrows[0]
@@ -235,14 +287,20 @@ class BreakItDown(Job, Game):
         if self.by_mouse and self.mouse and not way:
             far = self.mouse[0] - him.x
             way = clamp(far / 20, -1, 1) if abs(far) > 5 else 0
+        self.still = 0 if abs(him.vx) > 60 else self.still + dt
         self.wants -= dt
         high = self.held("space") or self.held("up") or bool(self.mouse_down)
         if self.wants > 0 and him.jump():
             self.wants = 0
             self.sound("whoosh")
-        him.drawn_to(self.stones, dt, 230 if self.by_mouse else 130)
+        # the first ones pull him the most, and after a lost round all of them do a little more
+        him.drawn_to(self.stones, dt, 330 if self.asleep else 230 if self.by_mouse else 160 + 35 * self.lost_rounds)
+        if self.crown and not self.crown.gone and him.vy > 0 and him.flung <= 0 and abs(him.x - MIDDLE) < 175:
+            him.x += clamp((MIDDLE - him.x) * 4, -200, 200) * dt
         fell = him.vy
         if him.step(dt, way, high):
+            if self.chain > 2:
+                self.run(self.counts_up(self.chain))
             self.chain = 0
             if fell > 300:
                 self.burst("dust", (him.x, FLOOR), 3)
@@ -286,18 +344,18 @@ class BreakItDown(Job, Game):
     def meet(self, stone):
         """He jumps on it, or he runs into it.
 
-        Gold ones are his as soon as he touches them. With the others he has to say what they are:
-        jump on it, or run into it. When he stands around or flies past, they only bounce off him.
+        Gold ones are his as soon as he touches them, and in the beginning and at the end also from above. With the others he has
+        to say what they are: jump on it, or run into it. When he stands around or flies past, they only bounce off him.
         """
         him = self.runner
         how = him.meets(stone) if stone.age > 0.25 and him.down <= 0 else None
-        if how == "on":
+        if how == "on" and not (stone.prime and (self.asleep or self.crown)):
             self.quiet_for, self.told = 0, False
             self.whole = stone.whole
             (self.clonk if stone.prime else self.smash)(stone)
         elif not how:
             pass
-        elif stone.prime and (him.runs_to(stone) or self.crown or "gold" in stone.ball.picture):
+        elif stone.prime and (him.runs_to(stone) or self.crown or "gold" in stone.ball.picture and self.still < 3):
             self.quiet_for, self.told = 0, False
             self.grab(stone)
         elif not stone.prime and him.runs_into(stone) and him.safe <= 0 and not self.asleep:
@@ -320,19 +378,21 @@ class BreakItDown(Job, Game):
         self.burst("dust", (stone.x, stone.y), 9)
         for side, half in ((-1, "left"), (1, "right")):
             piece = Actor(stone.size + "_" + half, stone.x + side * stone.r / 2, FLOOR - 2, joint="middle", z=FLOOR - 2 - stone.y, shadow=False)
-            self.bits.append([piece, side * random.uniform(90, 150), -random.uniform(120, 200), side * 260])
-        self.tell("%d = %d x %d" % (stone.n, a, b), stone.x, stone.y - stone.r - 6)
-        if self.chain > 2:
-            self.float("%d in a row!" % self.chain, (self.runner.x, max(self.runner.y - 78, 70)), "good")
+            self.bits.append([piece, side * random.uniform(90, 150), -random.uniform(120, 200), side * 80])
+        # his friend comes from above, so then it hangs beside him
+        aside = 0 if him else 100 if stone.x < MIDDLE else -100
+        self.tell("%d = %d x %d" % (stone.n, a, b), stone.x + aside, stone.y - stone.r - 6)
         for n, side in ((a, -1), (b, 1)):
             self.add(Stone(n, stone.x + side * 14, stone.y, side * random.uniform(60, 95) * self.calm, -random.uniform(230, 300)), stone.whole)
         if him:                                        # and not one of his friends
             self.whole = stone.whole
-            self.calm = min(1, self.calm + 0.05)
+            self.right += 1
+            self.broke += 1
+            self.calm = min(CALM[self.lost_rounds], self.calm + 0.05)
             self.runner.bounce(self.held("space") or self.held("up") or bool(self.mouse_down))
 
     def clonk(self, stone):
-        """A prime can't break. He bounces off, lands on his back and loses one, and now everybody knows it's a prime."""
+        """A prime can't break. He bounces off, lands on his back and loses some, and now everybody knows it's a prime."""
         him = self.runner
         side = 1 if him.x > stone.x else -1
         self.chain = 0
@@ -347,7 +407,7 @@ class BreakItDown(Job, Game):
         self.whisper("%d can't break. Run into it!" % stone.n)
         if not self.asleep and not self.crown:
             him.trip(side)
-            for _ in range(HOP):
+            for _ in range(min(HOP, self.clonks - 1)):  # the first time costs nothing
                 self.lose_one()
             self.fell()
 
@@ -355,7 +415,12 @@ class BreakItDown(Job, Game):
         """It's his. It flies up into the line on top."""
         self.take(stone)
         self.mine.append(stone.n)
-        worth = 1 if "gold" in stone.ball.picture else WORTH[stone.size]
+        self.right += 1
+        worth = 1 if "gold" in stone.ball.picture or not self.broke else WORTH[stone.size]      # first he has to break one himself
+        if self.crown and not self.broke:              # his friends did all of it
+            worth = 0
+        if not self.broke and self.clock and "gold" not in stone.ball.picture:
+            self.whisper("Break one yourself, then they count more!")
         self.paid.append(worth)
         self.score += worth
         if worth > 1:
@@ -369,7 +434,7 @@ class BreakItDown(Job, Game):
         self.burst("stars", (stone.x, stone.y), 5)
         if len(whole.mine) == len(whole.all):
             if len(whole.all) > 1:                     # all of it is his, and once the gold is gone that counts extra
-                more = 0 if self.gilded else len(whole.all) if len(whole.all) > 2 else 1
+                more = 0 if self.gilded or self.guesses() or not self.broke else len(whole.all) if len(whole.all) > 2 else 1
                 self.score += more
                 self.tell(whole.text() + ("  +%d" % more if more else ""), MIDDLE, 154, GOLD, 2, 1.3)
 
@@ -390,14 +455,19 @@ class BreakItDown(Job, Game):
         a, b = halves(stone.n)
         self.tell("%d = %d x %d" % (stone.n, a, b), stone.x, stone.y - stone.r - 6, BAD)
         self.whisper("%d can still break. Jump on it!" % stone.n)
-        if self.trips <= 4:                            # whoever falls all the time keeps the rest
+        if 1 < self.trips and (self.trips <= 5 or not self.broke):                        # the first time costs nothing, and whoever breaks some too keeps the rest
             self.lose_one()
         self.fell()
 
     def fell(self):
         """Falling now and then is fine. Somebody who only presses keys falls all the time, and that costs points."""
-        if self.clonks + self.trips > FALLS and not self.crown:
-            self.score = max(0, self.score - 1)
+        falls = self.clonks + self.trips - FALLS
+        if falls > 0 and not self.crown:
+            self.score = max(0, self.score - (1 if falls < 5 else 2))
+
+    def guesses(self):
+        """Somebody who jumps on everything gets the primes, but nothing extra for a whole number."""
+        return self.clonks > 5 or self.clonks + self.trips > FALLS + 4
 
     def lose_one(self):
         if self.mine and not self.crown:
@@ -419,16 +489,24 @@ class BreakItDown(Job, Game):
         who.layer = "floor"
 
     def help(self):
-        """Somebody up on the columns says what the closest one is."""
+        """He has done nothing for a while, so now it says what the closest one is, right at it and on top."""
         self.told = True
-        near = sorted(self.stones, key=lambda s: abs(s.x - self.runner.x))[:1]
-        for stone in near:
+        near = [s for s in self.stones if s.seen > 0.5]
+        if near:
+            stone = min(near, key=lambda s: abs(s.x - self.runner.x))
             self.shown[stone.n] = True
-            who = min(self.friends, key=lambda f: abs(f.x - stone.x))
             if stone.prime:
-                who.say("%d is a prime, grab it!" % stone.n, 2.5)
+                self.gild(stone)
+                self.whisper("%d is a prime. Run into it!" % stone.n)
             else:
-                who.say("%d is %d times %d, jump on it!" % ((stone.n,) + halves(stone.n)), 2.5)
+                self.tell("%d = %d x %d" % ((stone.n,) + halves(stone.n)), stone.x, stone.y - stone.r - 6, GOLD, None, 2)
+                self.whisper("%d can break. Jump on it!" % stone.n)
+
+    def counts_up(self, chain):
+        """How many he broke in a row, when he's down again and the sum is gone, because the two would lie on each other."""
+        yield self.until(lambda: not self.sign, 2)
+        if self.clock and not self.sign and not self.chain:
+            self.float("%d in a row!" % chain, (self.runner.x, max(self.runner.y - 78, 70)), "good")
 
     def tell(self, text, x, y, color=GOLD, size=None, seconds=1):
         """What just happened, on a small dark plate, and only the last one of them."""
@@ -437,7 +515,7 @@ class BreakItDown(Job, Game):
         size = size or (2 if len(text) < 16 else 1)
         wide = 2.4 * size * len(text) + 8
         # high enough that the numbers under it can be read
-        self.sign = Words(text, clamp(x, wide, 640 - wide), max(y - 70, 84), size, color, plate=True)
+        self.sign = Words(text, clamp(x, wide, 640 - wide), max(y - 70, 92), size, color, plate=True)
         self.sign.left = seconds if color == GOLD else seconds + 0.6
         self.sign.pop(1.2)
 
@@ -516,7 +594,7 @@ class BreakItDown(Job, Game):
 
     def finale(self):
         """The head tears itself out of the wall and falls into the water. It has a number on it too."""
-        self.burning, self.task = True, "The head is moving!"
+        self.burning, self.task = True, "Look out, the head comes down!"
         for stone in self.stones[:]:
             self.take(stone)
             self.bits.append([stone.ball, clamp(stone.x - MIDDLE, -200, 200) * 1.5, -300, 300])
@@ -559,7 +637,7 @@ class BreakItDown(Job, Game):
         yield 0.6
         left = BIG
         for small in (2, 3, 5, 7):
-            yield from self.somebody_hits(6 if small == 2 else 5)
+            yield from self.somebody_hits(7 if small == 2 else 6)
             left //= small
             self.crack += (1, 2, 3, 4)[(2, 3, 5, 7).index(small)]
             self.rocks = 4 + self.crack * 1.3
@@ -630,6 +708,7 @@ class BreakItDown(Job, Game):
                 him.vx, him.flung = 330 * side, 0.62
                 if self.ready:
                     self.ready = False
+                    self.broke += 1
                     self.strike(him.x)
             elif top < FLOOR and him.y > top + 34:
                 him.x = MIDDLE + (128 if him.x > MIDDLE else -128)

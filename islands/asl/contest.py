@@ -2,7 +2,7 @@
 import math
 
 from hands import Part, Signs
-from minigame import Actor, Box, Words, clamp, people
+from minigame import Actor, Box, KeyPlate, Words, clamp, people
 from night import Night
 from theater import Theater
 
@@ -14,7 +14,8 @@ FLOOR = 232
 class Butterfly(Part):
     """The bus is stuck in traffic, so the hands carry it. Every press is one flap."""
     sign, word, place, seconds, middle = "butterfly", "BUTTERFLY", "road", 25, (190, 190)
-    how, tip = "Pick up all five people on the way!", "Press Space to flap. Stay out of the trees and the clouds."
+    how, tip = "Pick up all five people on the way!", "Tap Space to flap. Stay off the green trees and the clouds."
+    keys = ()
     X, PACE = 190, 165
     # what comes, how high a tree is or how low a cloud hangs, and how many pixels until the next one
     WAY = (("tree", 76, 330), ("cloud", 56, 300), ("team", 0, 300), ("truck", 72, 350), ("tree", 84, 300), ("team", 0, 270), ("cloud", 84, 330), ("tree", 106, 310),
@@ -26,6 +27,10 @@ class Butterfly(Part):
         self.windows = [Box(0, 0, wide, 9, "#ffe28a", alpha=0) for wide in (9, 9, 9, 10, 10)]
         self.fall, self.things, self.got, self.hurt, self.flaps = 0, [], 0, 0, 0
         self.inside, self.donut = [], None
+        # so much of a tree or a cloud doesn't count, and after a lost round even more
+        self.room = 9 + 5 * min(2, game.lost_rounds)
+        self.ouch = Words("Bump! -6", self.X + 128, 0, 2, "#ff9c8c", plate=True, layer="screen", alpha=0)
+        self.plate = KeyPlate("space", "Flap", x=self.X + 118, y=140, layer="screen")
         self.next = 60
         self.way = list(self.WAY)
         self.team = TEAM.split()
@@ -47,7 +52,10 @@ class Butterfly(Part):
             self.fall = 0
         hands.far = clamp(hands.far - dt * 3, 0, 1)
         self.ride()
+        self.hint()
         self.hurt = max(0, self.hurt - dt)
+        if not self.hurt:
+            self.ouch.alpha = 0
         for hand in hands.both + [self.bus]:
             hand.alpha = 0.4 if int(self.hurt * 10) % 2 else 1
         go = self.PACE * dt
@@ -65,7 +73,7 @@ class Butterfly(Part):
                 self.things.remove(thing)
                 self.clear(thing)
             elif thing.kind == "team":
-                if abs(thing.x - hands.x) < 48 and hands.y > 168 and thing.waits:
+                if abs(thing.x - hands.x) < 48 and hands.y > 168 - self.room and thing.waits:
                     self.pick_up(thing)
             elif abs(thing.x - hands.x) < (96 if thing.kind == "truck" else 50) and not self.hurt and self.hits(thing):
                 self.bump(thing)
@@ -88,6 +96,13 @@ class Butterfly(Part):
             self.donut.x, self.donut.y = hands.x - 16, hands.y + 16 + abs(self.bus.angle)
             self.donut.angle = self.bus.angle
 
+    def hint(self):
+        """The key comes back when he's too low for what comes next."""
+        ahead = [thing for thing in self.things if thing.kind in ("tree", "truck") and -30 < thing.x - self.X < 290 and not thing.hit]
+        low = ahead and self.hands.y + 42 > GROUND - ahead[0].much - 4
+        self.plate.y = self.hands.y - 30
+        self.plate.show(*(("space", "Flap") if low else ()))
+
     def sweet(self, truck):
         """There's a donut on the roof of the food truck. Whoever flies just over the roof gets it."""
         donut = truck.donut
@@ -108,13 +123,13 @@ class Butterfly(Part):
 
     def hits(self, thing):
         if thing.kind in ("tree", "truck"):
-            return self.hands.y + 42 > GROUND - thing.much
-        return self.hands.y - 46 < thing.much
+            return self.hands.y + 42 - self.room > GROUND - thing.much
+        return self.hands.y - 46 + self.room < thing.much
 
     def bring(self, kind, much):
         if kind == "team":
             thing = Actor(self.team.pop(0), 700, GROUND, face="south", stride=9999)
-            thing.say("!", None)
+            thing.say("!", None, big=True)
         elif kind == "tree":
             thing = Actor("fir_tree", 700, GROUND + 150 - much, shadow=False, layer="floor")
         elif kind == "truck":
@@ -147,8 +162,10 @@ class Butterfly(Part):
     def bump(self, thing):
         game = self.game
         thing.hit, self.hurt = True, 0.8
-        game.score = max(0, game.score - 6)
-        game.bad(self.bus, "Bump!")
+        self.bus.wiggle()
+        # next to him, because nobody can read it on top of the bus
+        game.bad(None, None, 6)
+        self.ouch.y, self.ouch.alpha = self.hands.y + 10, 1
         game.shake(4, 0.25)
         game.sound({"tree": "leaves", "truck": "metal"}.get(thing.kind, "wash"))
         self.fall = 80 if thing.kind == "cloud" else -150
@@ -162,6 +179,8 @@ class Butterfly(Part):
     def end(self):
         """The other school comes along the road. He lands in front of it, and everybody runs in."""
         game, hands = self.game, self.hands
+        self.plate.remove()
+        self.ouch.remove()
         school = Actor("other_school", 960, GROUND - 40, shadow=False, layer="floor")
         name = Words("EMERALD RIDGE", 960, GROUND - 128, 2, "#ffffff", plate=True)
         while school.x > 470:
@@ -216,7 +235,7 @@ class Butterfly(Part):
 
 class Applause(Part):
     """The whole hall claps with both hands up in the air, and nobody makes a sound. The moon claps along."""
-    sign, word, place, seconds, middle = "applause", "APPLAUSE", "story", 9, (320, 190)
+    sign, word, place, seconds, middle = "applause", "APPLAUSE", "story", 7, (320, 190)
     how, tip = "Clap the way Deaf people do!", "Left and right turn your hands."
     keys = "left", "right"
     ENOUGH = 24
@@ -300,11 +319,12 @@ GROUND = 284
 class Contest(Signs):
     title = "The state contest"
     how = "Your ASL class goes to its first state contest. Get all five people there, then wake up the moon with your ABC story."
-    controls = [("arrows", "where your hands go"), ("space", "flap and flash"), ("mouse", "press where you want them")]
+    controls = [("space", "flap the bus over the trees"), ("arrows", "later on the stage: fly, boat or door"), ("mouse", "click over, under or in front of you")]
+    arrows_by = "click"
     scene = "contest"
     parts = Butterfly, Night, Applause
     sounds_like = "room"
-    goals = 330, 470, 660
+    goals = 330, 580, 800
 
     def start(self):
         # the sky stands still, Mount Rainier hardly moves, the hills go by slowly and the road is as fast as the bus
@@ -319,6 +339,8 @@ class Contest(Signs):
         self.birds = [Actor("gull", 0, -890, layer="floor", shadow=False, flip=True) for i in range(3)]
         self.petals = [Actor("petal", 0, 0, shadow=False, layer="air", tint="#ffd24a") for i in range(7)]
         self.gone, self.letters, self.riders, self.crew, self.house, self.leaves_behind = 0, 0, 0, [], None, []
+        # evening haze over everything far away, so nobody takes the dark trees back there for one to fly over
+        self.leaves_behind.append(Box(320, -902, 700, 240, "#f2b88c", layer="floor", z=-902 - 214, alpha=0.24))
         self.roll()
         super().start()
 

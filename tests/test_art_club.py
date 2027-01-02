@@ -91,6 +91,53 @@ class TestPaint(unittest.TestCase):
             game.mix(second)
             self.assertEqual(game.paint, both)
 
+    def test_the_arrow_goes_from_bucket_to_bucket_to_the_circle(self):
+        """Green takes two buckets, and the line always names the one that comes next. A wrong one only starts it over."""
+        game = game_of(1)
+        pump.begin(game)
+        game.part = "toes"
+        for color, x, y in ("blue", 584, 112), ("red", 592, 220):
+            game.comes(type(game.pots[0])(color, x, y))
+        game.opens(game.toes[1])
+        game.guided = True
+        for dips, says, over in ((), "Jump into the yellow bucket", 0), (("blue",), "Now into the yellow bucket", 0), (("yellow",), "Now into the blue bucket", 1), \
+                (("red", "yellow"), "Now into the blue bucket", 1), (("blue", "blue", "yellow"), "Splat on the green circle", None):
+            with self.subTest(dips=dips):
+                game.load, game.dips, game.paint = 0, [], "clean"
+                for color in dips:
+                    game.mix(color)
+                game.guide()
+                self.assertEqual(game.line[0], says)
+                self.assertIs(game.pointed, game.toes[1].dot if over is None else game.pots[over].wood)
+
+    def test_the_line_says_that_he_can_splat_anywhere_now(self):
+        """Who runs out of time in the middle of a circle only read about the next bucket, and nobody told him what's new."""
+        game = game_of(1)
+        pump.begin(game)
+        game.guided, game.part, game.had = True, "free", game.how_many()
+        game.comes(type(game.pots[0])("blue", 584, 112))
+        game.load, game.dips = 0, []
+        game.mix("yellow")
+        game.alive["yellow"] = 1
+        game.had = game.how_many()
+        game.guide()
+        self.assertEqual(game.line, ("Now into the blue bucket", "Then splat anywhere, and the new color comes alive"))
+        game.alive["green"] = 1                 # he has done it once
+        game.load = 0
+        game.guide()
+        self.assertNotIn("splat anywhere", game.line[1])
+
+    def test_hammering_on_space_in_the_air_is_worth_nothing(self):
+        for presses, points in (1, True), (6, False):
+            game = game_of(1)
+            pump.begin(game)
+            mask = game.toes[0]
+            game.opens(mask)
+            mask.gets(mask.u, mask.v, "yellow", 0, 1)
+            mask.tries, game.presses = 1, presses
+            game.pays(mask)
+            self.assertEqual(game.score > 0, points)
+
     def test_only_the_right_color_counts(self):
         game_of(1)
         toe = self.toe()
@@ -110,6 +157,95 @@ class TestPaint(unittest.TestCase):
             u, v = toe.bare()
             toe.gets(u, v, "yellow", 0, 1)
         self.assertGreaterEqual(toe.ready(), 0.88)
+
+
+class TestTheMouse(unittest.TestCase):
+    def test_one_click_on_the_bucket_on_the_far_side_is_enough(self):
+        for x in (200, 330, 470):
+            for n, name in enumerate(("yellow", "red")):
+                game = game_of(1)
+                game.first = lambda: iter([99])
+                pump.begin(game)
+                game.toes[0].done, game.state = True, "hang"
+                goes_on(game, 0.2)
+                if name == "red":
+                    game.comes(__import__("brush").Bucket("red", 592, 220))
+                goes_on(game, 1.5)
+                pot = [pot for pot in game.pots if pot.color == name][0]
+                game.x, game.y, game.vx, game.vy, game.load = x, 190, 0, 0, 0
+                game.presses = 0
+                spot = pot.x, pot.low
+                pump.minigame._step(game, {"h": [], "m": (0, 0), "p": spot + (0,), "e": [], "n": 1})
+                game.click(spot[0], spot[1], None)
+                for _ in range(5 * 60):
+                    # the finger goes somewhere else while he's in the air
+                    pump.minigame._step(game, {"h": [], "m": (0, 0), "p": (320, 60, 0), "e": [], "n": 1})
+                    if game.load:
+                        break
+                self.assertIn(name, game.dips, (x, name, game.x, game.y))
+
+
+class TestTheHole(unittest.TestCase):
+    def test_he_never_hides_the_spot_that_is_missing(self):
+        game = game_of(1)
+        game.first = lambda: iter([99])
+        pump.begin(game)
+        mask = game.toes[0]
+        game.opens(mask)
+        mask.tries, game.state = 1, "hang"
+        spot = game.sail_at(*mask.bare())
+        for x, y, clear in ((spot[0], spot[1], True), (spot[0] - 130, spot[1], False)):
+            for _ in range(40):
+                game.x, game.y, game.vx, game.vy = x, y, 0, 0
+                goes_on(game, 1 / 60)
+            self.assertEqual(clear, game.body.alpha < 0.6)
+
+
+class TestTogether(unittest.TestCase):
+    def test_the_first_jump_waits_for_him(self):
+        game = game_of(1)
+        game.first = game.four = game.comes_alive = game.heave = game.away = lambda: iter(())
+        pump.begin(game)
+        for _ in range(20 * 60):
+            goes_on(game, 1 / 60)
+            if game.three:
+                break
+        game.press("space")                    # he didn't read it, and that's no mistake yet
+        goes_on(game, 1)
+        self.assertIsNone(game.off)
+        goes_on(game, 7)
+        self.assertIsNone(game.off)
+        game.press("space")
+        goes_on(game, 3)
+        self.assertGreater(game.score, 10)
+
+
+class TestTheAnchor(unittest.TestCase):
+    def pulls(self, after):
+        """Everything before the anchor is left out. He presses that many seconds after the word, and None never presses."""
+        game = game_of(1)
+        game.first = game.four = game.comes_alive = game.big_one = lambda: iter(())
+        game.lines = []
+        game.away = lambda: iter([9])
+        pump.begin(game)
+        pressed = None
+        for n in range(26 * 60):
+            if after is not None and game.ho and game.ho != pressed and game.time >= game.ho + after:
+                pressed = game.ho
+                game.press("space")
+            goes_on(game, 1 / 60)
+        self.assertIsNone(game.ho)             # the anchor is up
+        return game.score
+
+    def test_who_waits_for_the_word_gets_everything(self):
+        self.assertEqual(self.pulls(0.8), 20)
+        self.assertEqual(self.pulls(0), 20)
+
+    def test_far_too_early_or_never_gets_nothing(self):
+        self.assertEqual(self.pulls(-0.6), 0)
+        # only the first time all of them wait for him
+        self.assertEqual(self.pulls(5), 5)
+        self.assertEqual(self.pulls(None), 0)
 
 
 class TestACrookedLine(unittest.TestCase):
@@ -193,6 +329,54 @@ class TestTheCues(unittest.TestCase):
         self.assertEqual(game.wants(), (0, 0))
         game.rested = 0
         self.assertNotEqual(game.wants(), (0, 0))
+
+
+class TestTheAnt(unittest.TestCase):
+    def test_the_edge_ends_at_the_right_foot(self):
+        """Nobody would think of going back to the left under the walrus."""
+        game_of(2)
+        from edges import EDGES
+        for name, edge in EDGES.items():
+            self.assertGreater(edge[-1][0], 15, name)
+
+    def test_dashes_show_a_lost_ant_where_to_go(self):
+        game = game_of(2)
+        pump.begin(game)
+        way = game.way
+        game.guides(0)
+        self.assertTrue(game.hints.points, "at the start of everything")
+        way.at, (game.x, game.y) = 40, way.dots[40]
+        game.guides(0.1)
+        self.assertFalse(game.hints.points, "he knows the way now")
+        game.guides(0.6)
+        game.guides(0.6)
+        self.assertLess(math.dist(game.hints.points[0], way.dots[43]), 5)
+        game.x, game.y = way.dots[41]
+        way.at = 41
+        game.guides(0.1)
+        self.assertFalse(game.hints.points, "he's back on the edge")
+
+    def test_after_a_lost_round_it_is_slower(self):
+        game = game_of(2)
+        pump.begin(game)
+        game.sits("hat", 84, 130)
+        fast, game.lost_rounds = game.most, 2
+        game.sits("hat", 84, 130)
+        self.assertLess(game.most, fast)
+
+    def test_no_sign_hangs_over_the_ant(self):
+        """The captain, the artist and the three of them reach up to where the line on top is, so it stands at the table."""
+        game = game_of(2)
+        signs, call = [], game.call
+        game.call = lambda text=None, sub=None, seconds=None, over=None: (signs.append((text, over)), call(text, sub, seconds, over))
+        pump.begin(game)
+        game.asks("Walk around it", "the ant has a little light")
+        game.hold_still("Let go!", "until it's over")
+        game.state = "walk"
+        game.goes_on()
+        self.assertEqual([text for text, over in signs[-3:]], ["Walk around it", "Let go!", "Walk around it"])
+        for text, over in signs:
+            self.assertGreater(over, 300, text)
 
 
 class TestTheEnd(unittest.TestCase):

@@ -46,6 +46,14 @@ class SwimAndDive(unittest.TestCase):
             self.assertFalse(game.over)
             self.assertEqual(0, game.score)
 
+    def test_the_card_of_a_lost_practice_says_how_many_followed_him(self):
+        game = begin(1)
+        tap(game)
+        until(game, lambda: game.mode == "laps", 3)
+        until(game, lambda: game.over, 200)
+        self.assertEqual(0, game.stars)
+        self.assertEqual("When the time was up, %d of 8 followed you." % game.followed, game._end["lines"][1])
+
     # ---- the first practice
 
     def in_the_pool(self, *others):
@@ -98,6 +106,44 @@ class SwimAndDive(unittest.TestCase):
                 tap(game)
             until(game, lambda: game.turns, 5)
             self.assertEqual(flips, game.v > 200)
+
+    def test_when_somebody_swims_away_it_says_why(self):
+        game = self.in_the_pool()
+        Swimmer = __import__("practice").Swimmer
+        for i in range(3):
+            game.joins(Swimmer("b", game.s - 50 * i - 50), False)
+        told = []
+        game.call = lambda text=None, *more: told.append(text)
+        game.circle = 1
+        game.bump(game.line[-1])
+        self.assertEqual((1, "You bumped somebody! 2 swam away."), (len(game.line), told[-1]))
+        game.lose(5, "Too late at the wall!")                       # never more than there are
+        self.assertEqual(([], "Too late at the wall! 1 swam away."), (game.line, told[-1]))
+
+    def test_the_first_two_walls_cost_nothing(self):
+        game = self.in_the_pool()
+        game.joins(__import__("practice").Swimmer("b", game.s - 50), False)
+        until(game, lambda: game.turns == 2, 20)
+        wait(game, 1)
+        self.assertEqual(1, len(game.line))
+        until(game, lambda: game.turns == 3, 20)
+        wait(game, 1)
+        self.assertEqual(0, len(game.line))
+
+    def test_the_key_he_needs_hangs_over_him(self):
+        game = begin(1)
+        wait(game, 0.2)
+        self.assertEqual("[space] Jump in", game.tip.text)
+        game = self.in_the_pool((100, "crawl"))
+        self.assertEqual("[up] Swim past", game.tip.text)
+        game.passes_done = 4                                        # he knows that one now
+        wait(game, 0.6)
+        self.assertEqual("", game.tip.text)
+        wait(game, 2.5)                                             # but he's stuck behind somebody
+        self.assertEqual("[up] Swim past", game.tip.text)
+        game = self.in_the_pool()
+        until(game, lambda: game.to_wall() < 60, 10)
+        self.assertEqual("[space] Turn", game.tip.text)
 
     def test_only_one_of_them_swims_past_somebody_at_a_time(self):
         for seed in range(4):
@@ -182,7 +228,7 @@ class SwimAndDive(unittest.TestCase):
         self.assertGreater(self.dive(900, 6, 1).score, 2 * self.dive(900, 6).score)     # and there it needs a twist
 
     def test_another_dive_than_the_one_on_the_sign_is_a_failed_dive_even_without_a_splash(self):
-        for turned, n, twists in ((540, 5, 0), (900, 6, 0), (1260, 7, 1), (0, 0, 0), (180, 4, 0)):
+        for turned, n, twists in ((540, 5, 0), (540, 6, 0), (900, 7, 1), (0, 0, 0), (900, 10, 0)):
             game = self.dive(turned, n, twists)
             self.assertEqual((10, 0, 0, False), (game.entry[0], game.clean, game.rights, game.right))
             self.assertLessEqual(max(game.notes), 2)
@@ -190,10 +236,51 @@ class SwimAndDive(unittest.TestCase):
         game = self.dive(900, 5)
         self.assertEqual((1, 1, [10] * 5), (game.clean, game.rights, game.notes))
 
+    def test_almost_the_dive_on_the_sign_gets_a_few_points(self):
+        for turned, n, twists in ((720, 5, 0), (1080, 5, 0), (900, 6, 0), (180, 4, 0)):
+            game, whole = self.dive(turned, n, twists), __import__("tower").DIVES[n]
+            self.assertEqual((0, False, True), (game.rights, game.right, game.almost))
+            best = self.dive(180 * (whole[2] or 1), n, whole[3]).score
+            self.assertTrue(0 < game.score < best / 2, (game.score, best))
+
+    def test_the_first_flip_waits_until_he_has_done_it(self):
+        game = begin(2)
+        until(game, lambda: game.ready, 5)
+        self.assertEqual("[space] Hold", game.tip.text)
+        tap(game)
+        wait(game, 2)
+        self.assertEqual((True, 0, "[space] Hold"), (game.falling, game.halves, game.tip.text))
+        for step in range(300):
+            if not (game.tip.text == "[space] Let go" and game.tip.now):
+                minigame._step(game, {"h": ("space",), "m": (0, 0), "p": None, "e": [["press", "space"]] if step == 0 else [], "n": 3})
+        wait(game, 0.6, h=("space",))                                # he's slow, and it's still right
+        wait(game, 0.3)
+        self.assertEqual((1, False), (game.halves, game.tucked))
+
+    def test_the_key_hangs_under_the_small_sign_and_not_on_it(self):
+        for n in range(5, 11):
+            game = begin(2)
+            until(game, lambda: game.ready, 5)
+            game.n, game.falling, game.ready, game.halves = n, True, False, __import__("tower").DIVES[n][2]
+            game.t, game.touch = 0, 2
+            for up in range(200, 1700, 50):
+                game.up = up
+                game.tells()
+                game.helps()
+                self.assertTrue(game.asked.text)
+                self.assertGreaterEqual(game.tip.y - 30, game.asked.y)
+                self.assertGreater(game.asked.x - 22, game.thor.x + 40)
+
+    def test_after_a_lost_round_the_hands_have_more_time(self):
+        game = begin(2)
+        game.hands, game.lag = 0.14, 0
+        before, game.lost_rounds = game.neat(), 2
+        self.assertGreater(game.neat(), before)
+
     def test_his_hands_decide_how_much_it_splashes(self):
         points = [self.dive(900, 5, 0, early).score for early in (0, 0.1, 0.15, 0.25, 0.5)]
         self.assertEqual(sorted(points, reverse=True), points)
-        self.assertGreater(points[0], self.dive(900, 5, 0, None).score * 1.8)       # and whoever doesn't press gets a five
+        self.assertGreater(points[0], self.dive(900, 5, 0, None).score * 1.8)       # and whoever doesn't press gets a four
 
     def test_the_first_time_the_water_waits_for_him(self):
         for presses in (True, False):
@@ -209,7 +296,7 @@ class SwimAndDive(unittest.TestCase):
             if presses:
                 tap(game)
             until(game, lambda: not game.falling, 5)
-            self.assertEqual(10 if presses else 5, game.entry[0])        # and whoever does what it says gets all tens
+            self.assertEqual(10 if presses else 4, game.entry[0])        # and whoever does what it says gets all tens
 
     def test_the_best_and_the_worst_card_do_not_count(self):
         game = self.dive(900, 5, 0, 0.15)
@@ -245,17 +332,85 @@ class SwimAndDive(unittest.TestCase):
             self.assertEqual(__import__("tower").DIVES[n][2], round(game.turned / 180))
             self.assertGreater(game.entry[0], 5)
 
-    def test_only_a_short_tap_is_a_twist(self):
-        for long, twists in ((0.05, 1), (0.4, 0)):
+    def test_after_the_flips_every_press_is_a_twist_and_never_one_too_many(self):
+        for n, presses, twists in ((4, 1, 1), (6, 3, 1), (8, 3, 2), (1, 2, 0)):
             game = begin(2)
             until(game, lambda: game.ready, 5)
+            game.n, game.floor = n, n // 2
+            game.stand(n // 2)
             tap(game)
-            wait(game, 0.5, h=("space",))
+            for step in range(300):
+                if game.halves < (__import__("tower").DIVES[n][2] or 1):
+                    wait(game, 1 / 60, h=("space",))
             wait(game, 0.3)
-            tap(game)
-            wait(game, long, h=("space",))
-            wait(game, 0.1)
+            halves = game.halves
+            for press in range(presses):
+                tap(game)
+                wait(game, 0.25, h=("space",) if n > 1 else ())      # he holds it too long, and it's a twist anyway
+                wait(game, 0.1)
             self.assertEqual(twists, game.twists)
+            if n > 1:
+                self.assertEqual((halves, presses - twists), (game.halves, game.hasty))
+
+    def test_whoever_keeps_pressing_before_the_ring_gets_low_cards(self):
+        game = begin(2)
+        game.hands = 0
+        game.hasty = 2
+        self.assertEqual(10, game.neat())
+        game.hasty = 3
+        self.assertEqual(4, game.neat())
+
+    # ---- senior night
+
+    def test_the_board_waits_for_the_first_tap_and_says_which_key(self):
+        game = begin(4)
+        until(game, lambda: game.now and game.now.stops, 20)
+        wait(game, 2)
+        self.assertTrue(game.now.stops)
+        self.assertEqual("[space] Tap", game.tip.text)
+        tap(game)
+        self.assertEqual(1, game.now.level)
+        until(game, lambda: game.now.stops, 5)
+        tap(game)
+        until(game, lambda: game.now.stops, 5)
+        self.assertEqual("[space] Hold", game.tip.text)
+        self.assertEqual("Now hold Space to jump", game.what_now())
+        minigame._step(game, {"h": ("space",), "m": (0, 0), "p": None, "e": [["press", "space"]], "n": 1})
+        wait(game, 3, h=("space",))
+        self.assertEqual(1, game.turn)
+        self.assertGreater(game.score, 4)
+
+    def test_too_early_costs_the_first_one_nothing(self):
+        game = begin(4)
+        until(game, lambda: game.now and game.now.state == "bounces", 20)
+        game.now.beat = game.time + 0.5
+        tap(game)
+        self.assertEqual("Too early", game.word.text)
+        self.assertFalse(game.now.used)
+
+    def test_in_the_air_it_shows_where_they_are_still_dry(self):
+        seniors = __import__("seniors")
+        game = begin(4)
+        until(game, lambda: game.now and game.now.state == "bounces", 20)
+        game.now.out_of_time = True
+        s = game.now = seniors.Senior(1, seniors.SENIORS[1])
+        s.state, s.level, s.x, s.up, s.began, s.beat = "bounces", 4, 230, 30, game.time, game.time + 1
+        game.leaves(s)
+        wait(game, 0.1, h=("space",))
+        self.assertEqual("[space] Let go", game.tip.text)
+        wait(game, 0.1)
+        self.assertEqual("[right] Fly", game.tip.text)
+        until(game, lambda: s.up < 0, 5)
+        self.assertEqual("[space] Hold", game.tip.text)
+
+    def test_the_big_splash_counts_for_everybody(self):
+        seniors = __import__("seniors")
+        game = begin(4)
+        game.last, s = True, seniors.Senior(7, seniors.SENIORS[7])
+        s.with_him = []
+        game.the_big_one(s)
+        wait(game, 1.5)
+        self.assertEqual(len(game.fans), game.score)
 
     # ---- the pictures
 

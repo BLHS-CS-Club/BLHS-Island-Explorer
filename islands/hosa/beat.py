@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Line, Words, chance, clamp, crowd, people, pictures
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, chance, clamp, crowd, people, pictures
 from vine import until
 
 from toys import Toy
@@ -25,53 +25,81 @@ pictures("cpr.png", 72, 100, "thor_up thor_down thor_blows thor_off girl-curls_u
          "boy-backpack_down_arms girl-red-braids_up_arms girl-red-braids_down_arms boy-green-hoodie_up_arms boy-green-hoodie_down_arms girl-braids_up_arms girl-braids_down_arms", whole=True)
 # where the machine stands
 AID = (160, 270)
+# where the key is when he pushes
+TIP = (428, 214)
+# so close to its spot a pad stays there
+NEAR = 24
+# the way round a ring
+ROUND = [(1.3 * math.cos(a * math.pi / 8), 0.8 * math.sin(a * math.pi / 8)) for a in range(17)]
 
 
 class Beat:
-    """A ring closes on every beat. It waits for the first push, and it's gone once somebody can feel the beat without it."""
+    """A yellow ring closes on every beat, and the one after it is on its way already. It waits for the first push. Whoever has the beat only sees it pale."""
     # the eyes and the keyboard are a little late, so what counts is a moment after the ring has closed
-    LATE, WIDE, NEAT = 0.05, 0.14, 0.055
+    LATE, WIDE, NEAT, CLOSE = 0.05, 0.14, 0.055, 0.24
 
-    def __init__(self, x, y):
+    def __init__(self, x, y, speed=SPEED, wider=0):
         self.x, self.y, self.count, self.last, self.help, self.on = x, y, 0, -1, 1, False
-        self.ring, self.spot = Line([], "#ffd24a", 3), Line([], "#fff3d8", 2)
+        self.speed, self.wider = speed, wider
+        # how pale it gets, and how fast
+        self.least, self.fades = 0.35, 0.07
+        self.rings = [Line([], "#ffd24a", wide) for wide in (3, 2)]
+        self.spot = Line([(x + 24 * u, y + 24 * v) for u, v in ROUND], "#fff3d8", 3, alpha=0)
 
     def begin(self):
         """From the start, and it waits for him."""
         self.count, self.last = 0, -1
 
+    def again(self):
+        """The beat starts over with this push."""
+        self.count = self.last = 0
+
+    def shown(self):
+        return self.on and self.help > 0.05
+
     def press(self):
-        """"neat" or "good" on the beat, "early" or "late" next to it, and "fast" when this beat had its push already."""
+        """"neat" or "good" on the beat, "a bit early" or "a bit late" close to it, "too early" or "too late" when it isn't, and "too fast" when this beat had its push already."""
         n = int(self.count + 0.5) if self.last >= 0 else 0
         if n <= self.last:
-            return "fast"
-        late = (self.count - n) * 60 / SPEED - self.LATE if n else 0
+            return "too fast"
+        late = (self.count - n) * 60 / self.speed - self.LATE if n else 0
         self.last = n
-        if abs(late) < self.WIDE + 0.05 * self.help:
-            self.help = max(0, self.help - 0.07)
+        if abs(late) < self.WIDE + 0.05 * self.help + self.wider:
+            self.help = max(self.least, self.help - self.fades)
             return "neat" if abs(late) < self.NEAT else "good"
-        self.help = min(1, self.help + 0.15)
-        return "early" if late < 0 else "late"
+        # a slow beat has more room next to it
+        close = abs(late) < max(self.CLOSE, 24 / self.speed) + self.wider
+        self.help = min(1, self.help + (0.1 if close else 0.35))
+        return ("a bit " if close else "too ") + ("early" if late < 0 else "late")
 
     def step(self, dt):
         """True when a beat went by without a push."""
         if self.last < 0:
             return False
-        self.count += dt * SPEED / 60
+        self.count += dt * self.speed / 60
         if self.count - self.last <= 1.5:
             return False
-        self.last, self.help = self.last + 1, min(1, self.help + 0.12)
+        self.last, self.help = self.last + 1, min(1, self.help + 0.35)
         return True
+
+    def now(self):
+        """Is this the moment for a push?"""
+        return self.last < 0 or self.count - self.last > 0.85
 
     def show(self):
         """The yellow ring gets to the white one when it's time to push."""
-        alpha = min(1, self.help * 1.5) if self.on and self.help > 0.05 else 0
+        alpha = min(1, self.help * 1.5) if self.shown() else 0
         left = 1 - self.count % 1 if self.last >= 0 else 0
         left = 0 if left > 0.93 else left
-        for line, r in ((self.ring, 24 + 54 * left), (self.spot, 24)):
-            line.alpha = alpha
-            if alpha:
-                line.points = [(self.x + r * 1.3 * math.cos(a * math.pi / 10), self.y + r * 0.8 * math.sin(a * math.pi / 10)) for a in range(21)]
+        self.spot.alpha = alpha
+        self.circle(self.rings[0], 24 + 42 * left, alpha)
+        self.circle(self.rings[1], 24 + 42 * (left + 1), alpha * 0.4 if self.last >= 0 else 0)
+
+    def circle(self, line, r, alpha):
+        line.alpha = alpha
+        if alpha:
+            x, y = self.x, self.y
+            line.points = [(x + r * u, y + r * v) for u, v in ROUND]
 
 
 class Block:
@@ -115,13 +143,13 @@ class Breath:
 
 class State(Game):
     title = "State in Spokane"
-    how = "The bear isn't breathing. Push on his chest when the ring closes, until he sits up."
+    how = "The bear isn't breathing. Push on his chest each time the yellow ring meets the white one."
     controls = [("space", "push"), ("click", "push")]
     scene = "hall"
     school = until("2027-03-11", "State is March 9 to 11 at the Spokane Convention Center.", "State is three days long, and it happens in March.")
     instruments = "bass-drum sticks"
     sounds_like = "hall"
-    goals = (800, 1950, 2700)
+    goals = (1200, 3000, 3700)
     darkness = 0.62
     # dust in the red light and gold that shines
     moves = [("dust", 220, 60, 250, 240), ("glitter", 180, 218, 330, 30)]
@@ -162,7 +190,13 @@ class State(Game):
         self.cones = [Actor("cone", x, 236, layer="air", shadow=False, joint="top", alpha=0, tint=("#8ff5ea", "#ffe6b8")[i % 2]) for i, x in enumerate(LAMPS)]
         for c in self.cones:
             c.y = -14
-        self.beat = Beat(CHEST, MAT - 58)
+        # after a lost round it's as slow as it may be for a real person, and next to the beat is close enough
+        self.tempo = (SPEED, 105, 100)[min(2, self.lost_rounds)]
+        self.beat = Beat(CHEST, MAT - 58, self.tempo, 0.02 * self.lost_rounds)
+        # the key he needs next hangs next to the ring, and over it stands how the last push was
+        self.tip = KeyPlate(None, "", None, *TIP)
+        self.verdict, self.verdict_for = Words("", TIP[0] - 8, TIP[1] - 34, size=2, plate=True, layer="air", alpha=0), 0
+        self.slow, self.slips, self.learned, self.soon = False, 0, 0, False
         self.mode, self.q, self.pushed, self.down, self.count = None, 0.1, 0, 0, 0
         self.held_for, self.leans, self.kick = 0, False, 0
         self.drums, self.taps, self.rate, self.fast = None, [], 0, 0
@@ -192,9 +226,9 @@ class State(Game):
         if self.trying:
             for one in self.asked:
                 one.remove()
-            return (yield from self.push(60))
+            return (yield from self.push(60, False))
         yield from self.nobody()
-        yield from self.push(30)
+        yield from self.push(30, True)
         yield from self.breathe()
         yield from self.win()
         yield from self.switch()
@@ -207,9 +241,9 @@ class State(Game):
         """He's lying there, and five people stand around him. Whoever isn't asked thinks that somebody else does it."""
         self.call("The bear doesn't move. Tap him")
         self.mode, self.tapped, self.thor.x = "tap", 0, CHEST - 26
-        key = Key("space", CHEST + 44, MAT - 66)
+        self.shows_key("space", "Tap")
         yield self.until(lambda: self.tapped > 1, 5)
-        key.remove()
+        self.tip.show()
         yield 0.35
         self.stands(CHEST)
         for one in (0, 1):
@@ -233,7 +267,8 @@ class State(Game):
             who.say("I'm calling!" if one == 0 else "I'll get it!", 1.4)
             self.sound("right")
             self.helper, self.who = who, who.picture
-            self.run(self.goes(who, 700 if one == 0 else -60))
+            # to his own side, or he runs past the panther and it looks like the panther says it
+            self.run(self.goes(who, 700 if who.x > CHEST else -60))
             yield 0.7
         self.call()
         for i, who in enumerate(self.asked):
@@ -250,26 +285,44 @@ class State(Game):
         self.thor.picture, self.thor.z = picture, 0
         return self.thor.glide(x, y, seconds)
 
-    def push(self, many, ring=True):
+    def shows_key(self, key, word, now=True, x=None, y=None):
+        self.tip.x, self.tip.y = TIP[0] if x is None else x, TIP[1] if y is None else y
+        self.tip.show(key, word, now)
+
+    def tells(self, text, color="#ffb27a"):
+        """How that one was, next to the ring and never over a face."""
+        self.verdict.text, self.verdict.color, self.verdict.alpha, self.verdict_for = text, color, 1, 0.8
+
+    def push(self, many, slow):
         """So many pushes on the beat. The drum starts with the first one."""
-        self.mode, self.pushed, self.beat.on = "push", 0, ring
+        self.mode, self.pushed, self.beat.on, self.slow = "push", 0, True, slow
         self.beat.begin()
-        self.call("Push when the ring closes" if ring else "They're all too fast. Stay with your heart")
-        key = Key("space", CHEST + 58, MAT - 62)
+        self.beat.speed = self.tempo / (2 if slow else 1)
+        self.call("Push when the two rings meet" if not self.fast else "They're too fast. Stay with your ring",
+                  "Slowly at first" if slow else "Three right ones in a row win a group" if self.fast else None)
         yield self.until(lambda: self.beat.last >= 0, 8)
-        key.remove()
         self.beat.last = max(0, self.beat.last)
+        if slow:
+            # half as fast, till he has done it three times
+            yield self.until(lambda: self.learned > 2, 16)
+            n = int(self.beat.count) + 1
+            yield self.until(lambda: self.beat.count >= n)
+            self.slow, self.beat.speed, self.beat.help = False, self.tempo, 1
+            # the push for this one may be there already
+            self.beat.last, self.beat.count = self.beat.last - n + 1, self.beat.count - n + 1
+            self.call("Now twice as fast. Stay with the ring")
         self.starts()
         yield self.until(lambda: self.beat.count > many - 0.6)
         self.beat.on = False
 
     def starts(self):
-        self.drums = self.music({"bass-drum": "x x x x"}, speed=SPEED, loud=0, again=True)
+        self.drums = self.music({"bass-drum": "x x x x"}, speed=self.tempo, loud=0, again=True)
 
     def rest(self):
         if self.drums:
             self.drums.stop()
         self.drums, self.mode, self.beat.on = None, None, False
+        self.tip.show()
 
     def breathe(self):
         """Two breaths. Whoever blows too long has a bear that flies."""
@@ -278,7 +331,7 @@ class State(Game):
         self.stands(CHEST - 74, MAT + 1, 0.25, "thor_blows")
         self.breath, self.blown, self.let_go, self.air = True, 0, 0, Breath()
         for i in range(2):
-            self.call("Two breaths. Hold Space, let go when the bar is full", "%d of 2" % (i + 1))
+            self.call("Hold Space, let go at green", "Breath %d of 2" % (i + 1))
             yield self.until(lambda: not (self.held("space") or self.mouse_down), 1)
             self.blow, self.let_go = 0, None
             yield self.until(lambda: self.let_go is not None, 6)
@@ -299,6 +352,7 @@ class State(Game):
             self.blow, self.let_go = 0, 0
             yield 0.3
         self.breath, self.bear.scale, self.bear.angle = False, 1, 0
+        self.tip.show()
         self.stands(CHEST, BEHIND, 0.2, "thor_up")
         self.call()
 
@@ -311,7 +365,7 @@ class State(Game):
         self.fast, self.row_of, self.kick = 150, 0, 0
         self.others[1].say("Faster!", 1.4)
         self.run(self.brings())
-        yield from self.push(32, False)
+        yield from self.push(40, False)
 
     def mine(self):
         return sum(b.side == "mine" for b in self.blocks)
@@ -339,6 +393,7 @@ class State(Game):
         """Somebody else pushes for a while, and he sticks the pads on. Nobody ever stops pushing."""
         yield self.until(lambda: self.ready, 4)
         self.fast, self.mode = 0, "pads"
+        self.tip.show()
         for b in self.blocks:
             b.goes("mine")
         h = self.helper
@@ -348,20 +403,22 @@ class State(Game):
         yield h.glide(CHEST, BEHIND, 0.25)
         yield 0.5
         for i, (x, y) in enumerate(((288, 252), (378, 240))):
-            self.pads, self.stuck, self.flying = i, False, True
+            self.pads, self.stuck, self.flying, self.soon = i, False, True, False
             self.pad = pad = Actor("pad", AID[0], MAT + 4, z=30, shadow=False)
             self.wires.append(Line([], "#d8d4e6", 2))
             self.sound("whoosh")
-            self.goal_at = Actor("pad", x, MAT + 3, z=MAT + 3 - y, shadow=False, alpha=0.35, tint="#ffd24a")
+            self.goal_at = Actor("pad", x, MAT + 3, z=MAT + 3 - y, shadow=False, alpha=0.5, tint="#ffe14a")
             yield pad.toss(self.thor.x, MAT + 4, 0.35, 50, z=66)
             self.flying = False
-            self.call("Stick the pad on while the hands are up", "%d of 2" % (i + 1))
-            yield self.until(lambda: self.stuck, 7)
+            self.call("Stick the pad on the yellow spot", "While the hands are up. %d of 2" % (i + 1))
+            yield self.until(lambda: self.stuck, 9)
+            self.tip.show()
             self.goal_at.remove()
             self.pad.x, self.pad.z, self.pad.y = x, MAT + 4 - y, MAT + 4
             self.wired(i, self.pad)
             if self.stuck:
-                self.gain(70, self.pad)
+                # lower than the pad, or the number lies on the faces behind the bear
+                self.gain(35 if self.soon else 70, (self.pad.x, self.pad.y - self.pad.z + 36))
             self.sound("card")
             self.on.append(self.pad)
         self.pad = None
@@ -380,10 +437,10 @@ class State(Game):
         self.aid.lit = True
         self.stands(234, BEHIND, 0.3, "thor_off")
         h.glide(CHEST + 138, BEHIND, 0.3)
-        self.call("Stand clear. Don't touch anything")
+        self.call("Stand clear. Don't touch anything", "Press no key now")
         self.aid.say("Stand clear.", 2.4, big=True)
-        # his paws are still pushing, so the first moment doesn't count
-        yield 0.5
+        # his paws are still busy, so the first moment doesn't count
+        yield 0.8
         self.mode, ends, beeps, touched, self.zapped = "clear", self.time + 2.5, self.time, 0, False
         while self.time < ends and touched < 3:
             if self.time >= beeps:
@@ -407,9 +464,9 @@ class State(Game):
         self.thor.picture = "thor"
         self.thor.glide(202, BEHIND, 0.25)
         self.call("Now press the orange button")
-        key = Key("space", self.aid.x + 14, self.aid.y - 60)
+        self.shows_key("space", "Press", True, self.aid.x - 40, self.aid.y - 62)
         yield self.until(lambda: self.zapped, 4)
-        key.remove()
+        self.tip.show()
         self.mode, self.aid.lit = None, False
         self.call()
         self.thor.hop(10)
@@ -428,21 +485,27 @@ class State(Game):
         yield self.stands(CHEST, BEHIND, 0.3)
 
     def alone(self):
-        """No drums, no ring and no light. The heart only glows when his own speed is right."""
-        self.call("Go on right away. Keep the heart glowing", "Not too slow, not too fast")
-        self.mode, self.pushed, self.rate, self.taps, self.lost, self.claps = "alone", 0, SPEED, [], 0, 0
+        """No drums and no light. The ring gets pale and goes away, and the heart only glows when his own speed is right."""
+        self.call("Push again right away", "Stay with the ring" if self.lost_rounds else "The ring goes away. Keep the same speed")
+        self.mode, self.pushed, self.rate, self.taps, self.lost, self.claps = "alone", 0, self.tempo, [], 0, 0
+        self.beat.begin()
+        self.beat.on, self.beat.help = True, 1
+        # after a lost round it stays
+        self.beat.least, self.beat.fades = 0.35 if self.lost_rounds else 0, 0.15
         yield self.until(lambda: self.taps, 5)
-        end = self.time + 17
-        yield self.until(lambda: self.pushed >= 24 or self.time > end)
+        self.beat.last = max(0, self.beat.last)
+        end = self.time + 20
+        yield self.until(lambda: self.pushed >= 30 or self.time > end)
 
     def together(self):
         """One voice counts along, then ten, then all of them, and with every number a lamp goes on."""
-        self.beat.count, self.beat.last, self.beat.help = 0, 0, 0
+        self.beat.again()
+        self.beat.on, self.beat.help, self.beat.least, self.beat.fades = True, 0.7, 0.35, 0.07
         self.mode, self.pushed, self.lamps, self.lights = "push", 0, 0, True
         self.starts()
-        self.call("They're all counting with you")
+        self.call("They're all counting with you", "Every third push turns on a lamp")
         self.last_part = True
-        yield self.until(lambda: self.beat.count > 25.4)
+        yield self.until(lambda: self.beat.count > 29.4)
 
     def wakes_up(self):
         self.rest()
@@ -469,6 +532,11 @@ class State(Game):
         toy.thump(5)
         self.sound("pop")
         yield 0.7
+        if self.score < self.goals[0]:
+            # it wasn't enough yet, so nobody cheers and he only looks tired
+            toy.feels("shut")
+            yield 0.8
+            return self.finish("He's awake, but not okay yet", "%d good pushes." % self.count)
         toy.feels("happy")
         toy.hop(20)
         for x in (120, 320, 520):
@@ -501,11 +569,7 @@ class State(Game):
 
     def hit(self):
         if self.mode == "push":
-            what = self.beat.press()
-            if what in ("neat", "good"):
-                self.pushes(what == "neat")
-            else:
-                self.off("Too " + what)
+            self.on_the_ring()
         elif self.mode == "alone":
             self.by_himself()
         elif self.mode == "tap":
@@ -535,33 +599,75 @@ class State(Game):
             self.burst("stars", at)
             self.sound("right")
 
-    def by_himself(self):
-        """There's nothing to listen to any more, so only his own speed counts."""
-        self.taps = (self.taps + [self.time])[-5:]
-        self.rate = 60 * (len(self.taps) - 1) / (self.taps[-1] - self.taps[0]) if len(self.taps) > 2 else SPEED
-        if 98 < self.rate < 123:
-            self.lost = max(0, self.lost - 1)
-            self.pushes(False)
+    def on_the_ring(self):
+        """A push while there's a ring. Close to it counts half."""
+        what = self.beat.press()
+        if what in ("neat", "good"):
+            self.learned += 1
+            if self.learned < 7 or self.beat.help > 0.8:
+                self.tells("Perfect" if what == "neat" else "On time", "#9be8a4")
+            self.pushes(what == "neat")
+        elif what[0] == "a":
+            self.tells(what[0].upper() + what[1:])
+            self.nearly()
         else:
-            self.lost += 1
-            self.off("Too fast" if self.rate > 110 else "Too slow")
-            if self.lost > 2 and not self.claps:
-                # the ones he won over clap the beat for him till he has it again
-                self.lost, self.claps = 0, 9
-                self.call("Go on right away. Keep the heart glowing", "Listen to them clap")
+            self.off(what[0].upper() + what[1:])
+            return False
+        return True
 
-    def pushes(self, neat):
+    def by_himself(self):
+        """As long as he sees the ring it's the same as before. After that only his own speed counts."""
+        self.taps = (self.taps + [self.time])[-5:]
+        self.rate = 60 * (len(self.taps) - 1) / (self.taps[-1] - self.taps[0]) if len(self.taps) > 2 else self.tempo
+        if self.beat.shown():
+            right = self.on_the_ring()
+        else:
+            self.beat.again()
+            off = self.rate / self.tempo
+            right = 0.78 < off < 1.28
+            if 0.89 < off < 1.12:
+                self.pushes(False)
+            elif right:
+                self.tells("A bit too fast" if off > 1 else "A bit too slow")
+                self.nearly()
+            else:
+                self.off("Too fast" if off > 1 else "Too slow")
+        if right:
+            self.lost = max(0, self.lost - 1)
+            return
+        self.lost += 1
+        if self.lost > 1 and not self.claps:
+            # the ring is back, and the ones he won over clap the beat for him till he has it again
+            self.lost, self.claps, self.clapped = 0, 9, 0
+            self.beat.again()
+            self.beat.help = 1
+            self.call("Push again with the ring", "They clap the beat for you")
+
+    def nearly(self):
+        """Next to the beat. It's a push too, but only half as good."""
+        self.slips = 0
+        self.comes_down()
+        self.score += int(2 * self.times)
+        self.burst("dust", (CHEST, MAT - 60), 2)
+        if self.last_part:
+            self.counts_along()
+
+    def comes_down(self):
         self.pushed += 1
-        self.count += 1
         self.down, self.held_for, self.kick = 0.13, 0, 1
-        self.q = min(1, self.q + (0.06 if neat else 0.035))
-        self.gain((6 if neat else 4) * (0.5 if self.leans else 1))
-        self.leans = False
         self.sound("push")
-        self.shake(1.5, 0.08)
-        self.burst("hearts" if neat else "dust", (CHEST + random.randint(-20, 20), MAT - 60), 2)
         self.number.text = "%d" % self.pushed
         self.number.pop(1.25)
+
+    def pushes(self, neat):
+        self.comes_down()
+        self.count += 1
+        self.slips = 0
+        self.q = min(1, self.q + (0.06 if neat else 0.035))
+        self.gain((8 if neat else 4) * (0.5 if self.leans else 1))
+        self.leans = False
+        self.shake(1.5, 0.08)
+        self.burst("hearts" if neat else "dust", (CHEST + random.randint(-20, 20), MAT - 60), 2)
         self.bounce()
         if self.last_part:
             self.counts_along()
@@ -611,23 +717,28 @@ class State(Game):
     def off(self, why):
         self.q = max(0, self.q - 0.12)
         self.stopped = 0.5
-        self.bad(self.bear, why, 2)
+        self.slips += 1
+        self.tells(why)
+        self.bad(self.bear)
+        self.score = max(0, self.score - 2)
         if self.fast:
             self.row_of = 0
             won = [b for b in self.blocks if b.side == "mine"]
-            if won:
+            # after a lost round one slip doesn't cost him anybody
+            if won and (self.slips > 1 or not self.lost_rounds):
                 won[-1].goes("theirs")
 
     def sticks(self):
-        """A pad only gets on while the hands are up."""
+        """A pad only gets on while the hands are up. A bit early is worth half."""
         if not self.pad or self.stuck or self.flying or not self.goal_at:
             return
-        if abs(self.pad.x - self.goal_at.x) > 22:
+        if abs(self.pad.x - self.goal_at.x) > NEAR:
             self.pad.wiggle()
-            return self.bad(self.thor, "Not there", 5)
+            return self.tells("Too far left" if self.pad.x < self.goal_at.x else "Too far right")
         if self.beat.count % 1 < 0.3:
-            self.bad(self.thor, "Ow!", 5)
-            self.sound("tap")
+            # he holds it there till they come up
+            self.soon = True
+            self.tells("A bit early")
             return
         self.stuck = True
 
@@ -640,12 +751,21 @@ class State(Game):
         pushing = self.mode in ("push", "alone")
         if pushing and self.held_for > 0.32 and not self.leans:
             self.leans = True
-            self.float("Let go in between", self.thor, "bad")
-        if self.mode == "push" and self.beat.step(dt):
-            self.q = max(0, self.q - 0.06)
+            self.tells("Let go in between")
+        if pushing:
+            before = int(self.beat.count)
+            if self.beat.step(dt):
+                self.q = max(0, self.q - 0.06)
+            if self.slow and int(self.beat.count) > before:
+                self.drum("bass-drum", 0.5)
+            word = self.beat.help > 0.5 and self.beat.shown()
+            self.shows_key("space" if word else None, "Push", self.beat.now())
+        self.verdict_for -= dt
+        if self.verdict_for < 0:
+            self.verdict.alpha = 0
         if self.mode == "pads":
             before = self.beat.count
-            self.beat.count += dt * SPEED / 60
+            self.beat.count += dt * self.tempo / 60
             self.beat.last = int(self.beat.count)
             if int(self.beat.count) != int(before):
                 self.kick, self.down = 1, 0.15
@@ -664,15 +784,27 @@ class State(Game):
                 one.lit = i == self.eye
                 one.tint = MINE if i == self.eye else DARK
         if self.pad and not self.stuck and not self.flying:
-            self.pad.steer(170, (262, MAT + 4, 400, MAT + 4))
+            if abs(self.pad.x - self.goal_at.x) > NEAR:
+                self.pad.steer(150, (262, MAT + 4, 400, MAT + 4))
+            else:
+                # it lies over its spot now, and all that's left is when
+                self.pad.x += (self.goal_at.x - self.pad.x) * min(1, dt * 14)
             self.thor.x += (self.pad.x - self.thor.x) * min(1, dt * 10)
         if self.pad:
             self.wired(self.pads, self.pad)
             if self.goal_at:
                 # it glows while the hands are up, because that's the moment for it
-                self.goal_at.alpha = 0.25 if self.beat.count % 1 < 0.3 else 0.75
+                up = self.beat.count % 1 >= 0.3
+                self.goal_at.alpha = 1 if up else 0.5
+                self.goal_at.scale = 1.15 if up else 1
+                if self.soon and up:
+                    self.stuck = True
+                elif not self.stuck and not self.flying:
+                    far = self.goal_at.x - self.pad.x
+                    key, word = ("space", "Stick it on") if abs(far) <= NEAR else ("right" if far > 0 else "left", "Move")
+                    self.shows_key(key, word, up or key != "space", self.pad.x + 6, MAT + 14)
         if self.mode == "alone" and self.claps:
-            self.clapped += dt * SPEED / 60
+            self.clapped += dt * self.tempo / 60
             if self.clapped > 1:
                 self.clapped, self.claps = self.clapped - 1, self.claps - 1
                 self.drum("sticks", 0.6)
@@ -683,7 +815,7 @@ class State(Game):
     def paws(self, pushing):
         """Whoever pushes is on his knees behind the bear, and his arms lie on top of him. When they come down he goes down with them."""
         down = bool(self.down) or (pushing and self.held_for > 0.05)
-        up = abs(math.sin(math.pi * self.beat.count)) * 5 if self.mode in ("push", "pads") and self.beat.last >= 0 else 3
+        up = abs(math.sin(math.pi * self.beat.count)) * 5 if (self.mode in ("push", "pads") or self.beat.shown()) and self.beat.last >= 0 else 3
         if not self.bear.gone:
             self.bear.picture = "lying_push" if down and self.mode != "tap" else "lying"
             if self.breath:
@@ -704,6 +836,7 @@ class State(Game):
             elif self.blow:
                 self.let_go = self.blow
             self.air.shows(self.blow, self.thor.x + 62, self.thor.y - self.thor.z - 24)
+            self.shows_key("space", "Let go" if self.blow > 0.72 else "Hold", True, self.thor.x + 62, MAT + 14)
         over = max(0, self.blow - 1.5)
         self.bear.scale = 1 + 0.2 * min(1, self.blow / 1.05) + 0.1 * min(1, over)
         self.bear.z, self.bear.angle = over * 60, math.sin(self.time * 5) * min(6, over * 8)
@@ -716,12 +849,13 @@ class State(Game):
         q = self.q
         if self.mode == "alone":
             # it gets dim when he's slow and shakes when he's fast
-            q = clamp(1 - abs(self.rate - SPEED) / 28, 0, 1) * 0.6 if len(self.taps) > 1 else 0.15
+            q = max(0.5 * q, clamp(1 - abs(self.rate - self.tempo) / 28, 0, 1) * 0.6) if len(self.taps) > 1 else 0.15
             self.lamp.angle = math.sin(self.time * 60) * 3 if self.rate > 122 else 0
         if self.stopped:
             q *= 0.4 + 0.4 * chance(0.5)
+        pushed = self.mode == "push" or self.mode == "alone" and self.beat.shown()
         # the heart is his clock as long as there is one, and after that it only beats when he pushes
-        since = self.beat.count % 1 if self.mode == "push" and self.beat.last >= 0 else 1
+        since = self.beat.count % 1 if pushed and self.beat.last >= 0 else 1
         beat = max(self.kick ** 2 * 0.7, max(0, 1 - since * 3.2) ** 2)
         self.lamp.scale = self.glass.scale = 1 + 0.08 * beat
         self.glass.angle, self.glass.alpha = self.lamp.angle, clamp(q * 0.9 + 0.35 * beat, 0, 1)
@@ -741,7 +875,7 @@ class State(Game):
 
     def theirs_too(self):
         """The other team. When they're too fast they're also loud."""
-        speed = self.fast or SPEED
+        speed = self.fast or self.tempo
         k, before = self.time * speed / 60, (self.time - self.dt) * speed / 60
         if int(k) == int(before) or self.mode not in ("push", "pads"):
             return

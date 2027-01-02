@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Words, clamp, pictures
+from minigame import Actor, Box, KeyPlate, Words, clamp, pictures
 
 from feet import LINE, MISS, REACH, Feet
 from mat import FLOOR, Mat, Wrestler
@@ -27,6 +27,7 @@ BACK = FLOOR - 30                                      # where the referee stand
 LAMP = .8                                              # and only this much of it while Thor carries somebody, or the sail wouldn't be high enough
 BIG, FLOATS = 2.1, .8                                  # how much bigger a shadow is, and how much further it goes
 HOLDS, SWING = 44, 13                                  # how far he sways up there before a hand slips, and how far one push goes
+BEAT, EARLY = 2.4, .35                                 # how long it takes there and back, and how early the arrow says the other way
 OUTS = (1.1, .9, .75, .6)                              # how long it takes the other one to get out from under him, every time faster
 
 # everybody from Bonney Lake who won state so far
@@ -137,6 +138,9 @@ class Run:
 
     def __init__(self, game, to, comes, limit):
         self.game, self.to, self.limit = game, to, limit
+        # the first time everything comes slower, and after a lost round both times
+        self.fast = RUN * (.86 if to > game.X else 1) / (1 + .12 * game.lost_rounds)
+        self.waited, self.jumped, self.clock = 0, 0, 0
         self.way = 1 if to > game.X else -1
         self.over, self.fell, self.time, self.steps, self.speed, self.clean = False, 0, 0, 0.0, 0.0, 0
         # everybody who's going to be in the way, and where he is by then
@@ -147,20 +151,36 @@ class Run:
         x = game.thor.x + 420 * way
         if what == "cart":
             thing = Actor("small_cart", x, FLOOR + 1, joint="bottom", flip=way > 0)
-            thing.goes, thing.tall = -70 * way, 34
+            thing.goes, thing.tall = -70 * way, 26
         else:
             # somebody rolls from the mat behind him right onto the way
             thing = game.wrestler(what, x, FLOOR - 26, does="rolls")
-            thing.goes, thing.tall = -110 * way, 24
+            thing.goes, thing.tall = -110 * way, 18
         thing.hit, thing.done, thing.rolls = False, False, what != "cart"
         self.things.append(thing)
 
+    def near(self):
+        """How far it is to whatever he has to jump over next."""
+        far = [(one.x - self.game.thor.x) * self.way for one in self.things if not one.hit and not one.done]
+        return min([one for one in far if one > 20] or [999])
+
+    def hints(self, dt):
+        """The key for it, and the first one waits until he has pressed it."""
+        far, free = self.near(), self.fell <= 0 and self.game.thor.z < 1
+        now = free and far < .64 * (self.fast + 70)     # from there on he gets over it, however fast he is
+        self.game.key_for("up" if free and far < 420 else None, "Jump", now)
+        if now and not self.jumped and self.way > 0 and self.waited < 5:
+            self.waited += dt
+            return .05
+        return 1
+
     def update(self, dt):
         game, thor, way = self.game, self.game.thor, self.way
+        dt *= self.hints(dt)
         self.time += dt
         self.fell -= dt
         left = (self.to - game.X) * way
-        wants = 0 if self.fell > 0 else RUN + 60 * (game.way(thor.x, 24) == way)
+        wants = 0 if self.fell > 0 else self.fast + 60 * (game.way(thor.x, 24) == way)
         self.speed += (wants - self.speed) * min(1, dt * 7)
         step = min(self.speed * dt, left)
         game.X += step * way
@@ -177,7 +197,7 @@ class Run:
                 thing.angle += thing.goes * 3.2 * dt
                 thing.y = min(FLOOR + 1, thing.y + 40 * dt)
             far = (thing.x - thor.x) * way
-            if not thing.hit and not thing.done and self.fell < 0 and abs(far) < 26 and thor.z < thing.tall:
+            if not thing.hit and not thing.done and self.fell < 0 and abs(far) < 22 and thor.z < thing.tall:
                 thing.hit, self.fell = True, .6
                 # like this he turns around his own middle and not around his feet
                 thor.picture, thor.joint = "thor-dives1", None
@@ -186,12 +206,12 @@ class Run:
                 game.bad()
                 game.sound("knock")
                 if thing.rolls:
-                    thing.goes *= -1
-                    game.after(.1, thing.say, random.choice(("Hey!", "We're not done!", "Wrong mat!")), 1.1)
+                    # he rolls on below Thor, and says it when he's out of his face again
+                    game.after(.4, thing.say, "Hey!", .8)
             elif not thing.hit and not thing.done and far < -30:
                 thing.done = True
                 self.clean += 1
-                game.good((thor.x, FLOOR - 96), 10)
+                game.good((thor.x + 64 * way, FLOOR - 58), 10)
             if abs(thing.x - 320) > 460 and far < 0:
                 self.things.remove(thing)
                 if thing in game.cast:
@@ -199,6 +219,7 @@ class Run:
                 thing.remove()
         if left <= 0 and not self.over:
             self.over = True
+            game.key_for()
             thor.picture = "thor-stands"
             early = int(clamp(self.limit - self.time, 0, 3) * 10)
             if early:
@@ -212,13 +233,15 @@ class Run:
                 game.after(2.3, game.gone, thing)
 
     def space(self):
-        if self.fell <= 0:
-            self.game.thor.jump(high=70, seconds=.58)
+        if self.fell <= 0 and self.game.thor.z < 1:
+            self.jumped += 1
+            # long enough that it works the moment the key gets bright
+            self.game.thor.jump(high=74, seconds=.8)
 
     def right(self):
         thor = self.game.thor
         if any(not one.hit and not one.done and thor.z < 1 and 20 < (one.x - thor.x) * self.way < 88 for one in self.things):
-            return "space"
+            return "up"
         return "right" if self.way > 0 else "left"
 
 
@@ -291,21 +314,37 @@ class OnFeet(Feet):
         return Feet.next_to(self, way, far) or self.still > 0 and one.act == "script" and 0 < (one.spot - self.x) * way < far
 
     def update(self, dt):
-        """The first one of everything waits for him, with the key next to it."""
+        """The first one of everything waits for him, and the key for it always hangs over his head."""
         self.time += dt
-        one, key, up = self.one, None, 96
-        far = abs(one.spot - self.x)
-        if not self.act and "takedown" not in self.did and one.act == "walk" and not one.low and 40 < far < 112:
-            key = "space"
-        elif not self.act and "sprawl" not in self.did and not one.fakes and (one.act == "sink" and one.clock < .16 or one.act == "dive"):
-            key = "up"
-        waits = key and self.waited < 2.6
-        self.waited = self.waited + dt if key else 0
-        self.rate = .05 if waits else 1
-        if self.ready and one.act == "down" and self.act != "pin":
-            key = "space"
-        self.game.show(key, self.x, LINE - up)
+        key, word, now = self.next_key()
+        new = now and word in ("Dive", "Jump") and ("takedown" if word == "Dive" else "sprawl") not in self.did
+        if new and word == "Dive":
+            new = abs(self.one.spot - self.x) < 112
+        elif new:
+            new = self.one.act == "dive" or self.one.clock < .16
+        self.waited = self.waited + dt if new else 0
+        easy = now and (self.lost or self.game.lost_rounds)
+        self.rate = .05 if new and self.waited < 2.6 else .65 if easy else 1
+        self.game.key_for(key, word, now)
         Feet.update(self, dt)
+
+    def next_key(self):
+        """What helps him next, what it does, and if it's time for it or only soon."""
+        one = self.one
+        far = abs(one.spot - self.x)
+        if self.act == "pin":
+            return "space", "Hold", True
+        if self.act:
+            return None, "", False
+        if one.act in ("sink", "dive") and not one.fakes:
+            return "up", "Jump", True
+        if one.act == "script" and self.still > 0 and far < 150 or one.act == "walk" and not one.low and far < 262:
+            return "space", "Dive", 40 < far < 150
+        if one.act == "walk" and one.low and not one.fakes and far < 262:
+            return "up", "Jump", False
+        if self.ready and (one.act == "down" or one.act == "fly" and far < 80):
+            return "space", "Hold him", True
+        return None, "", False
 
     # ---- what the referee says to it
 
@@ -357,6 +396,7 @@ class Ride:
         self.game, self.him, self.home = game, him, clamp(game.thor.x, 250, 390)
         self.sway = self.speed = self.pushed = self.time = self.pushes = self.slid = 0.0
         self.left, self.act, self.over = 3, "comes", False
+        self.wants, self.since = 1, 0.0                # where the arrow shows, and for how long
         game.run(self.come())
 
     def come(self):
@@ -390,9 +430,14 @@ class Ride:
         if self.act != "holds":
             return
         game, thor, him = self.game, self.game.thor, self.him
-        way, beat = game.way(self.home, 12), 1.5 * max(1, game.ease)
+        way, beat = game.way(self.home, 12), BEAT * max(1, game.ease)
         self.pushed = self.pushed + dt if way and way == self.pushes else 0
         self.pushes, fast = way, 2 * math.pi / beat
+        # the arrow turns a little before they do, because nobody's finger is as fast as his eyes
+        self.since += dt
+        soon = self.speed * math.cos(fast * EARLY) - self.sway * fast * math.sin(fast * EARLY)
+        if soon * self.wants < 0 and abs(soon) > 4 and self.since > .3 * beat:
+            self.wants, self.since = -self.wants, 0.0
         # going along with him makes it more, and going against him hardly takes anything away
         push = SWING * way * (1 if way * self.speed >= 0 or self.pushed > .7 * beat else .1) if self.pushed > .05 else 0
         self.speed += ((push - self.sway) * fast * fast - 2 * (.03 if push else .12) * fast * self.speed) * dt
@@ -451,7 +496,7 @@ class Ride:
 
     def right(self):
         if self.act == "holds":
-            return "right" if self.speed > 0 or self.speed == 0 else "left"
+            return "right" if self.wants > 0 else "left"
 
 
 class Roll:
@@ -585,7 +630,7 @@ class Count:
             self.on = self.said = 0
             self.hops(self.k - dt / .12)
             self.him.angle = -8 * self.way * abs(math.sin(self.time * 9))
-        if self.time > 11.5:
+        if self.time > 13:
             self.over = True
 
     def hops(self, k):
@@ -670,14 +715,16 @@ class MatClassic(Mat):
     """Quarterfinal, semifinal, final."""
     title = "Mat Classic"
     how = "You run to the mat they call and wrestle there. Three matches, and the last one is the final."
-    controls = [("arrows", "run, push back, swing"), ("space", "go for the legs, throw, hold him down"), ("up", "jump when he dives"), ("mouse", "everything works with it too")]
-    goals = (950, 1550, 1950)
+    controls = [("left right", "run, push back, swing"), ("up", "jump"), ("space", "dive, throw, hold him down"), ("mouse", "hold it to run there, click to dive, over him to jump")]
+    arrows_by = "click"
+    goals = (1200, 2100, 2850)
     scene = None
     sounds_like = "gym"
     school = "The state tournament is called Mat Classic, and it's in the Tacoma Dome."
     him = sail = None
     glow = ()
     takedowns = throws = parts = 0
+    pointing = False                                   # he plays with the mouse
 
     def start(self):
         # when the picture shakes something dark is behind the edge of it
@@ -706,6 +753,9 @@ class MatClassic(Mat):
         self.number = Words("", 320, 104, 3, "#ffe08a")
         self.thor.x, self.thor.y, self.thor.joint = 222, FLOOR, "bottom"
         self.lost, self.next_whistle = 0, 2.5
+        self.ease = 1 + .12 * self.lost_rounds
+        self.tip, self.asked = KeyPlate("up", "Jump", self.thor), None
+        self.key_for()
         self.hall()
 
     def flat(self, name, x, y):
@@ -828,12 +878,31 @@ class MatClassic(Mat):
             row.hop(much, .25)
 
     def press(self, key):
+        self.pointing = False
         if isinstance(self.now, OnFeet):
             self.now.press(key)
-        elif key == "space" and self.now:
+        elif self.now and (key == "space" or key == "up" and isinstance(self.now, (Run, Alone))):
+            # up is the jump everywhere, and where he can't dive Space jumps too
             self.now.space()
 
+    def key_for(self, key=None, word="", now=True, x=None, y=0):
+        """The key that helps right now and what it does, over Thor or at x and y."""
+        tip = self.tip
+        tip.who = self.thor if x is None else None
+        if x is None:
+            tip.aside = 0, 0
+        else:
+            tip.x, tip.y = clamp(x, 70, 570), y
+        tip.show("click" if key in ("up", "space") and self.pointing else key, word, now)
+
+    def asks(self, text, sub):
+        """The line at the top, when it's another one than before."""
+        if self.asked != (text, sub):
+            self.do(text, sub)
+            self.asked = text, sub
+
     def click(self, x, y, thing):
+        self.pointing = True
         if isinstance(self.now, OnFeet):
             self.now.click(x, y)
         elif self.now:
@@ -841,6 +910,7 @@ class MatClassic(Mat):
 
     def do(self, text=None, sub=None):
         """What it is and what he has to do, at the top."""
+        self.asked = None
         self.wants(text, (lambda: sub) if sub else None)
 
     def her_side(self, x):
@@ -877,7 +947,7 @@ class MatClassic(Mat):
     # ---- the three matches
 
     def play(self):
-        yield from self.to_the_mat(5, ((420, "red-messy2"), (820, "purple-brown"), (1180, "red-curls"), (1560, "purple-parted"), (1850, "red-short")), 9.6)
+        yield from self.to_the_mat(5, ((420, "red-messy2"), (820, "purple-brown"), (1180, "red-curls"), (1560, "purple-parted"), (1850, "red-short")), 11)
         yield from self.quarterfinal()
         yield from self.to_the_mat(2, ((2180, "cart"), (1780, "purple-parted"), (1420, "cart")), 7)
         yield from self.semifinal()
@@ -885,7 +955,9 @@ class MatClassic(Mat):
         yield from self.final()
 
     def to_the_mat(self, number, comes, limit):
-        self.do("Mat %d!" % number, "Run there! Space jumps." if number == 5 else "Back the other way!")
+        self.do("Mat %d!" % number, "Run there and jump over them!" if number == 5 else "Back the other way!")
+        # half of the lamps are out by the second time, but he has to see who rolls there
+        self.bright = 1 if number == 5 else .5
         self.big = number * MATS
         if self.him:
             him, self.him = self.him, None
@@ -897,7 +969,7 @@ class MatClassic(Mat):
         self.now = None
 
     def quarterfinal(self):
-        self.do("Quarterfinal", "Space for his legs. Up arrow when he dives!")
+        self.do("Quarterfinal", "Dive at his legs. Jump when he dives.")
         fight = OnFeet(self, "orange-blond", ("high", "low", "high", "fakes"), self.thor.x)
         self.now = fight
         yield .7
@@ -912,7 +984,7 @@ class MatClassic(Mat):
                 self.ref.say("That was mat 4's whistle. Keep going!", 2.2)
             if fight.time > 13 and not fight.ready:
                 fight.ready = True
-                self.do("Quarterfinal", "Get him down and hold Space on him!")
+                self.do("Quarterfinal", "Get him down, then hold him there!")
             yield
         yield from self.is_over(fight, fight.good_ones())
 
@@ -920,7 +992,7 @@ class MatClassic(Mat):
         """The whistle. Somebody who didn't get anything done goes on too, because the other one falls over his own feet."""
         him = self.him
         self.clock = None
-        self.show()
+        self.key_for()
         if isinstance(fight, OnFeet):
             fight.done = True
             if fight.act == "pin":
@@ -976,7 +1048,7 @@ class MatClassic(Mat):
         one.remove()
 
     def semifinal(self):
-        self.do("Semifinal", "Push back! When his foot comes up, press Space.")
+        self.asks("Semifinal", "He pushes you. Push back!")
         # most of the lamps are out by now, and the only ones that are still on hang over their mat
         self.glow = [Actor(None, x, y, shines=much) for x, y, much in ((320, 262, 150), (184, 254, 116), (456, 254, 116), (320, 118, 96), (240, 104, 60), (400, 104, 60))]
         self.bright, self.darkness = .8, .72
@@ -990,23 +1062,30 @@ class MatClassic(Mat):
         while not self.late or tie.act in ("flies", "foot"):
             if self.now is not tie:
                 break
-            self.teaches(tie)
+            self.teaches(tie, "Semifinal")
             yield
         tie.over = True
         yield from self.is_over(tie, tie.throws)
 
-    def teaches(self, tie):
-        """The arrow for the first two pushes, and the first foot waits for him."""
-        key = None
-        if tie.act == "push" and (tie.throws < 2 or tie.lean < .1):
-            key = "left" if tie.way > 0 else "right"
-        elif tie.act == "foot" and (not tie.taught or self.slowly):
-            key = "space"
+    def teaches(self, tie, where):
+        """The key for what comes next, the words for it at the top, and the first foot waits for him."""
+        key, word, x = None, "", 318 + tie.x
+        if tie.act == "push":
+            key, word = "left" if tie.way > 0 else "right", "Push"
+            self.asks(where, "He pushes you. Push back!")
+        elif tie.act == "foot":
+            key, word = "space", "Throw"
+            self.asks(where, "His foot is up. Throw him!")
+        elif tie.act == "flies":
+            self.asks(where, "There he goes!")
+        elif tie.act == "comes":
+            self.asks(where, "Here he comes. Get ready to push!")
+        if tie.act == "foot" and (not tie.taught or self.slowly):
             tie.shown += self.dt
             tie.rate = .06 if tie.shown < (2.6 if not tie.taught else 1.2) else 1
         if tie.act != "foot":
             tie.rate = 1
-        self.show(key, 320 + tie.x + (40 * -tie.way if key != "space" else 0), FLOOR - 104)
+        self.key_for(key, word, True, x, FLOOR - 78)
 
     slowly = False
 
@@ -1066,7 +1145,7 @@ class MatClassic(Mat):
             self.sail.light = (.7, .2, 1, .5, .8, .9, 1, 1)[i]
             yield .06
         self.run(self.his_heart(alone))
-        self.do("The final", "That giant is you. Walk around and jump!")
+        self.do("The final", "That giant is you. Try a jump!")
         # a moment for him and his giant, and a little longer for somebody who has just found it
         yield self.until(lambda: alone.jumps > 1, 2.2)
 
@@ -1113,13 +1192,14 @@ class MatClassic(Mat):
     def decides(self, part, won, then):
         """The whistle, and a moment later, when what just happened is over, the referee says whose period it was."""
         self.whistle(.3)
-        self.clock = None
+        left, self.clock = int(self.clock or 0), None
         yield .5
         self.do("%s won the %s period%s" % ("You" if won else "He", part, "!" if won else "."), then)
         self.lifts("green" if won else "red")
         if won:
             self.parts += 1
-            self.good((320, 104), 90)
+            # whoever is done early gets something for every second that's left
+            self.good((320, 104), 90 + 10 * left, "%d seconds left!" % left if left > 1 else None)
             self.cheer(self.fans, .6)
         yield 1.2
 
@@ -1134,7 +1214,7 @@ class MatClassic(Mat):
         fight.did = {"takedown", "sprawl"}
         self.now = fight
         fight.one.x = fight.one.spot = 430
-        self.next_part("1st period", "Space for his legs. Up arrow when he dives!", "Get his legs!", 12)
+        self.next_part("1st period", "Dive at his legs. Jump when he dives.", "Get his legs!", 12)
         fight.go()
         while not self.late and self.now.good_ones() < 2:
             yield
@@ -1157,12 +1237,11 @@ class MatClassic(Mat):
         him = self.him
         ride = Ride(self, him)
         self.now = ride
-        self.next_part("2nd period", "Swing left and right until he flies off!", "Shake him off!", 12)
+        self.next_part("2nd period", "Hold the arrow you see until he flies off!", "Shake him off!", 12 + 2 * self.lost_rounds)
         while not ride.over and not (self.late and ride.act == "holds"):
-            swings = ride.act == "holds" and ride.left > 1
-            self.show(ride.right() if swings else None, ride.home + (74 if ride.speed >= 0 else -74), FLOOR - 112)
+            self.key_for(ride.right(), "Swing", True, ride.home + 112 * ride.wants, FLOOR - 64)
             yield
-        self.show()
+        self.key_for()
         self.now = None
         if not ride.over:
             # the period is over, so he gets off by himself
@@ -1179,18 +1258,18 @@ class MatClassic(Mat):
         him, thor = self.him, self.thor
         him.does, him.face = None, "west" if him.x > thor.x else "east"
         thor.picture, thor.flip = "thor-stands", him.x < thor.x
-        self.do("3rd period", "He turns you over. Space turns him!")
+        self.do("3rd period", "When you're under him, turn him over!")
         side = 1 if him.x > thor.x else -1
         thor.glide(320 - 28 * side, FLOOR, .4)
         yield him.glide(320 + 28 * side, FLOOR, .4)
         roll = Roll(self, him)
         self.now = roll
-        self.next_part("3rd period", "He turns you over. Space turns him!", "Keep him down!", 11)
+        self.next_part("3rd period", "When you're under him, turn him over!", "Keep him down!", 11)
         while not roll.over and not self.late:
             under = not roll.top() and abs(roll.to - roll.a) < .01
-            self.show("space" if under and roll.turns < 2 else None, roll.x, FLOOR - 118)
+            self.key_for("space" if under else None, "Turn", True, roll.x, FLOOR - 92)
             yield
-        self.show()
+        self.key_for()
         self.now = None
         won = roll.over
         yield .25
@@ -1203,16 +1282,16 @@ class MatClassic(Mat):
         him = self.him
         self.slowly = True
         tie = Tie(self, him, [(-1, .9), (1, .8), (-1, 1.3)])
-        self.next_part("Ten seconds left", "Push back, and wait for his foot!", "Now, %s!" % self.name, 10)
+        self.next_part("Ten seconds left", "Here he comes. Get ready to push!", "Now, %s!" % self.name, 10)
         self.now = tie
         tie.throws = 5
         while tie.act != "lies" and not (self.late and tie.act in ("push", "comes")):
-            self.teaches(tie)
+            self.teaches(tie, "Ten seconds left")
             if tie.act == "flies":
                 # nobody makes a sound
                 tie.rate = .36
             yield
-        self.show()
+        self.key_for()
         tie.over, self.now, self.slowly = True, None, False
         self.clock = None
         if tie.act == "lies":
@@ -1233,12 +1312,13 @@ class MatClassic(Mat):
 
     def the_pin(self, ups):
         x, way = self.fell_at
-        self.do("Pin him!", "Hold Space!")
+        self.asks("Pin him!", "Hold him down and don't let go!")
         pin = self.now = Count(self, self.him, x, way, ups)
         while not pin.over:
-            self.show("space" if not game_holds(self) or pin.let else None, x, FLOOR - 84)
+            self.asks("Pin him!", "Let go, then hold him again!" if pin.let else "Hold him down and don't let go!")
+            self.key_for("space", "Let go" if pin.let else "Hold", True, x, FLOOR - 78)
             yield
-        self.show()
+        self.key_for()
         self.now = None
         self.do()
         yield .35
@@ -1442,9 +1522,9 @@ class MatClassic(Mat):
         rolled = self.now = Rolled()
         began = self.time
         while not rolled.down and self.time - began < 2.8:
-            self.show("space", 528, 112)
+            self.key_for("space", "Let it down", True, 528, 116)
             yield .075
-        self.show()
+        self.key_for()
         self.do()
         self.now = None
         name = self.name
@@ -1469,6 +1549,3 @@ class MatClassic(Mat):
 def many(n, what):
     return "%d %s%s" % (n, what, "" if n == 1 else "s")
 
-
-def game_holds(game):
-    return game.held("space") or game.mouse_down

@@ -87,6 +87,9 @@ def ride(me, game):
         return
     elif way.cell.kind == "big":
         me.mash("space", ("big", way.on))
+    elif way.age == way.cell.lead:
+        # his arm has stopped right at the ring and the key is bright, so there's nothing to time
+        me.press("space", ("waits", type(place).__name__, way.on, way.tries))
     else:
         # every time the arm comes round is a new chance
         me.press("space", (type(place).__name__, way.on, way.tries, int((way.age - way.cell.lead + 0.4) // way.again())), into=way.into())

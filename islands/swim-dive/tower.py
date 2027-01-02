@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Key, Line, Words, clamp, people, pictures, shuffled
+from minigame import Actor, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 
 from pool import Pool
 
@@ -16,8 +16,8 @@ TAP, TWIST = 0.17, 0.42                         # a press that short is a twist,
 # without a number it's as many as he likes. in 107 the 1 is forward and the 7 means seven half flips
 DIVES = [("Forward", 1, None, 0), ("Back", 2, None, 0), ("Reverse", 3, None, 0), ("Inward", 4, None, 0), ("Twist", 1, None, 1),
          ("Back 2 1/2", 2, 5, 0), ("2 1/2 + 1 twist", 1, 5, 1), ("3 1/2", 1, 7, 0), ("2 1/2 + 2 twists", 1, 5, 2), ("3 1/2 + 1 twist", 1, 7, 1), ("4 1/2 + 3 twists", 1, 9, 3)]
-SAYS = ["forward, as many flips as you like", "backwards", "jump out, and flip back to the tower", "flip toward the tower", "tap Space for a twist",
-        "back two and a half", "two and a half and a twist", "three and a half", "two and a half and two twists", "three and a half and a twist", "four and a half and three twists"]
+SAYS = ["", "any flips, but backwards", "any flips, back to the tower", "any flips, toward the tower", "any flips, then tap for a twist",
+        "2 1/2 flips, backwards", "2 1/2 flips, then 1 twist", "3 1/2 flips", "2 1/2 flips, then 2 twists", "3 1/2 flips, then 1 twist", "4 1/2 flips, then 3 twists"]
 JUDGES = people("boy-teal-shirt girl-curls boy-teal-sweater boy-gray-jersey girl-red-braids")
 PLACES = [450, 480, 510, 540, 570]              # where the judges stand
 AROUND = ("air_long", "air_front", "air_long", "air_back")                      # one twist: his side, his front, the other side, his back
@@ -26,7 +26,8 @@ FRIENDS = ["fan_towel", "fan_teal_cap", "fan_white_cap", "fan_hoodie", "host_dry
 pictures("cards.png", 28, 46, ["card%d" % n for n in range(11)], whole=True)
 RING = [(math.cos(a * math.pi / 12), 0.42 * math.sin(a * math.pi / 12)) for a in range(25)]          # a circle that lies on the water
 AMBER = "#ffc65c"
-TOLD = {1: "The best and the worst card don't count.", 2: "At a league meet, five athletes are the judges."}
+TOLD = {1: "The best and the worst card don't count.", 2: "At a league meet, five athletes are the judges.",
+        5: "That was 205: 2 is back, 5 is five half flips."}
 COUNTS = ["ONE!", "TWO!", "THREE!", "FOUR!", "AND A HALF!"]
 
 
@@ -38,16 +39,16 @@ def flips(halves):
 
 class NoSplash(Pool):
     title = "No Splash"
-    how = "Do the dive on the sign, and don't splash. Hold Space to flip, let go to get straight, and press it again when your hands touch the water."
+    how = "Do the dive on the sign, and don't splash. Hold Space to flip, let go to get straight, and press it once more when your hands touch the water."
     controls = [("space", "flip, and press it at the water"), ("click", "does it too")]
-    goals = (240, 500, 850)
+    goals = (290, 580, 860)
     school = "Every dive has a number. 107 means forward with seven half flips."
     scene = "evening"
     sounds_like = "pool"
     bounds = (0, 0, 640, 300)
 
     def start(self):
-        self.eye, self.world, self.dip = 0, [], 0
+        self.eye, self.world, self.dip = FLOORS[0] - 96, [], 0                       # the first sign is there before he starts
         self.bay = Actor("bay", 320, 0, layer="floor", shadow=False)
         self.shaft = [Actor("shaft", 94, 3 + i, layer="floor", shadow=False) for i in range(4)]
         self.put(Actor("battlement", 92, 8, layer="floor", shadow=False), 1880)
@@ -65,8 +66,8 @@ class NoSplash(Pool):
         self.torches += [self.put(Actor("torch", x, 240, shadow=False, shines=0), up) for x, up in ((204, 60), (425, 78), (591, 78))]
         self.judges = [self.put(Actor(who, PLACES[i], 244, shadow=False, face="south-west"), 66) for i, who in enumerate(JUDGES)]
         self.cards, self.notes = [], []
-        self.ring, self.goal_ring, self.key = Line([], AMBER, 3), Line([], "#fff6d8", 1, alpha=0.8), Key("space", 0, 0, alpha=0)
-        self.touch, self.hands, self.waited, self.beats, self.flare = 9, None, 0, 0, 0
+        self.ring, self.goal_ring = Line([], AMBER, 3), Line([], "#fff6d8", 1, alpha=0.8)
+        self.touch, self.hands, self.waited, self.flare = 9, None, 0, 0
         self.drift = [Actor("cloud_%d" % (1 + i % 3), random.choice((440, 520, 590)), 270 if i % 2 else 20, shadow=False, alpha=0.5) for i in range(4)]
         self.gulls = [Actor("gull-flap", 420 + 70 * i, 268, shadow=False) for i in range(2)]
         for i, thing in enumerate(self.drift + self.gulls):     # they go by, so you feel how fast he is, and the ones from the top come back at the bottom
@@ -77,13 +78,15 @@ class NoSplash(Pool):
         self.words = [Words("", 190, 0, size=1, color="#ffffff"), Words("", 190, 0, size=1, color="#9fe8df")]
         self.thor = Actor("thor", 240, 200, shadow=False)
         self.count = Words("", 0, 0, size=2, plate=True, alpha=0, align="left")
-        self.number = Words("", 0, 0, size=1, plate=True, alpha=0, align="left")
+        self.asked = Words("", 0, 0, size=1, plate=True, alpha=0, align="left")
+        self.tip = KeyPlate()
         self.n, self.up, self.turned, self.spin, self.t, self.halves, self.twists, self.rest = 0, FLOORS[0], 0, 0, 0, 0, 0, None
         self.ready = self.falling = self.tucked = self.swims = False
         self.hit, self.since = None, 0
         self.fire = 0
-        self.floor, self.clean, self.missed, self.helped, self.twisting, self.undo, self.waits_up = 0, 0, 0, 0, 0, 0, 0
-        self.rights, self.right, self.wet, self.forgot, self.belly = 0, True, False, False, True
+        self.floor, self.clean, self.missed, self.twisting, self.undo, self.waits_up = 0, 0, 0, 0, 0, 0
+        self.rights, self.right, self.wet, self.belly = 0, True, False, True
+        self.rolls, self.slow_left, self.wait_left, self.hasty = True, 0, 0, 0
         self.stand(0)
         self.see()
 
@@ -127,21 +130,9 @@ class NoSplash(Pool):
             self.goal(self.n, 11)
             yield from self.climb(self.n // 2)
             self.waits_up = 0
-            key = None
-            if self.falling:                            # he didn't wait for the view
-                pass
-            elif self.n == 0:
-                self.call("Hold Space to flip, and let go when he points at the water")
-                key = Key("space", self.thor.x + 44, 196)
-            elif self.n == 5:
-                self.call("Now they want two and a half", "Let go when the number turns gold.")
-            if self.n in (4, 6) or self.forgot and DIVES[self.n][3]:
-                self.run(self.show_tap())
             if self.n == 10:
                 self.run(self.everybody_counts())
             yield self.until(lambda: self.falling)
-            if key:
-                key.remove()
             yield self.until(lambda: not self.falling)
             if self.n == 10:
                 self.goal(11, 11)
@@ -155,19 +146,46 @@ class NoSplash(Pool):
         self.finish("You did eleven dives!", many + " the dive on the sign.", dry)
 
     def what_now(self):
-        if not self.over and self.ready:
-            return "Dive %d of 11: %s" % (self.n + 1, SAYS[self.n])
+        if self.over or not (self.ready or self.falling):
+            return
+        if self.falling and self.near() and (self.n < 3 or self.missed):
+            return "Press Space when the ring is small"
+        if self.n == 0:
+            return "Hold Space to flip" if self.ready or self.wants() else "Let go now" if self.tucked else "Wait for the ring on the water"
+        return "Dive %d: %s" % (self.n + 1, SAYS[self.n])
 
-    def show_tap(self):
-        """He's in the air and straight, and the key next to him taps until he has turned often enough."""
-        yield self.until(lambda: self.falling)
-        wanted, twists = DIVES[self.n][2:]
-        yield self.until(lambda: not self.falling or not self.tucked and self.halves >= (wanted or 1) or self.n == 4)
-        key = Key("space", 0, 0)
-        while self.falling and self.twists < twists and not self.near():
-            key.x, key.y = self.thor.x - 62, clamp(self.y_of(self.up) - 8 + 5 * (int(self.time * 6) % 2), 60, 270)      # the number is on the other side
-            yield
-        key.remove()
+    def wants(self):
+        """What the dive on the sign still needs, first the flips and then the twists. Nothing when only the water is left."""
+        halves, twists = DIVES[self.n][2:]
+        return "flip" if self.halves < (halves or 1) else "twist" if self.twists < twists else None
+
+    def helps(self):
+        """The key he needs next is beside him, and as long as it's pale it isn't time yet."""
+        tip, halves = self.tip, DIVES[self.n][2]
+        high = clamp(self.y_of(self.up) - 30, 60, 218) + 62                          # under the number and its little sign, there's nothing but sky
+        if self.ready:
+            tip.x, tip.y = self.thor.x + 70, self.y_of(self.up) - 22
+            tip.show("space", "Hold")
+        elif not self.falling:
+            tip.show()
+        elif self.near() and not self.tucked:
+            tip.x, tip.y = SIDE + 84, min(self.y_of(0) + 8, 282)
+            if self.hands is None and (self.n < 4 or self.missed or self.lost_rounds):
+                tip.show("space", "Press", self.until_water() < 0.25)
+            else:
+                tip.show()
+        elif self.tucked:
+            soon = self.touch - self.t < NEAR + 0.8
+            tip.show("space", "Let go", soon or self.halves >= (halves or (9 if self.n else 1)))
+        elif self.wants() == "flip" and self.touch - self.t > NEAR + 0.4:
+            tip.show("space", "Hold")
+        elif self.wants() == "twist":
+            left = DIVES[self.n][3] - self.twists
+            tip.show("space", "Tap" if left < 2 else "Tap %d times" % left)
+        else:
+            tip.show()
+        if self.falling and not self.near() or self.tucked:
+            tip.x, tip.y = self.thor.x + 82 + 4.3 * len(tip.text[8:]), min(high, 282)
 
     def climb(self, floor):
         """The view goes up along the tower to the next platform, and he's there already."""
@@ -246,7 +264,15 @@ class NoSplash(Pool):
         if self.falling and self.near():
             self.hands_in()
         elif self.falling:
+            halves, twists = DIVES[self.n][2:]
             self.hit, self.before = self.time, self.turned
+            self.rolls = self.wants() == "flip" or halves is None and not twists
+            if self.wants() == "twist":                 # the flips are done, so it doesn't matter how long he holds it
+                self.hit = None
+                self.twist()
+            elif not self.rolls:                        # the ring isn't there yet. once or twice is all right, but not over and over
+                self.hasty += 1
+                self.float("Too early", (self.thor.x - 62, self.thor.y - self.thor.z - 20), "bad")
         else:
             self.off()
 
@@ -259,11 +285,13 @@ class NoSplash(Pool):
             self.long = TIMES[self.floor]
             self.pull = 2 * (self.high + 130 * self.long) / self.long ** 2
             self.touch = (130 + math.sqrt(16900 + 2 * self.pull * (self.high - HANDS))) / self.pull
-            self.hands, self.waited, self.beats, self.key.alpha = None, 0, 0, 0
+            self.hands, self.waited, self.rolls, self.hasty = None, 0, True, 0
+            self.slow_left = (1.6 if self.n == 0 else 0.9 if DIVES[self.n][2] else 0) + 0.3 * self.lost_rounds
+            self.wait_left = {0: 8, 4: 3}.get(self.n, 0)
             self.thor.joint, self.hit, self.since = "middle", None, 0
             self.sound("board")
             self.friends[min(self.floor, 4)].hop()
-            for word in (self.count, self.number):
+            for word in (self.count, self.asked):
                 word.text, word.alpha, word.color = "", 1, "#ffffff"
 
     def near(self):
@@ -288,12 +316,13 @@ class NoSplash(Pool):
             self.burst("sparks", (self.thor.x, self.y_of(HANDS)), 6)
         else:
             self.sound("tap")
-            self.float("Too early" if early > 0 else "Too late", (self.thor.x + 62, self.thor.y - self.thor.z - 20), "bad")
+            self.float("Too early" if early > 0 else "Too late", (self.thor.x - 62, self.thor.y - self.thor.z - 20), "bad")
 
     def neat(self):
         """How well he did that, up to 10."""
         off = 9 if self.hands is None else abs(self.off_by(self.hands))
-        return 5 if off == 9 else 10 if off < 0.075 else 9 if off < 0.12 else 8 if off < 0.18 else 6 if off < 0.3 else 4
+        off /= 1 + 0.25 * self.lost_rounds
+        return 4 if self.hands is None or self.hasty > 2 else 10 if off < 0.075 else 9 if off < 0.12 else 8 if off < 0.18 else 6 if off < 0.3 else 5
 
     def crooked(self):
         """How far he is from straight, head up or head down. Below 0 he isn't there yet, and above 0 he's past it."""
@@ -318,19 +347,23 @@ class NoSplash(Pool):
             if gull.x < 300 or gull.x > 660:
                 gull.way = -gull.way
         self.see()
+        self.helps()
 
     def fall(self, dt):
-        if self.n == 0 and self.tucked and self.helped < 1.3 and 118 < self.turned % 360 < 190:
-            self.helped += dt                           # the first time he points at the water everything gets slow
-            self.call("Let go!")
+        wanted = DIVES[self.n][2] or (1 if self.n == 0 else 99)
+        if self.tucked and self.halves == wanted and self.slow_left > 0:
+            self.slow_left -= dt                        # when he's there, everything gets slow for a moment, so he sees it and can let go
             dt *= 0.3
+        elif not self.near() and not self.tucked and self.wait_left > 0 and self.wants() == ("twist" if self.n else "flip"):
+            self.wait_left -= dt                        # his first flip and his first twist wait for him
+            dt *= 0.15 if self.n else 0.05
         elif self.near():
             if self.n == 0 and self.hands is None and self.t >= self.touch - 0.01 and self.waited < 2:
                 self.waited += dt                       # and it waits until he has pressed it
                 dt = 0
             dt *= self.slowly()
-        elif self.missed > 1:
-            dt *= 0.88
+        else:
+            dt *= 1 - 0.06 * min(3, max(0, self.missed - 1) * 2 + self.lost_rounds)
         was, self.t = self.up, self.t + dt
         self.up = self.high + 130 * self.t - self.pull * self.t ** 2 / 2
         down = (self.held("space") or self.held("down") or self.mouse_down) and self.hands is None
@@ -338,30 +371,37 @@ class NoSplash(Pool):
             self.since = self.t
         if self.hit is not None:                        # short is a twist, longer is a flip
             if not down:
-                if self.time - self.hit < TAP:
+                if self.time - self.hit < TAP and self.twists < DIVES[self.n][3]:
                     self.twist()
                 self.hit = None
             elif self.time - self.hit >= TAP:
                 self.hit = None
-        self.tucked = down and self.twisting <= 0
-        off = self.crooked()
+        self.tucked = down and self.rolls and self.twisting <= 0
+        off, past = self.crooked(), self.turned - 180 * wanted
+        late = 0 < past < 95 + 25 * self.lost_rounds    # he let go a little late, and he can still save it
+        if late or self.halves == wanted and -180 < past < 0:
+            off = past
         if self.tucked:
             top = FAST + FASTER * min(2.7, self.t - self.since)
             self.spin, self.rest = min(top, self.spin + 1900 * dt), None
         else:
-            there = -42 < off < 66                      # letting go a little late is easier to save than letting go too early
+            there = late or -42 < off < 66                # letting go a little late is easier to save than letting go too early
             self.spin = max(0 if there else SLOW, self.spin - 2800 * dt)
             if there and self.spin < 200:                                           # he pulls himself straight, but only the first time all the way
                 if self.rest is None:
                     self.rest = off * 0.3 if self.n else 0
                 self.turned -= clamp(off - self.rest, -190 * dt, 190 * dt)
+                self.halves = round((self.turned - off) / 180)
         self.turned += self.spin * dt
         if self.undo > 0:                               # what he turned while he tapped goes back
             back = min(self.undo, 150 * dt)
             self.turned, self.undo = self.turned - back, self.undo - back
         # you hear him turn a moment early, and the faster he is the earlier, so whoever lets go when it does is straight
-        halves = int((self.turned + max(60, (0.21 + self.lag) * self.spin + self.spin ** 2 / 5600)) // 180)
-        if halves > self.halves:
+        ahead = max(60, (0.21 + self.lag) * self.spin + self.spin ** 2 / 5600)
+        if self.slow_left > 0 and self.turned + ahead >= 180 * wanted:
+            ahead = min(ahead, 75)                      # it gets slow there, so that's early enough
+        halves = int((self.turned + ahead) // 180)
+        if halves > self.halves and (self.tucked or self.spin > 200):
             self.halves = halves
             self.sound("whoosh")
             self.count.pop(1.25)
@@ -400,38 +440,32 @@ class NoSplash(Pool):
         self.thor.picture, self.thor.joint, self.thor.flip = picture, MIDDLE.get(picture, "middle"), flip
 
     def tells(self):
-        """How far he is, and the number this dive has right now. When it's what the sign says, it's gold."""
+        """How far he is, and under it how far he has to get. When he's there, it's gold."""
         name, way, halves, twists = DIVES[self.n]
-        x, y = self.thor.x + 44, clamp(self.y_of(self.up) - 30, 60, 262)
-        for word, at in ((self.count, y), (self.number, y + 20)):
-            word.x, word.y = x, at
+        x, y = self.thor.x + 52, clamp(self.y_of(self.up) - 30, 60, 218)
+        self.count.x, self.count.y = x, y
+        self.asked.x, self.asked.y = x + 24, y + 22                                  # small words hang from their middle, so it begins where the number does
         text = flips(self.halves) if self.halves else ""
         if self.twists:
             text += (" + " if text else "") + ("1 twist" if self.twists == 1 else "%d twists" % self.twists)
         self.count.text = text
-        self.number.text = self.its_number(way, self.halves, self.twists) if self.halves else ""
+        self.asked.text = "of " + flips(halves) if halves and text and not self.twists else ""
         over = self.twists > twists or halves and self.halves > halves
         self.count.color = "#ff9d84" if over else "#ffd257" if self.halves and halves in (None, self.halves) else "#ffffff"
 
     def closes(self):
         """A ring closes on the water where his hands will touch it, and everything holds its breath."""
-        near, was = self.until_water(), self.beats
-        first = self.n < 2 or self.missed > 1
+        near = self.until_water()
         if self.near():
-            self.beats = 2 if near < 0.34 else 1 if near < 0.68 else 0
-            if self.beats > was:
-                if self.n == 0 and self.hands is None:
-                    self.call("Press Space when his hands touch the water")
-            self.count.alpha = self.number.alpha = 0
+            self.count.alpha = self.asked.alpha = 0
         if not self.near() or near < -0.05 and self.hands is None and self.n:
-            self.ring.points, self.goal_ring.points, self.key.alpha = [], [], 0
+            self.ring.points, self.goal_ring.points = [], []
             return
         x, y, r = SIDE, min(self.y_of(0) + 2, 282), 13 + 58 * max(0, near)
         self.goal_ring.points = [(x + 13 * a, y + 13 * b) for a, b in RING]
         if self.hands is None:
             self.ring.points = [(x + r * a, y + r * b) for a, b in RING]
         self.ring.color = AMBER if self.hands is None else "#fff6d8" if self.neat() > 8 else "#ff9d84"
-        self.key.x, self.key.y, self.key.alpha = x + 64, y - 6, 1 if first and self.hands is None else 0
 
     # ---- in the water
 
@@ -446,12 +480,13 @@ class NoSplash(Pool):
         if self.twisting > 0.1:
             straight = min(straight, 4)
         clean = min(straight, self.neat())
-        note = clean if right else min(clean, 1)        # another dive than the one on the sign is a failed dive, even without a splash
-        self.count.alpha = self.number.alpha = 0
-        self.ring.points, self.goal_ring.points, self.key.alpha = [], [], 0
+        # almost the dive on the sign gets a few points, and any other one is a failed dive, even without a splash
+        self.almost = not right and halves >= 1 and abs(halves - (wanted or halves)) + abs(self.twists - twists) < 2
+        note = clean if right else min(clean, 4 if self.almost else 1)
+        self.count.alpha = self.asked.alpha = 0
+        self.ring.points, self.goal_ring.points = [], []
         self.call()
         self.entry, self.right, self.bent = (clean, flat), right, straight < self.neat()
-        self.forgot = halves == wanted and self.twists < twists
         if self.n and self.hands is not None:
             self.learns(-self.hands)
         if clean > 8:
@@ -464,7 +499,7 @@ class NoSplash(Pool):
         for i, much in enumerate(self.notes):
             self.cards.append(self.put(Actor("card%d" % much, PLACES[i], 242 + i % 2, shadow=False, alpha=0), 116 + 5 * (i % 2)))
             self.after(0.1 + 0.05 * i, self.show, self.cards[i])
-        points = int(sum(sorted(self.notes)[1:4]) * (halves + min(self.twists, twists)) / 2)
+        points = int(sum(sorted(self.notes)[1:4]) * (min(halves, wanted or halves) + min(self.twists, twists)) / 2)
         self.after(0.5, self.counts, points, note, halves)
         self.run(self.under_water(flat))
 
@@ -568,6 +603,11 @@ class NoSplash(Pool):
                 j.face = random.choice(("east", "west", "south"))
                 self.after(1, setattr, j, "face", "south-west")
             asked = "a flip" if not halves and wanted is None else "a twist" if wanted is None else name.replace("Back ", "").replace("+", "and")
+            if points:
+                self.float("+%d" % points, (SIDE + 6, WATER - 60))
+            if self.almost:
+                less = "One twist" if self.twists < twists else "Half a flip"
+                return self.call("Almost! " + less + (" too much" if halves > (wanted or halves) else " was missing"), "They wanted " + asked + ".", 1.9)
             return self.call("They wanted " + asked, "You did " + did + ".", 1.9)
         self.rights += 1
         if note > 8:
@@ -586,11 +626,11 @@ class NoSplash(Pool):
         if note < 3:
             return "Belly flop!" if self.belly else "He landed on his back!"
         if note > 8:
-            return "That's a rip! It means nothing splashed." if self.clean == 1 else "All tens!" if note == 10 else "Rip!"
+            return "That's a rip! Almost no splash." if self.clean == 1 else "All tens!" if note == 10 else "Rip!"
         if self.bent:
             return "Not quite straight" if note > 5 else "He was crooked"
-        if self.hands is None:
-            return "Press Space when his hands touch the water"
+        if self.hands is None or self.hasty > 2:
+            return "Next time press Space at the water"
         return "Hardly a splash" if note > 7 else "His hands were too early" if self.hands > 0 else "His hands were too late"
 
     def wet_judges(self):
@@ -609,7 +649,11 @@ class NoSplash(Pool):
         said = 0
         while self.falling:
             if self.halves // 2 > said and said < 4:
-                self.friends[said].say(COUNTS[said], 1, big=True)
+                friend = self.friends[said]
+                if self.y_of(friend.up) > 110:
+                    friend.say(COUNTS[said], 1, big=True)
+                else:                               # they're too far up to see by now, but you still hear them
+                    self.float(COUNTS[said], (self.thor.x - 62, self.thor.y - self.thor.z - 20))
                 if said == 1:
                     self.sound("laugh")
                 said += 1

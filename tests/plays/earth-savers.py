@@ -18,8 +18,9 @@ def plays(me, game):
             return me.go(320, 118) if load else None
     if load >= {"slow": 2, "normal": 5, "good": 6}[me.name]:
         return me.go(320, 118)
-    if game.turtle and me.knows("turtle", 0.8):
-        return me.hold("space", game.turtle) if him.near(game.turtle, 36) else me.go(game.turtle.x, game.turtle.y - 8)
+    # an arrow and the key hang at the turtle
+    if game.turtle and me.thinks(game.turtle, 1):
+        return me.hold("space", game.turtle) if him.near(game.turtle, 46) else me.go(game.turtle.x, game.turtle.y - 8)
     lying = [t for t in game.trash if t.y < game.wave.y - 4 and 20 < t.x < 620]
     if getattr(me, "goal", None) not in lying:
         me.goal = min(lying, key=lambda t: abs(t.x - him.x) + abs(t.y - him.y), default=None)

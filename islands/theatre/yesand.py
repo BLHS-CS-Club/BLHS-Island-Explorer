@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Box, Game, KeyPlate, chance, clamp, people, pictures, shuffled
 
 # the main actor always sits in front, and he always falls off first
 KIDS = ("boy-black-hoodie", "girl-curls", "boy-backpack", "girl-red-braids", "boy-letterman", "girl-rain-jacket", "boy-green-hoodie", "girl-braids", "boy-teal-hat")
@@ -19,6 +19,8 @@ DRAG, HEAVY = 320, 4.6                                 # how fast the boat falls
 # how wide and how high it is, and what the two girls yell. whatever is 0 high hangs in the air, so you slide
 THINGS = {"drum": (30, 22, "AND A DRUM!"), "cone": (22, 24, "AND A CONE!"), "dog": (30, 20, "AND A DOG!"), "crates": (30, 50, "AND TWO BOXES!"),
           "sheep": (42, 30, "AND A SHEEP!"), "banner": (184, 0, "AND A LOW SIGN!")}
+JOBS = {"drum": "Jump over the drum", "cone": "Jump over the cone", "dog": "Jump over the dog", "crates": "Jump over the two boxes",
+        "sheep": "Jump over the sheep", "banner": "Slide under the low sign"}
 AFTER = {"drum": "BOOM", "dog": "Woof?", "sheep": "Baa."}
 SEATS = {"cloud_1": (4, 74), "cloud_3": (10, 34)}      # where somebody stands in a cloud, so only the top half of him looks out
 STORMS = {"thunder_1": (72, 50, 30), "thunder_2": (98, 46, 40)}      # how high the picture is, and how far its lightning reaches
@@ -29,7 +31,7 @@ class Kid:
 
     def __init__(self, name, seat, actor=None):
         self.name, self.seat = name, seat
-        self.on = self.falls = False
+        self.on = self.falls = self.asks = False
         self.k = 1                                     # how far he has come on his way to the broom
         self.x = self.up = self.vx = self.vy = self.spin = 0
         self.actor = actor or Actor(name, seat, 350, shadow=False, stride=78)
@@ -50,14 +52,18 @@ class Kid:
 class YesAnd(Game):
     title = "Yes, And"
     how = "All you have is a broom. The class yells what it is, and you play it. Get all nine of them on it!"
-    controls = [("space", "jump, or hold it on the water"), ("down", "slide"), ("arrows", "fly"), ("mouse", "does it all")]
-    goals = ("Six people on the broom", "Eight people on the broom", "All nine on the broom at the end")
+    controls = [("space", "jump, or hold it on the water"), ("down", "slide"), ("arrows", "fly"), ("mouse", "click to jump, low down to slide, later he flies to it")]
+    arrows_by = "mouse"
+    goals = ("Six classmates on the broom", "Eight classmates on the broom", "All nine on the broom at the end")
+    first_star = ("Five classmates on the broom", "Four classmates on the broom")
     sounds_like = "class"
     school = "In Beginning Acting you do improv, learn lines by heart and play scenes alone, with a partner or in a group."
     backs = [("bare", -42, 0, True), ("street", -42, 1), ("storm", -42, 0.1), ("sky", -42, 0.15)]
     moves = []
 
     def start(self):
+        self.lost = min(2, self.lost_rounds)           # after a lost round it's slower, and fewer of them have to get on
+        self.many = 6 - self.lost
         self.only("bare")
         self.mode, self.act = "bare", ""
         self.x, self.z, self.up, self.fall = 320, 0, 0, 0   # where Thor is on his way, and how high
@@ -65,17 +71,24 @@ class YesAnd(Game):
         self.speed = 0
         self.path, self.lows, self.mark = [0] * 160, [False] * 160, self.x // 3
         self.low = self.slides = self.rose = 0
-        self.riders, self.fallers, self.things, self.floors, self.candy = [], [], [], [], []
+        self.riders, self.fallers, self.things, self.floors = [], [], [], []
         self.clean = self.good_ones = self.most = 0
+        self.rough = 0                                 # how many things he ran into one after the other, and jumps over nothing count even more
+        self.leapt = False                             # True after a jump, until something comes of it
         self.soon = None
         self.all, self.sags, self.left = False, 0, 150
         self.shore, self.tilt, self.flies, self.since, self.heavy = 0, 0, False, 0, False
         self.waves, self.back_waves, self.guests, self.told = [], [], [], None
+        self.dim = Box(320, 0.5, 760, 420, "#07060d", z=-360, shadow=False, alpha=0)     # the street gets darker, so what lies on it stands out
+        self.taps, self.awake = [], 0                  # when he pressed something, and when he last did anything at all
+        self.missed = []                               # what he ran into, so the next one of those waits for him
         self.dark = Box(320, 1, 760, 420, "#07060d", z=-360, shadow=False, alpha=0)
         self.thor = Actor("thor", 320, GROUND, face="east", stride=92)
         self.stick = [Actor("stick", 0, -90, joint="left", shadow=False, alpha=0) for i in range(15)]
         self.brush = Actor("brush", 0, -90, joint="right", shadow=False, alpha=0)
         self.boat = Actor("rowboat", 0, -90, shadow=False, alpha=0, joint="middle")
+        self.tip = KeyPlate("space", "Jump", self.thor)
+        self.tip.show()
         self.kids = [Kid(name, 92 + 57 * i) for i, name in enumerate(KIDS)]
         self.girls = [Actor(CALLS[0], 30, 340, face="east", layer="screen", shadow=False), Actor(CALLS[1], 610, 340, face="west", layer="screen", shadow=False)]
         self.turn = 0
@@ -115,9 +128,10 @@ class YesAnd(Game):
             self.no_water()
         for it in self.things:
             it.gone()
-        for c in self.candy:
-            c.remove()
-        self.things, self.floors, self.candy, self.soon = [], [], [], None
+        self.things, self.floors, self.soon = [], [], None
+        self.dim.alpha = 0.25 if place == "street" else 0
+        self.tip.show()
+        self.point()
         self.mode, self.act = mode, act
         yield 0.28
         self.sound("switch")
@@ -150,32 +164,33 @@ class YesAnd(Game):
     # ---- the street
 
     def horse(self):
-        self.job("Jump over the drum")
-        self.speed = 260
+        self.job(JOBS["drum"])
+        self.speed = pace = 260 - 25 * self.lost
         yield 0.35
         first = Thing(self, "drum", self.x + 330, waits=True)
         self.yells("AND A DRUM!")
         yield self.until(lambda: first.done, 12)
-        self.job("Jump! Space, longer is higher")
         kinds = ["cone", "dog", "banner", "sheep", "crates"]
         n = 0
-        end = self.time + 17
+        end = self.time + 19
         while self.time < end:
             kind = kinds[n] if n < len(kinds) else random.choice([k for k in THINGS if k != kinds[-1]])
-            kinds.append(kind)
+            if n >= len(kinds):
+                kinds.append(kind)
             n += 1
-            slow = not self.riders and n > 5 and chance(0.6)
+            # the first ones wait for him, and so does whatever he ran into the last time
+            waits = n < 4 or self.lost and n < 7 or kind in self.missed
+            if kind in self.missed:
+                self.missed.remove(kind)
             self.yells(THINGS[kind][2])
             yield 0.45
-            it = Thing(self, kind, self.x + self.speed * 1.35 + (60 if kind == "banner" else 0), waits=slow or kind == "banner" and not self.slid)
+            it = Thing(self, kind, self.x + self.speed * 1.35 + (60 if kind == "banner" else 0), waits=waits)
             if kind == "banner" and not self.slid:
                 self.slid = True
-                self.job("Slide under it! Down")
                 yield self.until(lambda: it.done, 11)
-                self.job("Jump! Space, longer is higher")
                 yield 0.25
                 continue
-            self.speed = min(330, self.speed + 9)
+            self.speed = min(pace + 70, self.speed + 9)
             yield 1.05 if kind != "banner" else 1.3
             yield self.until(lambda: not self.halts)
         yield 1
@@ -184,7 +199,7 @@ class YesAnd(Game):
     def bus(self):
         """The whole school bus comes down. Two stairs up, along its roof, and off its front into the air."""
         self.yells("AND A BUS!", 1.8)
-        self.job("Up on its roof!")
+        self.job("Jump up the boxes, onto the bus")
         self.speed = 235                               # slow enough for hop, hop, hop
         yield 0.3
         x = self.x + 420
@@ -197,9 +212,10 @@ class YesAnd(Game):
         self.floors.append([x + 350, x + 350 + long, 112, False])
         self.bus_at = x + 350, x + 350 + long
         yield self.until(lambda: self.x > self.bus_at[0] + 30, 8)
-        self.good_one(None)
+        if self.time - self.awake < 2:                 # he jumped up there himself
+            self.good_one(None)
         self.speed = 330
-        self.job("Run!")
+        self.job("Run along the roof!")
         yield self.until(lambda: self.x > self.bus_at[1] - 12, 8)
         # and off its front
         self.fall, self.z = 470, self.z + 2
@@ -211,15 +227,11 @@ class YesAnd(Game):
 
     def sea(self):
         yield from self.to_sea()
-        self.job("Hold Space when the boat goes down")
+        self.job("Hold Space down the wave, then let go")
         end = self.time + 21
-        sign = Key("space", 0, 0, layer="air")
         n, whale = 0, False
         while self.time < end:
             k = int((self.x - self.shore) // WAVE)
-            down = self.goes_down()
-            sign.alpha = 1 if down and (k < 3 or self.good_ones == self.sea_from) else 0
-            sign.x, sign.y = self.x + 10, max(60, VALLEY - self.up - 104)
             if k != n:
                 n = k
                 if k == 3 and not whale:
@@ -232,7 +244,6 @@ class YesAnd(Game):
                     self.yells("AND THUNDER!")
                     self.run(self.thunders())
             yield
-        sign.remove()
         # one last wave throws all of them up into the sky
         self.yells("IT'S A WITCH'S BROOM!", 1.8)
         yield self.until(lambda: self.flies or self.slope_here() > 0.2, 2.5)
@@ -275,7 +286,8 @@ class YesAnd(Game):
         kid.stands()
         x = self.shore + (k + 1.5) * WAVE + 130
         b = Actor(random.choice(("balloon-red", "balloon-gold", "balloon-teal")), x, GROUND, shadow=False)
-        self.guests.append([kid, b, x, self.top_of(k + 1) + 92, "balloon"])
+        self.guests.append([kid, b, x, min(178, self.top_of(k + 1) + 92), "balloon"])      # what he says stays under the line on top
+        kid.asks = True
         kid.on = None                                  # he isn't in the front row any more
 
     def whale(self):
@@ -311,7 +323,7 @@ class YesAnd(Game):
         self.up = clamp(self.up, 60, 150)
         self.path = [self.up] * 200
         yield from self.switch("sky", "air", "Fly!")
-        self.job("Pick up everybody who sits on a cloud")
+        self.job("Fly to whoever sits on a cloud")
         end, n = self.time + 21, 0
         while self.time < end:
             n += 1
@@ -321,7 +333,7 @@ class YesAnd(Game):
             elif n > 4 and n % 3 == 2:
                 if n == 5:
                     self.yells("AND THUNDER!")
-                    self.job("Look out! The black clouds throw people off", 3.4)
+                    self.job("Stay away from the black clouds", 3.4)
                 self.black_cloud()
             else:
                 self.cloud()
@@ -332,9 +344,9 @@ class YesAnd(Game):
         """A cloud in the low sun with somebody in it, always somewhere else than he is."""
         kid = self.next_kid()
         if up is None:
-            up = clamp(self.up + random.choice((-1, 1)) * random.randint(80, 130), 52, 200)
+            up = clamp(self.up + random.choice((-1, 1)) * random.randint(80, 130), 52, 178)
             if abs(up - self.up) < 60:
-                up = 200 if self.up < 120 else 52
+                up = 178 if self.up < 120 else 52
         name = "cloud_1" if up > 110 else "cloud_3"
         cloud = Actor(name, self.camera + 710 + on, GROUND + 0.3, shadow=False)
         cloud.seat = SEATS[name]
@@ -370,16 +382,13 @@ class YesAnd(Game):
         thor.angle = 0
         self.crumbs = []
         for i in range(16):
-            c = Actor(random.choice(("paper-ball", "petal", "red-leaf", "yellow-leaf", "round-leaf")), self.camera + 330 + random.randint(-34, 34), GROUND + 4, z=random.randint(0, 10), shadow=False, angle=random.randint(0, 360))
+            c = Actor(random.choice(("paper-ball", "candy", "candy2", "petal", "red-leaf", "yellow-leaf", "round-leaf")), self.camera + 330 + random.randint(-34, 34), GROUND + 4, z=random.randint(0, 10), shadow=False, angle=random.randint(0, 360))
             self.crumbs.append(c)
         self.strokes, self.side = 0, None
         yield 0.9
         self.job("Sweep! Left, right, left, right")
-        signs = [Key("left", self.camera + 236, 214, layer="air"), Key("right", self.camera + 256, 214, layer="air")]
         end = self.time + 6.5
         yield self.until(lambda: self.strokes > 9 or self.time > end)
-        for s in signs:
-            s.remove()
         lead = self.kids[0]
         lead.actor.angle = 0
         self.lay(lead.actor, lead.actor.x, 33, 0)
@@ -459,15 +468,17 @@ class YesAnd(Game):
         self.yells("Is everybody on?", 1.8)
         self.missing = True
         yield 0.4
-        end, up = self.time + 8.6, 60 if self.up > 125 else 190
+        end, up = self.time + 8.6, 56 if self.up > 117 else 178
         while self.time < end:
             left = end - self.time
             if self.next_kid() and left > 1.5:
                 self.cloud(up)
                 # and a black one right where he'd be if he didn't steer
                 Flier(self, random.choice(list(STORMS)), self.camera + 740, up + (112 if up < 120 else -112), -30)
-                up = random.choice([u for u in (56, 90, 124, 158, 192) if 50 < abs(u - up) < 140])
+                there = [u for u in (56, 90, 124, 158, 178) if 30 < abs(u - up) < 140]
                 yield 1.12
+                # never right where he is, so he has to fly there
+                up = random.choice([u for u in there if abs(u - self.up) > 60] or there)
             elif len(self.riders) > 7 and left > 3.4:      # he has all of them, so now he has to keep them
                 self.black_cloud(1)
                 yield 1.7
@@ -488,7 +499,7 @@ class YesAnd(Game):
             self.banner("All nine!")
             self.sound("win")
             self.burst("confetti", (self.camera + 320, 120), 24)
-        self.job("Hold on, all of you!")
+        self.job("Hold on, all of you!" if nine else "You got %s. Now the rest jump on!" % COUNT[self.at_end].lower() if self.at_end else "Now everybody jumps on!")
         yield 0.5
         for name, girl, seat in zip(CALLS, self.girls, (30, 610)):
             self.kids.append(Kid(name, seat, girl))
@@ -617,31 +628,49 @@ class YesAnd(Game):
         kid.on, kid.falls = False, True
         a = kid.actor
         kid.x, kid.up, kid.vx, kid.vy, kid.spin = a.x, a.z, vx + self.speed * 0.4, vy, random.choice((-420, 420))
-        a.say(random.choice(("Whoa!", "Ha ha!", "Bye!", "Again!")), 0.8)
+        a.say("Whoa!" if self.mode == "crack" else random.choice(("Oops, I fell off!", "Ha ha, I fell off!", "Whoa, I fell off!")), 1.1)
         self.fallers.append(kid)
 
+    def wild(self):
+        """If he hits everything at once, or nothing at all. Nobody gets on for that."""
+        self.taps = [at for at in self.taps if at > self.time - 1.5]
+        return len(self.taps) > 6 or self.time - self.awake > 6
+
     def good_one(self, at):
-        """A good jump, slide or flight. The first one gets on right away, and after that it takes two of them."""
+        """A good jump, slide or flight. The first one gets on right away, and once there are three it takes two of them."""
+        if self.wild():
+            if self.taps:
+                self.float("One key at a time", (self.x + 30, GROUND - self.high() - 86), "bad")
+            return
         self.clean += 1
         self.good_ones += 1
         self.sound("right")
         self.burst("stars", at or (self.x, GROUND - self.high() - 60), 6)
         kid = self.next_kid()
-        if self.clean % 2 == 0 or self.good_ones == 1:
+        # after three bad ones in a row, or two jumps over nothing, one good one isn't enough, or hitting any key would fill the broom
+        sure, self.rough, self.leapt = self.rough < 3 or self.lost, 0, False
+        if self.clean % 2 == 0 or sure and len(self.riders) < 3 + self.lost and self.mode in ("horse", "sea"):
             self.gets_on(kid)
         elif kid:
             kid.actor.z = 16                           # he can't sit still any more
             kid.actor.hop(14, 0.3)
 
+    def lose(self, i, many):
+        """So many of them fall off, starting with that one. The last two hold on tight, so he never has to start with nobody."""
+        off = self.riders[i:i + min(many, max(0, len(self.riders) - 2))]
+        for kid in off:
+            self.throws_off(kid)
+        if many and self.riders and not off:
+            self.riders[0].actor.say("That was close!", 1.1)
+
     def bump(self, at=None, many=1, text="Ouch"):
         self.clean = 0
+        self.rough, self.leapt = self.rough + 1, False
         self.shake(5, 0.25)
         self.sound("crate")
         self.burst("dust", at or (self.x, GROUND - self.high()), 6)
-        for kid in list(self.riders[:many]):
-            self.throws_off(kid)
-        if self.riders or many:
-            self.float(text, (self.x, GROUND - self.high() - 86), "bad")
+        self.lose(0, many)
+        self.float(text, (self.x + 70, GROUND - self.high() - 112), "bad")
 
     def high(self):
         return self.up if self.mode in ("sea", "air", "big") else self.z
@@ -663,13 +692,14 @@ class YesAnd(Game):
             return
         if self.missing:
             self.now = MISSING[max(0, 9 - n)]
-        if self.now and self.told != (self.now, n):
-            self.told = self.now, n
-            self.call(self.now, "%d of 9 are on the broom" % n if self.mode != "bare" and not self.all else None)
+        now = MISSING[0] if n == 9 and self.now and self.now.startswith("Fly to") else self.now      # nobody sits in the clouds then
+        if now and self.told != (now, n):
+            self.told = now, n
+            self.call(now, "%d of 9 are on the broom" % n if self.mode != "bare" and not self.all else None)
         if self.all:                                   # they all jump on at the end, and that isn't his doing
             return
         self.most = max(self.most, n)
-        for i, many in enumerate((6, 8)):              # the third one is for whoever still has all nine at the end
+        for i, many in enumerate((self.many, 8)):              # the third one is for whoever still has all nine at the end
             if n >= many:
                 self.earn(i + 1)
 
@@ -679,6 +709,9 @@ class YesAnd(Game):
     # ---- his hands
 
     def press(self, key):
+        self.awake = self.time
+        if self.mode != "sweep":
+            self.taps.append(self.time)
         if self.mode == "horse" and key in ("space", "up"):
             self.jumps()
         elif self.mode == "horse" and key == "down":
@@ -689,6 +722,7 @@ class YesAnd(Game):
             self.sweeps("left" if self.side == "right" else "right")
 
     def click(self, x, y, thing):
+        self.press("mouse")
         if self.mode == "horse":
             if y > 262:
                 self.slides = self.time + 0.7
@@ -703,6 +737,8 @@ class YesAnd(Game):
         if self.z <= self.floor() + 1:
             self.fall, self.z, self.rose, self.slides = 430, self.z + 1, 0, 0
             self.hopped = not self.floors
+            self.rough += 1.5 * (self.leapt and self.hopped)
+            self.leapt = self.hopped
             self.sound("whoosh")
         else:
             self.early = self.time + 0.13              # a moment too early is meant for the next one
@@ -714,8 +750,56 @@ class YesAnd(Game):
 
     # ---- every step
 
+    def hints(self):
+        """The key he needs next, over his head. It's pale while it's coming, and bright when it's time."""
+        mode, tip, x = self.mode, self.tip, self.x
+        # beside the "And me!" on the street, higher over the boat, and under him when he's so high up that the line on top is in the way
+        tip.aside = (22, 0) if mode == "horse" else (0, 0) if mode == "sea" else (0, 127) if mode != "sweep" and self.up > 140 else (0, 0)
+        if mode == "horse":
+            it = min([t for t in self.things if not t.done and t.x > x - 10], key=lambda t: t.x, default=None)
+            step = min([f[0] - x for f in self.floors if f[0] > x and f[2] > self.floor() + 8], default=None)
+            self.point(it.actor if it else None)
+            if it:
+                if self.now != JOBS[it.kind]:
+                    self.job(JOBS[it.kind])
+                if it.tall:
+                    tip.show("space", "Jump", now=it.x - x < 125) if self.z <= 0 else tip.show()
+                else:
+                    tip.show("down", "Slide", now=it.x - x < 190)
+            elif step is not None and step < 230 and self.z <= self.floor():
+                tip.show("space", "Jump", now=step < 95)
+            else:
+                tip.show()
+        elif mode == "sea":
+            if self.goes_down():
+                tip.show("space", "Hold")
+            elif self.heavy:
+                tip.show("space", "Let go")
+            else:
+                tip.show()
+        elif mode in ("air", "big") and not self.all:
+            storms = [t.up for t in self.things if t.kind in STORMS and not t.done and -30 < t.x - x < 300]
+            free = self.up
+            if [up for up in storms if abs(up - self.up) < 50]:      # one is right in front of him, and there can be a second one over or under it
+                free = min(range(40, 197, 6), key=lambda h: abs(h - self.up) + (1000 if [up for up in storms if abs(up - h) < 52] else 0))
+            kid = min([g for g in self.guests if g[0] and g[2] > x - 10], key=lambda g: g[2], default=None)
+            self.point(kid[0].actor if kid and kid[2] < self.camera + 640 and kid[3] < 160 else None)
+            if free != self.up:
+                tip.show("up" if free > self.up else "down", "Get away")
+            elif kid and abs(kid[3] - self.up) > 24:
+                tip.show("up" if kid[3] > self.up else "down", "Fly up" if kid[3] > self.up else "Fly down", now=kid[2] - x < 400)
+            else:
+                tip.show()
+        elif mode == "sweep" and self.now:
+            tip.show("left" if self.side == "right" else "right", "Sweep")
+        else:
+            tip.show()
+            self.point()
+
     def update(self, dt):
         mode = self.mode
+        if self.mouse_moved or self.mouse_down or self.arrows[0] or self.arrows[1] or self.held("space"):
+            self.awake = self.time
         if self.mouse_moved:
             self.mouse_drives = True
         elif self.arrows[0] or self.arrows[1]:
@@ -739,7 +823,8 @@ class YesAnd(Game):
         self.falling(dt)
         if mode not in ("bare", "crack", "end"):
             self.puts_everybody(dt)
-        self.dark.x = self.camera + 320
+        self.hints()
+        self.dark.x = self.dim.x = self.camera + 320
         for i, r in enumerate(self.rain):
             r.x = self.camera + 320 - (self.time * (150 + 90 * i)) % 80
             r.z = -330 - (self.time * (330 + 190 * i)) % 330
@@ -772,8 +857,6 @@ class YesAnd(Game):
             if waits[0].patience < 0:
                 waits[0].gives_up()
                 return
-            if not waits[0].sign:
-                waits[0].sign = Key("down" if not THINGS[waits[0].kind][1] else "space", self.x, 170, layer="air")
         self.x += speed * dt
         holds = self.held("space") or self.held("up") or self.mouse_down
         ground = self.floor()
@@ -807,8 +890,8 @@ class YesAnd(Game):
             self.thor.stop()
 
     def climbs(self, ground):
-        """He ran into the stairs, so he gets up there the hard way."""
-        self.bump(many=1)
+        """He ran into the boxes, so he gets up there the hard way, and nobody has to fall off for that."""
+        self.bump(many=0, text="Jump!")
         self.z, self.fall = ground, 200
 
     def rides(self, dt):
@@ -859,12 +942,12 @@ class YesAnd(Game):
             flew = 0
         if s > 0.22 and hard < -150:
             self.v = 190
-            self.bump((self.x, VALLEY - self.up), text="Splash")
+            self.bump((self.x, VALLEY - self.up), text="Splash!", many=0)
             self.sound("splash_big")
             self.burst("drops", (self.x + 60, VALLEY - self.up), 20)
         elif flew > 0.7:
             self.good_one((self.x, VALLEY - self.up - 60))
-            self.float("%.1f seconds in the air" % flew, (self.x, VALLEY - self.up - 100), "good")
+            self.float("%.1f seconds in the air" % flew, (self.x + 170, VALLEY - self.up - 100), "good")      # the sea pulls it to the left
             self.sound("splash_big")
             self.shake(3, 0.2)
             self.burst("drops", (self.x - 60, VALLEY - self.up), 14)
@@ -913,7 +996,12 @@ class YesAnd(Game):
                 k.face = "west" if what == "balloon" else None
                 k.picture = kid.name if what == "balloon" or x > self.camera + 660 else "up-" + kid.name
                 reach = 62 if what == "balloon" else 46 if len(self.riders) > 3 else 54          # whoever has few people gets them more easily
+                if what == "balloon" and kid.asks and x < self.camera + 600:
+                    kid.asks = False
+                    k.say("Fly up to me!", 1.6)
                 near = abs(x - self.x) < reach and abs(up - self.high() - (44 if self.mode == "sea" else 0)) < reach
+                if near and self.wild():
+                    continue
                 if near and what == "cloud" and abs(self.vy) > 130:
                     if k.bubble is None:               # nobody jumps onto a broom that shoots past him
                         k.say("Slow down!", 0.7)
@@ -950,7 +1038,7 @@ class YesAnd(Game):
                     break
         self.left += (150 + 26 * len(self.riders) - self.left) * min(1, dt * 1.6)      # the more there are, the further in front he flies
         self.sx = clamp(self.sx + self.vx * dt, self.left, 560)
-        self.up = clamp(self.up + self.vy * dt, 34, 228)
+        self.up = clamp(self.up + self.vy * dt, 34, 196)     # any higher and the line on top covers him
         self.speed = 270 if self.mode == "big" else 250
         self.camera += self.speed * dt
         self.x = max(self.camera + self.sx, self.x + 24 * dt)
@@ -1017,7 +1105,9 @@ class YesAnd(Game):
             nodes.append((x, self.z + 24))
         for i, kid in enumerate(self.riders):
             far = gap * (i + 1)
-            px, up = x - far, self.back(far) - self.sags * 0.0003 * far * far
+            # in the air it bends softly, on the street everybody jumps where he jumped
+            high = (self.back(far - 30) + 2 * self.back(far) + self.back(far + 30)) / 4 if flying else self.back(far)
+            px, up = x - far, high - self.sags * 0.0003 * far * far
             steep = math.degrees(math.atan2(self.back(far - 10) - self.back(far + 10), 20))
             a = kid.actor
             if flying:
@@ -1162,12 +1252,6 @@ class Thing(Prop):
         elif kind == "banner":
             self.actor.shadow = False
             self.more = [Actor("balloon-teal", x + dx, GROUND - 4, z=self.z + 26, shadow=False, swings=5) for dx in (-84, 84)]
-        # three candies in the air draw the jump
-        if self.tall:
-            much = 1 if self.tall < 40 else 1.5
-            for dx, z in ((-56, 58 * much), (0, 78 * much), (56, 58 * much)):
-                c = Actor(random.choice(("candy", "candy2")), x + dx, GROUND - 1, z=z, shadow=False, hovers=3)
-                game.candy.append(c)
 
     def step(self, dt):
         Prop.step(self, dt)
@@ -1194,15 +1278,6 @@ class Thing(Prop):
                 self.hits()
             elif dx < -self.wide / 2 and not self.done:
                 self.passes()
-        for c in list(g.candy):
-            if abs(c.x - g.x) < 22 and abs(c.z - g.z - 34) < 34:
-                g.candy.remove(c)
-                g.sound("tap")
-                g.burst("sparks", (c.x, GROUND - c.z), 3)
-                c.remove()
-            elif c.x < g.camera - 40:
-                g.candy.remove(c)
-                c.remove()
 
     def gives_up(self):
         """Nobody did anything, so it gets out of the way itself."""
@@ -1230,7 +1305,8 @@ class Thing(Prop):
     def hits(self):
         self.hit = self.done = True
         g, a = self.game, self.actor
-        g.bump((self.x, GROUND - 20), text="Ouch" if self.tall else "Bonk")
+        g.missed.append(self.kind)
+        g.bump((self.x, GROUND - 20), text="Ouch!" if self.tall else "Bonk!")
         if self.sign:
             self.sign.remove()
             self.sign = None
@@ -1254,7 +1330,7 @@ class Flier:
     def __init__(self, game, picture, x, up, speed, harmless=False, taco=False, bus=False):
         self.game, self.x, self.up, self.speed, self.harmless, self.taco, self.bus = game, x, up, speed, harmless, taco, bus
         self.kind, self.done, self.waits, self.sign, self.hot = picture, False, False, None, 0
-        self.actor = Actor(picture, x, GROUND + (1 if not bus else -3), z=up - 14, shadow=False)
+        self.actor = Actor(picture, x, GROUND - (1 if not bus else 3), z=up - 14, shadow=False)
         game.things.append(self)
 
     def step(self, dt):
@@ -1294,7 +1370,7 @@ class Flier:
                 a.say("Honk!", 0.7)
                 self.speed = -150
                 g.sound("flock")
-                g.bump(None, 1, "Honk")
+                g.bump(None, 1, "Honk!")
         elif not self.done:
             _, across, high = storm
             if abs(dx) < across and abs(dy) < high + 6:
@@ -1307,7 +1383,7 @@ class Flier:
                         break
 
     def zaps(self, i):
-        """Whoever sits there falls off, and so does the one behind him."""
+        """Whoever sits there falls off, and once he has the first star so does the one behind him."""
         g = self.game
         self.done = True
         g.clean = 0
@@ -1315,9 +1391,8 @@ class Flier:
         g.sound("breaker")
         g.burst("sparks", (self.x, GROUND - self.up), 14)
         self.actor.flash("#ffffff")
-        for kid in list(g.riders[i:i + 2]):
-            g.throws_off(kid)
-        g.float("Zap", (self.x, GROUND - self.up - 26), "bad")
+        g.lose(i, 2 if len(g.riders) > 4 and g.most >= g.many and not g.lost else 1)
+        g.float("Zap!", (self.x + 90, GROUND - self.up - 50), "bad")
 
     def gone(self):
         self.actor.remove()

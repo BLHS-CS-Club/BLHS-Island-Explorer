@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, clamp, people, pictures
 
 FANS = people("boy-knit-hat boy-teal-shirt girl-headscarf boy-backpack girl-curls cook baker girl-goggles boy-letterman")
 GIRL = "girl-rain-jacket"
@@ -33,8 +33,9 @@ LANES = (246, 266, 286)                              # the three ways over the p
 MIDDLE, BACK, DECK = 266, 212, 206                   # where she runs, where the wagons stand, where the planks begin
 ROOM, WIDE, TALL, CENTER = 173, 102, 120, 210        # the picture of his camera: how far in front of him, how big, how far down
 AIR, HIGH = 0.7, 40                                 # how long he's up, and how high
-MOMENT, ENOUGH = 7.8, 0.72                           # how long a moment is, and how much of it she has to be in the picture
+MOMENT, ENOUGH = 7.8, 0.66                           # how long a moment is, and how much of it she has to be in the picture
 GOLD, RED = "#ffd98a", "#d8553d"
+BAR = 30                                             # half of how long the bar over the corners is
 DUSK, DARK = 0.16, 0.66                               # when the sun is low, and when it's gone
 BOATS = ("boat1", "boat2", "boat3")
 # the dragon is four parts, and there's somebody under each one. so far behind the head it is
@@ -47,25 +48,27 @@ CREW = people("girl-goggles boy-blond-letterman")          # they only wanted to
 LEGS = people("boy-red-hair boy-teal-sweater boy-green-hoodie boy-gray-jersey")
 # how fast everybody runs, what lies around, and what else happens
 MOMENTS = [
-    (150, "first", None), (162, "boxes", None), (174, "nets", None), (184, None, "donuts"),
+    (150, None, None), (162, "boxes", None), (174, "nets", None), (184, None, "donuts"),
     (194, None, "boat_trip"), (206, None, None), (216, None, "halves"), (226, "both", None),
     (236, "both", "dark"), (248, "two", None), (280, "both", "lights"), (284, None, "leap"),
 ]
 # so many seconds lie between two things: he gets time to look at her again
 PAUSE = {"boxes": (2.3, 2.9), "nets": (2.2, 2.7), "both": (1.9, 2.4), "two": (1.7, 2.1)}
+LATE, SEES = 0.95, 1.7                                # a jump counts this early, and the key hangs there so long before
 # where the sun stands: seconds, and how far down
 SUN, SUNK = 220, ((0, 78), (31, 102), (39, 112), (47, 126), (62, 174))
 
 
 class Take(Game):
     title = "One Take"
-    how = "You film a chase, and you walk backwards. Keep the girl inside the golden corners, and look out for what's behind you."
-    controls = [("arrows", "walk"), ("space", "jump"), ("mouse", "walks there, and a click jumps")]
+    how = "You film a chase, and you walk backwards. Keep the girl inside the corners until the small bar is full, and don't trip over what's behind you."
+    controls = [("arrows", "walk, also around things"), ("space", "jump"), ("mouse", "walks there, and a click jumps")]
+    arrows_by = "mouse"
     sign = "left"
     backs = [("sky_" + light, -42, 0) for light in UNDER] + [("sea%d_%s" % (n, light), SEA[n][0], SEA[n][1]) for light in UNDER for n in range(6)]
     bounds = (0, 240, 40000, 290)
     windows = ((-30, -50, 700, 201),)                   # the sky over the hills, the moon comes up in there
-    goals = (4, 7, 10)
+    goals = (5, 9, 12)
     moves = []
     sounds_like = "school"
 
@@ -75,7 +78,7 @@ class Take(Game):
         self.hx, self.want = 237, 237                                  # the girl, and where she wants to be
         self.air, self.long, self.down, self.wet, self.safe = None, AIR, 0, 0, 0
         self.used, self.stage, self.kind, self.next = None, 0, None, 0
-        self.rolling, self.film, self.gone, self.filmed, self.why = False, 0, 0, [], {}
+        self.rolling, self.film, self.filmed, self.why = False, 0, [], {}
         self.holes, self.place, self.lies, self.fans, self.foam, self.lamps = [], [], [], [], [], []
         self.boats, self.ends, self.phase, self.hue = 0, None, "run", None
         self.calm, self.sore, self.guests = 0, 0, []                   # until when nothing new comes, how often he fell lately, who carries the glass
@@ -91,8 +94,8 @@ class Take(Game):
         self.corndog = Actor("corndog", 0, 0, shadow=False)
         self.girl.attach(self.corndog, 17, -26)
         self.film_camera, self.bob, self.low, self.shown = Actor("camera-on", 0, 0, shadow=False), 0, 0, 0
-        self.legs = [Actor(name, 0, 0, face="east", stride=70) for name in LEGS]
-        self.dragon = [Actor(name, 0, 0, shadow=False) for name, back in PARTS]
+        self.legs = [Actor(name, -400, 0, face="east", stride=70) for name in LEGS]
+        self.dragon = [Actor(name, -400, 0, shadow=False) for name, back in PARTS]
         self.jaw = Actor("dragon_jaw", joint=(10, 3), shadow=False)
         self.lid = Actor("dragon_lid", shadow=False, alpha=0)
         self.dragon[3].attach(self.jaw, -18, -44)
@@ -103,10 +106,18 @@ class Take(Game):
         self.dragon[1].attach(self.arms, 62, -74)
         self.lamp, self.red = Actor(None, 0, 0, shines=108), Actor(None, 0, 0, shines=0)
         # the four golden corners are one line, so it only has to be moved
-        w, h, c = WIDE / 2, TALL / 2, 18
+        ease = self.ease = min(2, self.lost_rounds)                    # after a lost round everything is slower, and the picture is wider
+        self.wide, self.enough = WIDE + 9 * ease, ENOUGH
+        w, h, c = self.wide / 2, TALL / 2, 18
         way = [q for a in (-1, 1) for b in (-1, 1) for q in ((a * w, b * (h - c)), (a * w, b * h), (a * (w - c), b * h), None)]
         self.shade, self.corners = Line(way, "#1a0c18", 6), Line(way, GOLD, 3)
         self.good = False
+        # over the corners is how much of this moment is on film. when it's full, he has it
+        w = BAR + 4
+        self.edges = Line([(-w, -5), (w, -5), (w, 5), (-w, 5), (-w, -5)], "#f3e3c3", 2)
+        self.empty, self.full = Line([(-w, 0), (w, 0)], "#1a0c18", 10), Line([(-BAR, 0), (-BAR, 0)], GOLD, 5)
+        self.tip, self.pointer = KeyPlate(None, "", self.thor), KeyPlate(None, "", self.corners, 0, -84)
+        self.got, self.out, self.sun_time, self.teach, self.patience = False, 0, 0, False, 0
         self.build()
         self.puts(0)
         self.rattles = 0
@@ -131,12 +142,69 @@ class Take(Game):
 
     def jump(self):
         if self.air is None and self.can():
-            self.air, self.long = 0, AIR
+            self.air, self.long = 0, self.reaches()
+            if self.teach:
+                self.v = self.fast
             self.sound("whoosh")
         elif self.air is not None and self.air > 0.8:
             self.again = True                           # whoever presses a moment too early means the next one
 
     again = False
+
+    def reaches(self):
+        """How long this jump is. Whoever presses early flies a little further, so he still gets over it."""
+        long, x, v = AIR, self.far + self.tx, max(100, self.fast if self.teach else self.v)
+        for o in self.lies:
+            if not o.big and not o.kicked and abs(o.y - self.ty) < o.deep:
+                speed = o.speed - (0 if o.rolls else v)
+                away = (o.x - x) / -speed
+                if 0 < away < LATE:
+                    long = max(long, away + 0.3)
+        for a, b in self.holes:
+            if x < a and (a - x) / v < LATE - 0.15:
+                long = max(long, (b + 14 - x) / v)
+        return min(long, 1.3)
+
+    # ---- what comes next, and which key it takes
+
+    def coming(self, seconds):
+        """Everything that gets to him so soon: in how many seconds, how far down it is, how deep, and if it's too big for a jump."""
+        x, v, out = self.far + self.tx, max(100, self.v), []
+        for o in self.lies:
+            if not o.kicked:
+                out.append((o.x - x, o.speed - (0 if o.rolls else v), o.half + 7, o.y, o.deep, o.big))
+        if self.loose and self.going:
+            for back in (0, 81):
+                out.append((self.loose[0] - back - self.tx, 260 if self.going > 0 else -0.8 * v, 29, self.loose[1], 12, True))
+        soon = []
+        for d, speed, half, y, deep, big in out:
+            if abs(d) < half:
+                soon.append((0, y, deep, big))
+            elif d * speed < 0 and (abs(d) - half) / abs(speed) < seconds:
+                soon.append(((abs(d) - half) / abs(speed), y, deep, big))
+        return sorted(soon)
+
+    def helps(self):
+        """The key he needs next hangs over his head, and what it does."""
+        x, v = self.far + self.tx, max(100, self.v)
+        if not self.can() or self.air is not None:
+            return self.tip.show()
+        jump = "click" if self.used == "mouse" else "space"
+        for a, b in self.holes:
+            if x < a + 9 and (a - x) / v < 1.5:
+                return self.tip.show(jump, "Jump", (a - x) / v < LATE - 0.2)
+        soon = self.coming(SEES)
+        mine = [s for s in soon if abs(s[1] - LANES[self.lane]) < s[2]]
+        if mine and self.safe < 0.6:
+            if not mine[0][3]:
+                return self.tip.show(jump, "Jump", mine[0][0] < LATE - 0.15)
+            free = [n for n in (self.lane - 1, self.lane + 1, self.lane - 2, self.lane + 2) if 0 <= n <= 2 and not any(abs(s[1] - LANES[n]) < s[2] for s in soon)]
+            if free:
+                return self.tip.show("down" if free[0] > self.lane else "up", "Go around")
+        off = self.tx - self.hx - ROOM
+        if self.good or self.out < 0.3:
+            return self.tip.show()
+        self.tip.show("right" if off < 0 else "left", "Back up" if off < 0 else "Go closer", self.stage < 4 or self.out > 1)
 
     # ---- 60 times a second
 
@@ -147,7 +215,12 @@ class Take(Game):
             self.camera = self.far + 5 * math.sin(0.9 * self.time)      # everybody sits on a boat
             return self.water(330)
         slow = 0.3 if self.down > 0 or self.wet > 0 else 1
-        self.v += (self.fast * slow - self.v) * min(1, dt * (6 if slow < 1 else 2))
+        if self.teach and self.air is None and self.patience < 6:        # the first two things wait until he has pressed the key
+            mine = [o for o in self.lies if not o.kicked and 0 < o.x - self.far - self.tx < 96 and abs(o.y - self.ty) < o.deep]
+            if mine:
+                slow, self.patience = 0.05, self.patience + dt
+        self.v += (self.fast * (1 - 0.07 * self.ease) * slow - self.v) * min(1, dt * (6 if slow < 1 else 2))
+        self.sun_time = min(MOMENT, self.sun_time + dt) if self.stage == 0 else self.sun_time + dt
         self.far += self.v * dt
         self.camera = self.far
         self.build()
@@ -156,6 +229,7 @@ class Take(Game):
         self.puts(dt)
         self.hits(dt)
         self.films(dt)
+        self.helps()
 
     def walks(self, dt):
         """Thor. The arrows or the mouse, and what a jump does."""
@@ -213,7 +287,7 @@ class Take(Game):
         self.sound("pinata")
         self.shake(5)
         self.burst("stars", self.thor, 6)
-        self.girl.say(random.choice(("Get up!", "Keep filming!", "Behind you!")), 1)
+        self.girl.say(random.choice(("You tripped!", "Your camera fell over!", "Look behind you!")), 1)
 
     def runs(self, dt):
         """The girl and the dragon, who jump by themselves."""
@@ -268,6 +342,8 @@ class Take(Game):
         self.girl.x, self.girl.y, self.girl.z = gx, MIDDLE, self.lift(gx, 34, True) - self.ride(gx)
         head = self.hx - 106
         for i, (part, (name, back)) in enumerate(zip(self.dragon, PARTS)):
+            if head + back < -190 and not self.loose:
+                continue                                # too far left for anybody to see
             px, py = far + head + back, MIDDLE - 3 + i / 10
             if self.loose and i < 2:
                 px, py = far + self.loose[0] - 81 * (1 - i), self.loose[1] + i / 10
@@ -285,33 +361,39 @@ class Take(Game):
         self.corners.x = x - ROOM
         self.corners.y = CENTER - self.tz * 0.5 - (74 * min(1, self.down * 4) if lying else 0)
         self.shade.x, self.shade.y, self.shade.z = self.corners.x + 1, self.corners.y - 0.5, -1.5
+        self.meter()
         self.railing(dt, self.ends is not None and self.ends < far + 640 or any(a < far + 600 and b > far + 60 for a, b in self.holes))
         for one in self.ships:
             one.x = far + one.at_ - 0.5 * far
-        self.lamp.x, self.lamp.y = self.corners.x + 10, self.corners.y + 10
-        self.red.x, self.red.y, self.red.z = x - 8, self.ty, self.thor.z + 30
+        if self.darkness:
+            self.lamp.x, self.lamp.y = self.corners.x + 10, self.corners.y + 10
+            self.red.x, self.red.y, self.red.z = x - 8, self.ty, self.thor.z + 30
         self.water(SUN)
 
     def railing(self, dt, sea):
         """There's no rope out on the water."""
         self.low += ((48 if sea else 0) - self.low) * min(1, dt * 4)
         for i, one in enumerate(self.rope):
-            one.x, one.z = self.far + (i * 230 - self.far * 1.35) % 920 - 140, -self.low
+            x = (i * 230 - self.far * 1.35) % 920 - 140
+            if x < 770:                                 # nobody sees the one that's further right
+                one.x, one.z = self.far + x, -self.low
 
     def water(self, x):
         """The sun is the clock, the light on the sea glitters, and the closest wave runs by in front of the boats."""
-        t, far = self.time, self.far
+        t, far, clock = self.time, self.far, self.sun_time
         self.sun.x, self.ridge.x = far + SUN, far + 320
         for one in self.veils:
             one.x = far + SUN
         for (s0, y0), (s1, y1) in zip(SUNK, SUNK[1:]):
-            if s0 <= t <= s1:
-                self.sun.z = 0.1 - 90 - int(y0 + (y1 - y0) * (t - s0) / (s1 - s0))
+            if s0 <= clock <= s1:
+                self.sun.z = 0.1 - 90 - int(y0 + (y1 - y0) * (clock - s0) / (s1 - s0))
         for light, one in zip(LIGHTS, self.path):
             if one.alpha > 0:
                 one.x, one.picture = far + x - 10, "shine-%s-%d" % (light, int(t * 7) % 4)
         for i, one in enumerate(self.waves):
-            one.x = far + (840 * i - 1.15 * far) % 1680 - 420
+            x = (840 * i - 1.15 * far) % 1680 - 420
+            if x < 1080:
+                one.x = far + x
 
     def shoulders(self, x, y, z, angle, dt):
         """The big camera sits on his shoulder, a moment behind him, because it's heavy."""
@@ -348,20 +430,47 @@ class Take(Game):
 
     def films(self, dt):
         far = self.tx - self.hx - ROOM
-        self.good = abs(far) < WIDE / 2 - 14 and self.can()
+        self.good = abs(far) < self.wide / 2 - 14 and self.can()
         self.corners.color = GOLD if self.good else RED
+        self.out = 0 if self.good or not self.can() else self.out + dt
         if not self.rolling:
             return
         self.runs_film()
-        self.gone += dt
-        if self.good:
-            self.film += dt
-        elif self.can():
+        self.fills(dt)
+        if not self.good and self.can():
             self.tell("near" if far < 0 else "far", dt)
             if self.stage and self.shown < 2 and self.why.get("near" if far < 0 else "far", 0) > 0.3:
-                self.shown += 1                         # the first two times he sees which way
+                self.shown += 1                         # the first two times she says it too
                 self.girl.say("You're too close!" if far < 0 else "You're too far away!", 1.5)
-                self.run(self.hint("right" if far < 0 else "left"))
+
+    def fills(self, dt):
+        """While she's in the picture the bar fills up, and a full one is a moment on film."""
+        if self.good:
+            self.film += dt
+        if self.film >= self.need() and not self.got:
+            self.got = True
+            self.score = len([f for f in self.filmed if f is None]) + 1
+            self.sound("right")
+            self.float("On film!", (self.corners.x, max(54, self.corners.y - 82)), "good")          # never under the line on top
+            self.corners.pop(1.15)
+            if not self.teach and self.phase == "run":
+                self.say_it()
+
+    def need(self):
+        return self.enough * MOMENT
+
+    def meter(self):
+        """The bar over the corners, or under them when they're up at the line on top."""
+        to = -TALL / 2 - 11
+        if self.corners.y + to < 56:
+            to = TALL / 2 + 11
+        for one, up in ((self.empty, -1.2), (self.full, 1), (self.edges, 1.2)):
+            one.x, one.y, one.z = self.corners.x, self.corners.y + to, up
+            one.alpha = 1 if self.rolling else 0
+        to = -BAR + int(2 * BAR * min(1, self.film / self.need()))
+        if self.full.points[1][0] != to:
+            self.full.points = [(-BAR, 0), (to, 0)]
+        self.full.color = "#fff3c4" if self.got else GOLD
 
     def tell(self, why, much=1):
         """Remembers what went wrong, because that's what people see at the end."""
@@ -433,7 +542,7 @@ class Take(Game):
 
     def hits(self, dt):
         far, tx = self.far, self.tx
-        if self.kind and far > self.next and self.time > self.calm and self.edge > far + 700:
+        if self.kind and not self.loose and far > self.next and self.time > self.calm and self.edge > far + 700:
             self.lays()
         for o in list(self.lies):
             o.x += (o.speed + (self.v if o.rolls and not o.kicked else 0)) * dt
@@ -484,15 +593,6 @@ class Take(Game):
             gull.x += side * self.dt
             yield
 
-    def hint(self, key, seconds=2.4):
-        """A key next to him, until he has pressed it or a moment is over."""
-        one = Key(key, layer="air")
-        end = self.time + seconds
-        while self.time < end and not self.held(key) and self.phase == "run":
-            one.x, one.y, one.z = self.thor.x + 40, self.thor.y, self.thor.z + 22
-            yield
-        one.remove()
-
     def kick(self, o):
         o.kicked = True
         o.speed = self.v * random.uniform(0.1, 0.35)                       # up and away over his back, so nothing stays in the picture
@@ -528,11 +628,6 @@ class Take(Game):
 
     def lays(self):
         """The next things behind him. Never so many that there's no way through."""
-        if self.kind == "first":
-            self.kind = None
-            self.lay("box_big", self.lane, half=24, big=True)
-            self.run(self.shows_how())
-            return
         lane = self.lane if random.random() < 0.75 else random.randint(0, 2)
         what = self.kind
         if what in ("both", "two"):                     # never the same thing twice in a row
@@ -547,7 +642,7 @@ class Take(Game):
                 self.bigs((lane + random.choice((1, 2))) % 3, random.randint(-8, 8))
         if self.sore > 1 and self.girl.bubble is None:  # whoever keeps falling gets more time, and she tells him
             self.girl.say("Jump!" if what == "nets" else "Behind you!", 1.1)
-        self.next = self.far + self.v * random.uniform(*PAUSE[self.kind]) * (1 + 0.16 * max(0, self.sore - 1))
+        self.next = self.far + self.v * random.uniform(*PAUSE[self.kind]) * (1 + 0.15 * self.ease + 0.16 * max(0, self.sore - 1))
 
     turn = False
 
@@ -555,22 +650,35 @@ class Take(Game):
         picture = random.choice(("box_big", "barrel_big"))
         self.lay(picture, lane, self.far + 720 + more, 20 if picture == "box_big" else 17, big=True)
 
-    def shows_how(self):
-        """The first two things show him both keys, and she points at them."""
-        yield 0.5
-        self.girl.say("Behind you!", 1.6)
-        self.run(self.hint("up"))
-        yield 2.6
-        for n in range(3):
-            self.lay("nets", n, self.far + 720 + 5 * n)
-        yield 0.9
-        self.girl.say("Jump!", 1.4)
-        self.run(self.hint("space"))
+    def lesson(self):
+        """One thing after the other: the picture, what he goes around, and what he jumps over. It only goes on when he has done it."""
+        self.teach = True
+        self.call("Keep the girl inside the corners", "The corners are what your camera sees")
+        if not self.demos:
+            self.want = self.hx - 82
+        yield self.until(lambda: self.out > 0.3, 2)
+        since = self.time
+        inside = 0
+        while inside < 0.7 and self.time < since + 6:
+            inside = inside + self.dt if self.good else 0
+            yield
+        self.rolling = True
+        for what, sub, lanes, shout in (("Go around the crate", "The arrows up and down change your lane", 1, "Behind you!"), ("Jump over the net", "Space or a click is a jump", 3, "Jump!")):
+            self.call(what, sub)
+            self.patience = 0
+            self.girl.say(shout, 1.4)
+            x = self.far + 680
+            first = self.lay("box_big", self.lane, x, 24, big=True) if lanes == 1 else [self.lay("nets", n, x + 5 * n) for n in range(3)][0]
+            yield self.until(lambda: first.gone or first.x < self.far + self.tx - 34, 12)
+        self.teach = False
+        self.call("Keep the girl inside the corners", "When the bar over them is full, it's on film")
+        yield self.until(lambda: self.got, 4)
 
     # ---- the round
 
     def demo(self):
         """Whoever plays behind the start card does it right. She runs off, he goes along, and he looks behind himself."""
+        self.demos = True
         self.tx, self.hx, self.want = 516, 343, 343     # further right, or the card would be in front of the dragon
         self.run(self.teases())
         end = self.time + 40
@@ -588,6 +696,8 @@ class Take(Game):
             else:
                 yield 0.05
 
+    demos = False
+
     def teases(self):
         yield 2.6
         for k in range(12):
@@ -596,6 +706,8 @@ class Take(Game):
 
     def play(self):
         self.say_it()
+        for light in LIGHTS[1:]:                        # nobody sees them under the first one, so nobody has to draw them
+            self.fades(light, 0, 0)
         clap = Actor("clapper", self.far + self.tx - 60, 196, layer="air", shadow=False)
         clap.pop(1.3)
         yield 0.7
@@ -605,10 +717,14 @@ class Take(Game):
         yield 0.35
         clap.glide(clap.x + 40, 330, 0.4)
         self.after(0.5, clap.remove)
-        self.fast, self.rolling = MOMENTS[0][0], True
+        self.fast = MOMENTS[0][0]
         for n, (fast, kind, what) in enumerate(MOMENTS):
             self.stage, self.fast, self.kind = n, fast, kind
-            self.film, self.gone, self.why = 0, 0, {}
+            self.film, self.got, self.why = 0, False, {}
+            if not n:
+                yield from self.lesson()
+                self.cut(0)
+                continue
             if n == 5:
                 self.dusk("wine", 9)
                 self.darkness = DUSK
@@ -618,37 +734,36 @@ class Take(Game):
                 yield self.until(lambda: self.phase != "run", 14)
                 break
             end = self.time + MOMENT
-            while self.time < end - 0.3:
-                if n:                                   # she's faster or slower for a while, and always so much that he has to go along
-                    self.want = clamp(self.tx - ROOM + random.choice((-1, 1)) * random.uniform(74, 106), 165, 345)
-                yield min(random.uniform(1.7, 2.6), max(0.05, end - self.time))
+            easy = (0.7 if n < 5 else 0.85 if n < 9 else 1) * (1 - 0.09 * self.ease)
+            while self.time < end - 0.3:                # she's faster or slower for a while, and always so much that he has to go along
+                self.want = clamp(self.tx - ROOM + random.choice((-1, 1)) * random.uniform(74, 106) * easy, 165, 345)
+                yield min(random.uniform(1.7, 2.6) / easy, max(0.05, end - self.time))
             self.cut(n)
         while not self.over:
             yield 1
 
-    enough = ENOUGH
-
     def cut(self, n):
         """One moment is over. Is it on film?"""
-        good = self.film > self.enough * max(0.1, self.gone)
+        good = self.got
         self.sore = max(0, self.sore - 1)
-        self.enough = ENOUGH if good else max(0.42, self.enough - 0.08)     # whoever keeps losing her gets it easier
+        self.enough = ENOUGH if good else max(0.42, self.enough - 0.09)     # whoever keeps losing her gets it easier
         self.filmed.append(None if good else max(self.why, key=lambda w: self.why[w]) if self.why else "near")
         self.score = len([f for f in self.filmed if f is None])
         self.sound("board")
-        if good:
-            self.sound("right")
-            self.float("On film!", (self.corners.x, max(54, self.corners.y - 66)), "good")          # never under the line on top
-            self.corners.pop(1.15)
-        else:
+        if not good:
             self.corners.wiggle()
         if n == 11:
-            self.call("Cut!", "%d of 12 moments %s on film" % (self.score, "is" if self.score == 1 else "are"))
-        else:
+            self.call("Cut!", self.counts())
+        elif good:
             self.say_it()
+        else:
+            self.call("Keep the girl inside the corners", "Hold her in there until the bar is full")
+
+    def counts(self):
+        return "%d of 12 moments %s on film" % (self.score, "is" if self.score == 1 else "are")
 
     def say_it(self):
-        self.call("Keep the girl in the picture", "%d of 12 moments %s on film" % (self.score, "is" if self.score == 1 else "are"))
+        self.call("Keep the girl inside the corners", self.counts())
 
     # ---- what else happens on the way
 
@@ -689,19 +804,19 @@ class Take(Game):
         self.loose = [self.hx - 303, MIDDLE]
         self.run(self.loses())
         for way in range(2):
-            lane = 0 if self.lane == 2 else 2
+            lane = 0 if self.lane == 2 else 2           # it runs past him, and comes back where he is
             self.going = 1
             while self.loose[0] < 790:
                 self.loose[0] += 260 * self.dt
                 self.loose[1] += clamp(LANES[lane] - self.loose[1], -60 * self.dt, 60 * self.dt)
                 yield
             self.dragon[1].say(("Is anybody there?", "I think we're winning.")[way], 1.6)
-            since, self.going = self.time + random.random(), -1
+            to, self.going = LANES[self.lane], -1
             while self.loose[0] > -190:
                 self.loose[0] -= 0.8 * self.v * self.dt
-                self.loose[1] = MIDDLE + 21 * math.sin(2.3 * (self.time - since))
+                self.loose[1] += clamp(to + 5 * math.sin(2.3 * self.time) - self.loose[1], -90 * self.dt, 90 * self.dt)
                 yield
-        self.loose[1] = MIDDLE
+        self.loose[1], self.going = MIDDLE, 0
         while self.loose[0] < self.hx - 303:
             self.loose[0] += 300 * self.dt
             yield
@@ -733,7 +848,8 @@ class Take(Game):
             self.fade("sea%d_%s" % (n, light), to, seconds)
 
     def dusk(self, light, seconds):
-        """The old light goes away, in the sky and on the water, and the next one is there already."""
+        """The old light goes away, in the sky and on the water, and the next one lies under it already."""
+        self.fades(light, 1, 0)
         self.fades(LIGHTS[LIGHTS.index(light) - 1], 0, seconds)
         self.run(self.turns(light, seconds))
 
@@ -799,11 +915,13 @@ class Take(Game):
         pane = self.lay("pane", 0, self.far + 740, 30, 150, True, 22)
         pane.y = 257
         crew = self.guests = [Actor(name, pane.x, 256.5, face="east", stride=60) for name in CREW]
-        crew[1].say("Watch the glass!", 1.8)
-        goose, sits = None, 0
+        goose, sits, told = None, 0, False
         while not pane.gone and self.phase == "run" and sits < 0.9:
             for one, side in zip(crew, (-42, 42)):
                 one.x = pane.x + side
+            if not told and pane.x - self.far < 545:
+                told = True
+                crew[0].say("Watch the glass!", 1.8)
             if goose is None and pane.x - self.far < 570:
                 goose, since = Actor("goose_small", 0, 257.2, shadow=False, flip=True), self.time
                 self.guests.append(goose)
@@ -855,7 +973,8 @@ class Take(Game):
 
     def flight(self):
         self.phase, self.down, self.wet, self.air = "fly", 0, 0, None
-        self.kind, self.film, self.gone, self.why = None, 0, 0, {}
+        self.kind, self.film, self.got, self.why = None, 0, False, {}
+        self.tip.show()
         self.sound("whoosh")
         self.darkness, self.lamp.shines, self.red.shines = 0.08, 0, 0
         self.moon = Actor("moonrise", self.far + 350, 0.15, z=-340, layer="behind", shadow=False, alpha=0)
@@ -868,9 +987,9 @@ class Take(Game):
         for one in self.lies + self.fans + self.guests:                   # nobody else hangs in the air out there
             one.remove()
         self.lies, self.fans, self.guests = [], [], []
-        for text, target, long in ((None, "girl", 2.3), ("Now the dragon!", "dragon", 2.7), ("Now the corn dog!", "corndog", 2.5)):
-            if text:
-                self.call(text, "%d of 12 moments %s on film" % (self.score, "is" if self.score == 1 else "are"))
+        for text, target, long in (("Move the corners onto the girl", "girl", 2.3), ("Now onto the dragon", "dragon", 2.7), ("Now onto the corn dog", "corndog", 2.5)):
+            self.call(text, "You all jumped off the pier" if target == "girl" else self.counts())
+            if target != "girl":
                 self.sound("film")
             if target == "corndog":                     # up it goes, out of her hand and right into his mouth
                 x, y = self.girl.x + 18 - self.far, self.girl.y - self.girl.z - 40
@@ -879,6 +998,8 @@ class Take(Game):
                 self.snack, self.threw = (x, y), self.time
             self.aimed = target
             yield long
+        self.aimed = None
+        self.pointer.show()
         self.cut(11)
         yield 0.4
         for one in self.dragon + [self.girl]:
@@ -951,14 +1072,21 @@ class Take(Game):
         self.good = abs(x - far - self.cx) < 42 and abs(y - self.cy) < 48
         self.corners.color = GOLD if self.good else RED
         self.runs_film()
-        self.gone += dt
-        self.film += dt if self.good else 0
+        self.fills(dt)
+        self.meter()
+        dx, dy = x - far - self.cx, y - self.cy
+        if self.good or self.aimed is None:
+            self.pointer.show()
+        elif abs(dx) > abs(dy):
+            self.pointer.show("right" if dx > 0 else "left", "This way")
+        else:
+            self.pointer.show("down" if dy > 0 else "up", "This way")
 
     # ---- the sail is the movie screen, and this is what he really filmed
 
     def cinema(self):
         self.phase = "film"
-        for one in self.place + self.rope + self.dragon + self.legs + [self.thor, self.film_camera, self.girl, self.corners, self.shade, self.sun, self.ridge, self.moon, self.hills, self.corndog] + self.veils:
+        for one in self.place + self.rope + self.dragon + self.legs + [self.thor, self.film_camera, self.girl, self.corners, self.shade, self.empty, self.full, self.edges, self.tip, self.pointer, self.sun, self.ridge, self.moon, self.hills, self.corndog] + self.veils:
             one.remove()
         self.place, self.fans = [], []
         far = self.far

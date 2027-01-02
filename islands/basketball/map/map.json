@@ -585,6 +585,10 @@
       "x": 256,
       "y": 199,
       "r": 24,
+      "stand": [
+        250,
+        213
+      ],
       "placement": "superfan",
       "label": "the superfan",
       "meta": {

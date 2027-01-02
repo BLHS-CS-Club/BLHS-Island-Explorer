@@ -55,7 +55,72 @@ class Nights(unittest.TestCase):
         self.assertEqual(game.high, 109)
         game.begins()
         self.go(12)
-        self.assertAlmostEqual(game.high, 109 - 12 * 0.83, delta=1)
+        self.assertAlmostEqual(game.high, 109 - 12 * 0.72, delta=1)
+
+    def test_the_star_waits_for_the_first_two_waves_he_tries(self):
+        game = self.begin()
+        self.go(1, lambda g: True)
+        self.assertEqual(game.high, 109)
+        self.go(14)
+        self.assertLess(game.high, 109)
+
+    def test_the_key_says_hold_and_then_let_go(self):
+        game = self.begin()
+        self.go(0.1)
+        self.assertTrue(game.tip.text.endswith("Hold"))
+        seen = set()
+        while game.time < 20:
+            self.go(0.05, lambda g: g.tip.text.endswith("Hold") and g.tip.now)
+            seen.add(game.tip.text.split("] ")[-1])
+        self.assertIn("Let go", seen)
+        self.assertGreater(game.flights, 3)
+
+    def test_holding_all_the_way_up_says_it_was_too_late(self):
+        game, said = self.begin(), set()
+        while game.time < 6:
+            self.go(0.1, lambda g: True)
+            said.add(game.word.text)
+        self.assertIn("Too late", said)
+
+    def test_a_lost_round_makes_the_waves_slower(self):
+        game = self.begin()
+        first = game.pace
+        game._easier(2)
+        pump.begin(game)
+        self.assertLess(game.pace, first)
+
+    def test_the_key_says_it_as_early_after_a_lost_round(self):
+        said = []
+        for lost in (0, 2):
+            game = self.begin()
+            game._easier(lost)
+            pump.begin(game)
+            game.begins()
+            # right over the bottom of a wave, and the next one comes closer
+            game.fast = 300
+            far = 0
+            while far < 400:
+                game.x = game.first_x + 200 + far
+                game.which_key()
+                if game.slope(game.x) < 0 and game.tip.text.endswith("Hold") and game.tip.now:
+                    break
+                far += 1
+            said.append(next(d for d in range(400) if game.slope(game.x + d) > 0.06) / (300 * game.pace))
+        self.assertAlmostEqual(said[0], said[1], delta=0.03)
+        self.assertAlmostEqual(said[0], 0.5, delta=0.05)
+
+    def test_only_rocking_the_canoe_costs_time_and_says_so(self):
+        game, said = self.begin(), set()
+        pressed = [0]
+
+        def taps(g):
+            pressed[0] += 1
+            return pressed[0] % 8 < 4
+        while game.time < 12:
+            self.go(0.05, taps)
+            said.add(game.word.text)
+        self.assertIn("One long hold", said)
+        self.assertLess(game.high, 109 - 9 * 0.72)
 
     def test_everybody_gets_thrown_up_to_the_fishhook(self):
         for in_time in (True, False):
@@ -118,9 +183,41 @@ class Drums(unittest.TestCase):
     def test_a_short_duck_is_only_enough_for_the_rows_in_the_front(self):
         self.assertIn(self.first_bridge(48), range(3, 9))
 
+    def test_the_boat_waits_at_the_first_bridge_until_he_ducks(self):
+        game = self.begin()
+        while not game.gates:
+            self.go(game.time + 0.1, self.in_time, self.on_the_beat)
+        bridge, thor = game.gates[0], sys.modules["drummer"].DRUM
+        self.go(game.time + 5, lambda g: 0, self.on_the_beat)
+        self.assertLess(game.way + thor, bridge.x - game.far())
+        self.assertIn("Duck", game.tip.text)
+        while bridge.row >= 0:
+            self.go(game.time + 0.1, lambda g: -1 if g.way + thor < bridge.x + g.far() + 5 else 0, self.on_the_beat)
+        self.assertEqual(bridge.through, 10)
+        self.assertTrue(game.knows[-1])
+
+    def test_a_word_says_if_he_was_too_late_or_up_too_early(self):
+        for track, word in (([(-999, 0), (990, -1), (1200, 0)], "Too late"), ([(-999, 0), (800, -1), (1010, 0)], "Up too early"), ([(-999, 0)], "Nobody ducked")):
+            game, said = self.begin(), []
+            game.float = lambda text, *more: said.append(text)
+            game.track = track
+            game.tells(sys.modules["drummer"].Gate(1000, -1, []))
+            self.assertEqual(said, [word])
+
+    def test_after_a_lost_round_the_rows_in_the_back_are_closer_to_what_he_does(self):
+        drummer, far = None, []
+        for lost in (0, 1, 2):
+            pump.load("aapi-club")
+            drummer = sys.modules["drummer"].Drummer(4)
+            drummer._easier(lost)
+            pump.begin(drummer)
+            far.append(drummer.far())
+        self.assertEqual(far, sorted(far, reverse=True))
+        self.assertLess(far[2], far[0] - 15)
+
     def test_nobody_ducks_when_he_does_not(self):
         game = self.begin()
-        self.go(24, lambda g: g.asks if g.asks in (-1, 1) else 0, self.on_the_beat)
+        self.go(35, lambda g: g.asks if g.asks in (-1, 1) else 0, self.on_the_beat)
         self.assertGreater(game.made, 3)
         self.assertEqual(game.score, 0)
 

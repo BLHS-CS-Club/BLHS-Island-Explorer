@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Box, Game, KeyPlate, Words, clamp, people, pictures, shuffled
 from street import SEAT, STOPS, WHEELS, under_the_line
 
 FEET, LOW = 205, -55                        # how far down the screen he stands, and how far down the view goes
@@ -40,7 +40,7 @@ COAT = (11, 550)                            # that door is busy with somebody in
 BRANCHES = ((9, 412, 458), (10, -40, 120))  # whoever lands on one of these gets flung up
 SKY = (400, 380, 344, 384)                  # how high the picture behind each neighborhood is
 LIGHT = (0.12, 0.34, 0.5, 0.28)             # how dark it is in every neighborhood
-NIGHT = (0.74, 0.5)                         # how much of the picture goes away when the lights are out, and how much up on Sky Island, where the moon is
+NIGHT = (0.58, 0.42)                         # how much of the picture goes away when the lights are out, and how much up on Sky Island, where the moon is
 SKY_LOW = 40                                # so much lower he stands in the picture up there, because the next rock is so far up
 # the way down: from which row they throw, how high, and where the cans cross his way. It's one long line that he can swing along
 WAY = ((15, 110, 400), (14, 110, 530), (13, 110, 390), (12, 250, 230), (12, 110, 90), (11, 110, 170), (10, 110, 320), (9, 110, 470), (8, 250, 560),
@@ -118,9 +118,10 @@ class Row:
 
 class Doors(Game):
     title = "Cans, Not Candy"
-    how = "You go from door to door for cans. Run, jump, and bring them to the truck before your bag rips."
+    how = "Run to the doors with a light on. People throw you cans, and every can is a point. Empty your bag in the truck before it rips."
     controls = [("arrows", "run and jump"), ("down", "drop down"), ("mouse", "hold it where he should go")]
-    goals = (106, 142, 158)
+    arrows_by = "click"
+    goals = (106, 144, 166)
     scene = "hill_back4"                        # only behind everything else, the pictures that move are put on it in scenery()
     sounds_like = "school"
     moves = ()
@@ -142,6 +143,9 @@ class Doors(Game):
         self.counted = -9
         self.gifts, self.tries, self.taught, self.sure, self.crew = [], 0, [], False, []
         self.floats, self.passed = None, False
+        self.calm, self.ready = 0, False
+        self.best = None
+        self.tip = None
         deck = []
 
         def who():
@@ -162,8 +166,9 @@ class Doors(Game):
         self.bag = self.put(Actor("bag_small", joint="top", shadow=False), 300, 40, 699)
         self.bag.turned = 0
         self.swinging = 0
-        self.thor = self.put(Actor("paw9", self.px, 0, shadow=False), self.px, 0, 700)
+        self.thor = self.put(Actor("paw9", self.px, 0, shadow=False, shines=44), self.px, 0, 700)
         self.number = Words("", 0, -40, size=1, color="#fff1cf")
+        self.tip = KeyPlate(None, "", self.thor)            # the key he needs next, over his head
         self.shown = -9
         self.truck = Truck(self, self.rows[0], 60)
         self.sheet = None
@@ -224,7 +229,7 @@ class Doors(Game):
             here = [mist for mist in self.mists if mist.edge == edge]
             if close and not here:
                 for j, (off, k) in enumerate(((-104, 801), (-44, 800))):
-                    mist = self.put(Actor("hill_mist", shadow=False, flip=j == 1, tint=("#c9a8c8", "#7f93b8", "#c8d2ff")[self.edges.index(edge)]), 320, edge + off, k)
+                    mist = self.put(Actor("hill_mist", shadow=False, flip=j == 1, scale=1.1, tint=("#c9a8c8", "#7f93b8", "#c8d2ff")[self.edges.index(edge)]), 320, edge + off, k)
                     mist.edge = edge
                     self.mists.append(mist)
             for j, mist in enumerate(here):
@@ -327,39 +332,56 @@ class Doors(Game):
         told, sent = None, -1
         while not self.over:
             road = self.near_road()
+            full = self.bag_has > FULL
+            plate = self.tip.text if self.tip.alpha else ""     # the line and the key never say two different things
             if self.phase == "end":
                 now = "Everything is in the truck"
             elif self.phase == "down":
                 now = "Catch what they throw"
             elif self.phase == "top":
-                now = "Now get it all down to the truck"
+                now = "Jump off the hill with all your cans" if self.ready else "You get all the cans from this house"
             elif self.phase == "load":
                 now = "The truck throws you up the hill"
-            elif road and self.bag_has > FULL:
-                now = "It's ripping, jump into the truck"
+            elif self.phase == "sheet":
+                now = "They throw you up to the next doors"
+            elif self.flown:
+                now = "Up to the next street"
+            elif self.stun > 0:
+                now = "Your bag ripped, pick up the cans"
+            elif self.kid:
+                now = "Purple doors only have candy"
+            elif road and full:
+                now = "Bag's full. Jump into the truck"
             elif road and not any(door.state == "lit" for door in road.doors):
                 now = "Jump into the truck"
-            elif self.in_the_dark() or 0 < self.time - self.nine < 4 and self.bag_has <= FULL:
+            elif self.in_the_dark():
                 now = "Go up, the lights are going out"
-            elif self.bag_has > FULL:
-                now = "Your bag is full, get to the top" if self.zone == 3 else "Drop down into the truck" if self.over_truck() else "The bag is full, go up to the truck"
-            elif not self.light_on() and not self.flown and self.ground:
+            elif "Drop in" in plate:
+                now = "Drop down into the truck"
+            elif 0 < self.time - self.nine < 4 and not full and "Door" not in plate and "Truck" not in plate:
+                now = "Go up, the lights are going out"
+            elif full:
+                now = "Your bag is too full, get to the top" if self.zone == 3 else "Drop down into the truck" if self.over_truck() else "Your bag is too full, go up to the truck"
+            elif not self.light_on() and self.ground:
                 now = "Go up, there are more doors"
             else:
                 now = "Go to the doors with a light on"
-            many = self.so_far()
+            climbs = self.phase not in ("top", "down", "end")
+            many = self.bag_has if climbs else self.so_far()
             if (now, many) != told or (self.time < 8 and int(self.time * 3) != sent):   # nobody hears it behind the 3, 2, 1, so it's said again
                 told, sent = (now, many), int(self.time * 3)
-                self.call(now, "%d %s in the truck" % (many, "can" if many == 1 else "cans") if self.phase not in ("top", "down", "end") else "%d cans" % many)
+                self.call(now, "%d of %d cans in your bag" % (many, FULL) if climbs else "%d %s" % (many, "can" if many == 1 else "cans"))
             yield 0.1
 
     def so_far(self):
-        """The ones in his bag only count once they're in the truck, or when nothing can happen to them any more."""
-        return self.loaded + (self.bag_has if self.phase in ("top", "down", "end") else 0)
+        """Every can counts as soon as he has it. What falls out of a ripped bag is gone again."""
+        return self.loaded + self.bag_has
 
     def count(self):
-        """From the top of the hill on every can is a point right when he gets it. The ones he had already are counted quickly, one after the other."""
-        if self.phase in ("top", "down") and self.score < self.so_far() and self.time - self.counted > 0.05:
+        """Every can is a point right when he gets it, one after the other."""
+        if self.phase == "climb" and self.score > self.so_far():
+            self.score = self.so_far()
+        if self.phase != "end" and self.score < self.so_far() and self.time - self.counted > 0.05:
             self.counted, had = self.time, self.score
             self.score += 1 + (self.so_far() - had) // 16
             if any(had < goal <= self.score for goal in self.goals):
@@ -435,12 +457,80 @@ class Doors(Game):
             yield 0.14
         yield 0.5
         if self.begun is None:
-            arrow = self.put(Key("up"), self.px, 90, 760)
-            arrow.scale = 2
             self.point(self.rows[1].doors[1].leaf)
             yield self.until(lambda: self.begun is not None, 10)
-            arrow.remove()
             self.point()
+
+    # ---- the key over his head
+
+    def hint(self, dt):
+        """The key he needs next. After the first truck it only comes back when he stands around, and at every truck."""
+        if self.phase == "down":
+            self.steer()
+            return
+        if self.phase == "top" and self.ready:
+            self.tip.show("up", "Jump off")
+            return
+        here = self.ground
+        if self.phase != "climb" or self.flown or self.kid or self.stun > 0:
+            self.tip.show()
+            return
+        # whoever gets a can or gets higher knows what he's doing
+        now = self.so_far(), self.stood
+        self.calm = self.calm + dt if now == self.best else 0
+        self.best = now
+        far = self.truck.x + 52 - self.px
+        if self.over_truck() and (here or abs(far) < 50):
+            if abs(far) < 50:
+                self.tip.show("down", "Drop in")
+            else:
+                self.tip.show("right" if far > 0 else "left", "Truck")
+        elif here:
+            key, word, truck = self.next_step(here)
+            lost = self.calm > 2.2 or self.ph + 30 < self.dusk
+            if truck or lost or self.lost_rounds or not self.loaded:
+                self.tip.show(key, word)
+            else:
+                self.tip.show()
+        elif self.tip.text:
+            self.tip.alpha = 0.65
+
+    def next_step(self, here):
+        """Which key gets him to the next door with a light on, into the truck or up, and if it's about the truck."""
+        row, full = here.row, self.bag_has > FULL
+        lit = [door.x for door in row.doors if door.state == "lit" and not door.coat]
+        if lit and not full:
+            to = min(lit, key=lambda x: abs(x - self.px))
+            return "right" if to > self.px else "left", "Door", False
+        if row.road:
+            to = self.truck.x + 52
+            if abs(to - self.px) > 46:
+                return "right" if to > self.px else "left", "Truck", True
+            return "up", "Jump in", True
+        if row.n == TOP:
+            return None, "", False
+        spots = [clamp(self.px, p.a + 20, p.b - 20) for p in self.rows[row.n + 1].porches if not p.kind]
+        to = min(spots, key=lambda x: abs(x - self.px))
+        edge = clamp(to, here.a + 26, here.b - 26)          # he jumps from the edge when the next floor isn't right above him
+        if abs(edge - self.px) > 14:
+            return "right" if edge > self.px else "left", "Run", False
+        return "up", "Jump" if abs(to - self.px) < 24 else "Jump right" if to > self.px else "Jump left", False
+
+    def steer(self):
+        """On the way down it points to the next can that comes up next to him."""
+        best = None
+        for can in self.cans:
+            if can.state == "air" and can.kind == "can" and can.h < self.ph + 60 and (best is None or can.h > best.h):
+                best = can
+        if self.ph < 160 or not best or abs(best.x - self.px) < 30:
+            if self.tip.text:
+                self.tip.alpha = 0.5
+            if self.ph < 160:
+                self.tip.show()
+            return
+        right = best.x > self.px
+        self.tip.aside = (104 if right else -104, -6)
+        self.tip.show("right" if right else "left", "Steer")
 
     def demo(self):
         """The start card: past a door, up to the road with what comes out, and into the truck."""
@@ -493,6 +583,7 @@ class Doors(Game):
             self.sink(dt)
         self.fly_cans(dt)
         self.swing(dt)
+        self.hint(dt)
         self.lively(dt)
         self.watch(dt)
         self.count()
@@ -607,6 +698,7 @@ class Doors(Game):
         self.shake(4, 0.25)
         lost = min(12, self.bag_has)
         self.bag_has -= lost
+        self.float("Your bag ripped", (self.px, self.high(self.ph + 84)), "bad")
         self.show_number()
         for i in range(lost):
             can = self.throw(self.px, self.ph + 30, self.px + random.choice((-1, 1)) * random.randint(40, 170), self.ph, random.randint(20, 90))
@@ -694,7 +786,7 @@ class Doors(Game):
     def hug(self):
         """The kid hangs on his leg until he has all the candy."""
         self.hugs += 1
-        self.kid = self.put(Actor(KIDS[self.hugs % 2], scale=0.75, face="east" if self.side > 0 else "west", shadow=False), self.px - 16, self.ph, 745)
+        self.kid = self.put(Actor(KIDS[self.hugs % 2], scale=0.75, face="east" if self.side > 0 else "west", shadow=False), self.px - 25 * self.side, self.ph, 745)
         self.sound("laugh")
         self.talk(self.kid, "Candy!", 1)
         yield 1.7
@@ -805,7 +897,6 @@ class Doors(Game):
             part = many * (i + 1) // shown - many * i // shown
             self.bag_has -= part
             self.loaded += part
-            self.score = self.loaded
             can = self.throw(self.px + 10, self.ph + 70, truck.x + 20 + random.randint(0, 62), self.ph - 10, random.randint(16, 46))
             can.state, can.off = "air", can.off
             can.fresh = self.time + 9
@@ -938,7 +1029,7 @@ class Doors(Game):
                     mate.face = "east" if far > 0 else "west"
         self.flies(dt)
         if self.kid:
-            self.kid.x, self.kid.h = self.px - 14 * self.side, self.ph
+            self.kid.x, self.kid.h = self.px - 25 * self.side, self.ph
         if self.truck:
             self.truck.step(dt)
         self.water(dt)
@@ -1014,6 +1105,9 @@ class Doors(Game):
                 if self.bag_has:
                     self.bag_has -= 1
                     self.show_number()
+                    if "water" not in self.taught:
+                        self.taught.append("water")
+                        self.float("The water takes your cans", (self.px, self.high(self.ph + 84)), "bad")
                     can = self.throw(self.bag.x, self.bag.h, self.px, self.ph - 90, 6)
                     can.fresh = self.time + 9
 
@@ -1147,7 +1241,7 @@ class Doors(Game):
             self.sound("bell")
         ahead = self.ph - self.dusk
         self.dusk = max(self.dusk, -160)
-        self.dusk = min(self.dusk + dt * 24 * (1.5 if ahead > 330 else 1.15 if ahead > 200 else 1 if ahead > 0 else 0.75), self.ph + 230)
+        self.dusk = min(self.dusk + dt * 24 * (1.5 if ahead > 330 else 1.15 if ahead > 200 else 1 if ahead > 0 else 0.75) * (1 - 0.12 * self.lost_rounds), self.ph + 230)
         for row in self.rows:
             if row.h + 30 < self.dusk:
                 for door in row.doors:
@@ -1192,7 +1286,7 @@ class Doors(Game):
         self.sound("door_open")
         self.steps_out(door)
         somebody = door.somebody
-        self.talk(somebody, "You came all the way up here? Take everything!", 3.8)
+        self.talk(somebody, "You came all the way up here? Take everything!", 2.7)
         self.side = 1
         for i in range(20):
             can = self.throw(door.x + 6, door.row.h + 50, self.px + random.randint(-14, 14), self.ph + 30, 40 + i % 5 * 12)
@@ -1200,10 +1294,9 @@ class Doors(Game):
                 somebody.hop(6, 0.16)
             yield 0.1
         yield 0.7
-        self.show = self.put(Key("up"), self.px, self.ph + 92, 750)
+        self.ready = True
         asked = self.time
-        yield self.until(lambda: self.asked > asked - 0.2 or self.mouse_down, 1.6)
-        self.show.remove()
+        yield self.until(lambda: self.asked > asked - 0.2 or self.mouse_down, 2.5)
         self.chute = self.put(Actor("chute", joint="bottom", shadow=False), self.px, self.ph + 60, 698)
         self.phase = "down"
         for thing, k in ((self.thor, 822), (self.bag, 821), (self.chute, 820)):

@@ -36,14 +36,14 @@ def cheese(me, game):
     if game.riding:
         return rides(me, game)
     if game.standing:
-        if game.hint and me.thinks("go on", 0.3):
+        if game.go_on and me.thinks("go on", 0.3):
             runs(me, game, 480)
         return
     if s and not s.done and not s.did:
         if me.thinks(s, 0.16 * len(s.word.split("-"))):
             if s.word == "Cours !":
                 runs(me, game, 480)
-            elif me.knows(s.word, 0.9):
+            elif me.knows(s.word, 0.9) or plate(me, game):
                 moves(me, game, {"Saute !": "up", "Monte !": "up", "Baisse-toi !": "down", "Arrête-toi !": "left"}[s.word], s)
             else:
                 if getattr(me, "asked", None) is not s:
@@ -54,6 +54,11 @@ def cheese(me, game):
         runs(me, game, game.spot.x - game.camera)
     elif game.sx < 285:
         runs(me, game, 320)
+
+
+def plate(me, game):
+    """True once he has seen the key that hangs over Thor for this word."""
+    return bool(game.tip.text) and me.thinks(("plate", game.scare), 0.1)
 
 
 def rides(me, game):
@@ -167,17 +172,15 @@ def cake(me, game):
             way = "up" if fork["right"] > 0 else "down"
         if me.thinks(("fork", fork["n"]), 1.6):
             if me.clicks:
-                me.way = way
+                me.click(game.ways[1 if way == "up" else -1], ("fork", fork["n"]))
             else:
                 me.press(way, ("fork", fork["n"]))
-    else:
-        me.way = None
     if game.wants_honk and not getattr(me, "deaf", False) and me.thinks(("honk", game.wants_honk), 0.35):
         me.click(game.truck, ("honk", game.wants_honk)) if me.clicks else me.press("space", ("honk", game.wants_honk))
     tips = game.lean + 0.45 * game.swing
     care = {"slow": 0.3, "normal": 0.22, "good": 0.16}[me.name]
     if game.mode == "learns":
-        return go(me, game, game.pull) if abs(game.lean) > 0.25 else None
+        return go(me, game, game.pull) if game.pull and abs(game.lean) > 0.25 else None
     want = {"slow": 170, "normal": 200, "good": 215}[me.name]
     if game.slow_down and not getattr(me, "deaf", False):
         want = 125
@@ -193,8 +196,7 @@ def cake(me, game):
 
 def go(me, game, way):
     if me.clicks:
-        y = {"up": 120, "down": 250}.get(getattr(me, "way", None), 200)
-        me.aim(game.truck.x + 150 * way, y)
+        me.aim(game.truck.x + 150 * way, 200)
         me.hold("mouse", ("go", way))
     else:
         me.hold("right" if way > 0 else "left", ("go", way))
@@ -218,6 +220,11 @@ def boots(me, game):
         return feast(me, game, deaf)
     # he watches his foot, and jumps when the dust gets to him. when there's a page over his head he gets that with the same jump
     if not deaf:
+        # the key for it hangs over his head now
+        if "[down]" in game.tip.text:
+            me.learns(("wind", game.waves[-1].n if game.waves and game.waves[-1].high else game.stamped + 1))
+        if "[up]" in game.tip.text and (game.waves or game.mood == "winds"):
+            me.learns(("dust", game.waves[-1].n if game.waves else game.stamped + 1))
         high = [w for w in game.waves if w.high and -30 < (cat.x - w.x) * w.way < 260]
         if high or game.mood == "sneezes":
             n = high[0].n if high else game.stamped + 1
@@ -242,7 +249,7 @@ def boots(me, game):
             right = game.letters
         if right and me.thinks(("letter", game.spelled), 0.25):
             w = min(right, key=lambda w: abs(w.x - cat.x))
-            if abs(w.x - cat.x) > 24 or cat.z > 0:
+            if abs(w.x - cat.x) > 24 and "[up]" not in game.tip.text or cat.z > 0:
                 walk(me, game, w.x)
             else:
                 jump(me, game, ("letter", game.spelled, int(game.time / 1.1)))
@@ -266,7 +273,7 @@ def boots(me, game):
         good = [p for p in some if (game.BOOK_[p.word][1] or "petit" in p.word or me.name == "slow" and p.born % 1 < 0.3) and me.thinks(("read", p.word, int(p.born)), 1.6 if "." in p.word else 0.9)]
     if good:
         p = min(good, key=lambda p: abs(p.x - cat.x))
-        if abs(p.x - cat.x) > 40 or cat.z > 0:
+        if abs(p.x - cat.x) > 40 and "[up]" not in game.tip.text or cat.z > 0:         # the plate says when he's close enough
             walk(me, game, p.x - 14)
         else:
             jump(me, game, ("page", int(p.born * 10), int(game.time / (1.9 if me.clicks else 1.2))))
@@ -287,7 +294,7 @@ def feast(me, game, deaf):
         what = ("up", "down", "left", "right")[n * 7 % 4]
     elif not me.thinks(("said", n), 0.35):
         return
-    if not deaf and game.hint.alpha:
+    if not deaf and game.tip.text:
         me.learns(what)                                    # when he got it wrong once, the key is over his head the next time
     if deaf:
         pass

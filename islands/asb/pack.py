@@ -1,62 +1,78 @@
 """Pack the Gym. Friends want to sit next to each other, so everybody else has to scoot over."""
 import random
 
-from minigame import Actor, Box, Game, Words, chance, clamp, people, pick
+from minigame import Actor, Box, Game, KeyPlate, Words, chance, clamp, people, pick
 
-from stand import STUDENTS
+from stand import FLOOR, FRONT, STEP, STUDENTS, WARM
 
 PLAYERS = "track-captain boy-gray-jersey boy-teal-shirt girl-red-braids track-captain".split()
 people(PLAYERS)
 ROWS, SEATS, SHIRTS = 5, 15, 75
-SUMNER = "#c0a0ff"                      # the ones from Sumner come in purple
+FITS, FULL, WRONG = "#fff6d6", "#ffd23e", "#ff5a4a"      # the seats he points at: they fit, they fill up the row, they don't fit
 # how many friends come together, and how often each number is in here is how often it happens
 SIZES = 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6
 
 
 def place(row, seat):
-    return 46 + 40 * seat, 232 - 30 * row
+    return 46 + 40 * seat, FRONT - STEP * row
 
 
 class PackTheGym(Game):
     title = "Pack the Gym"
-    how = "Find every group of friends a row where they all fit. A full row gets free shirts, so fill as many rows as you can."
-    controls = [("arrows", "pick a place"), ("space", "sit down"), ("mouse", "does both")]
+    how = "Find every group of friends a row with enough free seats. Everybody in a full row gets a free shirt, so fill as many rows as you can."
+    controls = [("arrows", "pick a row"), ("space", "sit down"), ("mouse", "point at a row, click to sit down")]
+    arrows_by = "mouse"
     scene = "stage"
-    painted = [("", 20, 228 - 30 * row, 612, 6) for row in range(ROWS)]
+    painted = [("", 20, FRONT - 4 - STEP * row, 612, 6) for row in range(ROWS)]
     sounds_like = "gym"
     moves = []
-    goals = (75, 140, 230)
+    goals = (75, 165, 285)
     row, seat = 1, 7                    # where he points
     pointed = None
     way, step_in, again = (0, 0), 0, 0.2
-    wait = 9                            # how many seconds they wait before they go home
+    wait = 12                           # how many seconds they wait before they go home
     given = 0                           # how many shirts are gone
+    missed = 0                          # how often he picked a place where they don't fit. Every one that's right takes one away
+    calm = 0                            # when he can try it again after that
+    seated = filled = 0                 # how many groups have a seat, and how many rows got full
+    awake = 0                           # when he did something for the last time
+    slow_down, locked, early = 0, False, 0
+    queued = False                      # he pressed it before the next ones were there, so it counts as soon as they are
+    with_mouse = closed = False
     tubas = purple = False              # what comes later in the evening
 
     def start(self):
         self.rows = []
-        for row, many in enumerate(pick((9, 7, 11, 5, 8), ROWS)):
+        # the first three friends fill up the row in the middle, so he sees right away what it's all about
+        many = pick((9, 7, 11, 8), 4)
+        for row, many in enumerate(many[:2] + [SEATS - 3] + many[2:]):
             who = []
             for seat in sorted(pick(range(SEATS), many)):
                 x, y = place(row, seat)
-                who.append(self.sit(Actor(self.somebody(who), x, y, purple=False, tuba=None), seat))
+                who.append(self.sit(Actor(self.somebody(who), x, y, tint=WARM, purple=False, tuba=None), seat))
             self.rows.append(who)
         self.free = [Words("", 14, place(row, 0)[1] - 34, 2, plate=True, layer="air") for row in range(ROWS)]
-        self.marks = [Box(0, 0, 36, 44, None, line="#fff6d6", layer="air", alpha=0) for i in range(6)]
-        self.many = Words("", 330, 295, 2, plate=True, layer="air", z=82)
+        self.glow = Box(0, 0, 40, 32, FITS, layer="air", alpha=0)
+        self.marks = [Box(0, 0, 36, 30, None, line=FITS, layer="air", alpha=0) for i in range(6)]
+        self.many = Words("", 408, FLOOR - 14, 2, plate=True, layer="air")
+        self.tip = KeyPlate()
         self.head = Words("free", 14, self.free[-1].y - 21, plate=True, layer="air")
-        self.thor = Actor("thor", 470, 294, holds="megaphone", face="north-west")
+        self.thor = Actor("thor", 506, FLOOR, holds="megaphone", face="north-west", tint=WARM)
+        # the sun comes through the windows and falls over everybody who sits
+        Actor("sunlight", 320, 262, shadow=False, alpha=0.75)
         self.line = []
+        self.wait += 3 * min(2, self.lost_rounds)
         for i in range(3):
-            self.arrive()
+            self.arrive(0 if i else 3)
         self.count()
 
     def play(self):
         first = self.line[0]
         self.point(first.who[len(first.who) // 2])
-        self.call("Find these friends a row!", "The numbers on the left are the free seats.")
-        yield self.until(lambda: self.given or len(self.line[0].who) and self.sent)
+        self.call("Find these 3 friends a row!", "The numbers on the left are the free seats.")
+        yield self.until(lambda: self.seated or self.time > 3)
         self.point()
+        yield self.until(lambda: self.seated)
         self.going = True
         self.clock = 105
         self.since = self.time
@@ -65,10 +81,10 @@ class PackTheGym(Game):
         self.tell("The pep band is here too.", "A tuba needs two seats, and it can't scoot over.")
         yield self.until(lambda: self.clock < 52)
         self.purple = True
-        self.tell("People from Sumner came too!", "A row with both schools in it counts double.")
+        self.tell("Purple shirts are from Sumner High!", "A full row with both schools counts double.", 6)
         yield self.until(lambda: self.clock < 22)
-        self.wait = 5
-        self.tell("The game starts in a minute!", "Nobody waits in line very long now.")
+        self.wait -= 4
+        self.tell("The game starts very soon!", "Nobody waits in line very long now.")
 
     def demo(self):
         """Behind the start sign three groups find a place."""
@@ -95,11 +111,11 @@ class PackTheGym(Game):
         if self.going and self.time >= self.busy and self.said != self.given:
             self.said = self.given
             if self.given < SHIRTS:
-                self.call("Fill up the rows!", "%d of %d shirts are gone" % (self.given, SHIRTS))
+                self.call("Fill up a whole row!", "%d of %d shirts are gone" % (self.given, SHIRTS))
             else:
-                self.call("Keep filling up rows!", "%d people have a seat" % self.given)
+                self.call("Keep filling up rows!", "%d rows are full so far" % self.filled)
 
-    sent = False
+    warned = False
     since = None                        # since when the first ones in line have been waiting
 
     # ---- the people
@@ -113,18 +129,23 @@ class PackTheGym(Game):
         who.seat, who.wide_seat, who.stays, who.face = seat, wide, wide > 1, "south"
         return who
 
-    def arrive(self):
-        """The next friends get in line. There's always a row they could still fit in."""
+    def arrive(self, size=0):
+        """The next friends get in line. There's always a row they could still fit in, and now and then one they fill up."""
         most = self.widest()
-        size = random.choice([s for s in SIZES if s <= most] or [1])
-        tuba = self.tubas and most > 1 and chance(0.2)
+        tuba = not size and self.tubas and most > 1 and chance(0.2)
+        if not size:
+            size = random.choice([s for s in SIZES if s <= most] or [1])
+            left = [SEATS - self.taken(row) for row in range(ROWS)]
+            left = [free for free in left if 0 < free <= min(5, most)]
+            if left and chance(0.15 + 0.2 * min(2, self.lost_rounds)):
+                size = random.choice(left)
         purple = self.purple and not tuba and chance(0.45)
         group = Group(tuba, purple)
         for i in range(1 if tuba else size):
-            who = Actor(self.somebody(group.who), -60, 294, tint=SUMNER if purple else None, purple=purple, tuba=None, speed=260)
+            who = Actor(self.somebody(group.who), -60, FLOOR, tint=WARM, purple=purple, tuba=None, speed=260, holds="purple_shirt" if purple else None)
             group.who.append(who)
             if tuba:
-                who.tuba = Actor("tuba", -40, 295, shadow=False)
+                who.tuba = Actor("tuba", -40, FLOOR + 1, shadow=False)
         self.line.append(group)
         self.move_up()
 
@@ -154,18 +175,18 @@ class PackTheGym(Game):
             self.float("I can stand.", group.who[-1])
             while len(group.who) > most:
                 who = group.who.pop()
-                who.go_to(-60, 294)
+                who.go_to(-60, FLOOR)
                 self.after(3, who.remove)
 
     def move_up(self):
-        """The number over the first ones says how many seats they need."""
+        """The sign next to the first ones says how many seats they need."""
         self.many.text = "%d seats" % self.line[0].seats if self.line[0].seats > 1 else "1 seat"
         for n, group in enumerate(self.line):
             for i, who in enumerate(group.who):
-                x = (330, 180, 60)[min(n, 2)] + (i - (len(group.who) - 1) / 2) * 20
-                who.go_to(x, 294 - i % 2 * 5)
+                x = (308, 176, 60)[min(n, 2)] + (i - (len(group.who) - 1) / 2) * 20
+                who.go_to(x, FLOOR - i % 2 * 5)
                 if who.tuba:
-                    who.tuba.glide(x + 26, 295, 0.4)
+                    who.tuba.glide(x + 26, FLOOR + 1, 0.4)
 
     def taken(self, row):
         return sum([who.wide_seat for who in self.rows[row]])
@@ -177,22 +198,54 @@ class PackTheGym(Game):
     # ---- picking a place
 
     def update(self, dt):
-        if not self.clock and self.sent and self.since is None:
+        if self.closed:
             return
         self.steer(dt)
         self.scoot()
+        if self.queued and self.time >= self.calm:
+            self.queued = False
+            self.send()
         self.what_now()
         if self.since is not None and self.line:
             left = 1 - (self.time - self.since) / self.wait
             first = self.line[0].who[len(self.line[0].who) // 2]
-            first.bar = left if left < 0.7 else None
+            first.bar = left if left < 0.6 else None
+            self.many.color = "#ffffff" if left > 0.3 else "#ff9a7a"
+            if left < 0.6 and not self.warned and self.time >= self.busy:
+                self.warned = True
+                self.tell("They won't wait forever!", "Seat them before their bar is empty.")
             if left <= 0:
-                self.go_home("Too slow!")
+                self.go_home()
+        self.help()
+
+    def help(self):
+        """The key he needs hangs over the seats. Once he knows it, it only comes back when he stands still or they don't fit."""
+        tip, n = self.tip, self.line[0].seats if self.line else 0
+        if not n:
+            return tip.show()
+        room = self.room()
+        full = self.fills(self.row)
+        if not room:
+            tip.show("up", "[down] A tuba is in the way" if SEATS - self.taken(self.row) >= n else "[down] No room here")
+        elif self.seated > 3 and self.time - self.awake < 3:
+            return tip.show()
+        elif not full and not self.seated and not self.with_mouse:
+            rows = [row for row in range(ROWS) if self.fills(row)]
+            tip.show("up" if rows and rows[0] > self.row else "down", "Go to the %d" % n) if rows else tip.show("space", "Sit here")
+        else:
+            tip.show("click" if self.with_mouse else "space", "Fill the row" if full else "Sit here")
+        tip.x = clamp(self.glow.x, 130, 510)
+        tip.y = self.glow.y + (-36 if self.row < ROWS - 1 else 28)      # the back row has the sign at the top over it
+
+    def fills(self, row):
+        """Do the first ones in line get this row full?"""
+        return SEATS - self.taken(row) == self.line[0].seats and self.room(row) is not None
 
     def steer(self, dt):
         if self.arrows != self.way:
             self.way, self.step_in, self.again = self.arrows, 0, 0.2
         if self.way != (0, 0):
+            self.awake, self.with_mouse = self.time, False
             self.step_in -= dt
             if self.step_in <= 0:
                 self.step_in, self.again = self.again, 0.1
@@ -202,21 +255,26 @@ class PackTheGym(Game):
 
     def point_at(self, x, y):
         self.pointed = x, y
-        self.row, self.seat = int(clamp((200 - y) / 30, 0, ROWS - 1)), int(clamp((x - 26) / 40, 0, SEATS - 1))
+        self.awake, self.with_mouse = self.time, True
+        self.row, self.seat = int(clamp((FRONT - 36 - y) / STEP, 0, ROWS - 1)), int(clamp((x - 26) / 40, 0, SEATS - 1))
 
-    def room(self):
-        """The seat for the first of them, and where everybody else in that part of the row goes. None when they don't fit."""
-        many, low, high = self.line[0].seats, 0, SEATS
-        for who in self.rows[self.row]:
-            if who.stays and who.seat < self.seat:
-                low = who.seat + 2
-            elif who.stays and who.seat < high:
-                high = who.seat
-        here = [who for who in self.rows[self.row] if not who.stays and low <= who.seat < high]
+    def room(self, row=None):
+        """The seat for the first of them, and where everybody else in that part of the row goes. None when they don't fit.
+
+        A tuba cuts a row in two. When they don't fit on the side he points at, they take the other one."""
+        who_sits, many = self.rows[self.row if row is None else row], self.line[0].seats
+        best, low = None, 0
+        for high in [who.seat for who in who_sits if who.stays] + [SEATS]:
+            here = [who for who in who_sits if not who.stays and low <= who.seat < high]
+            far = max(low - self.seat, self.seat - high + 1, 0)
+            if len(here) + many <= high - low and (not best or far < best[0]):
+                best = far, low, high, here
+            low = high + 2
+        if not best:
+            return None
+        far, low, high, here = best
         left = [who for who in here if who.seat < self.seat]
         right = here[len(left):]
-        if len(here) + many > high - low:
-            return None
         first = clamp(self.seat - many // 2, low + len(left), high - len(right) - many)
         out, last = [], first
         for who in reversed(left):
@@ -234,22 +292,22 @@ class PackTheGym(Game):
         if now == self.shown:
             return
         self.shown = now
-        for mark in self.marks:
+        for mark in self.marks + [self.glow]:
             mark.alpha = 0
         for row, words in enumerate(self.free):
-            words.color = "#ffffff" if row == self.row else "#8f98a8"
+            words.color = FULL if self.line and self.fills(row) else "#ffffff" if row == self.row else "#8f98a8"
         if not self.line:
             return
-        room = self.room()
-        for i in range(self.line[0].seats):
+        room, many = self.room(), self.line[0].seats
+        first = room[0] if room else clamp(self.seat - many // 2, 0, SEATS - many)
+        color = WRONG if not room else FULL if self.fills(self.row) else FITS
+        for i in range(many):
             mark = self.marks[i]
-            if room:
-                mark.x, mark.y = place(self.row, room[0] + i)
-                mark.line = "#fff6d6"
-            else:
-                mark.x, mark.y = place(self.row, clamp(self.seat - self.line[0].seats // 2, 0, SEATS - self.line[0].seats) + i)
-                mark.line = "#ff6a5a"
-            mark.alpha = 1
+            mark.x, mark.y = place(self.row, first + i)
+            mark.y -= 37                                    # only their heads can be seen over the next row
+            mark.line, mark.alpha = color, 1
+        self.glow.x, self.glow.y = self.marks[0].x + 20 * (many - 1), mark.y + 1
+        self.glow.wide, self.glow.color, self.glow.alpha = 40 * many, color, 0.35 if room else 0.5
         if room:
             moved = [who for who, seat in room[1] if who.seat != seat]
             for who, seat in room[1]:
@@ -275,12 +333,23 @@ class PackTheGym(Game):
         self.send()
 
     def send(self):
-        if not self.line:
+        self.awake = self.time
+        if not self.line or self.closed:
+            return
+        if self.time < self.calm:
+            self.early += 1
+            self.queued = not self.locked and self.early == 1
+            if self.locked or self.early > 1:
+                # whoever keeps hitting the key has to let go of it first
+                self.calm = max(self.calm, self.time + 1.2)
+                if self.time > self.slow_down:
+                    self.slow_down = self.time + 2
+                    self.float("Slow down!", self.many, "bad")
             return
         room = self.room()
         if not room:
-            return self.go_home("No room!")
-        self.sent = True
+            return self.no_room()
+        self.seated, self.missed = self.seated + 1, max(0, self.missed - 1)
         group = self.line.pop(0)
         for i, who in enumerate(group.who):
             who.bar = None
@@ -291,6 +360,7 @@ class PackTheGym(Game):
                 who.tuba.toss(x + 34, y, 0.33, 40)
         self.rows[self.row] = sorted(self.rows[self.row] + group.who, key=lambda who: who.seat)
         self.sound("sits")
+        self.calm, self.locked, self.early = self.time + 0.5, False, 0  # the next ones have to walk up first
         self.next_one()
         if self.taken(self.row) == SEATS:
             self.after(0.4, self.full, self.row, self.rows[self.row])
@@ -303,17 +373,24 @@ class PackTheGym(Game):
         self.squeeze()
         self.arrive()
 
-    def go_home(self, why):
-        """They leave, and he loses a few points."""
+    def no_room(self):
+        """They stay in line, and he can try another row. The more often he's wrong in a row, the longer that takes."""
+        self.missed += 1
+        self.locked = True
+        self.calm = self.time + (0.8, 2.5, 4, 6)[min(self.missed, 4) - 1]
+        self.bad(self.many, "%d seats, please!" % self.line[0].seats)
+
+    def go_home(self):
+        """They waited too long. That only costs him these friends and no points."""
         group = self.line.pop(0)
-        self.bad(group.who[0], why)
-        self.score = max(0, self.score - 10)
+        self.calm, self.locked = self.time + 0.4, False
+        self.bad(group.who[0], "We can't wait!")
         for who in group.who:
             who.bar, who.speed = None, 320
-            who.go_to(-60, 294)
+            who.go_to(-60, FLOOR)
             self.after(2, who.remove)
             if who.tuba:
-                who.tuba.glide(-40, 295, 1.4)
+                who.tuba.glide(-40, FLOOR + 1, 1.4)
                 self.after(2, who.tuba.remove)
         self.next_one()
 
@@ -321,8 +398,9 @@ class PackTheGym(Game):
         """The whole row gets shirts and runs down to the floor."""
         both = len({one.purple for one in who if not one.tuba}) > 1 if self.purple else False
         self.given += SEATS
+        self.filled += 1
         self.score += SEATS * (2 if both else 1)
-        self.float("Both schools! +30" if both else "Full! +15", (320, place(row, 0)[1] + 16), "good")
+        self.float("Both schools! +30" if both else "Full row! +15", (320, place(row, 0)[1] + 16), "good")
         self.sound("win")
         self.shake(3, 0.2)
         for one in who:
@@ -343,12 +421,15 @@ class PackTheGym(Game):
     def time_up(self):
         self.clock = None
         self.since = None
+        self.closed = True
         self.going = False
         self.run(self.tunnel())
 
     def tunnel(self):
-        """Everybody with a shirt comes back and stands on both sides, and the Spanthers run in between them."""
-        for one in self.marks + self.free + [self.many, self.head]:
+        """Everybody with a shirt comes back and stands on both sides, and the Spanthers run in between them.
+
+        The front line stands so low that it doesn't hide anybody who runs."""
+        for one in self.marks + self.free + [self.many, self.head, self.glow, self.tip]:
             one.alpha = 0
         for group in self.line:
             for who in group.who + [who.tuba for who in group.who if who.tuba]:
@@ -360,7 +441,7 @@ class PackTheGym(Game):
         lines = []
         for i in range(min(20, self.given // 2)):
             back = i % 2
-            who = Actor(self.somebody(lines), 680 + 20 * i, 262 if back else 326, face="south" if back else "north", holds="shirt", speed=520)
+            who = Actor(self.somebody(lines), 680 + 20 * i, 262 if back else 340, face="south" if back else "north", holds="shirt", speed=520)
             who.go_to(560 - 52 * (i // 2) - 24 * back, who.y)
             lines.append(who)
         yield 1.4
@@ -368,10 +449,10 @@ class PackTheGym(Game):
         self.run(self.jump(everybody))
         self.cheer([])                                 # nobody jumps, you only hear them
         for i, picture in enumerate(PLAYERS):
-            player = Actor(picture, -40 - 62 * i, 292, speed=190, holds="hand-blue" if i % 2 else None)
+            player = Actor(picture, -40 - 62 * i, 292, speed=190, holds="hand-blue")
             player.go_to(700, 292)
         yield 4.6
-        self.finish("The gym is packed!", "%d people made a tunnel for the Spanthers." % self.given)
+        self.finish("The gym is packed!" if self.score >= self.goals[0] else "Some rows stayed empty.", "%d people made a tunnel for the Spanthers." % self.given)
 
     def jump(self, everybody):
         while True:

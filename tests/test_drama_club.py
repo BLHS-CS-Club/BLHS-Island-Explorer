@@ -54,6 +54,78 @@ class DramaClub(unittest.TestCase):
         self.assertEqual(["curtain"], [c.kind for c in game.cards])
         self.assertFalse(game.over)
 
+    def steps(self, game, seconds, press=None):
+        for step in range(int(60 * seconds)):
+            minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [["k", press]] if press and not step else [], "n": 1})
+
+    def test_the_first_card_of_every_kind_waits_in_the_gold_box(self):
+        for year, key in ((2, "right"), (3, "up")):
+            pump.load("drama-club")
+            game = __import__("show").Show(year)
+            pump.begin(game)
+            self.steps(game, 6)
+            self.assertEqual(("curtain", 0, {}), (game.cards[0].kind, game.score, game.lost))
+            # the key hangs over it and it's bright
+            self.assertEqual(("[%s] Curtain" % key, True), (game.tips[0].text, game.tips[0].now))
+            game.pull(game.switch["curtain"])
+            self.assertEqual(1, game.score)
+            self.steps(game, 0.5)
+            self.assertFalse(game.tips[0].now)
+
+    def test_a_wrong_switch_says_so_and_takes_a_point(self):
+        for year in (1, 4):
+            pump.load("drama-club")
+            game = __import__("show").Show(year)
+            pump.begin(game)
+            self.steps(game, 1)
+            game.waiting, game.frozen, game.score = False, False, 5
+            for card in list(game.cards):
+                game.drop_card(card)
+            # the first one is free, and it says what the next one costs
+            game.pull(game.switch["thunder"])
+            self.assertEqual((5, "Nobody asked for that"), (game.score, game.said.text))
+            self.steps(game, 1.5)
+            self.assertIn("cost a point", game.why)
+            game.waiting, game.frozen = False, False
+            for card in list(game.cards):
+                game.drop_card(card)
+            game.pull(game.switch["thunder"])
+            self.assertEqual((4, "Nobody asked for that -1"), (game.score, game.said.text))
+
+    def test_a_second_press_costs_nothing_and_the_sign_is_down_by_then(self):
+        pump.load("drama-club")
+        game = __import__("show").Show(4)
+        pump.begin(game)
+        self.steps(game, 1)
+        for card in list(game.cards):
+            game.drop_card(card)
+        for kind, sign in (("thunder", game.sword), ("lights", game.sun)):
+            # nothing else may ask for something in between
+            game.cues, game.book, game.waiting, game.frozen, game.score = [], [], True, False, 5
+            game.add_card(kind, "day", game.now).signed = True
+            game.give_sign(kind)
+            self.steps(game, 0.3)
+            self.assertGreater(sign.up, 0.9)
+            game.pull(game.switch[kind])
+            self.steps(game, 0.3)
+            self.assertEqual(0, sign.up)
+            game.waiting = False
+            game.pull(game.switch[kind])
+            self.assertEqual(6, game.score)
+
+    def test_a_sign_is_never_in_the_way_of_the_card_from_the_left(self):
+        pump.load("drama-club")
+        game = __import__("show").Show(2)
+        pump.begin(game)
+        both = []
+
+        def look(game):
+            if game.said and not game.said.gone and any(c.side < 0 and 130 < c.x < 230 for c in game.cards):
+                both.append(game.said.y)
+        pump.play(game, look)
+        self.assertTrue(both)
+        self.assertLess(max(both), 169)
+
     def test_a_click_anywhere_on_a_plate_pulls_its_switch(self):
         for year in (1, 3, 4):
             pump.load("drama-club")
@@ -101,7 +173,7 @@ class DramaClub(unittest.TestCase):
         with open(os.path.join(ISLE, "paint.txt"), encoding="utf-8") as f:
             things = set(manifest.things_in(f.read()))
         # the curtain and the seats are cut out of the painting of the stage, and the string of lights out of the one of the island
-        cut = {"curtain", "curtain_purple", "seat_row", "seat_row_seattle", "floor_row", "string_lights"}
+        cut = {"curtain", "curtain_purple", "card_curtain_purple", "seat_row", "seat_row_seattle", "floor_row", "string_lights"}
         self.assertEqual(set(), things - used)
         self.assertEqual(cut, {p for p in used if "_" in p or p == "curtain"} - things)
         self.assertEqual([], [p for p in cut if not os.path.exists(os.path.join(ISLE, "art", p + ".png"))])

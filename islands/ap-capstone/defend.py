@@ -47,6 +47,7 @@ class Defend(Shelves):
         self.tiles, self.floor, self.cases, self.pages, self.lights_up = [], [], [], [], []
         self.camera = 0
         self.darkness = 0.5
+        self.call("Three people ask about your paper", "your lanterns are the answers")
         self.cancel(self.rains)
         self.place = self.ground("great_hall")
         self.bench = Actor("bench", 320, 262, shadow=False)
@@ -56,6 +57,7 @@ class Defend(Shelves):
         self.shadow = Actor("shade_1", MIDDLE[0], -60, layer="floor", z=-60 - 236, shadow=False, alpha=0, scale=0.5)
         self.warm = Actor("glow_hall", 320, -70, layer="floor", z=-70 - 330, alpha=0, shadow=False)
         self.heart = Actor(None, MIDDLE[0], 268, z=268 - MIDDLE[1])
+        self.mark = Actor(None, 320, 268)
         self.fans = crowd("hall", colors="mixed")
         self.x, self.y = 334, 200                        # low, so nobody's face is behind him
         self.glider.x, self.glider.y, self.glider.z, self.glider.angle = 334, 268, 68, 0
@@ -77,7 +79,7 @@ class Defend(Shelves):
     def hang(self, grade, said):
         x, y = self.free.pop() if self.free else (random.choice(SPOTS))
         x, y = x + random.uniform(-3, 3), y + random.uniform(-3, 3)
-        lamp = Actor(("lamp_" if said else "dark_") + NUMBERS[grade], x, 240, z=240 - y - 32, shadow=False, shines=34 if said else 22,
+        lamp = Actor(("lamp_" if said else "dark_") + NUMBERS[grade], x, 240, z=240 - y - 32, shadow=False, shines=40 if said else 8,
                      grade=grade, said=said, home=(x, y), n=random.uniform(0, 6), taken=False, down=False)
         self.lamps.append(lamp)
         return lamp
@@ -129,24 +131,25 @@ class Defend(Shelves):
         most = [n for n in range(4) if have[n] == max(have)]
         some = [n for n in range(4) if have[n] and most != [n]] or most      # the last one asks about the biggest one already
         few = min(some, key=lambda n: (abs(have[n] - 3), n))
-        asks = [("Who did you ask in %s grade?" % GRADES[few], [q for q in self.lamps if q.grade == few], "So not only your friends. Good.", 0),
-                ("Who said no?", [q for q in self.lamps if not q.said], "You show those too. Good.", 1),
+        asks = [("Who did you ask in %s grade?" % GRADES[few], "Fly to every lantern with a %s" % NUMBERS[few], [q for q in self.lamps if q.grade == few], "So not only your friends. Good.", 0),
+                ("Who said no?", "Fly to %s" % ("the dark lantern" if sum(not q.said for q in self.lamps) == 1 else "every dark lantern"), [q for q in self.lamps if not q.said], "You show those too. Good.", 1),
                 self.biggest(most, few) + ("You know your own numbers.", 2)]
         self.thor.picture = "lie_4"
-        for i, (text, right, praise, hands) in enumerate(asks):
+        for i, (text, job, right, praise, hands) in enumerate(asks):
+            self.job = job
             yield from self.one_asks(i, text, right, praise, hands)
         yield from self.last_question()
 
     def biggest(self, most, few):
         """The third question. When two grades are the same there is no biggest one, so then they ask who said yes in one of them."""
         if len(most) == 1:
-            return "Which grade did you ask the most?", [q for q in self.lamps if q.grade == most[0]]
+            return "Which grade did you ask the most?", "Fly to the grade you asked the most", [q for q in self.lamps if q.grade == most[0]]
         yes = [[q for q in self.lamps if q.said and q.grade == n] for n in range(4)]
         n = max(range(4), key=lambda g: (len(yes[g]) > 0, g != few, len(yes[g])))
         if yes[n]:
-            return "Who said yes in %s grade?" % GRADES[n], yes[n]
+            return "Who said yes in %s grade?" % GRADES[n], "Fly to every bright lantern with a %s" % NUMBERS[n], yes[n]
         n = next(g for g in most if g != few)
-        return "Who did you ask in %s grade?" % GRADES[n], [q for q in self.lamps if q.grade == n]
+        return "Who did you ask in %s grade?" % GRADES[n], "Fly to every lantern with a %s" % NUMBERS[n], [q for q in self.lamps if q.grade == n]
 
     def one_asks(self, i, text, right, praise, hands):
         """One of them lights a candle, and a shadow as big as the hall stands up behind them. It's only a nice person, but that's how it feels."""
@@ -158,37 +161,49 @@ class Defend(Shelves):
         self.candle.z, self.candle.alpha = 30, 1
         for one in self.three:
             one.shines = 66 if one is who else 34
+            one.hush()
         self.sound("burner")
         who.hop(8, 0.25)
         who.say(text, 3)
-        self.call(text, "fly to their lanterns")
-        self.hands = [Actor("shadow_hand", 0, 246, joint="left", flip=h == 1, shadow=False, alpha=0, n=h) for h in range(hands)]
-        self.burns = self.whole = min(17, 8 + 1.5 * len(right) + hands)
+        self.hands = [Actor("shadow_hand", 0, 238, joint="left", flip=h == 1, shadow=False, alpha=0, n=h) for h in range(hands)]
+        self.burns = self.whole = min(17, 8 + 1.5 * len(right) + hands) + (2 if i == 0 else -1.5) + 2 * self.lost_rounds
         self.t0 = 0
         self.part = "flies"
-        self.first, self.shown = i == 0, None
-        if self.first:
-            self.point(right[0])
+        self.first, self.shown, self.idle = i == 0, None, 0
+        self.stands_out(right if i == 1 else [])
         yield self.until(lambda: self.goal_now is None or self.burns <= 0)
         self.point()
+        self.tip.show()
+        self.call(None)
+        self.heart.shines = 0
         for hand in self.hands:
             hand.remove()
         self.hands = []
         if self.goal_now is None:
             self.knew += 1
-            self.good((320, 110), 50 + 5 * int(self.burns))
+            self.good((334, 226), 50 + 5 * int(self.burns))     # on the table, because over them is what they say
             who.say(praise, 2)
         else:
+            self.out_of_reach(3)                       # one answer he didn't know is one too many
             self.sound("pen")
             who.say("Hm. Let's go on.", 1.6)
             self.goal_now = None
         self.part = "listens"
         self.run(self.sinks())
+        self.stands_out([])
         for lamp in self.lamps:
             lamp.taken = lamp.down = False
         self.ring = []
         self.candle.alpha = 0
         yield 1.7
+
+    def stands_out(self, dark):
+        """An old dark lantern is hard to see on a dark wall, so while they ask about those, all the others are pale."""
+        self.dark = dark
+        for lamp in self.lamps:
+            lamp.alpha = 0.35 if dark and lamp not in dark else 1
+            lamp.scale = 1.3 if lamp in dark else 1
+            lamp.shines = 46 if lamp in dark else 6 if dark else 40 if lamp.said else 8
 
     def sinks(self):
         for k in range(16):
@@ -256,8 +271,6 @@ class Defend(Shelves):
             if lamp in self.right_ones and far < 32:
                 self.ring.append(lamp)
                 self.good(lamp, 10)
-                if len(self.ring) == 1:
-                    self.point()
             elif lamp not in self.right_ones and far < 19 and self.age - self.touched.get(lamp._id, -9) > 1.2:
                 self.touched[lamp._id] = self.age
                 self.loses(lamp)
@@ -268,27 +281,54 @@ class Defend(Shelves):
         if len(self.ring) >= len(self.right_ones):
             if not self.heading:
                 self.heading = True
-                self.call(self.goal_now, "now fly right through the big shadow")
+                self.call("Now fly through the big shadow")
                 self.point(self.heart)
+                self.heart.shines, self.shown = 110, self.heart
                 self.sound("page")
             if (self.x - MIDDLE[0]) ** 2 + ((self.y - MIDDLE[1]) * 1.2) ** 2 < 74 ** 2:
                 self.tears()
         else:
             if self.heading:                             # a hand took one away from him again
-                self.heading = False
+                self.heading, self.shown, self.heart.shines = False, None, 0
                 self.point()
-            if k > 0.5:                                  # when half of the candle is gone an arrow helps him
+            # the first time an arrow shows him where, also to the first dark one, and later when half of the candle is gone
+            if self.first or self.dark and not self.ring or k > 0.5 - 0.2 * self.lost_rounds:
                 left = [q for q in self.right_ones if q not in self.ring]
                 next_one = min(left, key=lambda q: (q.home[0] - self.x) ** 2 + (q.home[1] - self.y) ** 2)
                 if next_one is not self.shown:
                     self.shown = next_one
-                    self.point(next_one)
+                    self.point(self.mark)
+            elif self.shown:
+                self.shown = None
+                self.point()
+            if self.shown:                                   # the tip of the arrow touches it, or it could mean the one above
+                self.mark.x, self.mark.z = self.shown.x, 268 - (self.shown.y - self.shown.z - 32 - 18 * self.shown.scale)
             many = len(self.right_ones)
-            self.call(self.goal_now, "%d of %d%s lantern%s" % (len(self.ring), many, " dark" if len(self.hands) == 1 else "", "s" if many > 1 else ""))
+            self.call(self.job, "%d of %d" % (len(self.ring), many))
+        for one in self.three:                           # the job is on the sign too, so after a moment the question doesn't hang on his face
+            if one.bubble and self.t0 > 1.6 and self.y < 125 and abs(one.x - self.x) < 90:
+                one.hush()
+        self.idle = self.idle + dt if abs(self.sx) + abs(self.sy) < 20 else 0
+        if self.goal_now and self.shown and (self.first and not self.ring or self.idle > 2.5):
+            self.leads_to(self.shown)
+        else:
+            self.tip.show()
         for hand in self.hands:
             self.reaches(hand)
 
     heading = first = False
+    dark = ()
+    job, idle = "", 0
+
+    def leads_to(self, thing):
+        """The arrow key that brings him closer. Whoever stands still gets it again."""
+        x, y = MIDDLE if thing is self.heart else getattr(thing, "home", (580, 214))
+        dx, dy = x - self.x, y - self.y
+        self.tip.who, self.tip.aside = self.thor, (0, 67 if self.y < 120 or abs(self.x - 334) < 150 else 0)     # under him at the top, because there is the sign, and in front of the three faces
+        self.tip.show(("right" if dx > 0 else "left") if abs(dx) > abs(dy) else "down" if dy > 0 else "up", "Fly")
+        for one in self.three:                           # the question is on the sign too, and here it would cover the key
+            if one.bubble and self.y < 125 and abs(one.x - self.x) < 150:
+                one.hush()
 
     def loses(self, thing):
         self.stunned = 0.28
@@ -306,7 +346,7 @@ class Defend(Shelves):
         root = (680, 120) if h else (-40, 120)
         hand.alpha = min(0.9, t)
         hand.angle = math.degrees(math.atan2(y - root[1], (x - root[0]) * (-1 if h else 1))) * (-1 if h else 1)
-        hand.x, hand.z = x + (190 if h else -190), 246 - y
+        hand.x, hand.z = x + (190 if h else -190), 238 - y       # behind the lanterns, so it never covers one
         if (x - self.x) ** 2 + (y - self.y) ** 2 < 28 ** 2 and self.age - self.touched.get("hand%d" % h, -9) > 1.5:
             self.touched["hand%d" % h] = self.age
             self.stunned = 0.4
@@ -354,12 +394,17 @@ class Defend(Shelves):
         t, late = 0, False
         while abs(self.x - 580) + abs(self.y - 214) > 52:
             t += self.dt
+            if t > 1.5:
+                self.leads_to(self.recipe)
             if t > 10:
                 late = True
+                self.out_of_reach(3)
                 self.x += (580 - self.x) * 0.06
                 self.y += (214 - self.y) * 0.06
             yield
         self.point()
+        self.tip.show()
+        self.call(None)
         self.part = "says it"
         self.three[1].hush()
         self.sound("crash")
@@ -397,7 +442,7 @@ class Defend(Shelves):
         """Everybody lets go of their lantern at once, and he flies up through the tower with them and out of the window."""
         self.part = "goes up"
         self.goal_now = None
-        self.call("What do you want to find out next?")
+        self.call("Your paper is done!", "%d people answered your question" % sum(self.asked))
         sky = self.ground("sky")
         sky.y, sky.z = -101, -443
         tower = self.ground("tower")

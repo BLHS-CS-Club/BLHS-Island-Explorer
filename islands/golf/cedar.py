@@ -9,7 +9,9 @@ LEFT, RIGHT = 168, 472                                   # where the boughs thro
 DOWN = 190                                               # one bough is this far under the last one
 BELL = 150                                               # and the bell hangs this far under the bough he comes from
 ACROSS = 1.62                                            # seconds from one bough to the next
-STARS = (27, 18, 14)          # this many hits or less for one star, two and three
+STARS = (22, 13, 9)           # this many hits or less for one star, two and three
+EASIER = 3                                               # after a lost round the first star costs this many hits more
+CATCH = 40                                               # a press this close to a bell still rings it
 MIDDLE = 320
 LAWN = 272                                               # how high the grass is down at the bottom
 BARK, FOOT = 190, 90                                     # one piece of the trunk, and how far under the top of the last picture its roots begin
@@ -84,7 +86,7 @@ class Cedar:
         # the bucket comes down on its rope, and he gets in
         mine, hers = 150, 236
         bucket = self.bucket = self.put("n_bucket", mine, 470, z=470 - 60)
-        self.line_up = Line([], "#a07a52", 2, layer="air", alpha=0.9)
+        self.line_up = Line([], "#a07a52", 2, layer=None, y=469, z=469, alpha=0.9)          # the clouds hide it too
         her = self.hang("n_bucket", hers, 90, 472)
         sheep = self.hang("n_sheep_up", hers, 72, 471)
         self.looks(700)
@@ -159,7 +161,7 @@ class Cedar:
     def on_top(self, bucket):
         """He hits it off the edge. Any hit is a good one."""
         self.where = "top"
-        self.hole = dict(place="top", tee=150, cup=420, good=(40, 0.4), say="Hit it off the edge", ground=[(24, 200, 218)], edge=True)
+        self.hole = dict(place="top", tee=150, cup=420, good=(40, 0.4), say="Hit it off the edge, anything works", ground=[(24, 200, 218)], edge=True)
         self.stand, self.stuff, self.side, self.cup_y = (24, 200, 218), [], 1, 900
         self.bx, self.by, self.tries, self.count, self.early = 166, 218, 0, 0, None
         self.tx, self.carried = self.stands_at(), 0
@@ -167,7 +169,7 @@ class Cedar:
         bucket.x, bucket.z = self.ox + 246, 470 - 236
         self.ropes([(246, 196)])
         self.ball.alpha = 1
-        self.tell("Hit it off the edge", self.counted())
+        self.tell("Hit it off the edge, anything works", self.counted())
         self.state, self.idle = "aim", 0
         yield self.until(lambda: self.state == "fly", 9)
         if self.state != "fly":
@@ -197,11 +199,11 @@ class Cedar:
         self.fx, self.fy, self.fast, self.up, self.sinking = self.bx, self.by, 0, 0, False
         self.goes_to(RIGHT, self.deep[0], 1.0)
         self.bells = {}
-        self.wide = 20
+        self.wide, self.catch = 20, CATCH + 8 * self.lost_rounds
         self.stage()
         self.state = "tree"
-        self.pause = 0
-        self.tell("Drop it on the bells", "every bell makes the last hole bigger")
+        self.pause, self.gentle = 0, 1
+        self.tell(self.key_word() + " over the bells", "every bell makes the last hole bigger")
         for i in range(2):
             self.adds(i)
 
@@ -240,7 +242,13 @@ class Cedar:
     def fall_press(self, key):
         if self.state == "tree" and not self.sinking and self.lands_in > 0.05 and self.i and not self.pause and not self.made:
             self.sinking = self.made = True
-            self.fast *= 0.04
+            one = self.bells[self.i - 1]
+            if abs(self.fx - one["at"]) < self.catch:
+                self.fast, one["swings"] = 0, 0
+                one["under"] = True
+            else:
+                self.fast *= 0.04
+                self.float("Too early" if (one["at"] - self.fx) * self.fast > 0 else "Too late", (self.ox + self.fx, self.fy - self.view - 24))
             self.up = max(self.up, 120)
             self.sound("drops")
             ring = Actor("n_ring", self.ox + self.fx, 600, z=600 - (self.fy - self.view) - 26, shadow=False, scale=0.9)
@@ -249,12 +257,17 @@ class Cedar:
     def falling(self, dt):
         """The ball goes from bough to bough, and the picture comes along."""
         t = self.time
+        self.gentle = (1 - 0.1 * self.lost_rounds) * (0.8 if self.i < 5 else 1)      # the first few bells come slower
+        dt *= self.gentle
         if self.pause:
             self.pause = max(0, self.pause - dt)
         else:
             self.lands_in -= dt
             self.up = min(460 if self.sinking else 900, self.up + (1500 if self.sinking else 560) * dt)
             self.fx += self.fast * dt
+            one = self.bells.get(self.i - 1)
+            if self.sinking and one and "under" in one:          # close enough, so it goes over to the bell
+                self.fx += (one["at"] - self.fx) * min(1, dt * 12)
             self.fy += self.up * dt
             self.meets()
         if not self.fall:
@@ -263,7 +276,7 @@ class Cedar:
             if "bell" in one and one["swings"] and one["bell"].picture == "n_bell":
                 one["at"] = one["x"] + math.sin(t * 2.6 + i) * one["swings"]
                 one["bell"].x = self.ox + one["at"]
-        goal = self.fy - 120 if self.i == 0 else min(self.end, self.deep[self.i - 1] + (DOWN * (1 - clamp(self.lands_in / ACROSS, 0, 1)) if not self.made else DOWN * 0.8) - 118)
+        goal = self.fy - 120 if self.i == 0 else min(self.end, self.deep[self.i - 1] + (DOWN * (1 - clamp(self.lands_in / ACROSS, 0, 1)) if not self.made else DOWN * 0.8) - 106)
         self.looks(max(self.view, self.view + (goal - self.view) * min(1, dt * 6)))
         self.sky.z = self.view
         for i in range(self.i, self.i + 3):
@@ -316,6 +329,8 @@ class Cedar:
         self.burst("dust", (self.ox + self.fx, self.fy - self.view), 5)
         if i >= self.many:
             return self.last_throw()
+        if i:
+            self.bells[i - 1]["bell"].alpha = 0.35               # that one is over, so he looks at the next one
         self.i, self.made = i + 1, False
         self.goes_to(self.bough_x(i + 1), self.deep[i + 1], ACROSS)
 
@@ -324,14 +339,15 @@ class Cedar:
         one = self.bells.get(self.i - 1)
         if not one or "at" not in one or self.made or self.pause:
             self.band.points = []
+            self.tip.show()
             return
-        y, low = self.fy - self.view, self.deep[self.i - 1] + BELL - self.view
-        self.band.color = "#ffd65a" if abs(self.fx - one["at"]) < 25 else "#8fa3b8"
-        points = []
-        while y < low - 8:
-            y += 12
-            points += [(self.ox + self.fx, y), (self.ox + self.fx, y + 4), None]
-        self.band.points = points
+        low, now = self.deep[self.i - 1] + BELL - self.view, abs(self.fx - one["at"]) < self.catch
+        self.plumb(self.fx, self.fy - self.view, low, now)
+        self.tip.x, self.tip.y = self.ox + one["x"] + (-96 if one["nest"] and one["nest"] > one["x"] else 96), min(286, low + 18)
+        self.tip.show("space" if self.keys else "click", "Drop it", now=now)
+
+    def key_word(self):
+        return "Press Space" if self.keys else "Click"
 
     def owl_comes(self):
         """An owl comes out of the dark, and flies right over us."""
@@ -369,7 +385,7 @@ class Cedar:
         self.run(self.bends(one["bell"], 2))
         self.burst("stars", (self.ox + self.fx, self.fy - self.view), 9)
         self.freeze(0.06)
-        self.tell("Drop it on the bells", "%d bell%s, the hole gets bigger" % (self.rang, "" if self.rang == 1 else "s"))
+        self.tell(self.key_word() + " over the bells", "%d bell%s, the hole gets bigger" % (self.rang, "" if self.rang == 1 else "s"))
         self.goes_to(self.bough_x(self.i), self.deep[self.i], 0.75)
 
     def sits(self, one):
@@ -380,7 +396,7 @@ class Cedar:
         one["bird"].hop(10, 0.3)
         one["bird"].say("Mine!", 0.7)
         self.sound("gull")
-        self.float("+1", (self.ox + one["nest"], self.fy - self.view - 40), "bad")
+        self.costs("One extra hit", one["nest"], self.fy - self.view - 64)
         self.goes_to(self.bough_x(self.i), self.deep[self.i], 0.6)
 
     # ---- the end
@@ -391,7 +407,7 @@ class Cedar:
         self.where = "night"
         self.looks(self.end)
         self.band.points, self.band.color = [], "#ffd65a"
-        h = self.hole = dict(place="night", tee=LEFT, cup=MIDDLE, good=(0, 0.5), say="Now drop it in", wide=self.wide / 2, bowl=self.wide / 2 + 14, ground=[(-60, 700, LAWN)])
+        h = self.hole = dict(place="night", tee=LEFT, cup=MIDDLE, good=(0, 0.5), say="%s over the hole", wide=self.wide / 2, bowl=self.wide / 2 + 14, ground=[(-60, 700, LAWN)])
         self.cup_y, self.since, self.finished = LAWN, 0, False
         for one in self.hung:
             if one.picture == "n_bell":
@@ -401,11 +417,12 @@ class Cedar:
         self.stand, self.tx, self.goal, self.carried = (-60, 700, LAWN), 616, 586, 0
         self.stuff = []
         self.bx, self.by = LEFT, 130
-        self.side, self.known = 1, self.known
-        self.flight = Flight(h, LEFT, 130, 208, -262)
+        self.side = 1
+        self.flight = Flight(h, LEFT, 130, 150, -340)
+        self.flight.calm = True                              # he gets time for this one
         self.state, self.after_hit, self.way = "fly", 0, []
-        self.tell("Now drop it in", self.counted())
-        self.slow(1.4, speed=0.5)
+        self.hole["reach"] = self.wide / 2 + 20
+        self.tell(self.key_word() + " over the hole", self.counted())
 
     def beside(self):
         return MIDDLE + self.wide / 2 + 22
@@ -435,7 +452,7 @@ class Cedar:
 
     def lights_on(self):
         """In. Lantern after lantern goes on, all the way up."""
-        self.state, self.goal = "wait", 449
+        self.state, self.goal = "wait", 458
         self.cheer(self.watch, 3)
         self.glade = self.put("n_glade", 320, 342, layer="floor", alpha=0)
         self.run(self.gets_light())
@@ -446,7 +463,8 @@ class Cedar:
             one.pop(1.3)
             yield 0.16
         self.sheep.picture = "n_sheep_up"
-        yield self.sheep.glide(self.ox + MIDDLE + self.wide / 2 + 6, self.sheep.y, 0.5)
+        self.run(self.fades(self.flag, 0.4, 1))                  # it would stand right in front of the nine
+        yield self.sheep.glide(self.ox + max(366, MIDDLE + self.wide / 2 + 6), self.sheep.y, 0.5)
         yield from self.nine_flags()
         self.ends()
 
@@ -465,13 +483,24 @@ class Cedar:
             yield 0.13
         yield 0.9
 
+    def stars_cost(self):
+        return (STARS[0] + EASIER * self.lost_rounds,) + STARS[1:]
+
+    def _cheaper_next_time(self):
+        # somebody who already has a star here keeps the old price, and after three lost rounds it stays where it is
+        return self.lost_rounds < 3 and not (self._before is not None and self._before.stars)
+
     def ends(self):
         n = sum(self.card)
         first = len([c for c in self.card if c == 1])
         lines = ["Nine holes in %d hits." % n]
         if first:
             lines.append("%d hole%s in one." % (first, "" if first == 1 else "s"))
-        stars = len([most for most in STARS if n <= most])
-        if stars < 3:
-            lines.append("%d or less gets %s." % (STARS[stars], ("a star", "two stars", "three stars")[stars]))
+        cost = self.stars_cost()
+        stars = len([most for most in cost if n <= most])
+        if not stars and self._cheaper_next_time():
+            lines.append("You needed %d or less. Next time %d is enough." % (cost[0], cost[0] + EASIER))
+        elif stars < 3:
+            lines.append("One hit on every hole gets three stars." if stars == 2 else
+                         "%d or less gets %s." % (cost[stars], ("a star", "two stars")[stars]))
         self.finish("You're through!", *lines, stars=stars)

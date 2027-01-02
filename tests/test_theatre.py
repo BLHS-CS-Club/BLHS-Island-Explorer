@@ -210,6 +210,43 @@ class Theatre(unittest.TestCase):
             minigame._step(game, dict(HANDS, p=(x, 280, False)))
         self.assertTrue(game.mouse_drives)
 
+    def test_a_pointer_that_stays_down_there_ducks_again(self):
+        """he pointed down a moment before the sign came, so he lay there and the sign said duck for ever"""
+        game = begin(1)
+        game.mode, game.mouse_drives, game.lit = "waltz", True, False
+        hands = dict(HANDS, p=(game.thor.x, 280, False))
+        for i in range(90):
+            minigame._step(game, hands)
+        self.assertFalse(game.thor.low)                # he got up, so a click is the cape again
+        ducks = game.starts.get("duck", 0)
+        game.needs = lambda: ("down", "Duck")
+        for i in range(60):
+            game.lit = True
+            minigame._step(game, hands)
+        self.assertEqual(ducks + 1, game.starts["duck"])
+
+    def test_the_sign_for_the_cat_shows_both_keys(self):
+        """three of six only saw the arrow down, held it and stood there for twenty seconds"""
+        game = begin(1, part=lambda game: game.cat_walks())
+        wait(game, 2)
+        game.cat.x = game.thor.x + 90
+        self.assertEqual(("down", "Hold + [right] Walk"), game.needs())
+        game.mouse_drives = True
+        self.assertEqual(("mouse", "Point at the cat"), game.needs())
+
+    def test_every_line_for_the_mouse_fits(self):
+        game = begin(1)
+        for line in __import__("mirror").MOUSED.values():
+            game.call(line)
+
+    def test_a_click_at_his_feet_is_a_duck_and_one_over_his_head_a_jump(self):
+        for what, y in (("duck", 190), ("jump", 150), ("cape", 190)):
+            game = begin(1, part=lambda game: iter(lambda: None, 1))
+            game.mode, game.soon, game.due = "first", (what, 0, None), []
+            minigame._step(game, dict(HANDS, p=(320, y, True), e=[("click", 320, y, [])]))
+            minigame._step(game, dict(HANDS, p=(320, y, True)))
+            self.assertEqual([what], list(game.starts))
+
     def test_his_cake_is_not_in_front_of_thors_face(self):
         game = begin(1, part=lambda game: game.birthday())
         wait(game, 1.2)
@@ -343,14 +380,28 @@ class Theatre(unittest.TestCase):
         wait(game, 1.2)
         self.assertEqual(1, len(game.riders))
 
-    def test_a_black_cloud_takes_two_of_them(self):
-        game = begin(2)
-        game.mode = "air"
-        for i in range(5):
-            game.gets_on()
-        yesand = __import__("yesand")
-        yesand.Flier(game, "thunder_1", 300, 100, 0).zaps(1)
-        self.assertEqual(3, len(game.riders))
+    def test_a_black_cloud_takes_two_of_them_once_he_has_the_first_star(self):
+        for most, left in ((5, 4), (6, 3)):
+            game = begin(2)
+            game.mode = "air"
+            for i in range(5):
+                game.gets_on()
+            game.most = most
+            yesand = __import__("yesand")
+            yesand.Flier(game, "thunder_1", 300, 100, 0).zaps(1)
+            self.assertEqual(left, len(game.riders))
+
+    def test_after_three_bad_ones_he_needs_two_good_ones(self):
+        for bad, on in ((0, 1), (2, 1), (3, 0)):
+            game = begin(2)
+            game.mode = "horse"
+            for i in range(bad):
+                game.bump()
+            game.awake = game.time
+            game.good_one(None)
+            self.assertEqual(on, len(game.riders), bad)
+            game.good_one(None)
+            self.assertEqual(on + 1, len(game.riders), bad)
 
     def test_the_stage_is_there_again_after_the_start_sign(self):
         game = begin(2)
@@ -420,6 +471,59 @@ class Theatre(unittest.TestCase):
         self.assertEqual(0, game.most)
         self.assertEqual(0, game.stars)
 
+    def test_the_last_two_hold_on_and_the_third_falls_off(self):
+        game = begin(2)
+        game.mode = "air"
+        for i in range(3):
+            game.gets_on()
+        for i in range(3):
+            game.bump()
+        self.assertEqual(2, len(game.riders))
+
+    def test_the_line_and_the_key_say_what_really_comes_next(self):
+        game = begin(2)
+        yesand = __import__("yesand")
+        self.assertTrue(wait_for(game, lambda: game.halts))
+        for kind, key in (("banner", "down"), ("dog", "space")):
+            for it in list(game.things):
+                it.gone()
+            game.things = []
+            yesand.Thing(game, kind, game.x + 150, waits=True)
+            wait(game, 1 / 60)
+            self.assertEqual(yesand.JOBS[kind], game.now)
+            self.assertIn("[%s]" % key, game.tip.text)
+
+    def test_the_key_shows_the_way_round_two_black_clouds(self):
+        game = begin(2)
+        yesand = __import__("yesand")
+        for low, me, key in ((100, 170, "down"), (100, 100, "down"), (40, 60, "up")):
+            game.mode, game.up, game.things, game.guests = "air", me, [], []
+            for up in (low, low + 95):
+                yesand.Flier(game, "thunder_1", game.x + 100, up, 0)
+            game.hints()
+            self.assertIn("[%s]" % key, game.tip.text)
+
+    def test_a_lost_round_needs_fewer_of_them(self):
+        for lost, many in ((0, 6), (1, 5), (2, 4), (3, 4)):
+            game = begin(2)
+            game = type(game)(2)
+            game._easier(lost)
+            minigame._open(game)
+            for i in range(many):
+                self.assertEqual(0, game._reached())
+                game.gets_on()
+                game.riders[-1].k = game.riders[0].k = 1
+                game.line()
+            self.assertEqual(1, game._reached())
+
+    def test_nobody_gets_on_when_he_hits_every_key(self):
+        game = begin(2)
+        self.assertTrue(wait_for(game, lambda: game.halts))
+        for i in range(9):
+            game.press("down")
+        game.good_one(None)
+        self.assertEqual([], game.riders)
+
     # ---- the speech
 
     def test_the_speech_waits_for_the_first_letter(self):
@@ -447,16 +551,69 @@ class Theatre(unittest.TestCase):
                 tap(game, game.wanted)
             wait(game, 0.1)
 
-    def test_what_he_reads_does_not_count_and_what_he_knows_does(self):
+    def test_every_right_word_counts_and_a_wrong_letter_before_it_does_not(self):
         game = begin(3)
         wait(game, 1)
-        for key in ("o", "p", "down", "y", "up", "down", "c"):
+        for key in ("o", "p", "down", "y", "up", "down", "x"):
             tap(game, key)
-            wait(game, 0.4)
-        self.assertEqual((7, 0), (game.spoken, game.score))
-        self.assertTrue(wait_for(game, lambda: game.mood == "sad" and game.wanted == "o"))
-        tap(game, "o")
-        self.assertEqual(1, game.score)
+            wait(game, 0.6)
+        self.assertEqual((6, 6), (game.spoken, game.score))
+        tap(game, "c")
+        self.assertEqual((7, 6), (game.spoken, game.score))
+        self.assertEqual("Part 1 of 6, 6 of 50 words right", game.count())
+
+    def test_the_letter_is_a_key_in_the_word_and_from_memory_it_comes_after_a_moment(self):
+        waits = []
+        for lost in (0, 2):
+            game = begin(3)
+            game.lost = lost
+            wait(game, 1)
+            self.assertEqual("[o]", game.line[0].text)
+            for i in range(900):
+                if game.wanted and game.line[game.at_word].text == "_":
+                    break
+                if game.wanted:
+                    tap(game, game.wanted)
+                    wait(game, 1, *((game.wanted,) if game.wanted and game.mode == "hold" else ()))
+                wait(game, 0.1)
+            word, since = game.line[game.at_word], game.time
+            self.assertEqual("_", word.text)
+            self.assertTrue(wait_for(game, lambda: word.text.startswith("[")))
+            waits.append(game.time - since)
+        self.assertLess(waits[1], waits[0])
+        self.assertLess(waits[0], 1.5)
+
+    def test_the_first_star_costs_less_after_a_lost_round(self):
+        heart = __import__("heart")
+        self.assertEqual([50, 40, 30], list(heart.WORDS[0]))
+        self.assertEqual("Say %d words right" % heart.WORDS[0][0], heart.Heart.goals[0])
+        self.assertEqual("Say %d words right" % heart.WORDS[1], heart.Heart.goals[1])
+
+    def test_the_line_on_top_says_the_same_as_his_paper(self):
+        says = {"s_sad": "He's sad", "s_mad": "He's mad", "s_memory": "Now from memory", "s_go": "Now all of it"}
+        for paper, line in says.items():
+            def part(game):
+                if paper == "s_go":
+                    yield from game.the_show()
+                yield from game.practice(paper[2:], paper[2:], ((0, 2),), 90)
+            game = begin(3, part=part)
+            game.writes(3, 2)
+            self.assertTrue(wait_for(game, lambda: game.poster.picture == paper and game.poster.alpha))
+            self.assertTrue(game.now[0].startswith(line), game.now)
+            self.assertEqual([], game.line + game.extra)
+
+    def test_a_word_he_said_never_lands_on_the_next_key(self):
+        heart = __import__("heart")
+        for flow in range(1, 20):
+            game = begin(3, part=lambda game: iter((9,)))
+            game.drops_in(0)
+            game.flow = flow
+            game.flies("PARKING", "#ffffff")
+            word = [a for a in game._all if getattr(a, "text", "") == "PARKING"][0]
+            low = []
+            wait_for(game, lambda: low.append(word.y) or word not in game._all, 2)
+            self.assertLessEqual(max(low), heart.OVER)
+            self.assertLess(heart.OVER, heart.LINE - 30)
 
     def test_a_wrong_letter_is_a_wrong_word(self):
         game = begin(3)
@@ -519,8 +676,8 @@ class Theatre(unittest.TestCase):
         for it in game.waiting[:2]:
             game.waiting.remove(it)
             game.line.append(it)
-        game.lx, game.ly = game.thor.x + 20, game.thor.y
-        for step in range(15):
+        for step in range(25):
+            game.lx, game.ly = game.thor.x + 20, game.thor.y
             minigame._step(game, dict(HANDS, h=keys, m=(int("right" in keys), 0)))
         return len(game.line), game.beaten
 
@@ -596,6 +753,79 @@ class Theatre(unittest.TestCase):
         for step in range(40):
             minigame._step(game, dict(HANDS, h=("left",), m=(-1, 0)))
         self.assertEqual(1, len([1 for sheep in game.sheep if sheep.voice.bubble]))
+
+    def test_the_forest_says_what_to_do_next(self):
+        """a stranger didn't know that he has to go back for trees, and the space key never came back with the light"""
+        game = begin(4)
+        self.assertIn("[space]", game.tip.text)
+        game.shines_on = lambda: iter(())
+        self.lesson(game)
+        game.lx, game.ly, game.to, game.fast = 420, 250, (420, 250), 150
+        for it in game.waiting[:1]:
+            game.waiting.remove(it)
+            game.line.append(it)
+        game.thor.x, game.line[0].x, game.leaves = 200, 170, 0
+        game.path = [(200, 274)]
+        wait(game, 0.5)
+        self.assertIn("[right]", game.tip.text)
+        self.assertIn("Walk right", game.now[0])
+        game.to, game.lx = (150, 274), 330                     # it comes to them
+        wait(game, 0.2)
+        self.assertEqual(("[space] Hold still", 1), (game.tip.text, game.tip.alpha))
+        game.to = game.lx, game.ly = 420, 250
+        game.home, game.line = game.line, []
+        wait(game, 0.5)
+        self.assertIn("[left]", game.tip.text)
+        self.assertIn("Go left", game.now[0])
+        self.assertIn(game._aimed, game.waiting)
+
+    def test_four_trees_are_all_he_can_take(self):
+        """a longer row was always in the light somewhere, and he never got away with it"""
+        game = begin(4)
+        game.shines_on, game.looks = lambda: iter(()), lambda dt: None
+        self.lesson(game)
+        game.line = [game.tree(n, 130, 280) for n in (0, 1, 2, 3)]
+        game.waiting[0].x, game.waiting[0].y = game.thor.x + 10, game.thor.y
+        wait(game, 0.3, "right")
+        self.assertEqual(4, len(game.line))
+
+    def test_the_first_time_he_gets_caught_is_only_a_warning(self):
+        game = begin(4)
+        self.lesson(game)
+        game.line, said = [game.tree(n, 200, 280) for n in (0, 1, 2)], []
+        game.tell = lambda text, sub=None, seconds=3: said.append((text, sub))
+        for left in (3, 1):
+            game.caught([game.thor] + game.line)
+            self.assertEqual(left, len(game.line))
+        self.assertEqual([("He saw you walk in his light", "Hold Space until it's gone"),
+                          ("He saw you walk in his light", "2 trees ran back. Get them again")], said)
+
+    def test_no_tree_stands_in_front_of_his_face(self):
+        """on the slope and at the wall the trees behind him stood lower than he did, and then you couldn't see him"""
+        game = begin(4)
+        game.shines_on, game.looks = lambda: iter(()), lambda dt: None
+        self.lesson(game)
+        covered = 0
+        for keys, seconds in ((("left", "up"), 2), (("right", "up"), 1), (("left", "up"), 1.5), (("space",), 1), (("right",), 4), (("space",), 1)):
+            x, y = int("right" in keys) - int("left" in keys), -int("up" in keys)
+            for step in range(int(seconds * 60)):
+                minigame._step(game, dict(HANDS, h=keys, m=(x, y)))
+                thor = game.thor
+                covered += any(t.y > thor.y and abs(t.x - thor.x) < 36 for t in game.line + game.home)
+        self.assertGreater(len(game.home), 1)
+        self.assertLess(covered, 24)
+
+    def test_the_line_on_top_says_how_to_lean(self):
+        """the key said lean, and the line on top still said that he saw you walk"""
+        game = begin(4)
+        self.lesson(game)
+        game.wind, said = 1, []
+        game.tell = lambda text, sub=None, seconds=3: said.append((text, sub))
+        game.caught([game.thor])
+        self.assertEqual([("Hold Space and press right to lean", "He saw you walk in his light")], said)
+        game.tip.show("space", "+ [right] Lean")
+        game.tells()
+        self.assertEqual("Hold Space and press right to lean", game.now[0])
 
     def test_what_the_king_yells_fits_on_one_line(self):
         """there's room for one over his crown, and the second one is behind the Leave button"""

@@ -14,7 +14,7 @@ import random
 from cat import cat_chase
 from jumps import feet, high_jump, long_jump, triple_jump
 from marks import EVENTS, FASTEST, HURDLES, KICKS, PATIENCE, SLOWEST
-from minigame import Actor, Box, Button, Game, Words, clamp
+from minigame import Actor, Box, Button, Game, KeyPlate, Words, clamp
 from relay import relay_final, relay_heat
 from runners import HOP, HOP_HIGH, LANES, LINE, METER, SLANT, STEP, STRIDE, TOP, Athlete, Rival, steps
 
@@ -25,6 +25,8 @@ KEYS_Y = 293
 BEHIND = 170
 # how fast he goes when he's out of step, and the fastest he can get with hurdles in the way
 JOG = 190
+# how fast he goes when he only hammers the key
+STUMBLE = 150
 TOP_HURDLES = 335
 # how fast the warm up goes once the paws don't wait for him anymore
 EASY = 215
@@ -35,8 +37,9 @@ LATE = 0.07
 CLEAR = 21
 AWAY = 92
 PAST = 20
-# he has to press this often while he runs, or it wasn't him who ran
+# he has to press this often while he runs, and this often in a second, or it wasn't him who ran. there's more than one paw a second
 TRIED = 5
+OFTEN = 0.4
 # the end of a final is this long and has no paws. every press gives him this much speed, he loses it again little by little, and this is as fast as he gets
 KICK = 1400
 PUSH = 30
@@ -48,7 +51,14 @@ FLAT_OUT = 470
 ASIDE = 225
 # what slides along the bottom, and what it says next to the gold box the first time it's there
 KEYS = {"paw": "key-paw", "jump": "key-space", "hold": "key-space", "baton": "key-baton"}
-FIRST = {"paw": ("Press", "key"), "jump": ("Press", "key", "to jump"), "baton": ("Press", "key", "to pass the baton"), "hold": ("Hold", "key")}
+FIRST = {"paw": ("Press", "key"), "jump": ("Press", "key", "to jump"), "baton": ("Press", "key", "to pass the baton"),
+         "hold": ("Hold", "key", "until it says let go")}
+# what the key next to the gold box says when one of them is coming
+WORDS = {"paw": "Step", "jump": "Jump", "hold": "Hold", "baton": "Pass it"}
+# after this many good steps in a row he doesn't need to see the key for the paws anymore
+SURE = 5
+# how many pixels late a jump still counts, so he always gets over the hurdle
+TOO_FAR = 74
 
 CHALK = "#f3ecd8"
 GOLD = "#ffd86a"
@@ -69,10 +79,10 @@ def watch(seconds):
 
 class Meet(Game):
     title = "The track meet"
-    how = "You run and jump for our team today. Press Space every time a paw gets to the gold box. Every race and jump gets us points."
+    how = "Press Space every time something gets to the gold box. A paw is a step and an arrow is a jump. First, second and third place get points."
     controls = [("space", "run and jump"), ("click", "works too")]
     sides = ("Bonney Lake", "Visitors")
-    goals = ("Get a point for your team", "Win an event", "Win the meet")
+    goals = ("Score a point yourself", "Win an event", "Win every event")
     own_start = True
     sounds_like = "stadium"
     moves = ["birds"]
@@ -112,12 +122,13 @@ class Meet(Game):
         self.plans = {}
         self.starter = Actor("starter", LINE - 40, GRASS, shadow=False)
         self.ring = Actor("ring", LINE, KEYS_Y + 8, layer="floor", alpha=0)
-        self.watch = Actor("watch", 598, 108, layer="screen", alpha=0)
-        self.tag = Actor("tag", 598, 127, layer="screen", alpha=0)
-        self.digits = Words("", 597, 200, size=1.4, z=108, layer="screen")
-        self.speed = Words("", 598, 200, z=77, layer="screen")
-        # which place he's in, right over his head
-        self.rank = Words("", LINE, 160, size=2, color=GOLD, layer="air", alpha=0)
+        # right under the line on top, or it hangs over the face of whoever is far ahead
+        self.watch = Actor("watch", 598, 84, layer="screen", alpha=0)
+        self.tag = Actor("tag", 598, 103, layer="screen", alpha=0)
+        self.digits = Words("", 597, 200, size=1.4, z=132, layer="screen")
+        self.speed = Words("", 598, 200, z=101, layer="screen")
+        # which place he's in, next to the flags
+        self.rank = Words("", 172, 74, size=2, color=GOLD, layer="screen", plate=True, alpha=0)
         self.flags = []
         self.keys = []
         self.stands = []
@@ -147,6 +158,8 @@ class Meet(Game):
         self.end = 0
         self.lead = self.surge = 0
         self.wrong = 0
+        # true once he hammered the key in this run
+        self.clumsy = False
         self.trip = 0
         self.left = None
         self.hop = (HOP, HOP_HIGH)
@@ -165,6 +178,23 @@ class Meet(Game):
         self.glow = 1
         self.coming_in = False
         self.cat = None
+        # the key he needs next, next to the gold box
+        self.tip = KeyPlate("space", "", self.ring, -78, 4)
+        self.tip.show()
+        # how many good steps he made in a row, and if he can start running
+        self.sure = 0
+        self.ready = False
+        # how many of the points are his, and if nobody has beaten him yet
+        self.mine = 0
+        # points from an event where he hardly pressed. they're his as soon as he presses for most of the paws
+        self.owed = 0
+        self.won_all = True
+        # everything he has never done waits for him once, and after a lost round everything does. it's how often each one still waits
+        self.lesson = {}
+        for kind, names in (("paw", ("100 meters", "200 meters")), ("jump", ("110 meter hurdles", "high jump", "triple jump")),
+                            ("hold", ("long jump",)), ("baton", ("4 by 100 relay",))):
+            if self.lost_rounds or not [n for n in names if n in self.records]:
+                self.lesson[kind] = 2 if kind == "paw" else 1
         # what still waits for him, when it began to wait, and how often it had to show him
         self.new = {}
         self.stopped = None
@@ -172,12 +202,14 @@ class Meet(Game):
         self.right = self.missed = 0
         # how often he pressed while he was running in an event, right or wrong
         self.tries = 0
+        # how many seconds he has been running
+        self.seconds = 0
         # it says once a meet that he has never jumped that far
         self.bragged = False
         # what it has shown him in this meet
         self.known = []
         # more than nothing makes everything a little easier. see learn()
-        self.ease = 0
+        self.ease = 1.5 * self.lost_rounds
         self.flow = 0
         self.forget()
         # the whole crowd jumps with every step he gets right
@@ -200,15 +232,23 @@ class Meet(Game):
                 yield from self.sundown()
             yield from events[name]()
         ours, theirs = self.score, self.theirs
-        ran = self.tries >= TRIED
-        if ran and ours > theirs:
+        ran = self.tried()
+        if ran and self.won_all:
             self.earn(3)
         if not ran:
             self.after(3, self.others[1].say, "Were you asleep out there?", 4)
         yield from self.podium(ours >= theirs)
-        self.finish("We won!" if ours > theirs else "It's a tie." if ours == theirs else "They won.",
+        self.finish("We won!" if ours > theirs else "It's a tie." if ours == theirs else "Sumner won." if self.quick else "The visitors won.",
                     "Bonney Lake got %d points and %s got %d." % (ours, "Sumner" if self.quick else "the visitors", theirs),
-                    *(() if ran else ("You didn't press anything the whole meet.",)))
+                    "You didn't press anything the whole meet." if self.tries < TRIED else
+                    "You only pressed now and then. Press Space for every paw." if not ran else
+                    "You stood in second place, but the medal is for your stars. Win an event and it's silver." if self.mine and ours < theirs and 2 not in self._done else
+                    "%d of our points %s yours." % (self.mine, "was" if self.mine == 1 else "were") if self.mine else
+                    "Your teammate got all of them. Come in third or better and you get one too.")
+
+    def _next(self):
+        # one lost event doesn't make the others count for nothing
+        return super()._next() or ("Win it for the team" if 3 in self._missed else None)
 
     def demo(self):
         """Behind the start sign he presses every time something gets to the box."""
@@ -290,7 +330,7 @@ class Meet(Game):
         self.loud_till = 0
         # it goes over the track, but the keys lie on top of it
         self.blind = Box(self.camera + 320, 100, 6000, 1200, "#050b16", z=-500, layer="floor", alpha=0.62)
-        self.call("The lights went out!", "Keep the beat.")
+        self.call("The lights went out!", "Keep pressing in the gold box.")
         self.dye(UNLIT)
         yield seconds
         self.blind.remove()
@@ -308,12 +348,16 @@ class Meet(Game):
 
     # ---- the races
 
-    def never(self, event, year=1):
-        """True if he has never done this event. The year is when it's in the meet for the first time."""
-        return self.level <= year and event not in self.records
+    def never(self, event):
+        """True if he has never done this event, or if he lost and should see again how it goes."""
+        return event not in self.records or self.lost_rounds > 0
+
+    def tried(self):
+        """True if he pressed for most of what got to the gold box, so the points are his."""
+        return self.tries >= TRIED and self.tries >= OFTEN * self.seconds
 
     def dash(self):
-        first = self.never("100 meters")
+        first = self.level == 1 and self.never("100 meters")
         if first:
             yield from self.warm_up()
         yield from self.next_up("100 meters", "Now do it in a race." if first else None)
@@ -322,7 +366,7 @@ class Meet(Game):
     def sprint_final(self):
         """The last race of his third year, against the fastest one from Sumner."""
         yield from self.next_up("200 meters", "She's the fastest runner Sumner has.")
-        far = 34 * STRIDE
+        far = 29 * STRIDE
         self.kick_at = LINE + far - KICK
         self.plans = {self.others[0]: self.rival}
         # it's half of a lap, so the watch goes faster to make up for it
@@ -333,13 +377,13 @@ class Meet(Game):
     def pack(self, i):
         """The plan of one of the three others in a race: ahead of him at first, and then he can catch them if he stays in step."""
         far = (70, 26, 50)[i]
-        near = (-22, -60, -130)[i] - 26 * self.ease
+        near = (-36, -60, -130)[i] - 26 * max(-0.4, self.ease)
 
         def plan():
             done = clamp((self.thor.x - LINE) / (self.end - LINE), 0, 1)
             ahead = far * done / 0.3 if done < 0.3 else far + (near - far) * max(0, done - 0.45) / 0.55
-            much = HURDLES if self.hurdles else 1
-            return ahead, (SLOWEST[i] - 7 * self.ease) * much, (FASTEST[self.level] - 7 * min(0, self.ease)) * much
+            much = HURDLES[i] if self.hurdles else 1
+            return ahead, max(205, SLOWEST[self.level][i] - (12 if i or self.ease > 0 else 5) * self.ease) * much, (FASTEST[self.level] - 7 * min(0, self.ease)) * much
         return plan
 
     def rival(self):
@@ -348,19 +392,23 @@ class Meet(Game):
         If he's a lot faster than her there, she speeds up a little too, so it stays close until the line.
         """
         if self.kicking:
-            v = KICKS[self.level] - 8 * self.ease
+            v = KICKS[self.level] - 10 * self.ease
             v += 0.3 * max(0, self.flow - v)
             return 0, v, v
-        return 42, SLOWEST[0] - 7 * self.ease, FASTEST[self.level] + 14
+        return 42, SLOWEST[self.level][0] - 12 * self.ease, FASTEST[self.level] + 14
 
     def how_close(self, at, apart, low, new, mark):
         """The small line under the result: how close it was, and what to do better."""
+        if low:
+            # nobody is 0.00 seconds behind
+            apart = max(0.01, apart)
         if at == 0:
             return "That's your best time ever." if new else "By %.2f seconds." % apart if low and apart < 1 else None
+        none = "4th place gets no points. " if at == 3 else ""
         if mark in (0, 999):
-            return "Next time %s." % self.advice()
+            return none + "Next time %s." % self.advice()
         far = ("only %.2f seconds" if apart < 0.5 else "%.1f seconds") % apart if low else "%d inch%s" % (apart, "" if apart == 1 else "es")
-        return "You were %s behind. Next time %s." % (far, self.advice())
+        return none + "Next time %s." % self.advice() if none else "You were %s behind. Next time %s." % (far, self.advice())
 
     def forget(self):
         """A new event, so it starts to count again what he does wrong."""
@@ -392,7 +440,7 @@ class Meet(Game):
             self.ease += 1 if place > 1 or apart > 0.8 else 0.5
         elif apart > 0.5:
             self.ease -= 0.5
-        self.ease = clamp(self.ease, -2, 3)
+        self.ease = clamp(self.ease, -2, 5)
 
     def warm_up(self):
         """He's alone on the track with no clock. The first paws wait for him in the box, and then they don't anymore."""
@@ -416,21 +464,21 @@ class Meet(Game):
         self.skip.remove()
         self.skip = None
         self.warming = False
-        self.new = {}
+        self.new = self.lesson
+        self.lesson["paw"] = 0
         self.stopped = None
         self.tell()
         self.top = TOP
 
     def hurdle_race(self):
-        first = self.never("110 meter hurdles")
         yield from self.next_up("110 meter hurdles")
         self.hurdles = [LINE + (13.72 + 9.14 * i) * METER for i in range(10)]
         keys = steps(LINE, LINE + 2 * STRIDE)
         for h in self.hurdles:
             keys += [(h - AWAY, "jump"), (h + 104, "paw")]
         keys += [(h + 104 + STRIDE, "paw"), (h + 104 + 2 * STRIDE, "paw")]
-        if first:
-            self.new = {"jump": 1}
+        if self.never("110 meter hurdles"):
+            self.lesson["jump"] = 1
         self.top = TOP_HURDLES
         if self.level == 3:
             self.dark_at = self.hurdles[4]
@@ -461,9 +509,9 @@ class Meet(Game):
         for r in self.others:
             r.line_up()
         if self.cat:
-            # it stays for the rest of the meet
+            # it stays for the rest of the meet, on the grass where nobody runs over it
             self.cat.sit()
-            self.cat.x, self.cat.y = LINE + 270, GRASS + 8
+            self.cat.x, self.cat.y = LINE + 270, GRASS - 6
         if self.lights_due:
             self.lights_on()
         if name and self.quick and not first:
@@ -554,9 +602,11 @@ class Meet(Game):
         times = [self.time_of(r) for r in self.others]
         won = self.mark < min(times)
         apart = abs(self.mark - min(times))
+        # when it's really close only the time knows who was first
+        self.show_place(sum(1 for t in times if t <= self.mark))
         for r in self.others:
             r.plan = lambda v=max(r.v, 200): (0, v, v)
-        if self.kicking and apart < 0.5 * watch_speed:
+        if self.kicking and apart < 0.5 * min(1, watch_speed):
             yield from self.photo(won, apart)
         elif apart < 0.3 * watch_speed:
             self.freeze(0.2)
@@ -565,7 +615,6 @@ class Meet(Game):
         if won:
             self.burst("confetti", (self.end, LANES[3] - 40), 24)
         self.put_away()
-        self.new = {}
         yield self.until(lambda: self.v < 60, 1 if self.quick else 1.6)
         self.coming_in = True
         if not self.quick:
@@ -591,6 +640,8 @@ class Meet(Game):
     def photo(self, won, apart):
         """It's so close that only a picture can say who was first, so everybody stands still in it."""
         self.doing = "photo"
+        # he's done, so it doesn't ask him to press anymore
+        self.tell()
         self.sound("shutter")
         old = Box(320, 700, 2000, 1200, "#2a1c08", layer="screen", alpha=0.35)
         flash = Box(320, 700, 2000, 1200, "#fff8e4", layer="screen", alpha=0.95)
@@ -731,6 +782,8 @@ class Meet(Game):
         self.v = 0
         self.flow = 290
         self.wrong = self.extra = 0
+        self.clumsy = False
+        self.new = self.lesson
         self.left = self.took_off = None
         self.stopped = None
         self.ring.x = LINE
@@ -757,21 +810,39 @@ class Meet(Game):
         self.kicking = False
         self.kick_at = self.dark_at = None
         self.tell()
+        self.tip.show()
         self.ring.alpha = 0
         self.ring.lit = False
 
     def show_flags(self):
-        """A piece of wood at the top with a flag on it for everybody, to see who's ahead."""
-        self.flags = [Actor("ruler", 320, 87, layer="screen")]
+        """A piece of wood at the top with a flag on it for everybody, to see who's ahead. It's higher than anybody can jump."""
+        self.flags = [Actor("ruler", 320, 63, layer="screen")]
         for r in self.others:
-            self.flags.append(Actor("mini-ours" if r.ours else "mini-theirs", 220, 88, layer="screen", alpha=r.alpha))
-        self.flags.append(Actor("mini-thor", 220, 91, layer="screen"))
+            self.flags.append(Actor("mini-ours" if r.ours else "mini-theirs", 220, 64, layer="screen", alpha=r.alpha))
+        self.flags.append(Actor("mini-thor", 220, 67, layer="screen"))
+
+    def show_place(self, place):
+        """Which place he's in right now, 0 is first."""
+        text = ("1st", "2nd", "3rd", "4th")[place]
+        if text != self.rank.text:
+            self.rank.text = text
+            self.rank.color = GOLD if not place else CHALK
+            self.rank.pop(1.5)
 
     # ---- pressing
 
     def near(self):
-        """How many seconds early or late still counts. It's a little more for somebody who lost the last event."""
+        """How many seconds early or late is still in step. It's a little more for somebody who lost the last event."""
         return clamp(0.4 * STRIDE / max(self.v, 1), 0.15, 0.22) * (1 + 0.08 * max(0, self.ease))
+
+    def close(self):
+        """Close counts too, but he doesn't get much faster. This is how many seconds early or late that is, and it's less the faster he runs."""
+        return max(self.near(), clamp(0.42 * STRIDE / max(self.v, 1), 0.15, 0.32 if self.level == 1 else 0.3))
+
+    def too_late(self, note):
+        """How many pixels behind the gold box it's gone. A jump has to come before the hurdle."""
+        far = self.v * (self.close() + LATE)
+        return far if note[1] == "paw" or note[1] == "baton" else min(far, max(TOO_FAR, self.v * (self.near() + LATE)))
 
     def press(self, key):
         self.mousing = False
@@ -794,7 +865,7 @@ class Meet(Game):
         if self.doing == "set":
             self.early = True
         elif self.doing == "run":
-            if not self.warming:
+            if not self.warming and (self.stopped is None or self.tries < TRIED):
                 self.tries += 1
             self.step_on()
 
@@ -815,17 +886,23 @@ class Meet(Game):
             self.show(self.notes.pop(0), True)
             return
         off = 0 if self.stopped is not None else (note[0] - self.thor.x) / self.v + LATE
-        if off > self.near() and self.time - self.passed < 0.3:
+        if off > self.close() and self.time - self.passed < 0.3:
             # that was for the one that just went by
-            self.why("Too late")
+            self.why("Too late. Press sooner.")
             return
-        if off > self.near():
+        if off > self.close():
             # too early, so that one is still on its way. once is nothing, but whoever hammers the key only stumbles along
             if self.left is None:
                 self.extra += 1
                 self.early_ones += 1
-                self.v = max(JOG, self.v * (0.97, 0.92, 0.86)[min(self.extra, 3) - 1])
-                self.why("Too early")
+                if self.extra > 2:
+                    # that's not running anymore, so he trips over his own feet
+                    self.clumsy = True
+                    self.v = max(STUMBLE, self.v * 0.86)
+                    self.why("Only one press for each one.")
+                else:
+                    self.v = max(min(JOG, self.v), self.v * (0.97, 0.92)[self.extra - 1])
+                    self.why("Too early. Wait for the box.")
             return
         self.notes.pop(0)
         self.extra = 0
@@ -842,9 +919,13 @@ class Meet(Game):
         if self.new.get(note[1]):
             self.new[note[1]] -= 1
             self.tell()
+        self.sure += 1
         perfect = abs(off) < self.near() * 0.45
+        close = abs(off) > self.near()
+        if close:
+            self.why("A little early" if off > 0 else "A little late", CHALK)
         if not self.warming:
-            self.v += (self.top - self.v) * 0.3 if perfect else (self.top - 50 - self.v) * 0.19
+            self.v += (self.top - self.v) * 0.3 if perfect else (self.top - 105 - self.v) * 0.28 if close else (self.top - 50 - self.v) * 0.19
         self.surge = 26 if perfect else 12
         self.show(note, True, 0.9 if perfect else 0.5)
         self.ring.pop(1.25 if perfect else 1.12)
@@ -901,8 +982,9 @@ class Meet(Game):
 
     def miss(self, note, why):
         """Out of step: he stumbles and slows down, and it says what went wrong."""
-        self.v = max(JOG, self.v * 0.9)
+        self.v = max(min(JOG, self.v), self.v * 0.95)
         self.trip = 0.36
+        self.sure = 0
         self.wrong += 1
         self.missed += 1
         self.late_ones += 1
@@ -916,11 +998,11 @@ class Meet(Game):
         if note[1] == "baton":
             self.hand_over(False)
 
-    def why(self, words):
+    def why(self, words, color=BAD):
         """Too early or too late, next to the gold box. Somebody who isn't pressing doesn't need to hear it."""
         if self.time - self.last_press < 1.5 and not self.idle:
             self.said_why = self.time
-            self.tell(words, color=BAD)
+            self.tell(words, color=color)
 
     def show(self, note, right, clean=0.7):
         """A step on time can be heard, so running well makes a beat."""
@@ -944,14 +1026,40 @@ class Meet(Game):
         self.thor = self.waiting.pop(0)
         self.ran.append(old)
         self.lead = self.thor.x - old.x
+        number = len(self.ran) + 1
+        self.call("Now you're Thor. He runs last." if self.thor is self.hero else "Now you're runner %d of 4." % number, "You have the baton, so keep running.")
+        self.after(2.6, self.quiet, number)
         if clean:
             self.sound("right")
-            self.float("Got it!", self.thor, "good")
+            self.float("You run now!", self.thor, "good")
         else:
             self.v = JOG
             self.float("Dropped it!", old, "bad")
             self.shake(3)
             self.sound("stick")
+
+    def quiet(self, number):
+        """Takes away the line about who he is now, if nothing else is up there yet."""
+        if self.doing == "run" and not self.kicking and len(self.ran) + 1 == number:
+            self.call()
+
+    def hint(self):
+        """The key next to the gold box. It's pale while something is coming, and bright when it's time."""
+        mouse = "click" if self.on_mouse() else "space"
+        if self.ready or self.doing == "run" and not self.v and self.notes:
+            # the words on the other side may say the key already
+            self.tip.show(None if "key" in self.told[0] else mouse, "Run")
+            return
+        if self.doing is None:
+            # a jump shows its own keys while he's in the air
+            return
+        note = self.notes[0] if self.notes else None
+        if self.doing != "run" or not note or self.stopped is not None or "key" in self.told[0]:
+            self.tip.show()
+        elif note[1] == "paw" and (self.sure >= SURE or self.warming and self.new.get("paw")):
+            self.tip.show()
+        else:
+            self.tip.show(mouse, WORDS[note[1]], now=(note[0] - self.thor.x) / max(self.v, 1) < self.near() + 0.06)
 
     def his_turn(self):
         """Before a jump he waits for the word Go too. False if he didn't, and then that try is gone.
@@ -983,7 +1091,10 @@ class Meet(Game):
         self.dim(1)
         self.ring.pop(1.3)
         self.pressed = None
+        self.ready = True
         yield self.until(lambda: self.pressed, 1)
+        self.ready = False
+        self.tip.show()
         if not self.pressed:
             self.tell("Press", "key", "to run")
             yield self.until(lambda: self.pressed, PATIENCE[1 if self.time - self.last_press > 12 else 0])
@@ -1032,10 +1143,10 @@ class Meet(Game):
         elif self.time - self.last_press > 3 or self.idle and self.time - self.gun > 0.6:
             self.tell("Press", "key", "in the gold box")
         elif self.wrong >= 3:
-            self.tell("Wait for the gold box")
+            self.tell("Press in the gold box")
         elif not self.warming:
             self.tell()
-        elif not self.new["paw"]:
+        elif not self.new.get("paw"):
             self.tell("Now they don't stop")
 
     # ---- moving along
@@ -1053,6 +1164,7 @@ class Meet(Game):
             team.step(dt)
         for one in self.everybody():
             one.follow()
+        self.hint()
 
     def move_on(self, dt):
         if self.waits(dt):
@@ -1094,6 +1206,8 @@ class Meet(Game):
         if self.baton:
             self.pass_on(dt)
         if self.doing == "run":
+            if not self.warming and not self.kicking:
+                self.seconds += dt
             self.keep_up(t)
 
     def go_on(self, r, dt):
@@ -1124,8 +1238,8 @@ class Meet(Game):
     def keep_up(self, t):
         """The view, the clock and everything else that goes by how far he is."""
         thor = self.thor
-        while self.notes and self.v and self.notes[0][0] < thor.x - self.v * (self.near() + LATE):
-            self.miss(self.notes.pop(0), "Too late")
+        while self.notes and self.v and self.notes[0][0] < thor.x - self.too_late(self.notes[0]):
+            self.miss(self.notes.pop(0), "Too late. Press sooner.")
             self.passed = self.time
             thor = self.thor
         self.surge *= 0.94
@@ -1151,14 +1265,8 @@ class Meet(Game):
         self.digits.text = "%.1f" % (t * self.watch_speed) if self.racing else ""
         self.speed.text = "%d mph" % (self.v / METER * 2.237) if self.racing else ""
         if self.racing:
-            place = sum(1 for r in self.others if r.alpha and r.x - r.start > thor.x - LINE)
-            text = ("1st", "2nd", "3rd", "4th")[place]
-            if text != self.rank.text:
-                self.rank.text = text
-                self.rank.color = GOLD if not place else CHALK
-                self.rank.pop(1.5)
+            self.show_place(sum(1 for r in self.others if r.alpha and r.x - r.start > thor.x - LINE))
             self.rank.alpha = 1 if t > 0.6 else 0
-            self.rank.x, self.rank.y = thor.x + 6, thor.y - 84 - thor.z
         for d, gone in zip(self.flags[1:], [r.x - r.start for r in self.others] + [thor.x - LINE]):
             d.x = 220 + 196 * clamp(gone / (self.end - LINE), 0, 1)
         if thor.x >= self.end:
@@ -1208,37 +1316,49 @@ class Meet(Game):
         if name == "4 by 100 relay":
             rows = [(mark, "Bonney Lake", True)] + [(m, self.sides[1], False) for m in others[:1]]
             worth = (5, 0)
-        rows.sort(key=lambda row: row[0] if low else -row[0])
+        # the teammate can jump as high as he does, so only his own row counts as his. whoever has the same mark comes after him
+        mine = rows[0]
+        rows.sort(key=lambda row: (row[0] if low else -row[0], row is not mine))
         if mark == 999:
             worth = worth[:len(rows) - 1] + (0,)
         show = []
-        at = 0
+        at = [row is mine for row in rows].index(True)
+        if who == "You":
+            self.owed += worth[at]
+            if self.tried():
+                self.mine += self.owed
+                self.owed = 0
         for i, (m, team, ours) in enumerate(rows):
             if ours:
                 self.score += worth[i]
             else:
                 self.theirs += worth[i]
-            if m == mark and ours:
-                at = i
             show.append([("1st", "2nd", "3rd", "4th")[i], team, "Out" if m == 999 else watch(m) if low else feet(m), "+%d" % worth[i] if worth[i] else ""])
-        his = who == "You" and self.tries >= TRIED
+        his = who == "You" and self.tried()
         new = low and who == "You" and mark < 999 and self.best(name, round(mark, 2), low=True)
-        best = min([m for m, team, ours in rows if m is not mark] or [mark]) if low else max([m for m, team, ours in rows if m is not mark] or [mark])
+        best = (min if low else max)([row[0] for row in rows if row is not mine] or [mark])
         apart = abs(mark - best)
         if who == "You":
             self.learn(at, apart / self.watch_speed if low else apart / 12)
         self.watch.alpha = self.tag.alpha = self.rank.alpha = 0
         self.digits.text = self.speed.text = ""
         self.racing = False
-        if his and worth[at]:
+        if his and self.mine:
             self.earn(1)
         if his and at == 0:
             self.earn(2)
+        elif self.won_all:
+            self.won_all = False
+            self.out_of_reach(3)
         self.run(self.look_along(self.thor.x - ASIDE))
         self.call()
         board = self.hang(name, show, at)
         yield 0.45
-        self.call("%s won!" % who if at == 0 else "%s came in %s." % (who, show[at][0]), self.how_close(at, apart, low, new, mark) if who == "You" else None)
+        how = self.how_close(at, apart, low, new, mark) if who == "You" else None
+        if self.owed and (at == 0 or not self.mine):
+            # the board says he got points and there's no star, so it has to say why
+            how = "Press for every paw next time and your points count for a star."
+        self.call("%s won!" % who if at == 0 else "%s came in %s." % (who, show[at][0]), how)
         yield from self.proud(at == 0, 0.6)
         yield from self.proud(at == 0, 2.6 if self.quick else 4)
         self.thor.show("crouch", 0)
@@ -1284,7 +1404,8 @@ class Meet(Game):
         Actor("podium", middle, 262, shadow=False)
         mate, girl = self.others[1], self.others[0]
         self.others[2].alpha = 0
-        top, left, right = (self.hero, mate, girl) if won else (girl, self.hero, mate)
+        # whoever got no points stands on the lowest step
+        top, left, right = (self.hero, mate, girl) if won else (girl, self.hero, mate) if self.mine else (girl, mate, self.hero)
         for one, x, up in ((top, 0, 52), (left, -58, 32), (right, 54, 25)):
             one.x, one.y, one.z = middle + x, 268, up
             one.flip = x > 0
@@ -1293,9 +1414,9 @@ class Meet(Game):
         t = 0
         while t < 4.6:
             t += self.dt
-            if self.hero.z > 30 or won:
+            if won:
                 self.hero.show("win", 1 + int(t * 11) % 11)
-            if int(t * 3) != int((t - self.dt) * 3):
+            if won and int(t * 3) != int((t - self.dt) * 3):
                 self.burst("confetti", (middle + random.uniform(-260, 260), 90), 8)
                 self.burst("sparks", (middle + random.uniform(-300, 300), 86), 3)
             yield

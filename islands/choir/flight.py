@@ -6,7 +6,7 @@ never has a hole in it. That's how real choirs do it. Both halves together are l
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, Words, clamp, crowd, people, pictures, pitch, tune
+from minigame import Actor, Game, KeyPlate, clamp, crowd, people, pictures, pitch, tune
 
 from voices import GOLD, SINGERS, Ribbon, soft
 
@@ -48,7 +48,7 @@ class Half:
 
     def __init__(self, game, way, key):
         self.way, self.key = way, key
-        self.air, self.out, self.hic, self.quiet = AIR, 0, 0, 0
+        self.air, self.out, self.hic, self.quiet = game.breath, 0, 0, 0
         self.sings = self.hiccups = False
         self.voices, self.last = [game.voice("aah"), game.voice("aah")], None
         self.people = []
@@ -74,7 +74,7 @@ class Dock:
     def __init__(self, second, high, many, tower):
         self.second, self.high, self.many, self.tower = second, high, many, tower
         self.x, self.top = HERE + (second - 12) * FAST, GROUND - high
-        self.gone, self.hops = False, 0
+        self.people, self.gone, self.hops, self.calls = None, False, 0, 0
 
     def build(self):
         self.post = Actor(self.tower, self.x, 236, z=236 - self.top - 234, shadow=False)
@@ -87,8 +87,8 @@ class Dock:
 
 class Flight(Game):
     title = "All the Way to New York"
-    how = "The stage only flies while somebody sings. Let one side sing while the other one breathes, and pick up everybody on the docks."
-    controls = [("left", "the left side sings"), ("right", "the right side sings"), ("left right", "both at once: the stage climbs"), ("mouse", "hold it on a side, or on Thor for both")]
+    how = "The stage only flies while somebody sings. Hold one side while the other one breathes, and pick up everybody on the docks."
+    controls = [("left right", "hold one: that side sings"), ("left right", "hold both: the stage climbs"), ("mouse", "hold it on a side, or on Thor for both")]
     goals = (16, 27, 35)
     backs = [("pac", -42, 0), ("cloud_sea", -42, 0.016), ("storm_wheat", -42, 0.016), ("storm_flash", -42, 0.016), ("chicago_night", -42, 0.016),
              ("new_york_fog", -42, 0.016), ("new_york_morning", -42, 0.016)]
@@ -100,6 +100,8 @@ class Flight(Game):
     def start(self):
         self.bounds = (0, 0, 14000, 400)
         self.hidden = False
+        # whoever lost a round has more air the next time, and doesn't have to be as exact at the docks
+        self.breath, self.close = AIR + 0.3 * self.lost_rounds, CLOSE + 4 * self.lost_rounds
         self.stage = Actor("flying_stage", HERE, 250, joint=(172, 136), shadow=False)
         self.sails = [Actor("limp", HERE, 250.5, joint="top", shadow=False, scale=1) for i in (0, 1)]
         self.halves = [Half(self, -1, "left"), Half(self, 1, "right")]
@@ -115,6 +117,7 @@ class Flight(Game):
         self.front.append(self.thor)
         self.riders, self.things, self.fresh = [], [], 0
         self.high, self.fast, self.lean, self.way = 0, 0, 0, 0
+        self.lift, self.waits_until = 0, 0
         self.middle, self.sx, self.sy, self.c, self.s = MIDDLE, MIDDLE, GROUND, 1, 0
         self.flies = self.landed = self.torn = False
         self.quiet = self.cur = self.longest = 0
@@ -130,9 +133,11 @@ class Flight(Game):
         self.beams = [Actor("stage_beam", MIDDLE + dx, 249, z=249 - 268, alpha=0.4, shadow=False) for dx in (-104, 0, 104)]
         self.sung, self.told, self.lands, self.missed, self.now = -1, 0, 0, 0, None
         self.snow = None
-        # the two keys float over their sides until he knows how to climb. the one he needs now is big
-        self.keys, self.asks, self.mice, self.climbed = [Key("left"), Key("right")], (True, False), False, 0
-        self.call("Hold the left side, and they sing")
+        # the keys hang on the curtains, each one over its side. asks says which ones he needs, and None is for the flight,
+        # where unsure says how much help he still needs: it gets less with every dock and comes back when something goes wrong
+        self.keys, self.asks, self.mice, self.climbed = [KeyPlate(), KeyPlate()], (True, False), False, 0
+        self.unsure, self.turn, self.rises = 4, 0, False
+        self.call("Hold the mouse button on the left side" if self._mousy else "Hold down the left key, and they sing")
         if self._acting:
             self.up_there()
 
@@ -142,15 +147,16 @@ class Flight(Game):
         if self.flies:
             return
         left, right = self.halves
-        yield self.until(lambda: left.sings or right.sings)
-        began = self.time
-        yield self.until(lambda: self.changes or min(h.air for h in self.halves) < 1.5, 8)
+        yield self.until(lambda: left.sings)
+        # one side, then the other one, and each of them only counts when he really holds it
+        yield from self.holds(left, 1.2, "Keep holding it down. Don't let go")
         self.asks = (False, True)
-        self.call("Now the right side, before their lamps go out")
-        yield self.until(lambda: self.changes, 7)
+        self.call("Now the mouse on the right side" if self.mice else "Now hold down the right key")
+        yield self.until(lambda: right.sings)
+        yield from self.holds(right, 0.8, "Keep holding it down. Don't let go")
         self.asks = (True, False)
-        self.call("And the left side again. Never let it stop")
-        yield self.until(lambda: self.changes > 1, 12 - min(9, self.time - began))
+        self.call("Now left again. The song never stops")
+        yield self.until(lambda: left.sings and not right.sings, 6)
         yield from self.lift_off()
         yield self.until(lambda: self.way > 27)
         # around the top of the mountain it snows
@@ -162,13 +168,15 @@ class Flight(Game):
         yield from self.hiccups(left, "left", 50)
         self.run(self.goose_comes())
         yield self.until(lambda: self.way > 51)
-        self.say_now("Stay low, there's lightning in the clouds")
+        self.say_now("Lightning! Stay low, one side at a time")
         self.run(self.thunder())
+        # the last one in the storm is on board, and the next ones wait high up
+        yield self.until(lambda: self.way > 69.4)
+        self.say_now("Fly as high as the people on the docks")
         yield self.until(lambda: self.way > 71)
-        self.say_now("Watch the wind, and come by the docks")
         self.run(self.windy())
         yield self.until(lambda: self.way > 90)
-        self.say_now("The last climb! They're all helping you")
+        self.say_now("The last climb! Hold both to go up")
         for at, who, note in HELP:
             yield self.until(lambda: self.way > at)
             self.helped(who, note)
@@ -176,6 +184,16 @@ class Flight(Game):
                 self.fade("new_york_morning", 1, 5)
         yield self.until(lambda: self.way > 113)
         yield from self.land()
+
+    def holds(self, half, seconds, hint):
+        """Waits until that side has sung for a moment. Whoever only taps the key reads what to do."""
+        sung = still = 0
+        while sung < seconds:
+            yield 0.05
+            sung += 0.05 * half.sings
+            still = 0 if half.sings else still + 0.05
+            if still > 0.6 and half.out <= 0:
+                self.call(hint)
 
     def lift_off(self):
         self.shake(5, 0.6)
@@ -193,14 +211,12 @@ class Flight(Game):
         self.run(self.how_to_climb())
 
     def how_to_climb(self):
-        """The one rule everybody needs: it only goes up when both sides sing. It stays there until he has done it."""
-        self.asks = (True, True)
-        self.say_now("Hold it on Thor to climb. One side alone sinks slowly" if self.mice else "Hold both sides to climb. One side alone sinks slowly")
-        yield self.until(lambda: self.climbed > 0.8 and self.way > 15.5, 12)
-        for k in self.keys:
-            k.remove()
-        self.keys = []
-        self.say_now("Come by the docks, they want to come along")
+        """The one rule everybody needs: it only goes up when both sides sing. They wait over the clouds until he has done it."""
+        self.asks, self.waits_until = (True, True), self.time + 9
+        self.say_now("Hold the mouse on Thor to climb" if self.mice else "Hold both keys to climb")
+        yield self.until(lambda: self.climbed > 0.8, 12)
+        self.asks = None
+        self.say_now("Fly as high as the people on the docks")
 
     def goes_out(self, thing):
         while thing.alpha > 0.02:
@@ -231,7 +247,7 @@ class Flight(Game):
             old.leaves = True
         for k in (0, 1):
             # every second one is turned over, so their ends fit
-            one = Actor(near, self.camera + 320 + 688 * k, 346, layer="air", shadow=False, alpha=0, flip=k == 1)
+            one = Actor(near, self.camera + 320 + 688 * k, 346, z=-self.lift, layer="air", shadow=False, alpha=0, flip=k == 1)
             one.leaves, one.at = False, one.x
             self.near.append(one)
         self.lands = i + 1
@@ -239,12 +255,12 @@ class Flight(Game):
             # the bridge is full of people, and the pier is where all this ends
             self.folks = crowd("far", rows=1, colors="mixed", x=0, y=209, wide=420)
             self.folks.layer = "floor"
-            self.pier = Actor("pier", (113 - 12) * FAST + FAST + 344 - 24 - 95, 258, z=258 - 322, shadow=False)
+            self.pier = Actor("pier", (113 - 12) * FAST + FAST + 344 - 24 - 95, 258, z=258 - 322 - self.lift, shadow=False)
 
     def hiccups(self, half, name, end):
         """The only thing that helps is the real thing: hold your breath."""
         half.hiccups, half.quiet = True, 0
-        self.say_now("Hiccups on the %s! Keep them quiet for two seconds" % name)
+        self.say_now("Hiccups! Only the %s side sings now" % ("left" if name == "right" else "right"))
         who = half.people[1]
         while half.hiccups and self.way < end:
             yield 1.1
@@ -256,7 +272,7 @@ class Flight(Game):
                     half.hic = 0.28
                     self.fast -= 24
         half.hiccups = False
-        self.say_now("Come by the docks, they want to come along")
+        self.say_now("Fly as high as the people on the docks")
         yield self.until(lambda: self.way > end)
 
     def thunder(self):
@@ -272,21 +288,34 @@ class Flight(Game):
         self.after(0.24, self.fade, "storm_flash", 0, seconds)
 
     def windy(self):
+        """The leaves fly the way the wind will push, and the line on top says what helps."""
         for at, up in GUSTS:
-            yield self.until(lambda: self.way > at - 0.6)
+            yield self.until(lambda: self.way > at - 1.2)
+            ahead = [d.high for d in self.open + self.docks if d.people is None or d.people] or [self.high]
+            climb = self.high < ahead[0] - 20 if up > 0 else self.high < ahead[0] + 20
+            if up > 0:
+                self.say_now("The wind helps you up! Hold both sides" if climb else "The wind lifts you up! Only one side")
+            else:
+                self.say_now("Wind pushes you down! Hold both sides" if climb else "Wind pushes you down! Only one side")
             self.sound("whoosh")
-            for i in range(9):
-                leaf = Actor("yellow-leaf", self.camera + random.randint(20, 640), 258, z=60 + random.randint(0, 150), layer="air", shadow=False)
-                self.run(self.blown(leaf, up))
-            yield 0.6
+            for i in range(20):
+                leaf = Actor("yellow-leaf", self.camera + random.randint(60, 700), 258, z=random.randint(-60, 120) if up > 0 else random.randint(100, 280),
+                             layer="air", shadow=False, scale=random.choice((1, 1.4, 1.8)))
+                self.run(self.blown(leaf, up, random.uniform(0, 1)))
+            yield 1.2
             self.pushed = up
             yield 1.4
             self.pushed = 0
+        self.say_now("Fly as high as the people on the docks")
 
-    def blown(self, leaf, up):
+    def blown(self, leaf, up, late):
+        leaf.alpha = 0
+        yield late
+        leaf.alpha = 1
+        fast = random.uniform(3, 4.6)
         for i in range(60):
             leaf.x += 3.5
-            leaf.z += 2.6 * up
+            leaf.z += fast * up
             leaf.angle += 9
             yield 0.03
         leaf.remove()
@@ -294,9 +323,10 @@ class Flight(Game):
     def helped(self, who, note):
         """Somebody on the way takes over the note, and everybody can breathe."""
         for h in self.halves:
-            h.air, h.out = AIR, 0
+            h.air, h.out = self.breath, 0
         self.shake(2)
         self.burst("sparks", (self.sx, self.sy - 60), 14)
+        self.float("Everybody has air again!", (self.sx, max(58, self.sy - 158)), "good")
         if note:
             self.note(note, 2.4, who, 0.9)
             self.run(self.tugboat(1 if who == "tuba" else -1))
@@ -315,7 +345,7 @@ class Flight(Game):
             boat.x += FAST / 60 - way * 2.6
             if i < 150 and i % 12 == 0:
                 self.burst("smoke", (boat.x - 4 * way, 222), 3)
-            boat.z = -28 + 1.5 * math.sin(i / 14)
+            boat.z = -28 + 1.5 * math.sin(i / 14) - self.lift
             yield 0.016
         boat.remove()
 
@@ -403,7 +433,9 @@ class Flight(Game):
             for name, top, much in self.backs:
                 self.fade(name, int(name == here), 0)
         if self.flies and not self.landed:
-            self.way = max(12, self.way) + dt
+            self.way = max(12, self.way)
+            if self.way < 13 or self.climbed > 0.5 or self.time > self.waits_until:
+                self.way += dt
             self.camera = (self.way - 12) * FAST
             if self.lands < len(LANDS) and self.way > LANDS[self.lands][0]:
                 self.new_land(self.lands)
@@ -434,6 +466,8 @@ class Flight(Game):
         self.sing()
         if self.lands > 3:
             self.folks.x = self.camera * 0.984 + 300 + 0.016 * 7800
+            # they are pale in the fog like the bridge under them
+            self.folks.alpha = 0.45 + 0.55 * clamp((self.way - 98) / 5, 0, 1)
         self.pass_docks()
         self.put_everybody()
 
@@ -454,7 +488,7 @@ class Flight(Game):
             if half.out > 0:
                 half.out -= dt
                 if half.out <= 0:
-                    half.air = AIR * 0.4
+                    half.air = self.breath * 0.4
                 half.sings = False
                 continue
             half.sings = bool(want and half.air > 0 and not half.hic)
@@ -463,7 +497,7 @@ class Flight(Game):
                 if half.air <= 0:
                     self.gasps(half)
             else:
-                half.air = min(AIR, half.air + dt * AIR / FILL)
+                half.air = min(self.breath, half.air + dt * self.breath / FILL)
             if half.hiccups:
                 half.quiet = 0 if half.sings else half.quiet + dt
                 if half.quiet > 2:
@@ -476,6 +510,7 @@ class Flight(Game):
     def gasps(self, half):
         """They sang until nothing was left."""
         half.out = GASP
+        self.unsure = max(1, self.unsure)
         self.sound("gasp")
         half.people[2].say("Haaah!", 1.2)
 
@@ -548,7 +583,7 @@ class Flight(Game):
             one.hop(random.randint(8, 18), 0.3)
         for h in self.halves:
             h.out, h.hic = 0, 0.9
-            h.air = AIR
+            h.air = self.breath
 
     # ---- the docks
 
@@ -560,24 +595,31 @@ class Flight(Game):
                 d.high = min(d.high, max(30, round(self.high) + 20))
                 d.top = GROUND - d.high
             self.open.append(d.build())
+            for one in d.people + [d.post]:
+                one.z -= self.lift
         for d in list(self.open):
             late = self.way - d.second
-            if d.people and abs(late) < 1.5 and abs(self.high - d.high) < CLOSE and not self.landed:
-                self.missed = 0
+            if d.people and abs(late) < 1.5 and abs(self.high - d.high) < self.close and not self.landed:
+                self.missed, self.unsure = 0, max(0, self.unsure - 1)
                 self.sound("board")
-                self.burst("stars", (d.x, d.top - 20), 8)
+                self.burst("stars", (d.x, d.top + self.lift - 20), 8)
                 for i, who in enumerate(d.people):
                     self.run(self.comes(who, 0.12 * i))
                 d.people = []
-            elif d.people and -3.4 < late < -1.4 and abs(self.high - d.high) < CLOSE and self.time > d.hops:
+            elif d.people and -3.4 < late < -1.4 and abs(self.high - d.high) < self.close and self.time > d.hops:
                 # the stage is as high as they are, and they can see that
                 if not d.hops:
                     d.people[0].say("Here!", 0.9)
                 d.hops = self.time + 0.46
                 for i, who in enumerate(d.people):
                     self.after(0.08 * i, who.hop, 9, 0.26)
+            elif d.people and -3.7 < late < -2.1 and abs(self.high - d.high) >= self.close and self.time > max(d.calls, d.hops):
+                # and when it isn't, they say where they are, as long as the stage isn't in front of them
+                d.calls = self.time + 1.5
+                d.people[0].say("Higher!" if self.high < d.high else "Lower!", min(1.1, -1.7 - late))
             elif d.people and late > 1.5 and not d.gone:
                 d.gone = True
+                self.unsure = max(2, self.unsure)
                 self.missed += 1
                 if self.missed == 2:
                     self.run(self.reminds(self.high < d.high))
@@ -589,8 +631,8 @@ class Flight(Game):
 
     def reminds(self, low):
         """Two docks in a row went by without him, so the rule comes back for a moment."""
-        was, both = self.now, "Hold it on Thor" if self.mice else "Hold both sides at once"
-        hint = both + " to get up there" if low else "That's too high. Let only one side sing"
+        was, both = self.now, "Hold the mouse on Thor" if self.mice else "Hold both keys at once"
+        hint = both + " to go up" if low else "That's too high. Let only one side sing"
         self.say_now(hint)
         yield 5
         if self.now == hint:
@@ -670,11 +712,58 @@ class Flight(Game):
     def spot_of(self, one):
         return self.sx + one.dx * self.c + one.dz * self.s, self.sy + one.dx * self.s - one.dz * self.c
 
+    def looks_up(self):
+        """High up the view goes along with them, or the roof would be behind the line on top. So everything close by goes down."""
+        was, self.lift = self.lift, 0.85 * max(0, self.high - 50)
+        for d in self.open:
+            for one in d.people + [d.post]:
+                one.z += was - self.lift
+        for one in self.near + ([self.pier] if self.lands > 3 else []):
+            one.z += was - self.lift
+
+    def which(self):
+        """The sides that should sing right now: both of them when he has to climb, and one that still has air when not."""
+        left, right = self.halves
+        if left.hiccups or right.hiccups:
+            self.turn = int(left.hiccups)
+            return self.turn == 0, self.turn == 1
+        # the one that sings now goes on until its air runs out
+        if left.sings != right.sings:
+            self.turn = int(right.sings)
+        now, other = self.halves[self.turn], self.halves[1 - self.turn]
+        if now.out > 0 or now.air < 0.9 and other.air > 0.7:
+            self.turn = 1 - self.turn
+        next_one = [d.high for d in self.open if d.people and -3.6 < self.way - d.second < 1.2]
+        soon = self.high + 0.4 * self.fast
+        if next_one:
+            self.rises = soon < next_one[0] - (2 if self.rises else 8)
+        else:
+            self.rises = self.high < 20
+        if self.pushed and (not next_one or abs(soon - next_one[0]) < 20):
+            self.rises = self.pushed < 0
+        if self.rises and min(left.air, right.air) > 0.3 and max(left.out, right.out) <= 0:
+            return True, True
+        return self.turn == 0, self.turn == 1
+
+    def put_keys(self):
+        left, right = self.halves
+        on = (False, False) if self.landed else self.asks or self.which()
+        clear = bool(self.asks) or self.unsure > 0 or self.quiet > 1
+        for i, key in enumerate(self.keys):
+            dx = (90 * self.halves[i].way) * (not (self.mice and on[0] and on[1]))
+            key.x, key.y = self.sx + dx * self.c + 92 * self.s, self.sy + dx * self.s - 92 * self.c
+            name = "mouse" if self.mice else ("left", "right")[i]
+            if on[i] and not (self.mice and i and on[0]):
+                key.show(name, "Hold" if clear else "", now=clear)
+            else:
+                key.show()
+
     def put_everybody(self):
         left, right = self.halves
         self.lean += ((right.sings - left.sings) * -5 * self.flies - self.lean) * min(1, 2.5 * self.dt)
         self.middle += clamp((HERE if self.flies else MIDDLE) - self.middle, -40 * self.dt, 40 * self.dt)
-        self.sx, self.sy = self.camera + self.middle, GROUND - self.high + (2 * math.sin(self.time * 1.7) if self.flies and not self.landed else 0)
+        self.looks_up()
+        self.sx, self.sy = self.camera + self.middle, GROUND - self.high + self.lift + (2 * math.sin(self.time * 1.7) if self.flies and not self.landed else 0)
         self.c, self.s = math.cos(math.radians(self.lean)), math.sin(math.radians(self.lean))
         self.stage.x, self.stage.z, self.stage.angle = self.sx, 250 - self.sy, self.lean
         for i, half in enumerate(self.halves):
@@ -683,12 +772,10 @@ class Flight(Game):
             sail.x, sail.z, sail.angle = self.sx + dx * self.c + 126 * self.s, 250.5 - (self.sy + dx * self.s - 126 * self.c), self.lean
             sail.picture = "full" if half.sings and self.halves[1 - i].sings else "half" if half.sings else "limp"
             lamps.x, lamps.z, lamps.angle = self.sx + dx * self.c - 7 * self.s, 256 - (self.sy + dx * self.s + 7 * self.c), self.lean
-            lamps.picture = "air%d" % math.ceil(max(0, half.air) / AIR * 6 - 0.01)
+            lamps.picture = "air%d" % math.ceil(max(0, half.air) / self.breath * 6 - 0.01)
             for one in half.people:
                 one.tint = None if half.sings else "#8a90b4"
-        for key, half, on in zip(self.keys, self.halves, self.asks):
-            key.x, key.y = self.sx + 90 * half.way * self.c + 138 * self.s, self.sy + 90 * half.way * self.s - 138 * self.c
-            key.alpha, key.scale = 1 if on else 0.35, 1.5 + 0.15 * math.sin(self.time * 7) if on else 1
+        self.put_keys()
         beat = self.time * (4 if self.flies else 3)
         for one in self.front + self.riders + self.things:
             half = self.halves[one.dx > 0]
@@ -705,10 +792,10 @@ class Flight(Game):
             if self.trail and self.trail[-1]:
                 self.trail.append(None)
         elif not self.trail or not self.trail[-1] or x - self.trail[-1][0] > 9:
-            self.trail.append((round(x), round(y + 5 * math.sin(self.way * 5), 1)))
+            self.trail.append((round(x), y - self.lift + 5 * math.sin(self.way * 5)))
         while self.trail and (not self.trail[0] or self.trail[0][0] < self.camera - 30):
             self.trail.pop(0)
-        self.ribbon.show(list(self.trail))
+        self.ribbon.show([p and (p[0], round(p[1] + self.lift, 1)) for p in self.trail])
 
     # ---- behind the start sign
 

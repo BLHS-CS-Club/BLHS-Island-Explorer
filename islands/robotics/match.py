@@ -1,7 +1,7 @@
 """A robotics match: three robots against three, and everybody wants the same ducks."""
 import random
 
-from minigame import Actor, Game, Key, Words, clamp, people, pictures, shuffled
+from minigame import Actor, Game, Key, KeyPlate, Words, clamp, people, pictures, shuffled
 
 # what the robots shoot is something new every year: its picture, and what a lot of them are called
 PIECES = {1: ("duck", "ducks"), 2: ("piece-pineapple", "pineapples"), 3: ("piece-ball", "balls"), 4: ("piece-ring", "life rings")}
@@ -16,11 +16,11 @@ SCHOOL = {
 
 # the other robots, and what each one is good at in year four
 OTHERS = [
-    ("silver", "Drives fast", {"speed": 155}),
-    ("green", "Carries 4 at a time", {"load": 4}),
-    ("purple", "Scores right away", {"aim": 0.1}),
-    ("black", "Never drops anything", {"heavy": True}),
-    ("gold", "Bumps the other team", {"blocks": True}),
+    ("silver", "Drives fast", {"speed": 140}),
+    ("green", "Carries 4", {"load": 4}),
+    ("purple", "Throws fast", {"aim": 0.1}),
+    ("black", "Drops nothing", {"heavy": True}),
+    ("gold", "Bumps others", {"blocks": True}),
 ]
 CROWD = [("track-captain", 30, 134), ("counselor", 82, 122), ("principal", 556, 122), ("geography-teacher", 610, 134)]
 pictures("robots.png", 52, 52, ["ours"] + [o[0] + "-" + side for side in ("blue", "red") for o in OTHERS], turns=True)
@@ -39,30 +39,34 @@ BARS = (10, 26, 46)
 BAR_POINTS = 10
 
 # how long a match is, and when the climbing starts
-MATCH = 70
-CLIMB = 20
+MATCH = {1: 85, 2: 75, 3: 82, 4: 82}
+CLIMB = 24
 # in years three and four the nets take turns, this many seconds each
-TURN = 10
+TURN = {"blue": 12, "red": 8}
 # when the golden duck comes in, and how many points it is
 GOLD = 42
 GOLD_POINTS = 5
 
 # for each year: how fast red's robots drive, how many they carry, how many seconds they take to aim,
 # and how many bars one of them climbs
-RED = {1: (120, 3, 1.1, 2), 2: (145, 3, 0.7, 2), 3: (165, 3, 0.5, 2), 4: (155, 4, 0.5, 2)}
+RED = {1: (120, 3, 1.1, 2), 2: (118, 3, 1.1, 2), 3: (150, 3, 0.6, 2), 4: (138, 3, 0.7, 2)}
 # who plays: the robots on his team, then red's. in year four he picks
 TEAMS = {1: (("silver",), ("black", "purple")), 2: (("silver",), ("black", "purple")),
          3: (("silver", "green"), ("black", "purple", "gold")), 4: ((), ())}
 # how fast the ones on his team drive
-HELP = 70
+HELP = {1: 70, 2: 75, 3: 80, 4: 78}
 # how many ducks his robot carries, and how many seconds until one that went in is back on the floor
 LOAD = 4
 BACK = 5
+# from how far away he picks one up with the mouse
+GRAB = 44
 # how many rows of four there are at the start
 DUCKS = {1: 3, 2: 4, 3: 5, 4: 5}
-# how many he has to score himself for the first star, which is for everybody who tries, and how many for the last one
-FEW = {1: 5, 2: 5, 3: 3, 4: 2}
-MANY = {1: 30, 2: 35, 3: 25, 4: 20}
+# how many he has to score himself for the first star, then after one and after two lost rounds, and by how many points he has to win for the last one
+FEW = {1: (18, 15, 8), 2: (21, 18, 13), 3: (18, 15, 13), 4: (17, 14, 12)}
+BY = {1: 20, 2: 16, 3: 23, 4: 21}
+# where the cone waits for him in year two. there are a lot of pineapples at all three
+SPOTS = [(288, 184), (352, 184), (320, 236)]
 
 
 def other(side):
@@ -84,12 +88,19 @@ def tape(y):
     return 91 + (y - 138) * 0.2
 
 
+def in_reach(x, y):
+    """The closest place to (x, y) where every robot can get to. Next to the walls of the nets none of them can."""
+    y = clamp(y, 164, 250)
+    far = 130 if y < 206 else glass(y) - 40
+    return clamp(x, 320 - far, 320 + far), y
+
+
 class Match(Game):
     title = "The match"
     controls = [("arrows", "drive"), ("space", "throw"), ("click", "the floor to drive, the net to throw")]
     sides = ("Blue", "Red")
-    goals = {year: ("Score %d %s yourself" % (FEW[year], PIECES[year][1].split()[-1]), "Win the match", "Score %d %s yourself" % (n, PIECES[year][1].split()[-1]))
-             for year, n in MANY.items()}
+    goals = {year: ("Score %d %s yourself" % (n[0], PIECES[year][1].split()[-1]), "Win the match", "Win by %d points" % BY[year]) for year, n in FEW.items()}
+    first_star = {year: tuple(["Score %d %s yourself" % (few, PIECES[year][1].split()[-1]) for few in n[1:]]) for year, n in FEW.items()}
     bounds = (60, 158, 580, 254)
     walls = [(60, 138, 98, 58), (482, 138, 98, 58)]
 
@@ -97,12 +108,26 @@ class Match(Game):
         super().__init__(level, **more)
         self.scene = this_year("arena", level)
         self.piece, self.pieces = PIECES[level]
-        self.how = "You drive the blue robot. Pick up %s and throw them into the blue net. The team with more points wins." % self.pieces
+        self.how = {
+            1: "You drive the blue robot. Pick up ducks and throw them into the blue net. The team with more points wins.",
+            2: "First you put down 3 cones, and your robot drives to them by itself. Then you drive it. Get pineapples into the blue net.",
+            3: "Pick up balls and throw them into the blue net, but only while it's lit up. When it's dark, you wait and get more.",
+            4: "First you pick two robots for your team. Then you throw life rings into the blue net, but only while it's lit up.",
+        }[level]
+        if level == 2:
+            self.controls = [("arrows", "move the cone, then drive"), ("space", "put the cone down, then throw"),
+                             ("click", "the floor to drive, the net to throw")]
+        if level == 4:
+            self.controls = [("arrows", "pick a robot, then drive"), ("space", "take it, then throw"),
+                             ("click", "the floor to drive, the net to throw")]
         self.school = SCHOOL[level]
         # in these years he has something to pick first, so nobody says go before that
         self.own_start = level in (2, 4)
 
     def start(self):
+        # after a lost round red is slower, and the first star costs less
+        self.lost = min(2, self.lost_rounds)
+        self.few = FEW[self.level][self.lost]
         self.nets = {side: Actor("net-" + side, x, 196, clicks=side == "blue") for side, x in NET.items()}
         self.towers = {side: Actor("tower-" + side, x, 154) for side, x in TOWER.items()}
         Actor(this_year("wall-back", self.level), 320, 139, shadow=False)
@@ -126,22 +151,36 @@ class Match(Game):
         self.flying = 0
         self.volley = 0
         self.going_home = False
-        self.taught = False
+        self.throws = 0
+        self.wasted = 0
+        self.jammed = 0
+        self.stood = 0
+        self.asked = 0
         self.moved = False
         self.by_mouse = False
         self.climbing = False
         self.red_is_up = False
         self.endgame = False
         self.dark = None
+        self.golden_one = None
+        self.told = []
+        self.said = None
+        self.until_then = 0
+        # the key hangs under his robot, or at the net for somebody with the mouse
+        self.tip = KeyPlate(None, "", self.robot, side="under")
+        self.net_tip = KeyPlate(None, "", self.nets["blue"], 0, 105)
+        self.you = Words("You", self.robot.x, self.robot.y + 16, 1, plate=True, layer="air")
+        self.count = Words("", NET["blue"], 206, 1, plate=True)
+        self.wait = Words("", NET["blue"], 146, 2, plate=True, layer="air", alpha=0)
         for side, names in zip(("blue", "red"), TEAMS[self.level]):
             rows = ROWS if len(names) == 3 else (ROWS[0], ROWS[2])
             for name, y in zip(names, rows):
-                robot = Actor(name + "-" + side, START[side], y, speed=HELP)
+                robot = Actor(name + "-" + side, START[side], y, speed=HELP[self.level])
                 self.join(robot, side)
                 robot.tint = "#8f8f9c"
         if self.level < 4:
             self.lay_ducks()
-        self.goal(0, FEW[self.level])
+        self.count_up()
 
     def lay_ducks(self):
         rows = DUCKS[self.level]
@@ -166,7 +205,9 @@ class Match(Game):
         robot.safe = 0
         robot.up = 0
         if side == "red":
-            robot.speed, robot.load, robot.aim, self.high = RED[self.level]
+            speed, robot.load, robot.aim, self.high = RED[self.level]
+            robot.speed = speed * (1 - 0.08 * self.lost)
+            robot.aim += 0.3 * self.lost
 
     # ---- the match
 
@@ -177,7 +218,7 @@ class Match(Game):
             if not self.ducks:
                 self.lay_ducks()
             self.me = me
-            self.run(self.lesson())
+            self.run(self.guide())
             return
         if self.level == 2:
             yield from self.put_cones()
@@ -185,11 +226,11 @@ class Match(Game):
             yield from self.pick_partners()
             self.lay_ducks()
             self.banner("Go!", None, 1)
-        if self.level == 1:
+        if self.level != 2:
             # he has the field to himself until he has scored
             self.me = me
-            self.run(self.lesson())
-            yield self.until(lambda: self.scored, 25)
+            self.run(self.guide())
+            yield self.until(lambda: self.scored, 25 if self.level == 1 else 15)
         self.sound("whoosh")
         for robot in self.robots[1:]:
             robot.tint = None
@@ -197,8 +238,9 @@ class Match(Game):
         minds = {r: self.run(self.block(r) if r.blocks else self.think(r)) for r in self.robots[1:]}
         if self.level == 2:
             yield from self.follow_cones()
-        self.me = me
-        self.clock = MATCH
+            self.me = me
+            self.run(self.guide())
+        self.clock = MATCH[self.level]
         self.after(8, self.wonder)
         if self.level > 2:
             self.run(self.take_turns())
@@ -208,10 +250,10 @@ class Match(Game):
         self.endgame = True
         self.banner("Climb!", None, 1.4)
         self.sound("win")
-        tower = self.towers["blue"]
-        tower.lit = tower.clicks = True
-        self.point(tower)
-        self.call("Drive to the blue tower.", "Climbing to the top is worth %d points." % (BAR_POINTS * len(BARS)))
+        self.towers["blue"].lit = self.towers["blue"].clicks = True
+        self.here = Words("Climb here", TOWER["blue"], 128, 2, plate=True, layer="air")
+        self.point(self.towers["blue"])
+        self.call("Drive to the blue tower!", "Climbing to the top is worth %d points." % (BAR_POINTS * len(BARS)))
         yield self.until(lambda: self.clock <= 14)
 
         climber = [r for r in self.robots if r.side == "red" and not r.blocks][0]
@@ -219,11 +261,18 @@ class Match(Game):
         self.run(self.red_climbs(climber))
         yield self.until(lambda: self.clock <= 0)
 
+        self.tip.show()
+        self.net_tip.show()
+        self.call()
         won = self.score > self.theirs
-        if won and self.scored:
+        if won and self.scored >= self.few:
             self.earn(2)
+            if self.score - self.theirs >= BY[self.level]:
+                self.earn(3)
         self.cheer("blue" if won else "red")
         title = "Blue wins!" if won else "Red wins." if self.theirs > self.score else "It's a tie!"
+        if won and 0 < self.scored < self.few:                      # he won and gets no star, so it says what's missing
+            return self.finish(title, "Your team won, but the first star is for your own %s." % self.pieces, "You scored %d, and you need %d." % (self.scored, self.few))
         self.finish(title, "You scored %d %s." % (self.scored, self.pieces if self.scored > 1 else self.pieces[:-1]) if self.scored
                     else "You drove around, but nothing went in." if self.moved else "Your robot never moved.")
 
@@ -245,46 +294,82 @@ class Match(Game):
 
     def tell(self, text, sub=None, seconds=5):
         """Puts a line at the top for a few seconds."""
-        self.call(text, sub)
-        self.after(seconds, self.call)
+        if text == self.said and self.time < self.until_then:
+            return
+        self.said = text
+        self.until_then = self.time + seconds
+        self.call(text, sub, seconds)
 
-    def lesson(self):
-        """An arrow over the next duck until he has a few, and then over his net. The line on top says the same."""
-        me = self.robot
-        key = Key("right", me.x + 44, me.y - 12, scale=1.6)
+    def guide(self):
+        """One arrow at a time: over a duck until he has scored, over his net when the robot is full, and over the golden duck."""
+        me, net = self.robot, self.nets["blue"]
         at = None
-        while not self.scored and not self.endgame:
-            full = len(me.carrying) >= 3
-            then = self.nets["blue"] if full else self.closest(me)
+        while not self.over and not self.endgame:
+            gold = self.golden_one
+            ours = any(gold in robot.carrying for robot in self.robots if robot.side == "blue")
+            if gold and (gold.gone or ours or gold.on is None and gold not in self.ducks):
+                gold = None
+            enough = len(me.carrying) >= (3 if not self.scored else me.load)
+            if enough:
+                then = net
+            elif gold:
+                then = gold
+            elif self.throws < 2:
+                then = at if at in self.ducks else self.closest(me)
+            else:
+                then = None
             if then is not at:
                 at = then
                 self.point(at)
-                if not self._acting:
-                    if full:
-                        self.call("Throw them into the blue net!", "Click the net." if self.by_mouse else "Press Space when you're close to it.")
-                    else:
-                        self.call("Drive over the ducks to pick them up!")
-            if not key.gone and abs(me.x - START["blue"]) + abs(me.y - ROWS[1]) > 14:
-                key.remove()
+            if not self._acting:
+                if not me.busy:
+                    self.advise(at)
+                # a line goes away after its time, and the one about the golden duck when the team has it
+                if self.said and (self.time >= self.until_then or "golden duck" in self.said and at is not self.golden_one):
+                    self.said = None
+                    self.call()
             yield 0.1
-        key.remove()
         if not self.endgame:
             self.point()
-            self.call()
+
+    def advise(self, at):
+        """The line on top for what the arrow is over, a few times each."""
+        net = self.nets["blue"]
+        if at is None or self.time < self.asked:
+            return
+        if at is net and self.dark == "blue":
+            self.tell("Wait until your net is lit up again.", None, 3)
+        elif at is net and self.throws < 2:
+            self.tell("Throw them into the blue net!", "Click the net." if self.by_mouse else "Drive to the blue side and press Space.")
+        elif at is net and self.throws < 6 and not self.home(self.robot):
+            self.tell("Your robot is full. Drive to the net.", None, 3)
+        elif at is self.golden_one:
+            if at.on is not None:
+                self.once("bump", "Bump red to get the golden duck!")
+            else:
+                self.once("gold", "Get the golden duck!", "It's worth %d points." % GOLD_POINTS)
+        elif not self.throws:
+            self.tell("Drive over the %s to get them!" % self.pieces, "Three or four are enough.")
+        elif self.throws == 1 and self.level < 3:
+            self.once("more", "Now get more %s!" % self.pieces, "Your robot can carry four.")
+
+    def once(self, name, text, sub=None):
+        if name not in self.told:
+            self.told.append(name)
+            self.tell(text, sub, 5)
 
     def golden(self):
         """Halfway through, somebody throws in a golden duck, and everybody wants it."""
         yield self.until(lambda: self.clock <= GOLD)
         self.sound("win")
         gold = Actor("gold-duck", 320, 120, z=70, worth=GOLD_POINTS, lit=True)
-        self.point(gold)
-        yield gold.toss(320, 210, 1.1, 60)
+        # it's his alone for a moment
+        self.saved = self.time + 5 + 2 * self.lost
+        self.golden_one = gold
+        yield gold.toss(290, 210, 1.1, 60)
         self.burst("stars", gold, 16)
         self.float("+%d" % GOLD_POINTS, gold, "good")
         self.ducks.append(gold)
-        yield self.until(lambda: gold not in self.ducks, 8)
-        if not self.endgame:
-            self.point()
 
     def update(self, dt):
         robots = self.robots
@@ -309,7 +394,7 @@ class Match(Game):
         me = self.robot
         if not self.me or self.me is not me:
             return
-        if not self.moved and me.vx ** 2 + me.vy ** 2 > 400:
+        if self.arrows != (0, 0) or self._aim:
             self.moved = True
         if self.endgame and self.at_tower() and not me.busy:
             self.run(self.climb())
@@ -317,21 +402,43 @@ class Match(Game):
         ready = bool(me.carrying) and self.home(me) and self.dark != "blue"
         if self.arrows != (0, 0) or self.mouse_down and self._steers:
             self.going_home = False
-        if self.going_home and (ready or not me.carrying):
+        if self.going_home and self.time > self.going_home + 0.5 and (ready or not me.carrying):
             self.going_home = False
             if ready:
                 self.run(self.shoot(me))
         elif self.going_home:
             self._aim = (206, me.y)
-        me.lit = "space" if ready and not self.taught else True
-        net = self.nets["blue"]
-        net.lit = ready or self.dark == "red"
+        self.nets["blue"].lit = ready and not self.endgame or self.dark == "red"
+        self.hints(ready, dt)
+
+    def hints(self, ready, dt):
+        """The key he needs now. Once he has thrown a few times it only comes back when he stands there."""
+        me = self.robot
+        still = me.vx ** 2 + me.vy ** 2 < 100
+        self.stood = self.stood + dt if still else 0
+        key = word = None
+        if self.time < self.jammed:
+            pass
+        elif ready and not me.busy and (self.throws < 4 or self.stood > 1 or len(me.carrying) >= me.load):
+            key, word = "space", "Throw"
+        elif not self.moved and not self.by_mouse:
+            key, word = "right", "Drive"
+        self.tip.show(None if self.by_mouse else key, word)
+        self.net_tip.show("click" if self.by_mouse and ready and key else None, word)
+        self.you.alpha = 0 if self.tip.text else 1
+        # the number on the net makes room for the key
+        covered = ready and key and (self.by_mouse or me.x < 200)
+        self.count.alpha = 0 if covered or self.scored >= self.few else 1
+        self.you.x, self.you.y = me.x, me.y + 16
 
     # ---- what every robot can do
 
     def pick_up(self, robot):
         for duck in self.ducks:
-            if duck.near(robot, 26):
+            if duck is self.golden_one and robot is not self.robot and self.time < self.saved:
+                continue
+            # with the mouse he gets them from a bit farther away, because he has to aim at every one of them
+            if duck.near(robot, GRAB if robot is self.robot and self.by_mouse else 26):
                 self.ducks.remove(duck)
                 robot.lift(duck)
                 if robot is self.robot:
@@ -347,7 +454,20 @@ class Match(Game):
         """Everything it carries goes at its net, one after the other."""
         robot.busy = True
         if robot is self.robot:
-            self.taught = self.taught or self.home(robot)
+            if self.home(robot) and self.dark != "blue":
+                self.throws += 1
+                if self.said and self.said[:5] in ("Throw", "Your ") and not self.endgame:
+                    # he did what the line said
+                    self.said = None
+                    self.call()
+            else:
+                # one throw that can't go in costs little, and every one after it stops the arm for longer
+                self.wasted += 1
+                self.jammed = self.time + min(12, 2 * self.wasted - 1)
+                if self.wasted > 1 and not self._acting:
+                    self.tell("Drive to the blue side before you throw." if self.dark != "blue" else "Wait until your net is lit up again.")
+                    self.asked = self.time + 4
+                self.float("It's dark!" if self.home(robot) else "Too far away!", robot, "bad")
             self.flying += len(robot.carrying)
         while robot.carrying and not self.over:
             robot.face = "west" if robot.side == "blue" else "east"
@@ -363,7 +483,7 @@ class Match(Game):
             self.after(0.52, self.landed, x)
         if not self.home(robot):
             short = 110 if x > robot.x else -110
-            yield duck.toss(robot.x + short, clamp(robot.y + random.randint(-14, 14), 164, 250), 0.5, 50)
+            yield duck.toss(*in_reach(robot.x + short, robot.y + random.randint(-14, 14)), 0.5, 50)
             self.ducks.append(duck)
             return
         yield duck.toss(x, 198, 0.5, 46, RIM)
@@ -376,6 +496,8 @@ class Match(Game):
             self.ducks.append(duck)
             return
         duck.remove()
+        if self.over:
+            return
         if side == "blue":
             self.score += duck.worth
         else:
@@ -398,13 +520,15 @@ class Match(Game):
         self.volley += points
         self.sound("right")
         self.burst("stars", (x, 128), 5)
-        few, most = FEW[self.level], MANY[self.level]
-        if self.scored in (few, most):
-            self.earn(1 if self.scored == few else 3)
-        if self.scored < most:
-            self.goal(self.scored, few if self.scored < few else most)
-        else:
-            self.goal(0, 0)
+        if self.scored == self.few:
+            self.earn(1)
+        self.count_up()
+
+    def count_up(self):
+        """On his net stands how many he has until the first star."""
+        left = self.scored < self.few
+        self.count.text = "%d of %d" % (self.scored, self.few)
+        self.count.alpha = 1 if left else 0
 
     def throw_in(self, side):
         """Somebody next to the field throws a new one into the middle."""
@@ -419,6 +543,9 @@ class Match(Game):
     def let_past(self, mate):
         """One of his own robots makes room for him, so he never gets stuck behind it."""
         me = self.robot
+        if self.stood > 0.5 and len(mate.carrying) < mate.load:
+            # he's the one who stands in the way, so it drives past him
+            return
         dx = mate.x - me.x
         dy = (mate.y - me.y) * 1.4
         far = (dx * dx + dy * dy) ** 0.5
@@ -438,8 +565,8 @@ class Match(Game):
         slow.safe = self.time + 1.2
         for duck in list(slow.carrying)[-2:]:
             slow.drop(duck)
-            x = clamp(slow.x + random.choice([-1, 1]) * random.randint(34, 60), 160, 480)
-            self.run(self.land(duck, x, clamp(slow.y + random.randint(-30, 30), 164, 250), 0.45, 30))
+            x, y = in_reach(slow.x + random.choice([-1, 1]) * random.randint(34, 60), slow.y + random.randint(-30, 30))
+            self.run(self.land(duck, x, y, 0.45, 30))
 
     def cheer(self, side):
         for i, fan in enumerate(self.fans[side] + (self.crowd if side == "blue" else [])):
@@ -450,6 +577,8 @@ class Match(Game):
     def closest(self, robot):
         best, least = None, 1e9
         for duck in self.ducks:
+            if duck is self.golden_one and robot is not self.robot and self.time < self.saved:
+                continue
             far = (duck.x - robot.x) ** 2 + (duck.y - robot.y) ** 2
             if far < least:
                 best, least = duck, far
@@ -468,20 +597,26 @@ class Match(Game):
                     robot.drive(0, 0)
                     yield
             yield from self.bring_home(robot)
+            yield
 
     def bring_home(self, robot):
         x = START[robot.side] + random.randint(-24, 10)
         # once the climbing starts they leave the way to the tower open
-        y = random.randint(230 if self.endgame else 190, 252)
+        # and not into the wall under the net
+        y = random.randint(230 if self.endgame else 206, 252)
         late = self.time + 4
-        while not robot.drive_to(x, y) and self.time < late:
+        while robot.carrying and not robot.drive_to(x, y) and self.time < late:
             yield
         ready = self.time + robot.aim
-        while self.time < ready or self.dark == robot.side:
+        # when somebody knocks everything off it, it goes and gets more
+        while (robot.carrying or robot is self.robot) and (self.time < ready or self.dark == robot.side):
             robot.drive(0, 0)
             yield
         if self.home(robot):
             self.run(self.shoot(robot))
+            if robot is self.robot:
+                # in year two he gets it back when it has thrown everything
+                yield
         while robot.busy:
             robot.drive(0, 0)
             yield
@@ -502,7 +637,7 @@ class Match(Game):
         me = self.robot
         self.by_mouse = False
         self.keys.append(key)
-        if key == "space" and self.me is me and me.carrying and not me.busy:
+        if key == "space" and self.me is me and me.carrying and not me.busy and self.time >= self.jammed:
             self.run(self.shoot(me))
 
     def click(self, x, y, thing):
@@ -513,7 +648,7 @@ class Match(Game):
             self.keys.append("space")
         elif self.me is self.robot and thing is self.nets["blue"]:
             # he drives home and shoots
-            self.going_home = True
+            self.going_home = self.time
             self._aim = (206, self.robot.y)
         elif self.me is self.robot and thing is self.towers["blue"]:
             self._aim = (TOWER["blue"], 162)
@@ -529,6 +664,11 @@ class Match(Game):
         self._aim = None
         self.climbing = True
         self.point()
+        self.here.remove()
+        self.tip.show()
+        self.net_tip.show()
+        self.you.alpha = 0
+        self.nets["blue"].lit = False
         self.towers["blue"].lit = self.towers["blue"].clicks = False
         me.up = 0.1
         me.vx = me.vy = 0
@@ -541,10 +681,11 @@ class Match(Game):
         for bar in BARS:
             low = me.up
             while me.up < bar:
-                pushes = self.keys.count("space")
+                pushes = self.keys.count("space") + self.keys.count("up")
+                slips = self.keys.count("left") + self.keys.count("right") + self.keys.count("down")
                 if pushes:
                     key.pop(1.3)
-                push = 2.4 * pushes + (0.07 if self.held("space") or self.mouse_down else -0.015)
+                push = 3.4 * pushes - 5 * slips + (0.12 if self.held("space") or self.mouse_down else 0)
                 self.keys = []
                 me.up = clamp(me.up + push, low, bar)
                 me.z = me.up
@@ -552,7 +693,7 @@ class Match(Game):
                 yield
             self.reach(me)
         key.remove()
-        self.call()
+        self.call("You're at the top!", "Your team plays until the time is up.")
         self.ring(TOWER["blue"])
         self.burst("confetti", me, 24)
         self.cheer("blue")
@@ -592,19 +733,25 @@ class Match(Game):
     # ---- year two: he decides what the robot does by itself
 
     def put_cones(self):
-        self.call("Put 3 cones where your robot should drive.", "It comes back and scores by itself.")
-        cone = self.player(300, 222, "cone", 190, z=14)
-        cone.lit = "space"
+        cone = self.player(SPOTS[0][0], SPOTS[0][1], "cone", 190, z=14, scale=1.4, lit=True)
+        self.you.alpha = 0
+        tip = KeyPlate("space", "Here", cone, 0, 75)
         while len(self.cones) < 3:
+            n = len(self.cones) + 1
+            self.call("Move the cone and press Space." if n == 1 else "Now cone %d of 3." % n,
+                      "Put it where the pineapples are, and your robot gets them." if n == 1 else "Put it where more pineapples are.")
+            cone.x, cone.y = SPOTS[n - 1]
             self.keys = []
             self.clicked = None
-            yield self.until(lambda: "space" in self.keys or self.clicked)
+            # when he does nothing for a while, it stays where it is
+            yield self.until(lambda: "space" in self.keys or self.clicked, 14)
             x, y = self.clicked[:2] if self.clicked else (cone.x, cone.y)
             down = Actor("cone", clamp(x, 150, 490), clamp(y, 164, 252))
             down.pop()
-            down.number = Words(str(len(self.cones) + 1), down.x, down.y - 34, 2)
+            down.number = Words(str(n), down.x, down.y - 34, 2)
             self.cones.append(down)
             self.sound("drop")
+        tip.remove()
         cone.remove()
         self.me = None
         self.call()
@@ -613,7 +760,7 @@ class Match(Game):
     def follow_cones(self):
         """It goes from cone to cone, comes home and shoots, and then it's his."""
         me = self.robot
-        self.tell("Your robot drives itself now.", None, 3)
+        self.call("Watch your robot drive by itself.")
         for cone in self.cones:
             late = self.time + 3
             while not me.drive_to(cone.x, cone.y) and self.time < late:
@@ -621,26 +768,45 @@ class Match(Game):
             cone.number.remove()
             cone.remove()
         yield from self.bring_home(me)
+        self.call()
         self.banner("Now you drive!", None, 1.4)
 
     # ---- years three and four: a net only counts while it's lit
 
     def take_turns(self):
-        self.tell("A net only counts while it's lit up.")
         on = "blue"
+        turns = 0
         while not self.endgame:
             self.dark = other(on)
             for side, one in self.nets.items():
                 one.lit = side == on
                 one.tint = None if side == on else "#6c6c7c"
             self.sound("page")
-            left = TURN
+            turns += 1
+            if on == "blue" and self.said and self.said[:4] == "Wait":
+                # it's lit up now
+                self.said = None
+                self.call()
+            if turns < 5:
+                if on == "red":
+                    full = len(self.robot.carrying) >= self.robot.load
+                    self.tell("Your net is dark. Wait next to it." if full else "Your net is dark. Get more %s." % self.pieces, "Nothing counts until it's lit up again.", 4)
+                elif turns > 1:
+                    self.tell("Your net is lit up. Throw them in!", None, 3)
+                else:
+                    self.tell("A net only counts while it's lit up.", "The two nets take turns.", 4)
+                # so no other line comes over this one
+                self.asked = self.time + 4
+            left = TURN[on]
             while left > 0 and not self.endgame:
                 left -= self.dt
-                self.nets[on].bar = left / TURN
+                self.nets[on].bar = left / TURN[on]
+                self.wait.alpha = 0 if on == "blue" else 1
+                self.wait.text = "Wait %d" % (int(left) + 1)
                 yield
             self.nets[on].bar = None
             on = other(on)
+        self.wait.remove()
         self.dark = None
         for one in self.nets.values():
             one.lit = False
@@ -649,24 +815,26 @@ class Match(Game):
     # ---- year four: he's the captain and picks two robots, and red gets the rest
 
     def pick_partners(self):
-        self.call("Pick two robots.", "Red gets the other three.")
+        self.call("Pick two robots for your team.", "The arrows go left and right. Red gets the other three.")
         row = self.row = []
         for i, (name, words, best) in enumerate(shuffled(OTHERS)):
-            robot = Actor(name + "-red", 236 + 56 * i, 250 if i % 2 else 190, name=name, best=best, speed=HELP,
+            robot = Actor(name + "-red", 246 + 64 * i, 236 if i % 2 else 204, name=name, best=best, speed=HELP[4],
                           face="south", clicks=True)
             robot.say(words, None)
             row.append(robot)
         at = 2
-        # the key stands under the robot, so it's never in front of the words
-        key = Key("space", 0, 0, scale=1.4)
+        # the key hangs under the robot, so it's never in front of the words
+        tip = KeyPlate("space", "Pick", row[at], side="under")
         while len(row) > 3:
             for robot in row:
                 robot.lit = robot is row[at]
-            key.x = row[at].x
-            key.y = row[at].y + 24
+            tip.who = row[at]
             self.keys = []
             self.clicked = None
-            yield self.until(lambda: self.keys or self.clicked)
+            yield self.until(lambda: self.keys or self.clicked, 20)
+            if not self.keys and not self.clicked:
+                # when he does nothing for a while, he gets this one
+                self.keys = ["space"]
             chosen = self.clicked[2] if self.clicked else None
             if "left" in self.keys:
                 at = max(0, at - 1)
@@ -681,7 +849,7 @@ class Match(Game):
                 chosen.pop(1.3)
                 self.line_up(chosen, "blue", ROWS[0] if len(row) == 4 else ROWS[2])
                 self.sound("right")
-        key.remove()
+        tip.remove()
         self.call()
         for robot, y in zip(row, ROWS):
             self.line_up(robot, "red", y)

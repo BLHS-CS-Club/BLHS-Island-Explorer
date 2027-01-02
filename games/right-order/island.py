@@ -36,7 +36,7 @@ class TallSandwich(Game):
     def play(self):
         for n, tall in enumerate((3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8)):
             if n == 4:
-                self.call("The board goes empty now, so remember what was on it.")
+                self.call("The board goes empty. Remember it.")
             who = Actor(PEOPLE[n % len(PEOPLE)], 680, 186, layer="behind")
             yield who.glide(420, 186, 0.5)
             # there's bread at the bottom and at the top, and in between is whatever they like

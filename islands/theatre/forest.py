@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, clamp, people, pictures, shuffled
+from minigame import Actor, KeyPlate, clamp, people, pictures, shuffled
 
 from room import LEAD, Room
 
@@ -15,7 +15,7 @@ pictures("costumes.png", 100, 122, " ".join("bare%d" % i for i in range(6)))
 pictures("flock.png", 96, 80, "sheep_1 sheep_2 sheep_yells sheep_stands sheep_down", whole=True)
 pictures("beams.png", 512, 112, " ".join("beam%d" % i for i in range(9)), whole=True)
 WALL, LOW = 444, 300                                   # where the castle wall begins, and how far down the hill he can go
-GAP, DOT = 34, 4                                       # how far apart they walk, and how close together the points of his way are
+GAP, DOT, MOST = 28, 4, 4                                       # how far apart they walk, how close together the points of his way are, and how many he can take
 ROUND, FLAT = 56, 25                                   # how wide the king's light is on the hill, and how far it goes up and down
 BALCONY, FLAME = (578, 127), (550, 101)                # where the king stands behind his railing, and where the light in his lantern is
 TOES = 11                                              # how much higher a tree is when you can see its shoes
@@ -39,13 +39,14 @@ def ground(x, y=0):
 
 class Forest(Room):
     title = "The Walking Forest"
-    how = "You're a forest that walks. Bring trees to the castle wall, and stand still when the light comes."
-    controls = [("arrows", "walk"), ("space", "hold it to stand still"), ("mouse", "does both")]
+    how = "You're a forest that walks. Bring trees to the castle wall, and stand still when his light comes."
+    controls = [("arrows", "walk"), ("space", "hold it to stand still"), ("mouse", "he walks to it, hold the button to stand still")]
+    arrows_by = "mouse"
     scene = "castle"
     sign = "middle"                                    # so the start card doesn't hang in front of his tower
     moves = ["leaves", ("glitter", 96, 226, 110, 26), ("glitter", 440, 226, 80, 22), ("sway", 214, 44, 220, 120), ("sway", -20, 10, 110, 110)]
     darkness = 0.38
-    goals = (3, 7, 10)
+    goals = (3, 8, 11)
     school = "In the play the king is safe until the forest walks up to his castle. Then it does."
 
     def start(self):
@@ -63,11 +64,14 @@ class Forest(Room):
         self.coming, self.path = shuffled(range(KIDS)), [(130, 274)]
         self.lx, self.ly, self.goes, self.calls, self.bright = 262, 274, (0, 0), None, 0
         self.still = self.lesson = self.used = self.out = self.caught_it = False
-        self.stunned = self.wind = self.lean = self.odd = self.seen = self.steps = self.since = self.beaten = self.ups = self.beat = self.hm = self.woke = self.fallen = 0
+        self.stunned = self.wind = self.lean = self.odd = self.seen = self.steps = self.since = self.beaten = self.ups = self.beat = self.hm = self.woke = self.fallen = self.hush = 0
         self.quiet = self.swing = self.gust = 0
+        self.to, self.fast, self.leaves = (262, 274), 54, 0    # where the light goes next, how fast, and when it starts
+        self.soon, self.asks, self.idle, self.knows, self.trips, self.stood, self.under = False, 0, 0, 0, 0, 0, False
         self.part = "hill"
         self.thor = self.tree(THOR, 130, 274)
         self.thor.shines = 42
+        self.tip = KeyPlate("space", "Hold", self.thor, now=False)
         self.lights(True)
         for i in range(2):
             self.comes(True)
@@ -117,8 +121,60 @@ class Forest(Room):
         if self.part == "hill":
             self.walks(dt)
             self.looks(dt)
+            self.guides(dt)
         elif self.part == "crown":
             self.thor.steer(300, (60, 294, 600, 294))
+
+    def near(self, most):
+        """True when his light gets to one of them in that many seconds, if he goes on walking now."""
+        way = 120 if self.line else -120
+        if self.thor.x < 60 and way < 0:
+            way = 0
+        dx, dy = self.to[0] - self.lx, self.to[1] - self.ly
+        far = max(1, math.sqrt(dx * dx + dy * dy))
+        t = 0
+        while t <= most:
+            gone = clamp((t - max(0, self.leaves - self.time)) * self.fast / far, 0, 1)
+            x, y = self.lx + dx * gone - way * t, self.ly + dy * gone
+            for it in [self.thor] + self.line:
+                if ((it.x - x) / (ROUND + 3)) ** 2 + ((it.y - y) / (FLAT + 1)) ** 2 < 1:
+                    return True
+            t += 0.12
+        return False
+
+    def guides(self, dt):
+        """The key he needs next hangs over his head. After a few times it only comes back when he stands around or got caught."""
+        if not self.clock:
+            return
+        thor, tip, ready = self.thor, self.tip, [it for it in self.waiting if not it.busy]
+        if self.time > self.asks:
+            self.asks = self.time + 0.1
+            # somebody who has done it a few times hears it later
+            self.soon = self.near((0.75 if self.knows < 4 else 0.45) + (0.12 if self.soon else 0))
+        lit = self.lit(thor)
+        if self.under and not lit and self.still:
+            self.knows += 1
+        self.under = lit and self.still
+        danger = self.soon or self.time < self.hush
+        self.stood = 0 if thor.feet else self.stood + dt
+        self.idle = 0 if thor.feet or danger else self.idle + dt
+        more = ready and len(self.line) < 3 and thor.x < 150
+        it = min(ready, key=lambda t: abs(t.x - thor.x)) if ready and (more or not self.line) else None
+        if it is not self._aimed:
+            self.point(it)
+        tip.aside = (36 if thor.x < 200 else 0), 0             # not under the arrow over the next tree
+        if danger:
+            key = "left" if self.wind < 0 else "right"
+            tip.show("space", "+ [%s] Lean" % key if self.wind else "Hold still", now=self.knows < 4 or not self.still)
+        elif self.trips > 1 and self.idle < 2.5:
+            tip.show()
+        elif not self.line:
+            tip.show("left" if thor.x > 120 and ready else None, "Fetch trees")
+        elif not more or self.idle > 2.5:
+            tip.show("right", "To the wall")
+        else:
+            tip.show()
+        self.tells(danger)
 
     def walks(self, dt):
         thor = self.thor
@@ -137,8 +193,9 @@ class Forest(Room):
                 # a long row is a slow one
                 k = max(112, 170 - 10 * len(self.line)) * dt / math.sqrt(x * x + y * y)
                 was = thor.x, thor.y
-                thor.x = clamp(thor.x + x * k, 40, WALL + 26)
-                thor.y = clamp(thor.y + y * k, ground(thor.x), LOW)
+                thor.x = clamp(thor.x + x * k, 40, WALL - 8)
+                # the hill goes down on his right over there, and whoever stands lower than he does stands in front of his face
+                thor.y = clamp(thor.y + y * k, max(ground(thor.x + d) for d in (-80, -40, 0, 30, 60)) + 3, LOW)
                 moved = (thor.x, thor.y) != was
                 at = self.path[-1]
                 if abs(thor.x - at[0]) + abs(thor.y - at[1]) >= DOT:
@@ -153,6 +210,7 @@ class Forest(Room):
             walks = False
             if not self.still or self.time - self.since < 0.06 * (k + 1):
                 x, y = self.path[max(0, len(self.path) - 1 - (k + 1) * GAP // DOT)]
+                y = max(ground(x), min(y, thor.y - 2 - k))     # they walk behind him, so he never loses himself in his own forest
                 far = math.sqrt((x - it.x) ** 2 + (y - it.y) ** 2)
                 if far > 3:
                     # the further behind he is, the faster he goes
@@ -170,6 +228,10 @@ class Forest(Room):
             it.angle = self.lean if self.still else 3 * math.sin(it.moved * 25)
         for it in list(self.waiting):
             if not it.busy and abs(it.x - thor.x) < 48 and abs(it.y - thor.y) < 44:
+                if len(self.line) >= MOST:
+                    if moved and not it.bubble:
+                        it.say("Come back for me!", 1.4)
+                    continue
                 self.waiting.remove(it)
                 self.line.append(it)
                 it.hop(14)
@@ -185,10 +247,10 @@ class Forest(Room):
             self.home.append(it)
             it.angle = 0
             self.run(self.runs(it, 478 + 31 * (n % 5) + 14 * (n // 5 % 2), 260 + 19 * (n // 5)))
-        self.good(self.line[0], 0, "+%d" % many)
+        self.good((566, 226), 0, "+%d" % many)        # at the wall, and not on the key over his head
         self.score = len(self.home)
         self.line = []
-        self.tells()
+        self.trips += 1
         if self.score == KIDS:
             self.clock = 0.3
 
@@ -222,7 +284,7 @@ class Forest(Room):
         near = [t for t in us if t.feet and (self.bright > self.time or self.lit(t))]
         if near and self.lesson and self.time > self.stunned:
             self.seen += dt
-            if self.seen > 0.2:
+            if self.seen > 0.3 + 0.04 * self.lost_rounds:
                 self.caught(near)
         else:
             self.seen = max(0, self.seen - dt)
@@ -239,7 +301,7 @@ class Forest(Room):
         # and in the wind whoever doesn't bend
         if self.wind and lit and self.lean * self.wind < 5 and self.time > self.stunned:
             self.odd += dt
-            if self.odd > 0.9:
+            if self.odd > 1.5 + 0.5 * self.lost_rounds:
                 self.caught([t for t in us if self.lit(t)], "BEND, tree!")
         else:
             self.odd = max(0, self.odd - 2 * dt)
@@ -251,10 +313,18 @@ class Forest(Room):
         self.shake(5)
         self.sound("gasp")
         self.king.say(text or ALARM[self.beaten % len(ALARM)], 1.6, big=True)
+        self.knows = 0
+        # the first time is only a warning, and after a lost round he never loses more than one
+        who = [it for it in who if it is not self.thor][:0 if self.beaten == 1 else 1 if self.lost_rounds else 2]
         for it in who:
-            if it is not self.thor:
-                self.line.remove(it)
-                self.run(self.flees(it))
+            self.line.remove(it)
+            self.run(self.flees(it))
+        why = "You have to lean with the wind" if text else "He saw you walk in his light"
+        lost = "%d trees ran back. Get them again" % len(who) if len(who) > 1 else "1 tree ran back. Get it again" if who else "Hold Space until it's gone"
+        if self.wind:
+            # the key over his head says something new then, so the line on top says what it's for
+            why, lost = "Hold Space and press %s to lean" % ("right" if self.wind > 0 else "left"), why + (". " + lost if who else "")
+        self.tell(why, lost, 2.6)
         self.thor.wiggle()
         self.bad(self.thor)
 
@@ -282,7 +352,7 @@ class Forest(Room):
     def shines_on(self):
         """The light goes from one side of the hill to the other and back, higher up or further down every time, so there's a way around it.
         Sometimes it turns round in the middle. The king turns his head first."""
-        way = 1
+        way = -1                                       # the first time it goes away from him
         while self.part == "hill":
             quick, self.calls = self.calls, None
             if quick:
@@ -292,10 +362,17 @@ class Forest(Room):
                 x, y = 293 + 134 * way, random.choice([y for y in (250, 270, 299) if abs(y - self.ly) > 8])
                 if self.clock and self.clock < 58 and random.random() < 0.34:
                     x = random.randint(210, 330)
+                if self.stood > 3:
+                    # somebody who has stood there for a while gets a way out: the light ends next to his row and not on it
+                    row = [t.x for t in [self.thor] + self.line]
+                    x = max(20, min(x, min(row) - 95)) if way < 0 else min(480, max(x, max(row) + 95))
             self.swing = max(self.swing, 9 if quick else 5)
             self.king.face = "south-west" if x > 300 else "west"
-            yield 0.1 if quick else 0.34
-            fast = 300 if quick else self.harder(150, 270) * (0.6 if self.beaten > 1 + self.score // 4 else 1)      # slower for somebody who gets caught a lot
+            fast = 300 if quick else self.harder(140, 270) * (0.6 if self.beaten > 1 + self.score // 4 else 1)      # slower for somebody who gets caught a lot
+            fast *= 1 - 0.06 * self.lost_rounds
+            wait = 0.1 if quick else 0.34
+            self.to, self.fast, self.leaves = (x, y), fast, self.time + wait
+            yield wait
             while self.part == "hill" and not self.calls:
                 far = math.sqrt((x - self.lx) ** 2 + (y - self.ly) ** 2)
                 if far < 3:
@@ -306,17 +383,20 @@ class Forest(Room):
                 self.puts_light()
                 if self.still and abs(self.lx - self.thor.x) < 6 and not self.king.bubble and self.lit(self.thor):
                     self.king.say(random.choice(TREES), 1.5)
-                    if self.line and random.random() < 0.6:
+                    if self.line and not any(it.bubble for it in self.line) and random.random() < 0.6:
                         random.choice(self.line).say(random.choice(HUSH), 1)
                 yield
             self.goes = 0, 0
             if not self.calls:
-                yield random.uniform(0.1, 0.3) + (0.8 if quick else 0)
+                # he looks longer at both ends in the beginning, so there's a moment to walk
+                rest = random.uniform(0.1, 0.3) + (0.8 if quick else self.harder(0.9, 0.1) + 0.1 * self.lost_rounds)
+                self.to, self.leaves = (293 - 134 * (way if not quick else -way), 274), self.time + rest + 0.34
+                yield self.until(lambda: self.calls, rest)
 
     def lights(self, on):
         """His lantern is open, or its little door is shut."""
         self.on = on
-        self.pool.alpha, self.beam.alpha, self.glow.shines = (0.62, 0.5, ROUND + 6) if on else (0, 0, 0)
+        self.pool.alpha, self.beam.alpha, self.glow.shines = (0.85, 0.5, ROUND + 14) if on else (0, 0, 0)
         self.puts_light()
 
     def puts_light(self):
@@ -333,8 +413,7 @@ class Forest(Room):
 
     def play(self):
         """The first light comes slowly and waits for him. Then there's wind, there are sheep, the queen walks in her sleep, and thunder."""
-        self.job("The light is coming! Hold Space and stand still")
-        self.hint("space", self.thor, lambda: self.lesson)
+        self.job("Hold Space when the light comes", "Then you look like a tree")
         calm = 0
         while calm < 0.5 and not (self.woke and self.time > self.woke + 14):
             if not self.woke and (self.holding or self.used or self.thor.feet):
@@ -346,19 +425,15 @@ class Forest(Room):
                 k = min(far, (54 if self.time < 8 else 80) * self.dt) / far
                 self.lx, self.ly = self.lx + dx * k, self.ly + dy * k
                 self.puts_light()
+            self.tip.show("space", "Hold", now=self.lit(self.thor))
             calm = calm + self.dt if self.still and self.lit(self.thor) else 0
             yield
         self.king.say("Hm. Just trees.", 1.8)
         self.lesson = True
         yield 0.5
-        self.clock = 74
-        self.tells()
-        if self.waiting and not self.line:
-            self.point(self.waiting[0])
+        self.clock = 76
         self.run(self.shines_on())
         self.run(self.more())
-        yield self.until(lambda: self.line, 8)
-        self.point()
         for at, what in ((60, self.thunder), (50, self.windy), (39, self.flock), (25, self.sleepwalk), (21, self.thunder), (12, self.thunder)):
             yield self.until(lambda: self.part != "hill" or self.clock < at)
             if self.part != "hill":
@@ -369,17 +444,26 @@ class Forest(Room):
         while self.part == "hill":
             yield 4
             self.comes()
-            if self.line and not self.still and random.random() < 0.45:
+            if self.line and not self.still and not any(it.bubble for it in self.line) and random.random() < 0.45:
                 random.choice(self.line).say(random.choice(TALKS), 1.6)
 
-    def tells(self):
-        self.job("Bring trees to the castle wall", "%d of %d are there" % (len(self.home), KIDS))
+    def tells(self, danger=False):
+        many, way = len(self.line), "right" if self.wind > 0 else "left"
+        if self.wind and "Lean" in self.tip.text:
+            self.job("Hold Space and press %s to lean" % way, "In the wind even a tree bends")
+        elif danger:
+            self.job("Hold Space until the light is gone", "Then you look like a tree")       # the same as the key over his head
+        elif many:
+            self.job("Walk right to the castle wall", "%d tree%s you" % (many, " follows" if many == 1 else "s follow"))
+        else:
+            self.job("Go left and touch a tree", "%d of %d are at the wall" % (len(self.home), KIDS))
 
     def windy(self):
         self.wind = random.choice((-1, 1))
-        self.tell("Wind! Stand still and lean with the leaves", "Hold Space and %s" % ("right" if self.wind > 0 else "left"), 5)
+        self.tell("Wind! Lean with the leaves", "When his light comes, hold Space and press %s" % ("right" if self.wind > 0 else "left"), 4)
         end = self.time + 12
-        while self.time < end and self.part == "hill":
+        # when he has just been caught it blows a bit longer, until he has read how to lean
+        while self.time < max(end, self.stunned + 1.6) and self.part == "hill":
             leaf = Actor(random.choice(("green-leaf", "maple-leaf", "yellow-leaf")), -20 if self.wind > 0 else 660, random.randint(220, 300), z=random.randint(20, 190), layer="air", shadow=False, rolls=True)
             leaf.glide(leaf.x + 700 * self.wind, leaf.y + random.randint(-10, 20), random.uniform(1, 1.6))
             self.after(1.65, leaf.remove)
@@ -388,11 +472,11 @@ class Forest(Room):
 
     def graze(self):
         """Three sheep that are in the play too. As long as nobody looks they walk around on two legs."""
-        for i in range(3):
+        for i in range(0 if self.sheep else 3):
             one = Actor("sheep_1", 176 + 84 * i + random.randint(-16, 16), (272, 296, 284)[i], shadow=False)
             one.way, one.runs, one.wait, one.mid, one.flees = random.choice((-1, 1)), 0, 0, 250 + 60 * (i - 1), False
             one.voice = Actor(None, one.x, one.y, shadow=False)
-            one.attach(one.voice, 0, -112)
+            one.attach(one.voice, 0, -152)
             one.pop()
             self.sheep.append(one)
 
@@ -418,9 +502,10 @@ class Forest(Room):
                     one.way = 1 if one.x < one.mid else -1
                 if abs(one.x - self.thor.x) < 62 and abs(one.y - self.thor.y) < 40:
                     one.way = 1 if one.x > self.thor.x else -1                 # it doesn't stand in front of his face
-                one.x += 15 * one.way * dt
+                hurries = one.y > self.thor.y and abs(one.x - self.thor.x) < 38     # it's right in front of him, so it gets out of there
+                one.x += (60 if hurries else 15) * one.way * dt
                 one.y = ground(one.x, one.y)
-                step = int(self.time * 3.4 + i / 2) % 2
+                step = int(self.time * (8 if hurries else 3.4) + i / 2) % 2
                 one.flip, one.picture, one.z = one.way < 0, ("sheep_1", "sheep_2")[step], 2 * step
 
     def bolts(self, one, x, y):
@@ -440,6 +525,7 @@ class Forest(Room):
     def flock(self):
         """When a sheep yells, the king looks at the sheep, and that can help."""
         self.graze()
+        self.tell("Sheep! Walk around them", "When you bump into one, it yells and the light comes", 5)
         while self.part == "hill":
             for one in self.sheep:
                 if self.time > one.runs and self.thor.feet and abs(one.x - self.thor.x) < 40 and abs(one.y - self.thor.y) < 22:
@@ -465,27 +551,35 @@ class Forest(Room):
         queen.attach(Actor("paper_crown", shadow=False, scale=0.8), 0, -52)
         queen.attach(Actor("lit_lantern", shadow=False, scale=0.8), -21, -8)
         self.tell("The queen walks in her sleep", "Don't bump into her", 4)
+        voice = Actor(None, 0, 0, shadow=False)
         while queen.x > 30 and self.part == "hill":
             queen.x -= 44 * self.dt
             queen.y = 272 + 16 * math.sin(queen.x / 50)
-            if abs(queen.x - self.thor.x) < 32 and abs(queen.y - self.thor.y) < 26 and not queen.bubble:
+            if abs(queen.x - self.thor.x) < 32 and abs(queen.y - self.thor.y) < 26 and not voice.bubble:
+                voice.x, voice.y = self.thor.x + 78, queen.y - 74            # next to his face and not over it
                 if self.thor.feet:
-                    queen.say("Oh! A tree.", 1.4)
+                    voice.say("Oh! A tree.", 1.4)
                     self.calls = queen.x, queen.y
                 else:
-                    queen.say("Nice tree.", 1.4)
+                    voice.say("Nice tree.", 1.4)
             yield
         queen.remove()
+        voice.remove()
 
     def thunder(self):
         """Somebody says the name of the play. You never do that in a theater."""
-        who = random.choice(self.waiting or self.line or self.home or [self.thor])
+        at = self._aimed                               # the arrow over that one covers what the ones next to it say
+        who = random.choice((self.line or self.home if at else []) or self.waiting or self.line or self.home or [self.thor])
         who.say("I love Mac...", 0.8)
         yield 0.7
-        for it in (self.line + self.waiting + self.home)[:4]:
-            if it is not who:
+        loud = [who]
+        for it in self.line + self.waiting + self.home:
+            # not on top of each other
+            if len(loud) < 4 and all(abs(it.x - one.x) > 50 for one in loud + [at] * bool(at)):
                 it.say("SHHH!", 0.9)
-        self.tell("Never say the name of the play! Stand still", None, 2.6)
+                loud.append(it)
+        self.hush = self.time + 1.75
+        self.tell("Hold Space! It's going to thunder", "Somebody said the name of the play", 2.4)
         self.shake(2, 1)
         yield 1.1
         self.bright = self.time + 0.55
@@ -500,7 +594,10 @@ class Forest(Room):
     def ending(self):
         """All fifteen climb onto each other, and nobody moves while he looks."""
         self.part, self.wind, self.bright = "climb", 0, 0
-        self.job("Everybody to the wall!")
+        self.busy = 0
+        self.tip.show()
+        self.point()
+        self.job("%d tree%s got to the wall" % (len(self.home), "" if len(self.home) == 1 else "s"), "Now all of you climb up")
         self.lights(False)
         if not self.sheep:
             self.graze()
@@ -546,8 +643,11 @@ class Forest(Room):
         """One more climbs up when he says so. Whoever is too slow for them gets one that climbs by itself."""
         self.ups = 0
         self.job("Press up! One more tree climbs", "%d of 15 are in it" % len(self.placed))
-        yield self.until(lambda: self.ups, 1.6)
         it = self.crowd.pop(0)
+        self.tip.who = it
+        self.tip.show("up", "Climb")
+        yield self.until(lambda: self.ups, 1.6)
+        self.tip.show()
         yield from self.climbs(it, 0.45 if it is self.thor else 0.22)
 
     def climbs(self, it, seconds):
@@ -571,7 +671,7 @@ class Forest(Room):
 
     def comes_out(self, row):
         """The door creaks, and then he looks down for a moment. A tree in the air is strange even for him."""
-        self.job("Don't move!")
+        self.job("Don't press anything!", "He's looking at you")
         self.sound("door_open")
         yield 0.45
         king, began, end = self.king, self.time, self.time + random.uniform(1, 1.5)

@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, people, pictures
 
 people("boy-green-hoodie boy-knit-hat boy-letterman girl-braids girl-curls girl-blond-curls girl-red-braids boy-red-hair girl-goggles boy-backpack")
 HOME = people("boy-teal-shirt girl-rain-jacket boy-teal-hat girl-headscarf boy-blond-letterman girl-blue-rain-jacket boy-gray-jersey girl-curls")
@@ -10,9 +10,13 @@ SEATS = "abcdefghi"
 pictures("row.png", 50, 72, ["row-%s-%s" % (who, way) for who in SEATS for way in ("back", "left", "right", "front")])
 FLOOR = 250                                          # where people stand
 GOLD, RED = "#ffd98a", "#d8553d"
-LOUD, FINE = 0.75, 1.6                               # so many seconds a word is loud, and so many it's still good
+TEAL = "#7ff5dc"                                     # like the band on the microphone
+LOUD, FINE = 0.9, 1.8                                # so many seconds a word is loud, and so many until it's only whispered
+AHEAD = 0.9                                          # so many seconds before somebody says it he sees where a word will fly
 STEPS = [(397 + 17.6 * i, 137 + 13.75 * i) for i in range(9)]    # the black stairs, from the top to the bottom
 CIRCLE = [(math.cos(k * math.pi / 16), math.sin(k * math.pi / 16)) for k in range(33)]
+# where a key can hang next to the microphone, and for each way the order it tries them in
+BESIDE = {"left": (-58, 74, ("left", "up", "down", "right")), "right": (58, 74, ("right", "up", "down", "left")), "up": (0, 34, ("up", "right", "left", "down")), "down": (0, 110, ("down", "right", "left", "up"))}
 ROWDY = ("ACHOO", "HONK", "CLANG", "WOOF", "RIIING", "LA LA LA")
 NOISY = "#ff8a6a"
 CALM, BIG, SMALL, QUICK, SUNG, HIGHUP, GREY = "#fff3d6", "#ffcf5a", "#9fd8ff", "#ffffff", "#ff9ecb", "#ffb27a", "#a9a3b5"
@@ -53,10 +57,11 @@ class Caption:
 
 class Hall(Game):
     title = "What Would You Do?"
-    how = "You hold the microphone. Catch what people say, but keep the microphone out of the golden corners, or everybody at home sees it."
-    controls = [("arrows", "move the microphone"), ("mouse", "moves it too")]
+    how = "Words fly out of people's mouths. Hold the microphone in their way. The golden corners are what people see on TV, so stay out of them, and out of every red circle."
+    controls = [("arrows", "move the microphone"), ("mouse", "the microphone follows it")]
+    arrows_by = "mouse"
     scene = "hall1"
-    goals = (31, 48, 64)
+    goals = (48, 70, 86)
     moves = []
     sounds_like = "class"
     school = "What Would You Do? was a part of Good Morning Bonney Lake, our school's own show."
@@ -71,12 +76,12 @@ class Hall(Game):
         for one in self.upstairs:
             one.wait = 1 + 3 * random.random()
         self.horn = Actor("horn", 387, 186, z=0, shadow=False)
-        self.tx, self.ty, self.x, self.y, self.vx, self.vy, self.long = 320, 150, 320, 150, 0, 0, 0
+        self.tx, self.ty, self.x, self.y, self.vx, self.vy, self.long = 395, 90, 395, 90, 0, 0, 0    # away from where words fly by themselves
         self.used = None
-        self.thor = Actor("thor", 320, 304, face="north", shadow=False)
+        self.thor = Actor("thor", 395, 304, face="north", shadow=False)
         self.thor.attach(Actor("phones", shadow=False), 0, -38)
-        self.pole = Actor("boom_pole", 320, 299, joint="top", shadow=False)
-        self.mic = Actor("fluffy", 320, 165, joint=(29, 28), layer="air", shadow=False)
+        self.pole = Actor("boom_pole", 390, 299, joint="top", shadow=False)
+        self.mic = Actor("fluffy", 390, 103, joint=(29, 28), layer="air", shadow=False)
         self.chairs = [Actor("chairs_left", 82, 330, shadow=False), Actor("chairs_right", 536, 330, shadow=False)]
         self.heads = []
         for i, x in enumerate((36, 118, 190, 446, 522, 604)):
@@ -87,6 +92,13 @@ class Hall(Game):
         self.deaf, self.peek, self.saw, self.all, self.got, self.told = 0, 0, 0, 0, 0, False
         self.asked, self.inside = None, False
         self.live = Caption(299)
+        # where the next word flies by. the first answers show it all the time, and later only whoever needs it
+        n = min(2, self.lost_rounds)
+        self.slow, self.reach = 1 + 0.1 * n, 3 * n
+        self.next, self.row, self.missed, self.hits, self.checks, self.says_now = None, 0, 0, 0, 0, None
+        self.spot = Line([(31 * c, 21 * d) for c, d in CIRCLE], TEAL, 2, alpha=0)
+        self.here = Words("Hold it here", 0, 0, 2, TEAL, plate=True, alpha=0)
+        self.tip = KeyPlate(None, "", self.mic)
 
     # ---- the microphone hangs on a long pole that bends
 
@@ -100,7 +112,136 @@ class Hall(Game):
             self.flies(w, dt)
         for r in list(self.rings):
             self.rises(r, dt)
+        self.guides(dt)
         self.breathes(dt)
+
+    # ---- the teal circle is where the next word flies by
+
+    def loud(self, x, y, more=10):
+        """The noise this spot is in, or None."""
+        for r in self.rings:
+            if (r.x - x) ** 2 + (r.mid - y) ** 2 < (r.r + more) ** 2:
+                return r
+        return None
+
+    def crosses(self, w, near=None):
+        """Where he can get it, out of the corners and away from noises. It's never farther than it has to be."""
+        best, t = None, max(0, w.t)
+        early = t - w.t
+        for k in range(20):
+            at = t + 0.05 + 0.14 * k
+            if at > w.life or (w.waits and k and at > 1.1):
+                break
+            x, y = w.way(min(at, 1.1) if w.waits else at)    # a word that waits for him stays where it is
+            y -= 8
+            if not (30 < x < 610 and 50 < y < 272) or self.sees(x, y) or self.loud(x, y, 16):
+                continue
+            if near:
+                if abs(x - near.x) < 20 and abs(y - near.y) < 14:
+                    return near
+                continue
+            far = math.sqrt((x - self.x) ** 2 + (y - self.y) ** 2)
+            late = max(0, far / 260 + (0.5 if far > 30 else 0) - (at - t + early))    # he has to see it first, and then get there
+            price = at - t + far / 160 + 4 * late
+            if best is None or price < best[0]:
+                best = (price, x, clamp(y, 62, 262), late)
+        return best
+
+    def guides(self, dt):
+        """It goes from word to word. When he has done it a few times it gets pale, and after a miss it's back."""
+        self.checks -= dt
+        ring = self.loud(self.x, self.y)
+        if self.checks < 0:
+            self.checks = 0.1
+            shown = self.spot if self.next else None
+            old, self.next = self.next, None
+            hopeless = None
+            for w in self.air:
+                if w.t < -AHEAD:
+                    break
+                if w is old and self.crosses(w, shown):
+                    self.next = w
+                    break
+                where = self.crosses(w)
+                if where and where[3] > 0.35 and not w.waits:    # he can't get this one anymore, so maybe the one after it
+                    hopeless = hopeless or (w, where)
+                elif where:
+                    self.next, self.goal_x, self.goal_y = w, where[1], where[2]
+                    break
+            if not self.next and hopeless:
+                self.next, self.goal_x, self.goal_y = hopeless[0], hopeless[1][1], hopeless[1][2]
+            if not self.next and ring:                  # nothing to catch, but it gets loud right here
+                dx, dy = self.x - ring.x, self.y - ring.mid
+                d = max(1, math.sqrt(dx * dx + dy * dy))
+                self.goal_x, self.goal_y = clamp(ring.x + dx / d * (ring.r + 30), 36, 604), clamp(ring.mid + dy / d * (ring.r + 30), 62, 262)
+        on = self.next or ring
+        early = len(self.tapes) < 2
+        bright = 1 if early or self.row < 4 or ring or self.inside else 0.5 if self.row < 9 or self.lost_rounds else 0
+        spot = self.spot
+        if on:
+            if spot.alpha < 0.05:
+                spot.x, spot.y = self.goal_x, self.goal_y
+            f = min(1, 14 * dt)
+            spot.x, spot.y = spot.x + (self.goal_x - spot.x) * f, spot.y + (self.goal_y - spot.y) * f
+        spot.alpha = bright if on else 0
+        dx, dy = self.goal_x - self.x, self.goal_y - self.y
+        there = abs(dx) < 24 and abs(dy) < 18
+        spot.scale = 1 if there else 1 + 0.08 * math.sin(7 * self.time)
+        spot.wide = 3 if there else 2
+        full, faces = self.crowd(), [(o.x, o.y - o.z - 56, 15, 15) for o in self.upstairs + [n.who for n in self.rings] if o.alpha]
+        # at the bell the words are everywhere, so there it's only the circle
+        if on and not there and self.used != "mouse" and (ring or self.evening != 1 and (early or self.row < 2)):
+            across = abs(dx) > 1.3 * abs(dy) if self.tip.text[1:3] in ("up", "do") else abs(dx) > 0.7 * abs(dy)
+            key = ("right" if dx > 0 else "left") if across else "down" if dy > 0 else "up"
+            places = [BESIDE[k] for k in BESIDE[key][2]]    # on the side it has to go to, or wherever no word is
+            self.key_at = self.free([(self.mic.x + k[0], self.mic.y + k[1] - 85) for k in places], 14, 13, full + faces, self.key_at if key == self.tip.text[1:-1] else None) or 0
+            self.tip.aside = places[self.key_at][0], places[self.key_at][1] - 40
+            self.tip.show(key)
+            full.append((self.mic.x + self.tip.aside[0], self.mic.y + self.tip.aside[1] - 45, 14, 13))
+        else:
+            self.tip.show()
+        self.here.alpha = 0
+        if on and not ring and self.evening != 1 and (not self.tapes or self.missed > 2):
+            x = clamp(spot.x, 64, 576)
+            places = [(x, spot.y + 42), (x, spot.y - 28), (spot.x + 96, spot.y + 9), (spot.x - 96, spot.y + 9), (x, spot.y + 66), (spot.x + 96, spot.y + 38), (x, spot.y - 52)]
+            full += [(self.x, self.y, 35, 19)] + [(f.x, f.y, f.w / 2, f.h / 2) for f in self.frames]
+            spots = [(a, b - 9) for a, b in places]
+            at = self.free(spots, 58, 13, full + faces, self.here_at)
+            self.here_at = self.free(spots, 58, 13, full) if at is None else at
+            if self.here_at is not None:                # when there's no room, the circle has to do it alone
+                self.here.x, self.here.y = places[self.here_at]
+                self.here.alpha = 1
+        for w in self.air:
+            w.plate = w is self.next and w.t > 0 and bright > 0
+        now = "Get out of the red circle" if ring else "Get out of the picture" if self.inside else "Hold it where the next word flies by" if bright == 1 else "Catch what they say"
+        if now != self.says_now:
+            self.says_now = now
+            self.count()
+
+    def crowd(self):
+        """Where the words are and will be in a moment, the word Missed, and the faces. Each one is its middle and half its size."""
+        full = []
+        for w in self.air:
+            if w.t > -0.15:
+                t = max(0, w.t)
+                x, y = w.way(t)
+                x2, y2 = (x, y) if w.waits else w.way(t + 0.35)
+                full.append(((x + x2) / 2, (y + y2) / 2 - 9, abs(x - x2) / 2 + wide(w.text) * w.size / 4 + 5, abs(y - y2) / 2 + 5 + 4 * w.size))
+        if 0 < self.told_at and self.time < self.told_at + 1.15:
+            full.append((self.told_x, 246, 32, 24))
+        for f in self.frames:
+            full.append((f.who.x, f.who.y - f.who.z - 56, 15, 15))
+        return full
+
+    def free(self, places, w, h, full, old=None):
+        """The number of the first place where nothing is in the way. It stays where it was as long as it can."""
+        for n in ([] if old is None else [old]) + list(range(len(places))):
+            x, y = places[n]
+            if w < x < 640 - w and 66 + h < y < 288 - h and not any([abs(x - a) < w + c and abs(y - b) < h + d for a, b, c, d in full]):
+                return n
+        return None
+
+    goal_x, goal_y, told_at, told_x, key_at, here_at = 320, 150, 0, 320, 0, None
 
     def breathes(self, dt):
         """The sun goes down while they film, dust floats in the light, and the front row turns to whoever talks."""
@@ -198,10 +339,10 @@ class Hall(Game):
         if not self.told and self.peek > 0.25:
             self.told = True
             now.who.say("I can see your microphone.", 1.8)
-        if self.peek > 0.5:
+        if self.peek > 0.6 + 0.15 * self.lost_rounds:
             self.peek = 0
             self.sound("wrong")
-            if self.score > 0:
+            if self.score > 0 and self.tapes:           # the first answer is free
                 self.score -= 1
                 self.float("-1", self.mic, "bad")
                 self.count()
@@ -213,12 +354,10 @@ class Hall(Game):
         for i, word in enumerate(text.split()):
             self.said.append("")
             one = Words(word.replace("_", " "), 0, -80, size, color, alpha=0)
-            one.who, one.n, one.t, one.life, one.waits = who, len(self.said) - 1, -gap * i, life, waits and i == 0
+            one.who, one.n, one.t, one.life, one.waits = who, len(self.said) - 1, -gap * i, life, waits
             one.way = self.bound(way, i)
             self.air.append(one)
             self.all += 1
-            if one.waits:
-                self.first = one
 
     def bound(self, way, i):
         return lambda t: way(i, t)
@@ -226,45 +365,43 @@ class Hall(Game):
     def flies(self, w, dt):
         if w.t < 0 <= w.t + dt:
             w.who.hop(5, 0.16)
-        w.t += dt
+        if w.waits and any([one.waits and one.t >= 1.1 for one in self.air if one is not w]):
+            return                                      # the one before is still waiting for him
+        w.t += dt / self.slow
         if w.t < 0:
             return
-        if w is self.first and w.t > 0.4 and not self.shown:
-            self.shown = True
-            self.point(w)
-        if w.waits and w.t > 0.62:                      # the very first one waits until he has it
-            w.waits -= dt / 5
-            w.t = 0.62
+        if w.waits and w.t > 1.1:                       # the very first ones wait until he has them
+            w.waits -= dt / (4 if w.n else 8)
+            w.t = 1.1
             if w.waits <= 0:
                 w.waits = False
         w.x, w.y = w.way(w.t)
         full = min(1, w.t / 0.12)
-        w.scale = full * (1 + 0.1 * math.sin(7 * self.time) if w.waits else 1 if w.t < FINE else max(0.6, 1 - 0.5 * (w.t - FINE)))
-        w.alpha = 1 if w.t < LOUD else 0.86 if w.t < FINE else 0.5
-        if self.deaf <= 0 and not self.inside and abs(w.x - self.x) < 25 + 2.2 * len(w.text) * w.size and abs(w.y - 8 - self.y) < 18 + 3 * w.size:
+        w.scale = full * (1 + 0.1 * math.sin(7 * self.time) if w.waits else 1 if w.t < FINE else max(0.8, 1 - 0.4 * (w.t - FINE)))
+        w.alpha = 1 if w is self.next or w.t < LOUD else 0.8 if w.t < FINE else 0.6
+        if self.deaf <= 0 and not self.inside and abs(w.x - self.x) < 25 + self.reach + 2.2 * len(w.text) * w.size and abs(w.y - 8 - self.y) < 18 + self.reach + 3 * w.size:
             self.catches(w)
         elif w.t > w.life:
             self.air.remove(w)
             w.remove()
             self.said[w.n] = "..."
+            self.row, self.missed = 0, self.missed + 1
+            if self.evening != 1 and self.time > self.told_at + 1.2:    # at the bell there are too many
+                end = min(580, 320 + self.live.long / 2)    # right over its dots, or beside them when a word is there
+                places = [end, end + 70, end - 70, end + 130, end - 130]
+                self.told_x = places[self.free([(x, 246) for x in places], 32, 20, self.crowd() + [(self.x, self.y, 30, 14)]) or 0]
+                self.told_at = self.time
+                self.after(0.05, lambda: self.float("Missed", (self.told_x, 258), "bad"))
             self.shows()
-
-    first, shown = None, False
 
     def catches(self, w):
         self.air.remove(w)
-        if w is self.first:
-            self.first = None
-            self.point(None)
-        clear = w.t < FINE
-        self.said[w.n] = w.text if clear else w.text.lower()
-        if clear:
-            self.got += 1
-            self.score += 1
-            self.sound("mark")
-            self.mic.pop(1.2)
-        else:
-            self.sound("tap")
+        self.said[w.n] = w.text if w.t < FINE else w.text.lower()    # a late one is only a whisper at home, but it's there
+        self.got += 1
+        self.score += 1
+        self.row, self.missed = self.row + 1, 0
+        self.sound("mark")
+        self.mic.pop(1.2)
         self.run(self.lands(w))
 
     def lands(self, w):
@@ -276,7 +413,7 @@ class Hall(Game):
         self.count()
 
     def count(self):
-        self.call("Catch what they say", "%d of %d words %s clear" % (self.score, TOTAL, "is" if self.score == 1 else "are"))
+        self.call(self.says_now or "Catch what they say", "%d of %d words %s clear" % (self.score, TOTAL, "is" if self.score == 1 else "are"))
 
     def shows(self):
         self.live.show(self.said)
@@ -321,14 +458,16 @@ class Hall(Game):
         for one in self.heads:
             if one is not r.who:
                 one.hop(random.uniform(3, 8), 0.2)
-        loud = Words(r.word, r.x, r.mid + 14, 3, NOISY)
+        loud = Words(r.word, r.x, r.mid - (47 if r.word == "CLANG" else 20), 3, NOISY)    # over the head, so he sees the face
         loud.pop(1.5)
         self.after(0.6, loud.remove)
         if math.sqrt((r.x - self.x) ** 2 + (r.mid - self.y) ** 2) < r.r + 10:
             self.deaf = 0.6
-            self.score = max(0, self.score - 2)
+            self.hits += 1
+            less = 0 if self.hits == 1 else 1 if self.lost_rounds else 2    # the first time only tells him
+            self.score = max(0, self.score - less)
             self.said.append(r.word)
-            self.float("-2", self.mic, "bad")
+            self.float("Too loud! -%d" % less if less else "Too loud!", self.mic, "bad")
             self.shows()
             self.count()
 
@@ -338,7 +477,7 @@ class Hall(Game):
     # ---- one question after the other
 
     def quiet(self):
-        yield self.until(lambda: not self.air and not self.rings, 12)
+        yield self.until(lambda: not self.air and not self.rings, 24)
 
     def asks(self, question):
         """The next question comes in from the side, where nobody's face is."""
@@ -426,7 +565,7 @@ class Hall(Game):
         yield from self.asks("You're stuck on the black stairs.")
         a = self.comes("boy-green-hoodie", 101, 206, face="east")
         self.shot(a)
-        self.talks(a, "I_LIVE HERE NOW", lambda i, t: (128 + 66 * t, 163 - 5 * math.sin(3 * t)), 2.5, 0.9, waits=True)
+        self.talks(a, "I_LIVE HERE NOW", lambda i, t: (128 + 66 * t, 163 - 5 * math.sin(3 * t)), 2.6, 0.9, waits=True)
         yield from self.aired()
         self.keeps()
         b = self.comes("boy-knit-hat", 484, 206, face="west")
@@ -437,7 +576,7 @@ class Hall(Game):
         yield a.glide(104, FLOOR, 0.5)
         yield a.glide(296, FLOOR, 1.2)
         a.face = "east"
-        self.noise("ACHOO", a, 58, 8, lean=-15, says="Ah... ah...")
+        self.noise("ACHOO", a, 58, 8, wait=1.8, lean=-15, says="Ah... ah...")
         yield from self.aired()
         self.leaves(a, b)
 
@@ -448,14 +587,14 @@ class Hall(Game):
         self.shot(c)
         self.talks(c, "GIVE HIM A FRY BUT ONLY ONE", self.heavy, 3, 0.74, BIG, 3)
         waiter = Actor("boy-gray-jersey", 700, FLOOR + 6, face="west")
-        self.run(self.plates(waiter, 330))
+        self.after(1.9, lambda: self.run(self.plates(waiter, 330)))
         yield from self.aired()
         self.keeps()
         d = self.comes("girl-braids", 700, face="west")
         self.cuts()
         yield d.glide(412, FLOOR, 1)
         self.shot(d)
-        self.talks(d, "SAY HI AND THEN LEAVE", lambda i, t: (384 - 34 * math.sin(2 * i) * t, 206 + 50 * t), 1.6, 0.8, SMALL, 2)
+        self.talks(d, "SAY HI AND THEN LEAVE", lambda i, t: (384 - (50 + 12 * math.sin(2 * i)) * t, 204 + 26 * t), 2.3, 0.8, SMALL, 2)
         yield from self.aired()
         self.leaves(c, d, waiter)
 
@@ -563,14 +702,14 @@ class Hall(Game):
         return x + (x2 - x) * u, y + (y2 - y) * u - 44 * u * (1 - u) - 6
 
     def pink_out(self):
-        """Two friends who finish each other's sentence, and in the front row somebody has a cold. It's catching."""
+        """Two friends who finish each other's sentence, three words each, and in the front row somebody has a cold. It's catching."""
         yield from self.asks("It's Pink Out tonight, and you forgot.")
         g, h = self.comes("boy-red-hair", 140, face="east"), Actor("girl-headscarf", 500, FLOOR, face="west")
         self.shot(g)
         self.shot(h)
-        self.talks(g, "HOLD A FLAMINGO THE WHOLE GAME AND BLUSH UNTIL IT IS OVER", lambda i, t: (166 + 72 * t if i % 2 == 0 else 474 - 72 * t, 198 - 28 * math.sin(2.4 * t)), 1.9, 0.68)
+        self.talks(g, "HOLD A FLAMINGO THE WHOLE GAME AND BLUSH UNTIL IT IS OVER", lambda i, t: (166 + 72 * t if i // 3 % 2 == 0 else 474 - 72 * t, 198 - 28 * math.sin(2.4 * t)), 2.1, 0.68)
         for i, w in enumerate(self.air):
-            w.who = h if i % 2 else g
+            w.who = h if i // 3 % 2 else g
         yield 3
         self.sneezes(self.heads[3])
         yield 2.6
@@ -595,12 +734,12 @@ class Hall(Game):
         who = [Actor(name, -40 - 60 * i if i % 2 else 680 + 60 * i, FLOOR + 6 * (i % 3), face="south") for i, name in enumerate(HOME)]
         for i, one in enumerate(who):
             one.glide(70 + 72 * i, one.y, 1.6 + 0.2 * i)
-        order = [i % 8 for i in (3, 6, 1, 4, 7, 2, 5, 0, 3, 6, 2, 7, 1)]
+        order = [i % 8 for i in (3, 4, 5, 6, 7, 6, 4, 3, 2, 1, 0, 1, 2)]
 
         def up(i, t):
-            x = 70 + 72 * order[i // 2] + (28 if i % 2 else -28)
-            return x + (320 - x) * 0.2 * t, 190 - 82 * t + 34 * t * t
-        self.talks(who[0], "HI MOM " * 13, up, 2.4, 0.4, CALM)
+            x = 70 + 72 * order[i // 2] + (20 if i % 2 else -20)
+            return x + (320 - x) * 0.1 * t, 190 - 82 * t + 34 * t * t - (0 if i % 2 else 22 * min(1, 2 * t))    # every HI over its MOM
+        self.talks(who[0], "HI MOM " * 13, up, 2.6, 0.46, CALM)
         for i, w in enumerate(self.air):
             w.who = who[order[i // 2]]
         cart = Actor("plate_cart", -60, FLOOR + 22, joint="bottom")
@@ -627,7 +766,7 @@ class Hall(Game):
         yield from self.asks("Somebody's sitting alone at lunch.")
         s = self.comes("girl-braids", 400, face="west")
         self.shot(s, 72, 84, 42)
-        self.talks(s, "I WOULD SIT DOWN NEXT TO THEM", lambda i, t: (380 - 26 * t, 206 + 5 * math.sin(2 * t + i) + 4 * t), 2.9, 1.05, SMALL, 2)
+        self.talks(s, "I WOULD SIT DOWN NEXT TO THEM", lambda i, t: (368 - 26 * t, 206 + (-10 if i % 2 else 10) + 2 * math.sin(2 * t + i) + 4 * t), 2.9, 1.05, SMALL, 2)
         yield from self.quiet()
         yield 1.2
         self.keeps()
@@ -642,6 +781,7 @@ class Hall(Game):
         """The two funniest ones, and then hers, just the way he caught it."""
         self.cuts()
         self.live.show(())
+        self.spot.alpha = self.here.alpha = 0
         self.mic.alpha = self.pole.alpha = 0
         self.call("And this is what people heard:")
         for one in self.heads:

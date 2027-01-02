@@ -3,7 +3,7 @@ import math
 import random
 from array import array
 
-from minigame import Actor, Game, Key, Line, Words, clamp, crowd, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, crowd, pictures
 
 FILM = 15                                       # seconds, and twelve drawings in each of them
 LEFT, RIGHT = 144, 510
@@ -14,12 +14,12 @@ WEST, EAST = 226, 440                           # as far as they can stand under
 FLOORS = ((LOW, LEFT, RIGHT), (TOP, LEFT, RIGHT), (ATTIC, WEST, EAST))
 ORDER = ("mouse", "cat", "dog", "gran", "mouse")
 # how fast, how well it stops, how far it reaches, how many pictures its run has and how far one of them takes it
-KINDS = {"mouse": (180, 1.0, 28, 8, 7), "cat": (168, 0.9, 34, 8, 13), "dog": (255, 0.17, 38, 8, 16), "gran": (118, 1.0, 58, 8, 7)}
+KINDS = {"mouse": (180, 1.0, 28, 8, 7), "cat": (168, 0.9, 46, 8, 13), "dog": (255, 0.17, 50, 8, 16), "gran": (130, 1.0, 66, 8, 7)}
 STARTS = {"mouse": (160, LOW), "cat": (490, TOP), "dog": (160, TOP), "gran": (178, LOW)}
 CELLS = {"mouse": (60, 48), "cat": (112, 62), "dog": (116, 66), "gran": (60, 74)}
-NAMES = {"mouse": "the mouse", "cat": "the cat", "dog": "the dog"}
+JOBS = ("You're the mouse. Get the cheese", "You're the cat. Catch the mouse", "You're the dog. Catch the cat", "You're grandma. Catch the dog")
 CHEESE = [(x, LOW) for x in (196, 236, 276, 330, 384, 428, 480)] + [(x, TOP) for x in (156, 204, 262, 322, 380, 440, 500)] + [(x, ATTIC) for x in (268, 334, 400)]
-STARS = 58, 90, 120
+STARS = 50, 100, 125
 STANDS = {"mouse": 0, "cat": 2, "dog": 2, "gran": 0}     # the picture with every foot on the floor
 MIDDLES = (167, 248, 331, 412, 490)             # of the five rooms next to each other
 PULL, UP = 1500, 570                            # how hard everybody falls, and how fast they jump up
@@ -182,13 +182,24 @@ class Toon:
 class Cartoon(Game):
     title = "Catch Yourself"
     how = "You're everybody in this cartoon. Get the cheese, then catch the one you just were."
-    controls = [("arrows", "run, jump up, drop down"), ("mouse", "run there")]
+    controls = [("arrows", "run, jump up, drop down"), ("mouse", "run there, click to sweep as grandma"), ("space", "sweep, once you're grandma")]
+    arrows_by = "mouse"
     scene = "midnight"
     sounds_like = "room"
     goals = tuple("%d pieces%s" % (n, " of cheese" if n == STARS[0] else "") for n in STARS)
+    first_star = ("38 pieces of cheese", "30 pieces of cheese")
     moves = [("glitter", -24, 128, 126, 66), ("glitter", 566, 150, 90, 50), ("sway", -24, 236, 120, 72), ("sway", 560, 236, 104, 72)]
 
     def start(self):
+        self.need = list(STARS)
+        if self.lost_rounds:
+            # after a lost round the first star costs less, and everybody reaches a bit further
+            self.need[0] = 38 if self.lost_rounds == 1 else 30
+        self.reach = 12 * min(2, self.lost_rounds)
+        self.keeps = 1 + min(2, self.lost_rounds)   # so many slices the blue ones never take
+        self.knows = {"up": 0, "down": 0}       # how many times he did it when the key said so
+        self.look_next = self.idle = self.seconds = 0
+        self.wants_now, self.told = None, 0
         self.pieces, self.t, self.mode, self.films, self.toons, self.eats = 0, 0, "wait", [], [], []
         self.n, self.taken, self.up, self.down, self.swing, self.load, self.quiet = 0, 0, 0, 0, 0, 0, 0
         self.by_mouse, self.length, self.starts, self.catches, self.jumps = False, FILM, dict(STARTS), 0, 0
@@ -196,7 +207,7 @@ class Cartoon(Game):
         self.hits = []
         self.marks, self.mark, self.ticks = [], 0, 0
         self.cloud = back("cartoon_cloud", 210, 1, 41, alpha=0.5, tint="#7f9fb8")
-        self.eyes = back("two_eyes", 13, 2, 168, tint="#7ff5e6")
+        self.eyes = back("two_eyes", 8, 2, 181, tint="#7ff5e6")
         self.walls_ = back("house_walls", 325, 3, 308)
         self.lid = back("house_lid", 325, 3.5, 124)
         self.attic, self.attic_first = None, 99
@@ -218,11 +229,12 @@ class Cartoon(Game):
         self.pen = Actor("pencil", 0, 0, shadow=False, joint=(2, 25))
         self.thor.attach(self.pen, -21, -3)
         self.papers = [[Actor("mouse_0", -99, 100, alpha=0, shadow=False, layer="air"), 0, 0, 9] for i in range(2)]
-        self.number = Words("0", 594, 300, size=1, plate=True)
-        self.keys = [Key("right", -99, 100)]
+        self.number = Words("0 drawings", 594, 298, size=1, plate=True)
         self.on_back = []
         self.next_one("mouse")
         self.toon.who.lit = True
+        self.tip = KeyPlate("right", "Run", self.toon.who)
+        self.there = KeyPlate()                 # with the mouse it hangs where he should point
         self.place(0)
 
     def home(self):
@@ -241,6 +253,9 @@ class Cartoon(Game):
         self.you, self.toon, self.film = Runner(kind, x, y), Toon(kind, x, y), Film(kind)
         self.you.left = self.toon.who.flip = x > 330
         self.taken, self.moved, self.trail, self.load, self.quiet = 0, 0, [], 0, 0
+        self.idle, self.wants_now = 0, None
+        if self.n:
+            self.tip.who = self.toon.who
 
     def play(self):
         for n, kind in enumerate(ORDER):
@@ -250,9 +265,6 @@ class Cartoon(Game):
             self.tell()
             self.mode = "wait"
             yield self.until(self.goes, 8 if n == 0 else 2.5)
-            self.no_keys()
-            if kind == "gran":
-                self.keys = [Key("space", -99, 100)]
             self.mode, self.ticks = "run", 0
             if n == 4:
                 self.point(self.wheel)
@@ -263,27 +275,41 @@ class Cartoon(Game):
             self.toon.who.lit = False
             self.marks += self.film.pows
             self.marks.sort()
+            if 0 < n < 4 and not self.film.pows:
+                self.float("It got away", (self.you.x, self.you.y - 50), "bad")
+                yield 0.5
             yield 0.35
             self.rates()
         yield from self.show()
 
-    def no_keys(self):
-        for k in self.keys:
-            k.remove()
-        self.keys = []
-
     def goes(self):
         way, up, down = self.wants()
-        return way or up or down
+        return way or up or down or self.swing > 0
 
     def tell(self):
-        words = "Get the cheese" if self.n == 0 else "Bring the cheese home" if self.n == 4 else "Catch " + NAMES[ORDER[self.n - 1]]
+        left = max(0, math.ceil(self.length - self.t))
+        self.seconds = left
         if self.mode == "show":
-            words = "That's you, five times"
-        sub = "%d pieces" % self.pieces if self.pieces != 1 else "1 piece"
-        if self.n == 1 and not self.catches:
-            sub = "go where the pencil is"
+            self.call("That's you, five times", self.many())
+            return
+        if self.n < 4:
+            words = JOBS[self.n]
+        else:
+            words = "Carry it to the mouse hole" if self.load else "Get the big cheese upstairs"
+        if self.n == 1 and not self.catches and self.t < 6:
+            sub = "Go to the pencil, the mouse runs there"
+        elif self.n == 4 and self.t < 5:
+            sub = "Stay away from the blue ones"
+        else:
+            sub = "%s, %d second%s left" % (self.many(), left, "" if left == 1 else "s")
         self.call(words, sub)
+
+    def many(self):
+        """How much he has, and how much the next star costs."""
+        for much in self.need:
+            if self.pieces < much:
+                return "%d of %d pieces" % (self.pieces, much)
+        return "%d pieces" % self.pieces
 
     def wind_back(self, kind):
         """The film runs back to its start, and then he draws somebody new into it."""
@@ -293,6 +319,7 @@ class Cartoon(Game):
         self.toons[-1].rough = True
         self.mark = 0
         self.next_one(kind)
+        self.tell()
         it = self.toon
         self.mode = "draw"
         it.who.shadow = False
@@ -317,7 +344,10 @@ class Cartoon(Game):
     # ---- his hands
 
     def press(self, key):
-        self.trips()
+        if key != "space" or self.you.kind != "gran":
+            self.trips()                        # with the broom it's fine to hurry
+        if self.wants_now == key and self.mode == "run":
+            self.knows[key] += 1
         if key == "up" or key == "space" and self.you.kind != "gran":
             self.up, self.by_mouse = 0.14, False
         elif key == "down":
@@ -326,9 +356,10 @@ class Cartoon(Game):
             self.sweep()
 
     def click(self, x, y, thing):
-        self.trips()
         if self.you.kind == "gran":
             self.sweep()
+        else:
+            self.trips()
 
     def trips(self):
         """Whoever hits all the keys at once falls over his own feet."""
@@ -349,8 +380,21 @@ class Cartoon(Game):
             self.by_mouse = True
         up, down = self.up > 0, self.down > 0
         if self.by_mouse and self.mouse:
-            way, up, down = head_for(self.you, *self.mouse)
+            way, up, down = head_for(self.you, *self.points_at())
         return way, up, down
+
+    def points_at(self):
+        """Where the mouse points. A bit beside the cheese or the hole still means the cheese or the hole."""
+        x, y = self.mouse
+        if self.n == 0:
+            places = [c for i, c in enumerate(CHEESE) if self.back[i] <= self.t]
+        else:
+            places = [HOLE if self.load else WHEEL] if self.n == 4 else []
+        best, most = (x, y), 44
+        for a, b in places:
+            if abs(a - x) < most and -60 < y - b < 24:
+                best, most = (a, b), abs(a - x)
+        return best
 
     def update(self, dt):
         self.up, self.down, self.swing = self.up - dt, self.down - dt, self.swing - dt
@@ -373,8 +417,6 @@ class Cartoon(Game):
         if did == "jump":
             self.up = 0
             self.jumps += 1
-            if self.n == 0:
-                self.no_keys()
             self.sound("step_wood")
             self.burst("dust", (it.x, it.y), 4)
         elif did == "drop":
@@ -391,13 +433,16 @@ class Cartoon(Game):
         self.trail.append((it.x, it.y, self.toon.who.picture, self.toon.who.flip))
         if len(self.trail) > 24:
             self.trail.pop(0)
+        self.idle = self.idle + dt if abs(it.vx) < 20 and it.still <= 0 else 0
         left = self.length - self.t
+        if math.ceil(left) != self.seconds:
+            self.tell()
         if left < 3 and int(left) != self.ticks:
             self.ticks = int(left)
             self.sound("tap")
         if self.n == 0:
             for i, (x, y) in enumerate(CHEESE):
-                if self.t >= self.back[i] and abs(x - it.x) < 24 and abs(y - it.y) < 26:
+                if self.t >= self.back[i] and abs(x - it.x) < 28 + self.reach and abs(y - it.y) < 26:
                     self.back[i] = self.t + 6
                     film.got.append(self.t)
                     self.eats.append((self.t, i))
@@ -416,7 +461,7 @@ class Cartoon(Game):
 
     def rates(self):
         """The stars come between two films, so nothing lies over the house while he's running."""
-        for i, much in enumerate(STARS):
+        for i, much in enumerate(self.need):
             if self.pieces >= much and self.stars <= i:
                 self.earn(i + 1)
 
@@ -426,16 +471,21 @@ class Cartoon(Game):
         it, was = self.you, self.films[-1]
         x, y, how = was.at(self.t)
         near = abs(x - it.x)
-        if it.still > 0 or near > KINDS[it.kind][2] or abs(y - it.y) > 36:
+        if it.still > 0 or near > KINDS[it.kind][2] + self.reach or abs(y - it.y) > 36:
             return
         if it.kind != "gran" or self.swing > 0:
             self.pow(it, was, x, y)
 
     def sweep(self):
-        if self.swing <= -0.25 and self.you.still <= 0 and self.mode == "run":
-            self.swing = 0.25
-            self.no_keys()
+        if self.swing <= -0.25 and self.you.still <= 0 and self.mode in ("run", "wait"):
+            self.swing = 0.35
             self.sound("whoosh")
+            x, y, how = self.films[-1].at(self.t)
+            far = abs(x - self.you.x) > KINDS["gran"][2] + self.reach + 30
+            if abs(y - self.you.y) > 60:
+                self.float("The dog is %s" % ("upstairs" if y < self.you.y else "downstairs"), (self.you.x, self.you.y - 106), "bad")
+            elif far:
+                self.float("Too far away", (self.you.x, self.you.y - 106), "bad")
 
     def pow(self, it, was, x, y):
         """Got it. All the cheese it has on it is his, and it throws him back."""
@@ -448,6 +498,8 @@ class Cartoon(Game):
         film = self.film
         film.pows.append((self.t, x, y))
         film.got += [self.t] * n
+        if n > 1:
+            self.float("+%d" % n, (x, y - 56), "good")
         self.star((x + it.x) / 2, y, 1)
         self.sound("pow")
         self.shake(6, 0.25)
@@ -478,14 +530,17 @@ class Cartoon(Game):
         it = self.you
         self.quiet -= dt
         if not self.load:
-            if abs(it.x - WHEEL[0]) < 24 and abs(it.y - WHEEL[1]) < 10:
+            if abs(it.x - WHEEL[0]) < 32 + self.reach and abs(it.y - WHEEL[1]) < 10:
                 self.loads(6)
                 self.sound("right")
                 self.wheel.pop()
                 self.point(self.hole)
-        elif abs(it.x - HOLE[0]) < 20 and abs(it.y - HOLE[1]) < 10:
-            self.gets((it.x, it.y - 20), self.load)
+                self.tell()
+        elif abs(it.x - HOLE[0]) < 34 + self.reach and abs(it.y - HOLE[1]) < 10:
+            n = self.load
             self.loads(0)
+            self.float("+%d" % n, (it.x - 20, it.y - 84), "good")
+            self.gets((it.x, it.y - 20), n)
             self.point(self.wheel)
             self.hole.pop(1.4)
             self.sound("win")
@@ -493,8 +548,12 @@ class Cartoon(Game):
             for f in self.films:
                 x, y, how = f.at(self.t)
                 if abs(x - it.x) < (34 if f.kind == "gran" else 26) and abs(y - it.y) < 28:
-                    self.loads(self.load - 1)
-                    self.quiet = 0.7
+                    if self.load > self.keeps:
+                        self.loads(self.load - 1)
+                        if self.told < 3:
+                            self.told += 1
+                            self.float("You lost a slice", (it.x, it.y - 84 - 9 * self.load), "bad")
+                    self.quiet = 1 + 0.4 * min(2, self.lost_rounds)
                     self.sound("board")
                     self.star(x, y, 0.8)
                     self.shake(3, 0.15)
@@ -526,7 +585,7 @@ class Cartoon(Game):
             step = self.mode == "draw" and self.toon.who.picture
             swing = 0
             if self.swing > 0:
-                swing = 100 - 800 * (0.25 - self.swing)
+                swing = 100 - 570 * (0.35 - self.swing)
             self.toon.put(it.x, it.y, it.how(), self.time, swing)
             if step:
                 self.toon.who.picture = step
@@ -543,6 +602,66 @@ class Cartoon(Game):
         self.lamps(t)
         self.paper(dt)
         self.night(dt)
+        self.guides()
+
+    # ---- the key he needs next, over whoever he is
+
+    def guides(self):
+        it = self.you
+        if self.mode not in ("run", "wait") or it.still > 0:
+            self.wants_now = None
+            self.tip.show()
+            self.there.show()
+            return
+        if self.time < self.look_next:
+            return
+        self.look_next = self.time + 0.12
+        self.tip.aside = 0, -9 * self.load      # over the cheese on his back
+        self.wants_now = None
+        self.there.show()
+        if it.kind == "gran":
+            x, y, how = self.films[-1].at(self.t + 0.1)
+            near = abs(x - it.x) - KINDS["gran"][2] - self.reach
+            if abs(y - it.y) < 40 and near < 70:
+                self.tip.show("click" if self.by_mouse else "space", "Sweep", now=near < 12)
+                return
+        x, y = self.heads_to()
+        way, up, down = head_for(it, x, y)
+        first = self.mode == "wait" or self.idle > 1.2 or self.n == 0 and self.t < 1.2
+        if self.by_mouse:
+            self.tip.show()
+            if first or up and self.jumps < 3:
+                self.there.x, self.there.y = clamp(x, 80, 560), y - (92 if self.n == 4 else 46)     # over the arrow
+                self.there.show("mouse", "Point up here" if up else "Point down here" if y > it.y + 26 else "Point here")
+        elif up or down:
+            key = "up" if up else "down"
+            self.wants_now = key
+            self.tip.show(key, "Jump up" if up else "Drop down", now=first or self.knows[key] < 4)
+        elif way and first and it.floor is not None:
+            self.tip.show("right" if way > 0 else "left", "Run")
+        else:
+            self.tip.show()
+
+    def heads_to(self):
+        """Where he should go now: the next cheese, where he can meet the one he's after, or the way home."""
+        it, t = self.you, self.t
+        if self.n == 4:
+            return HOLE if self.load else WHEEL
+        if self.n == 0:
+            best, most = CHEESE[0], 9999
+            for i, (x, y) in enumerate(CHEESE):
+                far = abs(x - it.x) + 1.6 * abs(y - it.y) * (0.2 if t > 3 and not self.jumps else 1)
+                if t > 3 and not self.jumps and y == it.y:
+                    continue                    # he hasn't been upstairs yet
+                if self.back[i] <= t and far < most:
+                    best, most = (x, y), far
+            return best
+        was = self.films[-1]
+        for k in range(16):
+            x, y, how = was.at(t + k / 10)
+            if abs(x - it.x) / it.fast + (0.45 if abs(y - it.y) > 40 else 0) <= k / 10 + 0.05:
+                break
+        return x, y
 
     def skins_(self):
         """Pale copies of where he was a moment ago, like under the paper of somebody who animates."""
@@ -657,7 +776,7 @@ class Cartoon(Game):
         if self.mode in ("run", "wait"):
             done += self.t
         drawn = int(done * 12)
-        self.number.text = str(drawn)
+        self.number.text = "%d drawings" % drawn
         high = drawn / 4.4
         if self.mode != "fall":
             self.pile.z, self.thor.z = high - 236, high - 8
@@ -693,10 +812,6 @@ class Cartoon(Game):
         if self.time > self.blinks:
             self.eyes.alpha = 1 - self.eyes.alpha
             self.blinks = self.time + (0.14 if self.eyes.alpha == 0 else random.uniform(1.5, 4))
-        if self.n == 0 and self.mode == "run" and self.t > 2 and not self.jumps and not self.keys:
-            self.keys = [Key("up", -99, 100)]
-        if self.keys:
-            self.keys[0].x, self.keys[0].y = self.you.x + 42, self.you.y - 12
 
     # ---- the whole cartoon at once
 
@@ -709,7 +824,7 @@ class Cartoon(Game):
         self.sound("whoosh")
         self.loads(0)
         self.point()
-        self.no_keys()
+        self.tip.show()
         self.wheel.alpha = 0
         yield self.until(lambda: self.t <= 0)
         for a in [p[0] for p in self.papers] + self.skins + [self.tag, self.tag_too, self.pencil, self.line, self.time_mark]:
@@ -805,7 +920,7 @@ class Cartoon(Game):
     def comes_down(self):
         """That was too much for the pile of paper."""
         self.mode, high = "fall", self.pile.z
-        self.number.text = "900"
+        self.number.text = "900 drawings"
         for i in range(12):
             a = Actor(SHEETS[ORDER[i % 4]], 594 + random.randint(-20, 20), 302 - i % 3, z=60 + i * 12, shadow=False)
             a.glide(random.randint(420, 640), 303 - i % 3, 1.1)

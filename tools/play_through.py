@@ -2,8 +2,8 @@
 
     python tools/play_through.py islands/maya
 
-The player talks to everybody, picks every answer once and plays each game for a few seconds. What
-goes wrong comes out as one line of json, with the same sentences the game shows.
+The player talks to everybody, picks every answer once and plays each game for a few seconds. Then
+somebody comes who loses every time, tries again and goes on without a medal. What goes wrong comes out as one line of json, with the same sentences the game shows.
 """
 import json
 import os
@@ -17,10 +17,12 @@ sys.dont_write_bytecode = True
 
 import grape  # noqa: E402  (needs the path line above)
 from tests import pump  # noqa: E402
-from tools import errors  # noqa: E402
+from tools import errors, manifest  # noqa: E402
 
 # how many seconds of each game get played
 SECONDS = 12
+# how often somebody who keeps losing comes back to the same person. from the second time on he gets asked if he wants to move on
+VISITS = 3
 # the python on a computer says the same things as the small one in the game, only longer
 IN_SHORT = (
     (r"name '(\w+)' is not defined.*", r"name '\1' isn't defined"),
@@ -54,8 +56,10 @@ def in_short(e):
 class Player:
     """Answers whatever the island asks, and picks something else every time so nobody asks forever."""
 
-    def __init__(self):
+    def __init__(self, folder):
         self.flags, self.turns, self.played = [], 0, set()
+        # the part that looks at it can be in any file of the island
+        self.easier = any("lost_rounds" in errors.read(os.path.join(folder, f)) for f in errors.files(folder))
 
     def year(self, year):
         return pump.answering(year=year, flags=self.flags, rank=dict(pump.FRESH_RUN["rank"], taken=year - 1))
@@ -76,9 +80,11 @@ class Player:
 
     def play(self, game):
         """Runs left and right, presses everything and clicks everything."""
-        if (type(game), game.level) in self.played:
+        # a game that gets easier for somebody who lost is another game then, and after the second time once more
+        lost = game.lost_rounds if self.easier else 0
+        if (type(game), game.level, lost) in self.played:
             return
-        self.played.add((type(game), game.level))
+        self.played.add((type(game), game.level, lost))
         pump.begin(game)
         for n in range(SECONDS * 60):
             if game.over:
@@ -111,7 +117,7 @@ def through(folder):
     if not keys:
         return [{"say": "Nothing in island.py ever starts. Put @on_start or @on_talk over a function, or use island().",
                  "code": "", "link": errors.rel(folder, "island.py")}]
-    player = Player()
+    player = Player(folder)
     for year in (1, 2, 3, 4):
         engine = player.year(year)
         for key in keys:
@@ -120,7 +126,31 @@ def through(folder):
             except Exception as e:
                 if "without finishing" not in str(e):
                     went_wrong(key, e, year)
+        for key in keys:
+            for e in loses(key, year, manifest.wants(name, manifest.read(folder).said), player):
+                went_wrong(key, e, year)
     return found
+
+
+def loses(key, year, wants, player):
+    """What breaks for somebody who never wins, tries again twice when he's asked, and moves on."""
+    rank = dict(pump.FRESH_RUN["rank"], taken=year - 1)
+    if wants.kind == "class":
+        # only a class has an F
+        rank["course"] = (wants.classes or [wants.spot])[0]
+    engine = pump.answering(year=year, stars=0, rank=rank)
+
+    def answer(intent):
+        if intent["kind"] == "minigame":
+            player.play(intent["game"])
+        return engine(intent)
+
+    for _ in range(VISITS):
+        try:
+            pump.run(key, answer)
+        except Exception as e:
+            return [] if "without finishing" in str(e) else [e]
+    return []
 
 
 if __name__ == "__main__":

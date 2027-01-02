@@ -155,6 +155,94 @@ class Seminar(unittest.TestCase):
         self.assertGreater(game.knot, 0)
         self.assertFalse(game.pressing())
 
+    def test_he_can_look_at_the_card_until_he_has_picked_a_paper(self):
+        game, seen = course(1, 4), []
+        real = game.rips
+
+        def rips(sheets, up):
+            seen.append(not game.said.gone and game.said.x + 60 > game.camera)
+            real(sheets, up)
+        game.rips = rips
+        lazy.play(game, somebody("slow", 4))
+        self.assertGreater(len(seen), 2)
+        self.assertTrue(all(seen), seen)
+
+    def test_the_key_over_him_says_which_paper_he_would_fly_through(self):
+        game, said, wrong = course(1, 4), [None, 0], []
+        update, rips = game.update, game.rips
+
+        def looks(dt):
+            if game.man.lamp is not None:
+                said[0] = game.tip.text
+            update(dt)
+
+        def torn(sheets, up):
+            if said[0] and ":" in said[0] and game.man.falls == said[1] and ("TRUE" in said[0]) != up:
+                wrong.append(said[0])
+            said[1] = game.man.falls
+            rips(sheets, up)
+
+        game.update, game.rips, game.lost_rounds = looks, torn, 1
+        lazy.play(game, somebody("good", 4))
+        self.assertEqual(wrong, [])
+
+    def test_a_round_after_a_lost_one_always_shows_the_key(self):
+        game = course(1)
+        pump.begin(game)
+        game.row = 99
+        self.assertFalse(game.needs_help())
+        game.lost_rounds = 1
+        self.assertTrue(game.needs_help())
+
+    def test_nobody_finds_out_anything_by_bouncing_from_umbrella_to_umbrella(self):
+        for seed in range(6):
+            game = course(1, seed)
+            lazy.play(game, somebody("nothing", seed))
+            self.assertEqual(game.found, 0)
+
+    def test_in_the_water_the_corner_counts_the_windows_that_matter_there(self):
+        """It still said 5 of 6 and Get 6 right, and nothing in the water counts for that."""
+        game, said, dives = course(1, 2), set(), []
+        real = game.update
+
+        def looks(dt):
+            real(dt)
+            if game.part == "dives":
+                said.add(game._next())
+                dives.append((game._goal, game.right_ones, game.need))
+            elif game.part == "swings":
+                self.assertIn(game._next(), game.goals)
+        game.update = looks
+        lazy.play(game, somebody("good", 2))
+        self.assertEqual(said, {"Get %d right in time" % game.need})
+        game._done = [1, 3]
+        self.assertEqual(game._next(), "You stopped the rumor")
+        self.assertEqual([d for d in dives if d[0] != (min(d[1], d[2]), d[2])], [])
+
+    def test_after_a_lost_round_the_water_wants_fewer_windows(self):
+        flood, needs = sys.modules["flood"], []
+        for lost in range(4):
+            game = course(1)
+            game.lost_rounds = lost
+            pump.begin(game)
+            needs.append(game.need)
+        self.assertEqual(needs, [flood.NEED, flood.NEED - 2, flood.NEED - 4, flood.NEED - 4])
+
+    def test_small_words_stay_off_his_face_and_off_what_somebody_says(self):
+        game, near = course(1, 3), []
+        real, far = game.float, []
+
+        def floats(text, at, tone="plain"):
+            if text == "Too far away":
+                far.append(abs(at[0] - game.man.x) + abs(at[1] - game.man.y))
+            elif text.startswith("+") and game.part == "dives":
+                near.append(at[0] - game.ahead.x if isinstance(at, tuple) else 0)
+            return real(text, at, tone)
+        game.float = floats
+        lazy.play(game, somebody("slow", 3))
+        self.assertTrue(near and max(near) < 40, near)
+        self.assertEqual([x for x in far if x < 150], [])
+
     def test_whoever_follows_the_arms_gets_all_three_stars_and_whoever_sleeps_gets_none(self):
         self.assertEqual(lazy.play(course(1, 2), somebody("good", 2))[1], 3)
         for kind in ("nothing", "space"):
@@ -217,8 +305,9 @@ class Research(unittest.TestCase):
             game.hang_up()
             have = [sum(q.grade == n for q in game.lamps) for n in range(4)]
             most = [n for n in range(4) if have[n] == max(have)]
-            text, right = game.biggest(most, most[0])
+            text, job, right = game.biggest(most, most[0])
             self.assertTrue(right, text)
+            self.assertTrue(job.startswith("Fly to"), job)
             kinds.add(text.split()[0] + text.split()[1])
             if "the most" in text:
                 self.assertEqual(have.count(max(have)), 1)
@@ -306,6 +395,103 @@ class Research(unittest.TestCase):
             goes_on(0.8)
             self.assertEqual(who.state == "asked", asked)
             self.assertEqual("I can see you!" in said, not asked)
+
+    def steps(self, game, seconds, keys=()):
+        for _ in range(int(seconds * 60)):
+            minigame._step(game, {"h": set(keys), "m": (0, 0), "p": None, "e": [], "n": 1})
+
+    def test_nobody_says_anything_over_the_key(self):
+        """One looks away and can be asked, and the other one next to her sees him."""
+        for apart, says in ((30, False), (180, True)):
+            game = course(2)
+            pump.begin(game)
+            library = sys.modules["library"]
+            game.play = lambda: iter(())
+            away, sees = library.Somebody("boy-hoodie", 1, 300, 254, 1, 0), library.Somebody("girl-curls", 2, 300 + apart, 262, -1, 0)
+            game.part, game.question, game.crowd, game.hush = "asks", 0, [away, sees], 9
+            game.thor.x, game.thor.y = 268, 254
+            game.shows_the_key()
+            sees.body.say("Hm?", 0.7)
+            self.steps(game, 0.1)
+            self.assertIn("[space]", game.tip.text)
+            self.assertEqual(sees.body.bubble is not None, says, apart)
+
+    def test_nobody_gets_asked_behind_the_dark_bookcase(self):
+        game = course(2)
+        pump.begin(game)
+        library = sys.modules["library"]
+        for x, fine in ((618, False), (580, True), (22, False)):
+            game.thor.x, game.thor.y = x - 20, 254
+            self.assertEqual(game.near(library.Somebody("boy-hoodie", 1, x, 254, 1, 0)), fine, x)
+
+    def test_the_arrow_shows_the_first_dark_lantern_right_away(self):
+        game, seen = course(2), []
+        real = game.asked_now
+
+        def asked_now(dt):
+            real(dt)
+            if game.goal_now == "Who said no?" and not game.ring and 0.1 < game.t0 < 1:
+                seen.append(game.shown is not None and not game.shown.said and game.shown.alpha == 1)
+                seen.append(all(q.alpha < 0.5 for q in game.lamps if q.said))
+            elif game.goal_now and game.goal_now != "Who said no?":
+                seen.append(all(q.alpha == 1 for q in game.lamps))
+        game.asked_now = asked_now
+        lazy.play(game, somebody("normal", 2))
+        self.assertTrue(seen and all(seen))
+
+    def test_space_hangs_over_him_only_when_asking_works(self):
+        for look, x, shows in ((1, 268, True), (1, 330, False), (1, 120, False)):
+            game = course(2)
+            pump.begin(game)
+            library = sys.modules["library"]
+            who = library.Somebody("boy-hoodie", 1, 300, 254, look, 0)
+            game.part, game.question, game.crowd, game.hush = "asks", 0, [who], 9
+            game.thor.x, game.thor.y, game.up = x, 254, 0
+            game.shows_the_key()
+            self.assertEqual("[space]" in game.tip.text, shows, x)
+
+    def test_the_first_three_jumps_wait_for_him_and_cost_nothing(self):
+        game = course(2, 5)
+        pump.begin(game)
+        game._scripts = []
+        for one in game.stuff:
+            one.remove()
+        game.builds()
+        game.tip.who, game.tip_2 = None, minigame.KeyPlate()
+        game.part = "runs"
+        words, was = [], 0
+        for _ in range(60 * 9):
+            down = game.lesson_t > 1
+            self.steps(game, 1 / 60 + 0.001, ["space"] if down or game.big and game.air else [])
+            if game.lesson_t and game.tip.text not in words:
+                words.append(game.tip.text)
+            self.assertGreaterEqual(game.saved, was)
+            was = game.saved
+            if game.lesson == 3 and not game.air:
+                break
+        self.assertEqual(words, ["[space] Tap", "[space] Hold"])
+        self.assertEqual(game.lesson, 3)
+        self.assertGreaterEqual(game.saved, 3)
+
+    def test_whoever_hits_every_key_on_the_shelves_loses_pages(self):
+        game = course(2)
+        pump.begin(game)
+        game.part, game.saved = "runs", 10
+        for _ in range(4):
+            game.hits_everything(0.7)
+        self.assertEqual(game.saved, 10)
+        for _ in range(12):
+            game.hits_everything(0.7)
+        self.assertLess(game.saved, 9)
+
+    def test_the_sign_by_the_stars_says_what_this_part_is_about(self):
+        game = course(2)
+        pump.begin(game)
+        self.assertEqual(game._next(), game.goals[0])
+        game.glider = game.thor
+        self.assertEqual(game._next(), game.goals[2])
+        game._done = [3]
+        self.assertEqual(game._next(), game.goals[0])
 
     def test_the_points_for_an_answer_hang_where_the_face_is(self):
         """An actor who was only just made has no place in the browser yet, and then the points are in the corner."""

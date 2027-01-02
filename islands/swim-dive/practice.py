@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Key, Line, clamp, people, pictures
+from minigame import Actor, KeyPlate, Line, clamp, people, pictures
 
 from pool import Pool
 
@@ -86,9 +86,11 @@ class Swimmer(Actor):
 
 class KeepRight(Pool):
     title = "Keep Right"
-    how = "Swim past people, and they swim behind you. When everybody's behind you, the water starts to turn. Do it three times."
-    controls = [("arrows", "swing out"), ("space", "flip at the wall, hold it to dive")]
-    goals = ("close the first circle", "close the second one", "close the third one")
+    how = "Swim past somebody, and they get a teal cap and follow you. When everybody follows you, the water starts to turn. Do it three times."
+    controls = [("up down", "hold it to swim past somebody"), ("space", "turn at the wall, hold it to stay under water"),
+                ("mouse", "he swims to it, click to turn, hold it to stay under")]
+    arrows_by = "mouse"
+    goals = ("get all 8 behind you", "get all 12 behind you", "get all 18 behind you")
     school = "Nobody gets cut from the swim team, so a lane can get pretty full."
     scene = "dawn"
     darkness = 0.2
@@ -112,34 +114,37 @@ class KeepRight(Pool):
         self.way = [0] * 320                    # how far out he was, every four pixels, and 10 more when he was under water
         self.mode, self.s, self.out, self.v, self.lean, self.need, self.circle = "dry", 40, 0, 0, 0, 1, 0
         self.stun = self.tired = self.under = self.spin = self.turns = self.closed = self.lost = 0
-        self.flipped, self.late, self.perfect, self.mouse_used, self.dressed, self.taught = None, 0, False, False, False, 0
+        self.flipped, self.late, self.perfect, self.mouse_used, self.dressed = None, 0, False, False, False
         self.pull, self.fly_out, self.done, self.ends = 40, False, False, False
         self.easy, self.fins, self.next_fins, self.pair, self.tail = False, 0, 0, None, 0
         self.feet = Actor("fin1", -90, 0, shadow=False, alpha=0)
         self.thor = Actor("thor", 24, 262, face="south-east", shadow=False)
+        self.tip, self.tip_since, self.real = KeyPlate(None, "", self.thor), 0, False
+        self.walls_done = self.passes_done = self.waits_behind = 0      # what he can do already needs no key any more
 
     # ---- how it goes
 
     def play(self):
         if self.free:                                   # the game that plays itself has its own people
             return
+        self.real = True
         slow = Swimmer("a", 232, "crawl", 46)
         self.free.append(slow)
         self.call("Jump in")
-        self.run(self.key_until(lambda: self.mode != "dry", self.thor, 0, -84))
         yield self.until(lambda: self.mode != "dry", 4)
         if self.mode == "dry":
             self.crowd[1].say("Everybody fits!", 2)
             self.jump_in()
         yield self.until(lambda: self.mode == "laps")
-        self.call("Swim past people")
-        self.run(self.teach())
+        self.call("Swim past the red cap")
         yield self.until(lambda: self.line, 14)
+        if self.line:
+            self.call("Teal caps swim behind you now", None, 2.2)
         for self.circle, (many, turns) in enumerate(self.CIRCLES):
             self.need = many
             self.everybody_in(many)
             yield from self.laps()
-            if self.ends:
+            if self.ends and len(self.line) < many:
                 break
             yield from self.close(turns)
         if not self.done:
@@ -152,17 +157,18 @@ class KeepRight(Pool):
         began = self.since = self.time
         self.easy, self.next_fins = False, self.time + 19
         if self.circle == 2:
-            self.shout("Butterfly!", "fly")
+            self.shout("Everybody else, butterfly!", "fly")
         while len(self.line) < self.need and not self.ends:
             gone = self.time - began
             if calls and gone > (4, 0.5, 13)[self.circle] + 8 * (len(calls) % 2 == 1 and self.circle == 1):
                 stroke = calls.pop(0)
                 if stroke == "fast":
                     self.shout("The fast ones are coming!")
+                    self.call("Careful, fast ones in the middle!", None, 2.2)
                     self.jumps([Swimmer(w, self.s + ROUND * 0.45 - 30 * i, "fast") for i, w in enumerate("bde")])
                 else:
-                    self.shout({"board": "Kickboards!", "back": "Backstroke!", "breast": "Breaststroke!"}[stroke], stroke)
-            if self.circle and self.time > self.next_fins and not self.fins and not self.pair:
+                    self.shout({"board": "You two, take a kickboard!", "back": "Everybody else, on your back!", "breast": "Everybody else, breaststroke!"}[stroke], stroke)
+            if (self.circle or self.lost_rounds) and self.time > self.next_fins and not self.fins and not self.pair:
                 self.throws_fins()
             yield
         if self.pair:
@@ -170,10 +176,9 @@ class KeepRight(Pool):
             self.pair = None
 
     def shout(self, text, stroke=None):
-        """The host whistles, and everybody who swims alone does that now."""
+        """The host whistles, and everybody who swims alone does that now. What Thor has to do stays on top."""
         self.sound("whistle")
         self.host.say(text, 2)
-        self.call(text, None, 1.6)
         if not stroke:
             return
         alone = [f for f in self.free if f.stroke != "fast"]
@@ -194,6 +199,7 @@ class KeepRight(Pool):
         """When a circle takes that long she throws him her fins. From then on nobody passes anybody any more, and a bump costs less."""
         self.easy, self.next_fins = True, self.time + 15
         self.shout("Here, take my fins!")
+        self.call("Swim into the fins to get fast", None, 2.4)
         self.host.hop(10)
         s = self.s + self.v * 0.8 + 190
         if (s % LONG) < 70 or (s % LONG) > LONG - 50:
@@ -251,22 +257,45 @@ class KeepRight(Pool):
             f.air = -0.12 * i
             self.jumpers.append(f)
 
-    def teach(self):
-        """The first time past somebody and the first two walls, the keys are next to him."""
-        key = Key("up", 0, 0, alpha=0)
-        while not self.line and self.mode == "laps":
-            key.x, key.y = self.thor.x, self.thor.y - 56
-            key.alpha = 1 if self.free and 0 < (self.free[0].s - self.s) % ROUND < 150 else 0
-            yield
-        key.remove()
-        while self.taught < 2:
-            key = Key("space", 0, 0, alpha=0)
-            walls = self.turns
-            while self.turns == walls:
-                key.x, key.y, key.alpha = self.thor.x, self.thor.y - 56, 1 if self.to_wall() < 150 and not self.under else 0
-                yield
-            key.remove()
-            self.taught += 1
+    def hints(self, dt):
+        """The key he needs next hangs over him. What went right four times needs none, until it goes wrong again."""
+        right, left = self.s % ROUND < LONG, self.to_wall() / max(60, self.v)
+        away, home = ("up", "down") if right else ("down", "up")
+        sign = 1 if right else -1
+        key, word, now = None, "", True
+        self.tip.aside = 0, 0
+        if self.mode == "dry":
+            key, word = "space", "Jump in"
+        elif self.mode == "whirl" and self.fly_out:
+            key, word = "space", "Jump out"
+        elif self.late > 0:                             # a moment too late is still fine
+            key, word = "space", "Turn"
+        elif self.mode not in ("laps", "whirl") or self.stun > 0:
+            pass
+        elif self.under:
+            if self.turns < 4 and self.mode == "laps":
+                key, word = "space", "Stay under"
+        elif left < (0.8 if self.mode == "whirl" else 1.1):
+            if self.flipped != self.wall() and (self.walls_done < 4 or self.mode == "whirl"):
+                key, word, now = "space", "Turn", left < self.early_enough()
+        elif self.mode == "whirl":
+            key, word, now = home, "Hold", self.out > 0.2 or not self.held(home)
+        elif self.fins <= 0:
+            ahead = [f for f in self.free if f.right == right and f.out < 0.6 and -34 < self.ahead(f) < 130]
+            comes = [(f.x - self.thor.x) * sign for f in self.free if f.right != right and f.out > 0.45]
+            comes = [far for far in comes if 0 < far < (self.v + 74) * 1.3]
+            self.waits_behind = self.waits_behind + dt if self.out < 0.3 and [f for f in ahead if self.ahead(f) < 70] else 0
+            if comes:
+                if self.out > 0.4:
+                    key, word = home, "Back"
+            elif ahead and (self.passes_done < 4 or self.waits_behind > 2 or self.out > 0.4 and self.tip.text):
+                key, word = away, "Swim past"
+        if word == "Swim past" or not key and self.tip.text.endswith("Swim past"):
+            if self.time < self.tip_since + 0.4 and self.tip.text and not key and self.stun <= 0 and left > 1.1:
+                return                                  # it doesn't blink
+        if not self.tip.text and key:
+            self.tip_since = self.time
+        self.tip.show(key, word, now)
 
     # ---- the circle is closed
 
@@ -278,29 +307,16 @@ class KeepRight(Pool):
         self.mode, self.pull = "whirl", 40 + 25 * self.circle
         self.sound("splash_big")
         self.shake(5, 0.4)
-        self.call(("The circle is closed!", "Twelve people in one circle!", "Everybody's in the circle!")[self.circle], None, 1.6)
+        self.call("All %d swim behind you!" % self.need, None, 1.6)
         self.gold_to((0.4, 0.75, 1)[self.circle])
         self.cheer(self.crowd, 2)
         if self.circle < 2:
             self.toys_in(self.circle)
-            if self.circle == 0:
-                self.run(self.outside())
             yield seconds
             self.let_go()
         else:
             yield from self.whirlpool()
             self.done = True
-
-    def outside(self):
-        """The first time, the arrow that keeps him on the outside is next to him."""
-        keys = [Key("down", 0, 0, alpha=0), Key("up", 0, 0, alpha=0)]
-        while self.mode == "whirl":
-            for key, right in zip(keys, (True, False)):
-                key.x, key.y = self.thor.x, self.thor.y - 56
-                key.alpha = 1 if right == (self.s % ROUND < LONG) and self.to_wall() > 90 else 0
-            yield
-        for key in keys:
-            key.remove()
 
     def let_go(self):
         """Most of them are dizzy and swim alone again. The first ones hold on, because they want to do that once more."""
@@ -320,7 +336,9 @@ class KeepRight(Pool):
 
     def last_one(self):
         """Practice is almost over, and whoever is still alone comes too."""
+        self.followed = len(self.line)                  # the others come along by themselves now, so they don't count
         self.shout("All together!")
+        self.call("Time's up! Everybody swims along", None, 2)
         for f in list(self.free) + [j for j in self.jumpers]:
             if f in self.jumpers:
                 self.jumpers.remove(f)
@@ -358,7 +376,6 @@ class KeepRight(Pool):
     def everybody_out(self):
         """One press, and everybody shoots out of the water at once."""
         self.call("Everybody out!")
-        self.run(self.key_until(lambda: self.mode == "out", self.thor, 0, -60))
         yield self.until(lambda: self.mode == "out", 1.6)
         self.mode = "out"
         self.call()
@@ -398,7 +415,8 @@ class KeepRight(Pool):
         self.sound("purr")
         yield 1.2
         many = len(self.line)
-        self.finish("Practice is over!", ("You didn't close a circle this time.", "You closed one of three circles.", "You closed two of three circles.", "You closed all three circles.")[self.closed], "%d people swam in the last one." % many)
+        self.finish("Practice is over!", ("They didn't all swim behind you this time.", "Everybody swam behind you once.", "Everybody swam behind you twice.", "Everybody swam behind you, all three times.")[self.closed],
+                    "%d people swam in the last one." % many if self.closed > 2 else "When the time was up, %d of %d followed you." % (self.followed, self.need))
 
     def time_up(self):
         self.clock = None
@@ -424,10 +442,10 @@ class KeepRight(Pool):
         if self.time < self.quiet or self.over:
             return
         now = None
-        if self.mode == "laps":
+        if self.mode == "laps" and not self.ends:
             now = "Get everybody behind you: %d of %d" % (len(self.line), self.need)
         elif self.mode == "whirl":
-            now = "Stay on the outside!"
+            now = "Stay away from the middle!"
         if now and now != self.said:
             self.said = now
             Pool.call(self, now)
@@ -451,17 +469,19 @@ class KeepRight(Pool):
         elif self.mode in ("laps", "whirl") and self.flipped != self.wall():
             left = self.to_wall() / max(self.v, 60)
             if self.late > 0:                           # he was only a moment too late
-                perfect, self.late, self.stun = self.late > GRACE - 0.09, 0, 0
+                perfect, self.late, self.stun = self.late > self.late_enough() - 0.09, 0, 0
                 self.off_the_wall(perfect)
             elif self.stun > 0 or self.under:
                 pass
-            elif left < (0.42 if self.mode == "whirl" else 0.32):
+            elif left < self.early_enough():
                 self.flipped, self.perfect = self.wall(), left < 0.14
             else:
                 self.spin, self.stun = 0.7, 0.7
                 self.sound("whoosh")
-                if self.to_wall() > 170 and self.mode == "laps":
-                    self.lose(1)                        # a flip in the middle of the pool, and the one behind him has to let go
+                self.walls_done = min(self.walls_done, 2)
+                self.float("Too early!", (self.thor.x, self.thor.y - 56), "bad")
+                if self.to_wall() > 170 and self.mode == "laps" and self.turns > 2:
+                    self.lose(1, "Turn only at the wall!")      # a flip in the middle of the pool, and the one behind him has to let go
 
     def jump_in(self):
         if self.mode != "dry":
@@ -486,6 +506,13 @@ class KeepRight(Pool):
     def wall(self):
         """The number of the wall he's swimming to."""
         return int(self.s // LONG)
+
+    def early_enough(self):
+        """That many seconds before the wall he can turn. The first round through the pool is easier, and so is every one after a lost game."""
+        return 0.42 if self.mode == "whirl" or self.circle == 0 or self.lost_rounds else 0.32
+
+    def late_enough(self):
+        return GRACE + (0.12 if self.circle == 0 or self.lost_rounds else 0)
 
     def to_wall(self):
         return LONG - self.s % LONG
@@ -529,6 +556,8 @@ class KeepRight(Pool):
             self.snake(dt)
             self.finds_them(dt)
         self.turn_water(dt)
+        if self.real:
+            self.hints(dt)
 
     def swim(self, dt):
         t, whirl = self.thor, self.mode == "whirl"
@@ -552,7 +581,8 @@ class KeepRight(Pool):
                 self.come_up()
             want = 0
         if whirl:                                       # the water pulls him in, and only the outside is safe
-            self.lean += ((-150 if home else self.pull) - self.lean) * min(1, dt * 9)
+            hole = clamp((min(self.s % LONG, self.to_wall()) - 70) / 90, 0, 1)      # at the walls it lets go of him, there he has to turn
+            self.lean += ((-150 if home else self.pull * hole) - self.lean) * min(1, dt * 9)
             self.out = max(0, self.out + self.lean / STEP * dt)
             if self.out > 1.05 and self.stun <= 0:
                 self.sucked_in()
@@ -582,18 +612,21 @@ class KeepRight(Pool):
             if self.flipped == was:
                 self.off_the_wall(self.perfect)
             else:
-                self.stun, self.late, self.under, self.v = 0.65 if whirl else 1, GRACE, 0, 10
+                self.stun, self.late, self.under, self.v = 0.65 if whirl else 1, self.late_enough(), 0, 10
         self.draw_him(dt)
 
     def hits_the_wall(self, whirl):
         """Nobody pressed, not even a moment too late."""
-        if not whirl and self.taught > 1 and self.fins <= 0:               # the first two times the key is still there
-            self.lose(1)
+        self.walls_done = min(self.walls_done, 2)
+        self.float("Too late!", (clamp(self.thor.x, 60, 580), self.thor.y - 56), "bad")
+        if not whirl and self.turns > 2 and self.fins <= 0:     # the first two walls cost nothing
+            self.lose(1, "Too late at the wall!")
         self.sound("knock")
         self.burst("stars", (self.thor.x, self.thor.y - 30), 5)
 
     def off_the_wall(self, perfect):
         self.under, self.v, self.perfect = 1, 345 if perfect else 300, perfect
+        self.walls_done += 1
         x = RIGHT + 24 if self.s % ROUND > LONG else LEFT - 24
         self.sound("splash")
         self.burst("drops", (x, 236), 8)
@@ -663,11 +696,20 @@ class KeepRight(Pool):
             f.say(random.choice(SORRY), 1.2)
         self.burst("drops", ((f.x + self.thor.x) / 2, f.y - 20), 12)
         if f in self.free:
-            f.row, f.slow = 0, None
-        self.lose(1 if self.easy else 1 + self.circle)
+            f.slow = None
+            if not f.pal:                               # those two stay side by side, or they'd lie on top of each other
+                f.row = 0
+        self.passes_done = min(self.passes_done, 2)
+        self.lose(1 if self.easy or self.lost_rounds else 1 + self.circle, "You bumped somebody!")
         self.safe = self.time + 1.6
 
-    def lose(self, many):
+    def lose(self, many, why):
+        """The last ones let go, and the line on top says what it was and how many it cost."""
+        many = min(many, len(self.line))
+        self.call(why + (" %d swam away." % many if many else ""), None, 2.4)
+        if many:
+            last = self.line[-1]
+            self.float("-%d" % many, (clamp(last.x, 40, 600), last.y - 40), "bad")
         for f in self.line[-many:]:
             f.teal, f.behind, f.row, f.s, f.dizzy = False, None, 0, f.s % ROUND, 0.6
             f.was = self.ahead(f)
@@ -675,7 +717,7 @@ class KeepRight(Pool):
             self.free.append(f)
         if self.line:
             self.sound("splash")
-        self.line = self.line[:-many]
+        self.line = self.line[:len(self.line) - many]
         self.line_up()
 
     def sucked_in(self):
@@ -684,6 +726,7 @@ class KeepRight(Pool):
         self.sound("whoosh")
         self.shake(4)
         self.lost += 1
+        self.call("Too close to the middle!", None, 1.6)
         self.out = 1
         if self.circle == 2:
             for f in self.line[-2:]:
@@ -721,13 +764,17 @@ class KeepRight(Pool):
     def traffic(self, dt):
         """Nobody swims into somebody else, so behind a slow one it gets full."""
         free, many = self.free, len(self.free)
-        ease = 0.7 if self.mode == "laps" and (self.time - self.joined > 9 or self.time - self.since > 24) else 1
+        ease = 0.7 if self.mode == "laps" and (self.time - self.joined > 9 or self.time - self.since > 24) else 1 - 0.07 * min(3, self.lost_rounds)
         for i, f in enumerate(free):
             go = f.go(dt, ease)
             front = free[(i + 1) % many] if many > 1 else None
+            if many > 2 and abs(front.out - f.out) >= 0.6:
+                front = free[(i + 2) % many]            # that one is out in the middle, so the next one counts
             if front and front is not f.pal and f.stroke != "fast":
                 room = (front.s - f.s) % ROUND
                 if room < 58 and abs(front.out - f.out) < 0.6:
+                    if room < 40 and f.row == 0 and front.row == 0 and f.dizzy <= 0:
+                        go = min(go, front.now * 0.5)   # so nobody lies on top of somebody else
                     if go > front.now:
                         go = front.now
                         f.stuck += dt
@@ -773,7 +820,7 @@ class KeepRight(Pool):
         """Legs like a frog, and if you're next to them you get a foot."""
         self.lean, self.stun, self.spin = 90, 0.4, 0.4
         self.sound("knock")
-        f.say("Oops!", 1)
+        f.say("Oops, my foot!", 1)
         self.burst("drops", (self.thor.x, self.thor.y - 20), 8)
 
     def passed(self, f):
@@ -797,6 +844,7 @@ class KeepRight(Pool):
         self.sound("pop")
         f.pop(1.35)
         if by_him:
+            self.passes_done += 1
             self.float(str(n), (f.x, f.y - 40), "good")
             self.burst("stars", (f.x, f.y - 26), 5)
             if n == self.need:
@@ -839,9 +887,10 @@ class KeepRight(Pool):
             x, y, right = place(f.s, 0)
             f.x, f.y, f.z, f.flip = x, 176 + (y - 176) * k, 90 * k * (1 - k) * 2 + 10 * (1 - k), not right
             f.picture = "air-" + f.who
+            f.angle = (80 * k - 30) * (1 if right else -1)          # head first into the water
             if k >= 1:
                 self.jumpers.remove(f)
-                f.z = 0
+                f.z = f.angle = 0
                 f.was = self.ahead(f)
                 self.free.append(f)
                 self.line_up()
@@ -886,7 +935,7 @@ class KeepRight(Pool):
             t.angle = clamp(self.lean * 0.06, -10, 10) * -1
         now = self.to_wall() / max(60, self.v)
         for mark, side in zip(self.marks, (True, False)):
-            mark.alpha = 1 if side == right and now < 0.32 and self.flipped != self.wall() else 0.3
+            mark.alpha = 1 if side == right and now < self.early_enough() and self.flipped != self.wall() else 0.3
 
     def demo(self):
         """He's on his way to the left already, past two people and down at the wall under a third."""

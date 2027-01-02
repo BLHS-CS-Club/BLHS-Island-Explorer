@@ -55,18 +55,23 @@ class Harbor(unittest.TestCase):
             self.assertGreater(who.z, 28)
 
     def test_whoever_falls_in_drinks_a_cocoa(self):
-        game = night(3)
-        until(game, lambda: game.boats[0].guests and game.boats[0].guests.there)
-        step(game, 0.3, h=("space",))
-        self.assertTrue(until(game, lambda: game.score > 5 and (game.crew[0].waits or game.tower), 12))
-        game.thor.x = game.boats[0].x
-        self.assertTrue(until(game, lambda: game.tower, 5))
-        had = game.score
-        step(game, 0.05, h=("space",))
-        self.assertTrue(until(game, lambda: game.crew[0].holds == "cocoa", 8))
-        self.assertLess(game.score, had + 1)
-        self.assertTrue(until(game, lambda: game.crew[0].waits, 5))
-        self.assertIsNone(game.crew[0].holds)
+        """The first two are free, and after that somebody has to pay for it."""
+        for free, costs in ((2, 0), (0, 4)):
+            with self.subTest(free=free):
+                game = night(3)
+                self.assertEqual(2, game.free)
+                until(game, lambda: game.boats[0].guests and game.boats[0].guests.there)
+                step(game, 0.3, h=("space",))
+                self.assertTrue(until(game, lambda: game.score > 5 and (game.crew[0].waits or game.tower), 12))
+                if not game.tower:
+                    game.thor.x = game.crew[0].x
+                self.assertTrue(until(game, lambda: game.tower, 5))
+                had, game.free, game.thor.x = game.score, free, 250      # there's only water behind him
+                step(game, 0.6, h=("space",))
+                self.assertTrue(until(game, lambda: game.crew[0].holds == "cocoa", 8))
+                self.assertEqual(had - costs, game.score)
+                self.assertTrue(until(game, lambda: game.crew[0].waits, 5))
+                self.assertIsNone(game.crew[0].holds)
 
     def test_there_is_a_line_at_two_boats_or_at_three(self):
         """Otherwise nobody has to look where they are."""
@@ -83,20 +88,20 @@ class Harbor(unittest.TestCase):
         self.assertEqual({0, 1, 2, 3}, seen)
 
     def test_whoever_lands_where_nobody_waits_drinks_a_cocoa_too(self):
-        for deca in (False, True):
+        for deca, free, left in ((False, 0, 16), (False, 2, 20), (True, 0, 20)):
             game = night(3)
-            game.guests = []
+            game.guests, game.lesson, game.served, game.free = [], False, 1, free      # the first two throws are long over
             for i in (1, 2, 3):
                 game.opens(i)
             who, boat = game.hires(1), game.boats[3]
             step(game, 2)
             who.waits, game.score = False, 20
             if deca:
-                game.judge = type("Judge", (), {"visits": boat})()
+                game.judge = type("Judge", (), {"visits": boat, "looks": False})()
             game.run(game.flies(who, boat, boat.x, boat.y))
             step(game, 0.1)
             self.assertTrue(until(game, lambda: who.waits, 9))
-            self.assertEqual(20 if deca else 16, game.score)
+            self.assertEqual(left, game.score)
 
     def test_there_are_always_people_in_a_boat(self):
         game = night(3)

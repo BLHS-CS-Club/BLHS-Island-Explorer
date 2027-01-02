@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, pictures
 
 from jobs import CLASS, CREAM, GOLD, TEAL, WIDE, Bunch, Bus, Chase, Dog, Fives, Job, Jump, Mud, Push, Shine, Waltz, Whale
 from rides import RIDES
@@ -20,9 +20,9 @@ def count(n):
 
 class Stage(Job):
     """Graduation. The grandmothers catch him with a bed sheet, and everybody he helped is there."""
-    month, word, line, keys = "June", "HIGH FIVE!", "You made it to graduation", "[space]"
+    month, word, line = "June", "HIGH FIVE!", "High five your friends"
+    taps = True
     place = "h_stadium"
-    keys_at = 122
     seconds = 999
     drift = (("blossom", "petal"), 20, 44, .16, None)
 
@@ -44,7 +44,7 @@ class Stage(Job):
         self.host = self.put("corn0", 490, 254)               # left of Thor, so what he says at the end covers nobody's face
         self.kids = []
         for k in range(4):
-            one = self.put("kid%d" % (k * 2 + 1), 256 + 92 * k, 400, shadow=False)
+            one = self.put("kid%d" % (k * 2 + 1), 296 + 84 * k, 400, shadow=False)
             one.got = None
             self.kids.append(one)
         self.thor = self.put("t41", 20, 20, shadow=False, alpha=0)
@@ -72,7 +72,7 @@ class Stage(Job):
             up = 0
             if self.lane is not None and self.thor and not one.gone:
                 near = abs(self.thor.x - one.x)
-                up = clamp(1.25 - near / 46, 0, 1) * 56
+                up = clamp(1.7 - near / 60, 0, 1) * 56            # he sees them a good second before
             if one.got:
                 up = max(up, 14 + abs(math.sin(t * 9 + k)) * 16)
             if self.glad:
@@ -100,7 +100,7 @@ class Stage(Job):
             return
         if self.reach > 0:
             return
-        near = [one for one in self.kids if abs(one.x - self.thor.x) < 24 and one.got is None]
+        near = [one for one in self.kids if -26 < one.x - self.thor.x < 40 and one.got is None]
         self.reach = .24 if near else .8
         if near:
             near[0].got = True
@@ -110,8 +110,11 @@ class Stage(Job):
             self.game.shake(3, .1)
             self.game.burst("stars", (near[0].x, 232), 8)
 
-    def go(self, dt):
-        pass
+    def hint(self):
+        if self.lane is None:
+            return None
+        near = any(-26 < one.x - self.thor.x < 56 and one.got is None for one in self.kids)
+        return "space", "High five", near and self.reach <= 0, self.thor.x - self.x0, 168
 
     def party(self):
         game, thor = self.game, self.thor
@@ -159,16 +162,13 @@ class Stage(Job):
         game.job = self
         self.lane, self.reach = 0, 0
         while thor.x < self.x0 + 560:
-            thor.x += 92 * game.dt
+            thor.x += 82 * game.dt
             self.reach = max(0, self.reach - game.dt)
             thor.picture = "t23" if self.reach else "t%d" % (int(self.age * 11) % 9)
             thor.z = 0
             yield
         game.job = None
         self.lane = None
-        if game.keys:
-            game.keys.remove()
-            game.keys = None
         game.tell("The cord is as long as your hours")
         thor.picture = "t9"
         game.add(2 if self.good >= 3 else 1 if self.good else 0)
@@ -252,10 +252,11 @@ class Cord:
 
 class Hours(Game):
     title = "Forty Hours"
-    how = "Help people all year long. Every job is one big word, and it shows you the keys. 35 of 40 hours are three stars."
-    controls = [("arrows", "help"), ("space", "jump, push"), ("mouse", "works too")]
+    how = "Every month somebody needs your help. The key you need hangs next to you. A job done well is 2 hours, half of it is 1."
+    controls = [("arrows", "scrub, pull, follow"), ("space", "jump, push"), ("mouse", "click anywhere, it does the same as the keys")]
+    arrows_by = {"left": "[click]", "right": "[click]", "up": "[click]", "down": "[click]"}
     scene = "h_pier"
-    goals = (20, 27, 35)
+    goals = (28, 35, 40)
     moves = ()
     sounds_like = "school"
     bounds = (0, 0, WIDE * (len(YEAR) + 1), 300)
@@ -264,7 +265,9 @@ class Hours(Game):
         self.job = None                                     # the one he's at right now
         self.live = []                                      # the places you can see
         self.quick = False
-        self.keys = None
+        self.key = KeyPlate(layer="screen")                 # the key he needs, right where he is
+        self.striking = False
+        self.lately, self.calm = [], 0                      # when he pressed something, and how long nothing counts
         self.watch = Actor("h_watch", 606, 84, layer="screen", shadow=False)
         self.pointer = Line([], "#3a2418", 2, layer="screen")
         self.ticks = self.lag = 0
@@ -287,8 +290,11 @@ class Hours(Game):
             self.job = None
             self.set_watch(1)
             if not job.counted:
-                self.run(self.strike(job.hours()))
+                self.striking = True
+                self.run(self.strike(job.hours(), job.how_much()))
             yield from job.end()
+            while self.striking:                            # first he sees what he got, and then comes the next one
+                yield
         yield from self.go_on(len(YEAR))
         self.watch.alpha = self.pointer.alpha = 0
         stage = self.live[-1]
@@ -308,7 +314,7 @@ class Hours(Game):
     def build(self, nr):
         kind = YEAR[nr] if nr < len(YEAR) else Stage
         job = kind(self, nr)
-        job.seconds *= 1 + .12 * min(2, self.lag)             # whoever falls behind gets a little more time
+        job.seconds *= 1 + .12 * min(2, self.lag) + .05 * job.ease        # whoever falls behind gets a little more time
         self.live.append(job)
         return job
 
@@ -316,9 +322,7 @@ class Hours(Game):
         """The next place slides in from the right."""
         old = self.live[-1]
         job = self.build(nr)
-        if self.keys:
-            self.keys.remove()
-            self.keys = None
+        self.tell(job.month + ": " + job.line)
         self.sound("whoosh")
         self.darkness = job.dark
         if job.month == "June":                             # now he catches clocks, and this one looks like one of them
@@ -332,14 +336,10 @@ class Hours(Game):
         self.camera = job.x0
         old.clear()
         self.live.remove(old)
-        self.tell(job.month + ": " + job.line)
 
     def show(self, job):
-        """The word, big, and its keys."""
+        """The word, big."""
         self.tell(job.month + ": " + job.line)
-        if self.keys:
-            self.keys.remove()
-        self.keys = Words(job.keys, job.keys_at, 295, size=2, plate=True, layer="screen", color=CREAM) if job.keys else None
         self.run(self.word(job))
 
     def word(self, job):
@@ -355,8 +355,8 @@ class Hours(Game):
         big.remove()
         month.remove()
 
-    def strike(self, n):
-        """The clock strikes, and his hours fly up to the others."""
+    def strike(self, n, how_much):
+        """The clock strikes, and his hours fly up to the others. When it wasn't all of it, he reads what he got done."""
         self.lag = 0 if n else self.lag + 1
         if n:
             self.sound("bell")
@@ -364,13 +364,30 @@ class Hours(Game):
             self.sound("wrong")
         sign = Words("+" + count(n) if n else "0 hours", 320, 160, size=3, color=GOLD if n == 2 else CREAM, plate=True, layer="screen")
         sign.pop(1.5)
-        yield .42
+        if n < 2:
+            why = Words(how_much, 320, 196, size=2, color=CREAM, plate=True, layer="screen")
+            yield 1.1
+            why.remove()
+        else:
+            yield .42
         for i in range(12):                                 # it stops under the line on top, where the number is
             sign.y -= 7
             sign.alpha = 1 - max(0, i - 6) / 6
             yield
         sign.remove()
         self.add(n)
+        self.striking = False
+
+    def hang(self):
+        """The key he needs hangs where he is, and not at the edge where nobody looks."""
+        hint = self.job.hint() if self.job and not self.job.over else None
+        if not hint:
+            self.key.show()
+            return
+        key, word, now, x, y = hint
+        half = (18 if key in ("up", "down", "left", "right") else 27) + len(word) * 4.3 + 8
+        self.key.x, self.key.y = clamp(x, half, 640 - half), clamp(y, 78, 290)
+        self.key.show(key, word, now)
 
     def add(self, n):
         self.score = min(ALL, self.score + n)
@@ -400,6 +417,7 @@ class Hours(Game):
     def update(self, dt):
         for job in list(self.live):
             job.tick(dt, job is self.job)
+        self.hang()
         job = self.job
         if job and job.seconds < 100 and job.month != "June":
             k = min(1, job.time / job.seconds)
@@ -413,12 +431,23 @@ class Hours(Game):
                 self.watch.angle = 0
 
     def press(self, key):
-        if self.job:
+        if self.job and not self.hammers():
             self.job.press(key)
 
     def click(self, x, y, thing):
-        if self.job:
+        if self.job and not self.hammers():
             self.job.tapped(x - self.job.x0, y)
+
+    def hammers(self):
+        """Five at once help nobody, so nothing counts until he lets go for a moment. Where he holds or rubs he can be as fast as he wants."""
+        if not self.job.taps:
+            return False
+        self.lately = [t for t in self.lately if self.time - t < 1.1] + [self.time]
+        if len(self.lately) >= 5:
+            if self.time > self.calm:
+                self.float("Too fast, press it once", (self.camera + 320, 130), "bad")
+            self.calm = self.time + .7
+        return self.time < self.calm
 
     def demo(self):
         self.quick = True

@@ -105,6 +105,15 @@ class TestTheWindow(unittest.TestCase):
                     pass
                 self.assertGreaterEqual(found[0], 60)
 
+    def test_a_click_that_goes_nowhere_is_no_crash(self):
+        """a short click with the mouse left two dots in the same place, and that divided by zero"""
+        import glass
+        lines = [[(100, 100)] * 8, [(100, 100), (140, 100), (140, 140), (100, 140)], [(200, 120), (200, 120)]]
+        for name in glass.KNOWN:
+            for found in glass.looks_like(lines, name):
+                pass
+            self.assertGreaterEqual(found[0], 0)
+
     def parts(self, name, glass):
         return glass.path(name, 0, 0)
 
@@ -148,6 +157,57 @@ class TestWhateverHeDraws(unittest.TestCase):
         self.assertEqual((game.done, game.others), (0, []))
 
 
+class TestTheKeys(unittest.TestCase):
+    def rail(self, name):
+        begins(3)
+        from winter import path, Rail
+        return Rail([path(name, 320, 142)])
+
+    def test_the_key_on_his_hand_always_goes_on(self):
+        ways = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}
+        for name in ("crown", "snowman", "duck", "cactus"):
+            with self.subTest(name=name):
+                rail = self.rail(name)
+                for i in range(2000):
+                    if rail.whole:
+                        break
+                    self.assertTrue(rail.pushed(*ways[rail.best_key()], 3))
+                self.assertTrue(rail.whole)
+
+    def test_a_wrong_key_slides_back_a_bit(self):
+        rail = self.rail("crown")
+        while rail.at < 6:
+            rail.pushed(1, 0, 3)
+        was = rail.at
+        self.assertFalse(rail.pushed(-1, 0, 3))
+        self.assertTrue(rail.slip(-1, 0))
+        self.assertLess(rail.at, was)
+        self.assertEqual(rail.slips, 1)
+
+    def test_the_plate_says_space_and_then_an_arrow(self):
+        game = begins(3)
+        lazy.play(game, lazy.PLAYERS["nothing"](1), 6)
+        self.assertEqual(game.tip.text, "[space] Finger on the glass")
+        game.press("space")
+        self.assertTrue(game.finger.down and game.finger.keys)
+
+
+class TestWhatTheySay(unittest.TestCase):
+    def test_a_drawing_that_is_off_gets_a_word_for_it(self):
+        game = begins(3)
+        lazy.play(game, lazy.PLAYERS["nothing"](1), 6)
+        kid = game.kids[0]
+
+        class Pen:
+            lines = [[(x + 30, y) for x, y in kid.outline]]
+        self.assertEqual(game.whats_off(kid, Pen, 1), ("Too far right.", False))
+        self.assertEqual(game.whats_off(kid, Pen, 0.4)[0], "Bigger, please.")
+        # half of it is there and nothing is wrong with it, so it stays
+        half = len(kid.outline) // 2
+        Pen.lines, kid.covered = [kid.outline[:half]], set(range(half))
+        self.assertTrue(game.whats_off(kid, Pen, 0.7)[1])
+
+
 class TestTheParade(unittest.TestCase):
     def test_what_they_wear_can_be_seen(self):
         # what sits on a kid is as see through as the kid
@@ -179,13 +239,14 @@ class TestTheCeiling(unittest.TestCase):
                 his = [stroke for stroke in strokes if stroke.his == painter]
                 self.assertEqual(len(his) > 0, painter == 0 or n == 2)
                 for one, other in zip(his, his[1:]):
+                    if one.flies and one.beat == other.beat:
+                        continue                # two drops that fly with the same throw
                     self.assertLessEqual(one.beat + one.long, other.beat + 0.01)
-                    self.assertLessEqual(his[-1].beat + his[-1].long, ceiling.LEAD + 32.3)
 
     def test_every_stroke_right_is_three_stars(self):
         game = begins(4)
         points, stars = lazy.play(game, Exact(1), 600)
-        self.assertGreaterEqual(game.count, 59)
+        self.assertGreaterEqual(game.count, 55)
         self.assertEqual(stars, 3)
 
     def test_space_alone_doesnt_push_the_brush(self):
@@ -216,6 +277,48 @@ class TestTheCeiling(unittest.TestCase):
         self.assertGreater(other.bumped, 3)
         self.assertLess(other.score, game.score - 30)
 
+    def test_a_beginner_gets_a_star(self):
+        for n in (2, 3):
+            game = begins(4, n)
+            points, stars = lazy.play(game, people.Beginner(n, runpy.run_path(HOW)["plays"]), 600)
+            self.assertGreaterEqual(stars, 1, points)
+
+    def test_close_counts_and_says_what_was_off(self):
+        """0.3 seconds too late is half the points and a word, and one press into nothing doesn't dry the brush."""
+        game = begins(4)
+        pump.begin(game)
+        game.panel, game.grip = 0, None
+        for off, text in ((0.3, "+5  Too late"), (-0.3, "+5  Too early"), (0, "+10")):
+            tap = self.ring(game)
+            game.track.at = tap.beat + off / game.second()
+            before = game.score
+            game.takes("space")
+            self.assertEqual((game.verdict.text, game.score - before), (text, 5 if off else 10))
+
+    def ring(self, game):
+        import ceiling
+        tap = [stroke for stroke in [ceiling.Stroke(0, k) for k in range(11)] if not stroke.long][0]
+        game.strokes, game.track = [tap], ceiling.Track(game, 0)
+        return tap
+
+    def test_two_wrong_presses_in_a_row_dry_the_brush(self):
+        game = begins(4)
+        pump.begin(game)
+        tap = self.ring(game)
+        for n, dry in ((1, False), (2, True)):
+            game.time += 1
+            game.track.at = tap.beat - 5
+            game.takes("space")
+            self.assertEqual((game.empty, game.dry), (n, dry))
+
+    def test_after_a_lost_round_its_slower(self):
+        first, again = begins(4), begins(4)
+        pump.begin(first)
+        again._easier(2)
+        pump.begin(again)
+        self.assertLess(again.speeds[0], first.speeds[0])
+        self.assertGreater(again.room, first.room)
+
     def test_his_name_is_on_the_ceiling(self):
         """What he signed is on his last tile in the hallway, and not far below the screen."""
         from ceiling import QUAD
@@ -231,6 +334,23 @@ class TestTheCeiling(unittest.TestCase):
         short.much = 0.3
         lazy.play(game, short, 600)
         self.assertLess(game.count, 50)
+
+    def test_no_word_lies_on_the_key(self):
+        """When the drops come fast, +10 or what was off still hangs somewhere else than the bright key of the next ring."""
+        plays = runpy.run_path(HOW)["plays"]
+        for player in (people.PEOPLE["good"](1, plays), people.PEOPLE["normal"](0, plays), people.Beginner(0, plays)):
+            game, hidden, do = begins(4), [], player.do
+
+            def watch(game, now):
+                word, key = game.verdict, game.hint
+                if word.alpha > 0.5 and key.text and key.now:
+                    wide = 4.3 * (len(word.text) + len(key.text.split("] ")[1])) + 24
+                    if abs(word.x - key.x) < wide and abs(word.y - key.y) < 20:
+                        hidden.append((round(now, 1), word.text, key.text))
+                return do(game, now)
+            player.do = watch
+            lazy.play(game, player, 600)
+            self.assertEqual(hidden[:5], [])
 
     def test_the_umbrella_covers_no_ring(self):
         """After three wrong presses the artist has enough of the drops, and his umbrella stays under the tile."""

@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Words, chance, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, chance, clamp, people, pictures, shuffled
 
 LEAD = "boy-black-hoodie"                              # the main actor. he's the count tonight
 CLASS = people("boy-sweater boy-hoodie girl-braids boy-red-hair girl-headscarf boy-letterman girl-rain-jacket boy-backpack girl-curls boy-knit-hat "
@@ -22,14 +22,16 @@ DOES = {"jump": "Jump", "duck": "Duck", "cape": "Cape", "blow": "Blow"}
 # how fast they dance and how slow it gets, how far apart they still look like one, and how many seconds he doesn't notice.
 # the second row is for whoever lost a round, and the third one for whoever lost two
 EASIER = ((132, 112, 30, 1.6), (114, 98, 38, 2.1), (100, 88, 46, 2.7))
+# the same for somebody who plays with the mouse
+MOUSED = {"Press your key when it lights up!": "Do it when the sign lights up!", "Meow back!": "Click to meow back!", "Duck!": "Duck! Point far down",
+          "He can't see you! Press every key": "He can't see you! Click and wave", "Your eyes shine. Press the arrows!": "Your eyes shine. Move the mouse!",
+          "Be her reflection. Hold down and walk": "Be her reflection. Point at the cat", "Walk him to the cake and press down!": "Go to the cake, then point down!",
+          "Walk him to each thing. Press its key!": "Go to each thing and do its sign!"}
+FAR = {"jump": "Point further up", "duck": "Point further down", "cape": "Click"}
+KINDS = {"cake": "duck", "lamp": "jump", "tower": "cape", "cat": "cape"}
 SAYS = ((("I didn't know I had ears like that.", "And look at my no"), ("Whiskers. They suit me.", "I could stand here all ni")),
         (("Is that a tail? Very nice.", "Not many people ha"), ("I look so tall in this.", "It has to be the ha")),
         (("My teeth are so white.", "I brush them every ni"),))
-
-
-def plate(key, x, y, word="", **more):
-    """A key he can see from the last row, and what it does."""
-    return Words(("[%s] %s" % (key, word)).strip(), x, y, size=2, plate=True, layer="air", **more)
 
 
 class Doll:
@@ -150,8 +152,10 @@ class Waltz:
 
 class Mirror(Game):
     title = "The Vampire's Mirror"
-    how = "You're a vampire's reflection, so do what he does. The key you need is always over your head. When he can't see you, go crazy!"
-    controls = [("left right", "walk"), ("up", "jump"), ("down", "duck"), ("space", "open the cape"), ("mouse", "does it all")]
+    how = "You're a vampire's reflection, so do what the vampire does. The key you need is always over your head. When he can't see you, go crazy!"
+    controls = [("left right", "walk"), ("up", "jump"), ("down", "duck"), ("space", "open the cape"),
+                ("mouse", "you walk to it, jump when it's far up, duck when it's far down, and a click opens the cape")]
+    arrows_by = {"left": "mouse", "right": "mouse", "up": "[mouse] Far [up]", "down": "[mouse] Far [down]"}
     goals = (450, 1400, 2050)
     scene = "hall"
     sounds_like = "hall"
@@ -181,10 +185,11 @@ class Mirror(Game):
         self.broken, self.due, self.starts = [], [], {}
         self.on_time = self.moved = self.pot = self.next_laugh = 0
         self.kinds, self.quick, self.high, self.lowered = [], False, False, False
-        self.told = self.helps = None
+        self.told = None
         self.pressed = []
         self.tail = Actor("tail", 320, INSIDE + 18, layer="behind", shadow=False, alpha=0, swings=9)
         self.waltz = Waltz(self, self.tempo)
+        self.helps, self.by_itself = KeyPlate(), False
 
     # ---- the story
 
@@ -282,8 +287,6 @@ class Mirror(Game):
     def lights_up(self):
         """Now is the time for his key."""
         self.lit = True
-        if self.helps:
-            self.helps.scale = 1.3
 
     def shows(self, what, x):
         """What gives him away: he leans, he sinks, his hat tips or his elbows come up."""
@@ -487,7 +490,7 @@ class Mirror(Game):
         cat.hops = True
         self.stands = True
         count.body.say("That's my cat.", 1.8)
-        along, first = "Be her reflection. Hold down and walk along", True
+        along, first = "Be her reflection. Hold down and walk", True
         self.job(along)
         for x, meows in ((262, False), (352, True), (432, False), (330, True), (560, False)):
             way = "right" if x > cat.x else "left"
@@ -525,7 +528,7 @@ class Mirror(Game):
         count, thor = self.count, self.thor
         self.mode = "cake"
         count.body.say("I'm 400 today.", 1.6)
-        self.job("Walk with him, and don't drop your cake!")
+        self.job("Walk with him. Don't drop your cake!")
         self.sound("chest")
         self.cakes = []
         for doll in (count, thor):
@@ -586,7 +589,7 @@ class Mirror(Game):
                 doll.cake = doll.top = None
         self.eyes, self.looks, self.cross = Actor("eyes_shut", thor.x, INSIDE - 30, layer="screen", shadow=False), [], 0
         self.opens = self.time + 0.7
-        self.job("Only your eyes shine. Press the arrows!")
+        self.job("Your eyes shine. Press the arrows!")
         yield 1.05
         count.speed, count.goal = 70, 236
         self.mouth.say("Who turned off my face?", 1.6)
@@ -759,7 +762,7 @@ class Mirror(Game):
             it.z = 190
             it.swings = 4
         key, does = {"cake": ("down", "Duck"), "lamp": ("up", "Jump"), "tower": ("space", "Cape"), "cat": ("space", "Cape"), "bucket": (None, "")}[kind]
-        it.sign = plate(key, x, 0, does if new else "", alpha=0) if key else None
+        it.sign = KeyPlate(key, does if new else "", x=x) if key else None
         self.things.append(it)
         self.sound("slide")
 
@@ -788,7 +791,7 @@ class Mirror(Game):
         self.wrongs = 0
         self.hit_at = self.time
         if self.hits == 1:
-            self.job("Walk him to everything and press its key!")
+            self.job("Walk him to each thing. Press its key!")
         self.row += 1
         won = min(55, 15 + 4 * self.row)
         self.score += won
@@ -887,10 +890,11 @@ class Mirror(Game):
         if self.time < self.busy or self.over:
             return
         n = len([g for g in self.goals if self.score >= g])
-        text = self.now, self.score
+        now = MOUSED.get(self.now, self.now) if self.mouse_drives else self.now
+        text = now, self.score
         if text != self.told:
             self.told = text
-            self.call(self.now, "%d laughs" % self.score if n > 2 else "%d of %d laughs" % (self.score, self.goals[n]))
+            self.call(now, "%d laughs" % self.score if n > 2 else "%d of %d laughs" % (self.score, self.goals[n]))
 
     # ---- his hands
 
@@ -927,6 +931,26 @@ class Mirror(Game):
         self.moved = True
         if self.mode == "free":
             self.clowns("space")
+        elif self.mode in ("first", "waltz", "lead"):
+            # a click over his head or at his feet isn't about the cape, and close to it counts when that's what he needs
+            what = self.wanted()
+            up, down = y < (170 if what == "jump" else 128), y > (160 if what == "duck" else 200)
+            if what not in ("cape", "blow") and (up or down):
+                self.meant = True
+                if self.lowered if down else self.thor.z > 0:
+                    self.pressed.append(self.time)     # he's in the middle of it already, so that's one click too many
+                if up:
+                    self.jumps()
+                else:
+                    self.dips = self.time + 0.6
+
+    def wanted(self):
+        """What he needs right now: jump, duck, cape or go."""
+        if self.mode == "lead":
+            near = [it for it in self.things if it.ready and it.kind in KINDS and abs(it.x - self.thor.x) < 60]
+            return KINDS[min(near, key=lambda it: abs(it.x - self.thor.x)).kind] if near else None
+        now = self.due[0] if self.due else self.soon
+        return now[0] if now else None
 
     def update(self, dt):
         count, thor = self.count, self.thor
@@ -973,10 +997,12 @@ class Mirror(Game):
         now = self.due[0] if self.due else self.soon if mode != "waltz" else None
         if mode == "hug" and self.stays:
             return None                                # he's down already
-        if mode == "cat" and self.cat and not thor.low:
-            return "down", "Hold"
-        if mode == "cat" and self.cat and not self.asks:
+        if mode == "cat" and self.cat:                 # two keys at once, so both of them are on the sign
             to = clamp(self.cat.x, WEST, EAST)
+            if self.mouse_drives:
+                return ("click", "Meow") if self.asks and thor.low else ("mouse", "Point at the cat")
+            way = "[left]" if to < thor.x else "[right]"
+            return "down", "Hold + " + ("[space] Meow" if self.asks else way + " Walk") if self.asks or abs(to - thor.x) > 20 else "Hold"
         elif now and now[0] != "go":
             return STEP[now[0]], {"cat": "Meow", "end": "Bow"}.get(mode, DOES[now[0]])
         else:
@@ -996,22 +1022,16 @@ class Mirror(Game):
 
     def hints(self, dt):
         """That key hangs over his head, or next to him once he's on this side of the glass. It's pale until it's time."""
-        thor, need = self.thor, self.needs()
-        text = need and "[%s] %s" % need
-        if self.helps and self.helps.text != text:
-            self.helps.remove()
-            self.helps = None
+        thor, need, sign = self.thor, self.needs(), self.helps
         if not need:
+            sign.show()
             return
-        if not self.helps:
-            self.helps = plate(need[0], 0, 0, need[1])
-        sign = self.helps
+        sign.show(need[0], need[1], self.lit or not self.due)
         if thor.y > INSIDE + 40:
             sign.x, sign.y = thor.x + (-78 if need[0] == "left" or need[0] != "right" and thor.x > 400 else 78), 262
         else:
-            sign.x, sign.y = clamp(thor.x, 200, 440), (82 if self.mode == "cake" and thor.cake else 108) - max(0, thor.z)
-        sign.alpha = 1 if self.lit or not self.due else 0.65
-        sign.scale = 1 if sign.scale < 1.02 else sign.scale + (1 - sign.scale) * min(1, dt * 6)
+            # the start sign stands on the right while the game plays itself
+            sign.x, sign.y = clamp(thor.x, 200, 320 if self.by_itself else 440), (82 if self.mode == "cake" and thor.cake else 108) - max(0, thor.z)
 
     def beats(self):
         """On every one you hear their shoes on the stage, and the whole class nods."""
@@ -1077,16 +1097,18 @@ class Mirror(Game):
                 elif mouse[1] > LOW and "tuck" not in self.kinds:
                     self.clowns("down")
             return
-        low = self.held("down") or bool(mouse and mouse[1] > LOW)
+        spot = self.rests(mouse)
+        low = self.held("down") or spot == "down" or self.time < self.dips
         if mode == "hug":                              # one press is enough, he stays down until it's over
             low = self.stays = low or self.stays
-        if mouse and mouse[1] < HIGH:
+        if spot == "up":
             if not self.high:
                 self.jumps()
             self.high = True
         else:
             self.high = False
-        wide = (self.held("space") or self.mouse_down) and (not low or mode == "cat")    # down there it's a meow
+        self.meant = self.meant and self.mouse_down
+        wide = (self.held("space") or self.mouse_down and not self.meant) and (not low or mode == "cat")    # down there it's a meow
         if low and not self.lowered:
             self.began("duck")
             self.sound("cloth")
@@ -1101,7 +1123,28 @@ class Mirror(Game):
         thor.low = low
         thor.open = wide and mode != "cat"
 
-    mouse_drives = wide = stays = False
+    def rests(self, mouse):
+        """Where the pointer is, far up or far down. Most people leave it there after a jump or a duck, so he gets up by himself and does it again when the sign says so."""
+        spot = "up" if mouse and mouse[1] < HIGH else "down" if mouse and mouse[1] > LOW else None
+        if spot != self.spot:
+            self.spot, self.spot_at = spot, self.time
+        if self.mode not in ("first", "waltz"):
+            return spot
+        need = self.needs()
+        key = need[0] if need and (self.lit or self.mode == "first") else None
+        if key != self.asked:
+            self.asked, self.asked_at = key, self.time
+        if spot and spot == key and self.spot_at < self.asked_at < self.time - 0.4 and self.thor.z <= 0:
+            self.spot_at = self.time
+            self.lowered = self.high = False
+        if spot == "down" and self.time > self.spot_at + 0.9 and not self.count.low:
+            return None
+        return spot
+
+    spot = asked = None
+    spot_at = asked_at = -9
+    mouse_drives = wide = stays = meant = False
+    dips = -9
     was_at, wandered, wrongs, got, steps_at, lit, halted = None, 0, 0, 0, -9, False, 0
 
     def lives_on(self):
@@ -1131,7 +1174,9 @@ class Mirror(Game):
             return
         for one in list(self.due):
             what, x, when, since = one
-            late = 82 / self.waltz.speed               # that's a bit less than half of the time until the next one
+            # that's a bit less than half of the time until the next one. a hand on a mouse has a way to go first, but not when it only clicks all over
+            calm = len([t for t in self.pressed if t > self.time - 1.5]) < 2
+            late = (100 if self.mouse_drives and calm else 82) / self.waltz.speed
             if when is None:                           # the dance gets faster and slower, so when it's time does too
                 self.soon = what, x, self.time + self.till_one()
             if what == "go":
@@ -1147,7 +1192,7 @@ class Mirror(Game):
                 self.judge(off <= 0.14, True, "late" if when else "early")
             elif when and self.time > when + late:
                 self.did(one)
-                self.judge(False, False, "Wrong key" if self.pressed and self.pressed[-1] > since else "Too late")
+                self.judge(False, False, FAR[what] if self.mouse_drives and what in FAR else "Wrong key" if self.pressed and self.pressed[-1] > since else "Too late")
         want = self.tempo * (1.32 if self.quick else 1)
         if same:
             self.pair += dt
@@ -1281,6 +1326,7 @@ class Mirror(Game):
 
     def demo(self):
         """He does what the key over his head says, and goes crazy when he can."""
+        self.by_itself = True
         while not self.free and self.time < 30:
             need = self.needs()
             if need and (self.lit or not self.due):

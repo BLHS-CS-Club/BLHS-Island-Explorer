@@ -2,20 +2,23 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, Words, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, pictures
 
 LEANS, COLUMNS, STEP = 21, 20, 16                       # a wave is made of strips, and every strip is there with 21 different slants
 for hour in ("night", "dawn"):
     pictures("wave_%s.png" % hour, 17, 206, ["%s-%d" % (hour, i) for i in range(LEANS * COLUMNS)], whole=True)
-for name, w, h in (("star_glow", 72, 72), ("moon_glow", 230, 230), ("breaker", 344, 192), ("mirror", 688, 196)):
+for name, w, h in (("star_glow", 72, 72), ("moon_glow", 230, 230), ("breaker", 344, 192)):
     pictures(name + ".png", w, h, [name], whole=True)
-WIDE = 43                                               # so many strips lie next to each other
+pictures("mirror.png", 688, 98, ["mirror_top", "mirror_low"], whole=True)
+WIDE = 47                                               # so many strips lie next to each other
 SEA, HORIZON = 216, 126                                 # where the water is without waves, and where the sky begins
 LIGHT, HEAVY, DRAG = 700, 1600, 0.28                    # what pulls them down a wave, sitting up and leaning forward
 AIR, DIVE = 380, 1500                                   # the same in the air
 SPRING = 220                                            # how hard the wave throws them when he lets go at the bottom
 LONG = 480                                              # from one wave to the next
-SINKS, PAW = 0.83, 10                                   # how far the star goes down in a second, and how high one paw is
+NEEDS = (1, 3, 5)                                       # so many paws have to be left for each of the three stars
+EARLY = 0.5                                             # so many seconds before it has to happen the key says it
+SINKS, PAW = 0.72, 10                                   # how far the star goes down in a second, and how high one paw is
 CREW = [("crew-0", -78), ("crew-1", -50), ("crew-2", -23), ("crew-3", 4), ("crew-6", 32)]
 # Maui's Fishhook the way the canoe rides over it: how far along and how high every star is
 HOOK = [(0, 235), (230, 176), (460, 92), (740, 18), (1040, 0), (1330, 44), (1600, 176), (1830, 335), (2060, 505), (2300, 600)]
@@ -33,9 +36,9 @@ def smooth(k):
 class Waves(Game):
     title = "The Star"
     sign = "left"
-    how = "Hold Space while you go down a wave and let go at the bottom. Get to the island while the star's still up."
+    how = "Hold Space while you go down a wave and let go at the bottom. That makes you fast. Get to the island before the paws run out."
     controls = [("space", "hold it going down"), ("mouse", "hold it going down")]
-    goals = ("One paw under the star", "Two paws under the star", "Three paws under the star")
+    goals = ("Arrive with 1 paw left", "Arrive with 3 paws left", "Arrive with 5 paws left")
     scene = "night_back"
     bounds = (0, 0, 640, 300)
     sounds_like = "sea"
@@ -57,7 +60,11 @@ class Waves(Game):
         self.strips = [Actor("night-0", 0, 200, joint="top", shadow=False, n=None) for i in range(WIDE)]
         self.boat()
         self.flocks, self.flying_with, self.next_flock = [], [], 0
-        self.hint = Key("space", self.x + 150, 104)
+        # after a lost round everything on the water goes slower, so there's more time to see the key and press
+        self.pace = 1 - 0.05 * min(3, self.lost_rounds)
+        self.tip = KeyPlate("space", "Hold", x=400, y=150)
+        self.word = Words("", 400, 120, size=2, plate=True, alpha=0)
+        self.said_at, self.late, self.knows, self.pressed, self.rocks = -9, False, 0, False, 0
         self.shows = False
         self.draws(0)
 
@@ -112,18 +119,20 @@ class Waves(Game):
     # ---- the story
 
     def play(self):
-        self.call("Hold it to go down the wave")
+        self.call("Hold Space to go down the wave")
         yield self.until(lambda: self.began, 15)
         self.begins()
         yield self.until(lambda: self.slope(self.x) < 0.1, 5)
-        self.call("Let go at the bottom")
+        self.call("Hold going down, let go at the bottom")
         yield self.until(lambda: self.flights > 1 or self.time > 14)
-        self.call("Get to the island before the star goes down")
-        yield self.until(lambda: self.way() > 4000 or self.time > 24)
+        self.call("Get there before the paws run out")
+        for paw in self.paw:
+            paw.pop(1.5)
+        yield self.until(lambda: self.way() > 4000 or self.time > 30)
         self.friends = max(self.friends, 2)
-        yield self.until(lambda: self.way() > 8000 or self.time > 42)
+        yield self.until(lambda: self.way() > 8500 or self.time > 54)
         yield from self.clouds_come()
-        yield self.until(lambda: self.way() > 13500 or self.time > 66)
+        yield self.until(lambda: self.way() > 14500 or self.time > 88)
         yield from self.no_wind()
         yield from self.the_whale()
         yield self.until(lambda: self.part == "morning")
@@ -133,8 +142,7 @@ class Waves(Game):
 
     def begins(self):
         if not self.began:
-            self.began, self.fast = True, 130
-            self.hint.remove()
+            self.began, self.fast, self.began_at = True, 130, self.time
 
     def way(self):
         return self.x - self.first_x
@@ -142,12 +150,12 @@ class Waves(Game):
     def clouds_come(self):
         """First the moon goes out and then the star. What's left is the lantern and what the waves feel like."""
         self.sound("cloth")
-        self.call("You can't see the star. Feel the waves.")
+        self.call("It's dark, the waves are the same")
         t = 0
         while t < 2.4:
             t += self.dt
             self.cover = smooth(t / 2.4)
-            self.darkness = 0.62 * self.cover
+            self.darkness = 0.5 * self.cover
             yield
         self.run(self.lightning())
 
@@ -159,7 +167,7 @@ class Waves(Game):
             for bright, seconds in ((0, 0.09), (0.45, 0.06), (0.05, 0.22)):
                 self.darkness, self.flash_on = bright, bright < 0.2
                 yield seconds
-            self.darkness, self.flash_on = 0.62, False
+            self.darkness, self.flash_on = 0.5, False
             yield 0.9
             self.sound("thunder")
 
@@ -170,14 +178,12 @@ class Waves(Game):
         while t < 1.8 or self.x < self.calm + 520 and t < 6:
             t += self.dt
             self.cover = 1 - smooth(t / 1.8)
-            self.darkness = 0.62 * self.cover
+            self.darkness = 0.5 * self.cover
             yield
         yield self.until(lambda: not self.flying, 2)
         self.part, self.last = "calm", self.time
         self.call("No wind. Paddle!")
-        self.hint = Key("space", self.x + 150, 104)
         yield self.until(lambda: self.strokes >= 6, 7)
-        self.hint.remove()
         self.call()
 
     def the_whale(self):
@@ -203,14 +209,15 @@ class Waves(Game):
             if self.hill < 90:
                 self.shake(1, 0.1)
             yield
-        self.call("Hold it to slide down, and let go when the tail comes up")
+        self.call("Slide down to the tail")
         self.part, self.fast = "slide", 100
         yield self.until(lambda: self.x > self.whale_x + 210, 5)
+        self.call("The tail comes up, let go!")
         self.sound("splash_big")
         t, self.held_once, good = 0, self.down, 0.55
-        while t < 0.62:
+        while t < 0.9:
             t += self.dt
-            self.tail_up = smooth(t / 0.62)
+            self.tail_up = smooth(t / 0.9)
             if self.held_once and not self.down and t > 0.08:
                 good = 1
             self.held_once = self.held_once or self.down
@@ -232,9 +239,9 @@ class Waves(Game):
         self.star_actors()
 
     def morning(self):
-        self.call("Those birds slept on land. Fly through them!")
+        self.call("Fly into the birds and they pull you")
         self.next_flock = self.x + 900
-        yield self.until(lambda: self.x > self.again + 4500 or self.time > self.morning_at + 24)
+        yield self.until(lambda: self.x > self.again + 4800 or self.time > self.morning_at + 32)
         self.next_flock = 0
 
     def the_last_wave(self):
@@ -246,7 +253,7 @@ class Waves(Game):
         while self.surf < 1:
             self.surf = min(1, self.surf + 0.7 * self.dt)
             yield
-        self.call("Stay in front of it!")
+        self.call("Don't let the wave catch you")
         for i in range(20):
             if i % 2:
                 self.burst("drops", (self.camera + random.randint(70, 150), 60 + random.randint(0, 40)), 6)
@@ -278,17 +285,18 @@ class Waves(Game):
         yield 1.2
         paws = self.paws()
         self.call("How many paws high is the star?")
-        for i in range(min(3, paws)):
+        for i in range(min(NEEDS[-1], paws)):
             self.paw[i].pop(1.8)
-            self.earn(i + 1)
-            yield 0.7
+            if i + 1 in NEEDS:
+                self.earn(NEEDS.index(i + 1) + 1)
+            yield 0.45
         self.call()
         self.cheer([])
         for i, one in enumerate(self.crew):
             self.after(0.08 * i, one.hop, 14)
         self.canoe.hop(8, 0.3)
         yield 0.5
-        self.finish("You found it!" if paws else "You're there!", ("The star's gone, but the birds knew the way.", "The star is still one paw high.", "The star is still two paws high.", "The star is still three paws high.")[min(3, paws)])
+        self.finish("You found it!" if paws else "You're there!", "The star is still %d paw%s high." % (paws, "" if paws == 1 else "s") if paws else "The star's gone, but the birds knew the way.")
 
     def lands_on_the_beach(self):
         self.part, self.surf, self.lift = "beach", 0, 0
@@ -298,6 +306,7 @@ class Waves(Game):
         self.x, self.fast = self.camera - 130, 520
 
     def paws(self):
+        """How high the star still is. It only goes down, so a star for more paws than that is gone."""
         return max(0, min(10, int(self.high / PAW)))
 
     # ---- the canoe
@@ -326,19 +335,32 @@ class Waves(Game):
             self.sound("wave")
 
     def update(self, dt):
+        self.out_of_reach(*[n + 1 for n, many in enumerate(NEEDS) if many > self.paws()])
         down = self.held("space") or self.mouse_down
         if down and not self.began:
+            self.pressed = True
             self.begins()
         if self.down and not down:
             self.let_go = self.time
         if down and not self.down:
             # up and down all the time only rocks the canoe
-            if self.time - self.leaned < 0.4 and self.part not in ("calm", "whale", "last", "beach"):
-                self.fast *= 0.85
+            if self.time - self.leaned < 0.5 and self.part not in ("calm", "whale", "last", "beach"):
+                self.rocks += 1
+                self.fast *= 0.8
+                if self.rocks > 2:                         # once or twice is nothing, but a whole row of it costs time
+                    self.high -= 0.25
+                    if self.rocks % 6 == 3:
+                        self.tells("One long hold")
+            elif self.time - self.leaned > 1:
+                self.rocks = 0
             self.leaned = self.time
         self.down = down
+        self.which_key()
+        dt *= self.pace
         self.lean += ((1 if down else 0) - self.lean) * min(1, 12 * dt)
-        if self.began and self.part != "beach":
+        # while he learns the first two waves the star waits for him
+        learns = self.pressed and self.flights < 2 and self.time - self.began_at < 8 and self.part == "sea"
+        if self.began and self.part != "beach" and not learns:
             self.high -= SINKS * dt
         if self.part == "beach":
             # up on the sand it gets slower, and then it stands there
@@ -365,15 +387,18 @@ class Waves(Game):
         pull = (1500 if s > 0 else 420) if on_stars and self.down else 380 if on_stars else HEAVY if self.down else LIGHT
         self.fast = clamp(self.fast + (pull * s * flat + 46 - self.fast * DRAG) * dt, 300 if on_stars else 90, 760)
         if s > 0.1 and self.down:
-            self.load = min(1, self.load + dt / 0.5)
-        elif s < -0.2 and self.down and self.fast > 120 and not on_stars:
-            self.fast -= 240 * dt                          # the nose is under water
+            self.load = min(1, self.load + dt / 0.35)
+        elif s < -0.2 and self.down and self.fast > 120 and not on_stars and self.time - self.bottom > 0.6:
+            self.fast -= 180 * dt                          # the nose is under water
             self.bump += dt
             if self.bump > 0.12:
                 self.bump = 0
                 self.burst("drops", (self.x + 96, self.y + self.lift), 3)
+        if s < -0.1 and self.down and not self.late and not on_stars and self.time - self.bottom > 0.65 and self.leaned < self.bottom:
+            self.late = True
+            self.tells("Too late")
         if self.was > 0 >= s:
-            self.bottom = self.time
+            self.bottom, self.late = self.time, False
         rise = self.fast * s * flat
         self.x += self.fast * flat * dt
         y = self.water_at(self.x)
@@ -382,9 +407,15 @@ class Waves(Game):
             self.rings()
             if self.x > self.hook + HOOK[-1][0] - 8:
                 self.off_the_hook()
-        elif self.load > 0.25 and not self.down and -0.45 < s < 0.1 and self.was < 0 and self.fast > 110:
+        elif self.load > 0.25 and not self.down and -0.6 < s < 0.1 and self.was < 0 and self.fast > 110:
             # all the leaning on the way down goes off like a spring, and best when he let go right at the bottom
-            off = 1 - min(0.6, abs(self.let_go - self.bottom) / 0.6)
+            wrong = self.let_go - self.bottom
+            off = 1 - clamp((wrong - 0.45 if wrong > 0 else -wrong - 0.25) / 0.6, 0, 0.6)
+            if off > 0.75 and self.let_go - self.leaned > 0.3:
+                # a good wave always gets them going again, however slow they were
+                self.fast = max(self.fast, min(400, self.fast + 130))
+            if not self.late:
+                self.tells("Good!" if off > 0.75 else "A bit early" if self.let_go < self.bottom else "A bit late", off > 0.75)
             self.takes_off(min(rise, 0) - SPRING * self.load * off, flat, dt)
         elif self.y + (rise + pull * dt) * dt < y - 0.03 and s < 0.1 and self.fast > 170:
             self.takes_off(rise, flat, dt)
@@ -430,7 +461,7 @@ class Waves(Game):
         if self.part == "thrown":
             self.part, self.fast = "hook", 380
             self.sound("wave")
-            self.call("Those stars are called Maui's Fishhook in Hawaii", seconds=5)
+            self.call("Hawaii calls them Maui's Fishhook", seconds=5)
             return
         at = (self.x, y + self.lift)
         if self.part == "falls":
@@ -455,11 +486,45 @@ class Waves(Game):
             self.sound("splash")
             self.burst("drops", at, 14)
         else:
-            self.fast, self.row = along * 0.72, 0
+            self.fast, self.row = max(along * 0.72, much * 0.5), 0
             self.sound("splash_big")
             self.shake(4)
             self.burst("drops", at, 26)
-            self.float("Belly flop", (self.x, self.y + self.lift - 90), "bad")
+            self.tells("Belly flop")
+
+    # ---- what to press
+
+    def tells(self, text, good=False):
+        """How that wave went, in a word or two over the key."""
+        self.word.text, self.word.color, self.said_at = text, "#a8f0a0" if good else "#ffc9a0", self.time
+        self.knows = min(6, self.knows + 1) if good else 0
+
+    def which_key(self):
+        """Hold or let go, a moment before it has to happen, because eyes and fingers need that long."""
+        word, now = "", True
+        if not self.began:
+            word = "Hold"
+        elif self.part in ("sea", "hook", "morning"):
+            fast = max(120, self.fast) * self.pace
+            # in the air leaning only helps when there's a wave going down under them
+            first = self.slope(self.x + fast * (EARLY - 0.25 if self.flying else EARLY)) > 0.06
+            if self.down and (self.flying or self.slope(self.x) > 0.06):
+                first = self.slope(self.x + fast * (EARLY - 0.25)) > 0.06
+            if first and not (self.flying and self.away < 0.4):
+                word = "Hold"
+            elif self.down:
+                word = "Let go"
+            elif self.slope(self.x) < 0.06 and self.slope(self.x + fast * (EARLY + 0.5)) > 0.06:
+                word, now = "Hold", False
+        elif self.part == "calm":
+            word, now = "Paddle", self.time - self.stroke_at > 0.4
+        elif self.part == "slide":
+            word = "Hold" if not self.tail_up else "Let go" if self.down else ""
+        elif self.part == "last" and self.surf == 1:
+            word = "Hold" if self.ride < (0.52 if self.down else 0.44) else "Let go" if self.down else ""
+        self.tip.show("space" if word else None, word, now)
+        if self.knows > 4 and now and word and self.part == "sea":
+            self.tip.alpha = 0.6                           # he can do it, so it's only there in case
 
     # ---- up in the sky
 
@@ -498,7 +563,7 @@ class Waves(Game):
     def surfs(self, dt):
         """The big wave carries them. Leaning takes them down the front of it, and sitting up lets it catch up."""
         self.x += 330 * dt
-        self.ride += ((0.72 if self.down else -0.34) + 0.24 * math.sin(self.time * 1.9) + 0.12 * math.sin(self.time * 4.3)) * dt
+        self.ride += ((0.5 if self.down else -0.3) + 0.2 * math.sin(self.time * 1.9) + 0.12 * math.sin(self.time * 4.3)) * dt
         if self.surf < 1:
             self.ride = 0.45
         if self.ride > 0.97 or self.ride < 0.03:
@@ -506,10 +571,10 @@ class Waves(Game):
             self.sound("splash_big")
             self.burst("drops", (self.x + 60, self.y + self.lift), 26)
             self.shake(5)
-            # the last ten seconds can't take away more than two paws
+            # the last ten seconds can't take away much more than one paw
             self.washed += 1
             if self.washed < 7:
-                self.high -= 3
+                self.high -= 2
         self.y = self.water_at(self.x)
 
     # ---- how everything looks
@@ -523,14 +588,17 @@ class Waves(Game):
         self.star = Actor("star_big", 0, 9.5, joint="middle", shadow=False)
         self.halo = Actor("moon_glow", 0, 2.5, joint="middle", shadow=False)
         self.shine = Actor("star_glow", 0, 9, joint="middle", shadow=False)
-        self.paw = [Actor("paw_gold" if i < 3 else "paw_pale", 0, 10, shadow=False) for i in range(10)]
+        self.paw = [Actor("paw_gold" if i + 1 in NEEDS else "paw_pale", 0, 10, shadow=False) for i in range(10)]
         self.storm = [Actor("storm", 0, 11, shadow=False, flip=bool(i)) for i in range(2)]
         self.far_island = Actor("island_night", 0, 8.5, shadow=False)
         self.sea = Actor("sea_night", 0, 13, shadow=False)
         self.rows = [Actor("back_night", 0, 20 + i // 2, shadow=False) for i in range(4)]
         self.near = [Actor("near_night", 0, 330, shadow=False) for i in range(2)]
-        self.mirror = Actor("mirror", 0, 201, alpha=0, shadow=False)
+        # the still water is two halves, because the whale lies between the upper one and the lower one
+        self.mirror = Actor("mirror_top", 0, 201, alpha=0, shadow=False)
+        self.still = Actor("mirror_low", 0, 201.5, alpha=0, shadow=False)
         self.whale = Actor("whale", 0, 202, alpha=0, joint="top", shadow=False)
+        self.front = Actor("mirror_low", 0, 202.5, alpha=0, shadow=False)
         self.fluke = Actor("fluke", 0, 203, alpha=0, joint="top", shadow=False)
         self.banks = [Actor("bank_" + hour, 0, 300, alpha=0, shadow=False) for hour in ("night", "dawn")]
         self.breaker = Actor("breaker", 0, 190, alpha=0, shadow=False)
@@ -571,6 +639,7 @@ class Waves(Game):
             where = 250 + 230 * self.ride
         self.place_on += (where - self.place_on) * min(1, (2.5 if self.part != "last" else 5) * dt)
         if self.part == "beach":
+            self.word.alpha = 0
             return self.on_the_beach(dt)
         self.camera = cam = self.x - self.place_on
         # when they fly high everything else goes down, so the sail always stays in the picture
@@ -581,8 +650,11 @@ class Waves(Game):
         self.draws_water(cam, lift)
         self.draws_boat(lift, dt)
         self.birds(dt)
-        if self.hint and not self.hint.gone:
-            self.hint.x = self.x + 150
+        # the key goes along in front of the bow, next to Thor or under him, and how the wave went is right over it
+        x, y = cam + min(584, self.place_on + 172), clamp(self.y + lift - 62 + 95 * smooth((self.place_on - 400) / 40), 70, 270)
+        self.tip.x, self.tip.y = self.word.x, self.word.y = x, y
+        self.word.y -= 30
+        self.word.alpha = clamp((1.1 - self.time + self.said_at) / 0.3, 0, 1) if self.part != "beach" else 0
         if self.hook is not None:
             self.draws_hook(cam, lift)
 
@@ -619,8 +691,8 @@ class Waves(Game):
             put(paw, 566 + 5 * (1 if i % 2 else -1), HORIZON - PAW * i - 1 + far)
         self.star.alpha = self.shine.alpha = (1 - self.cover) * (1 if self.high > 2 else 0)
         for i, one in enumerate(self.storm):
-            put(one, (320 + 688 * i - 12 * self.time) % 1376 - 368, 166 * self.cover - 10 + far)
-            one.alpha = 1 if self.cover > 0.02 else 0
+            put(one, (320 + 688 * i - 12 * self.time) % 1376 - 368, 156 + far)
+            one.alpha = self.cover                          # it comes up like fog, because its lower edge is straight
             one.tint = "#cdbcff" if self.flash_on else None
         if self.hour == "dawn":
             # it's a bit closer after every big wave
@@ -648,9 +720,9 @@ class Waves(Game):
         for i, one in enumerate(self.rain):
             one.alpha = 0.4 * self.cover
             put(one, 320, 310 + (self.time * 520 + 300 * i) % 600 - 300)
-        up = self.part in ("thrown", "hook") and self.hour == "night"
+        up = self.part == "thrown" and self.hour == "night"
         for one, there, high in zip(self.banks, (up, self.part == "falls"), (400, 620)):
-            one.alpha = 1 if there else 0
+            one.alpha = 1 if there else max(0, one.alpha - 3 * dt)     # gone before the fishhook takes them down again
             put(one, 320, SEA - high + 96 + lift)
         # the hook they came down from goes out with the last stars
         self.old_hook.alpha = 0.75 * (1 - self.dawn.alpha) if self.hour == "dawn" else 0
@@ -659,7 +731,7 @@ class Waves(Game):
 
     def draws_water(self, cam, lift):
         still = 1 - clamp((self.x - self.calm - 300) / 260, 0, 1) if self.calm is not None and self.again is None else 1
-        first = int(cam // STEP) - 1
+        first = int(cam // STEP) - 3                    # a few more on the left, because the picture runs after a fast boat
         left = self.height(first * STEP)
         for n in range(first, first + WIDE if lift < 220 else first):
             strip = self.strips[n % WIDE]
@@ -671,14 +743,16 @@ class Waves(Game):
             strip.alpha = still
             left = right
         self.mirror.alpha = 1 - still if self.part != "falls" else 0
-        self.put(self.mirror, 320, HORIZON + 196 + 0.3 * lift)
+        self.still.alpha = self.mirror.alpha
+        self.put(self.mirror, 320, HORIZON + 98 + 0.3 * lift)
+        self.put(self.still, 320, HORIZON + 196 + 0.3 * lift)
         if self.part == "last":
             # it comes closer when they sit up for too long
             self.breaker.alpha = 1
             self.put(self.breaker, -230 + 330 * smooth(self.surf) + 60 * (0.5 - self.ride), 216 + 60 * (1 - self.surf) + 3 * math.sin(self.time * 2.2) + lift)
         dark = self.cover * 0.8 * (0 if self.flash_on else 1)
         if dark:
-            self.edge.points = [(x, round(self.water_at(cam + x) + lift)) for x in range(int(self.place_on) + 60, 640, 14)]
+            self.edge.points = [(x, round(self.water_at(cam + x) + lift)) for x in range(int(self.place_on) + 116, 640, 14)]
         self.edge.alpha = dark
 
     def draws_boat(self, lift, dt):
@@ -714,8 +788,12 @@ class Waves(Game):
         if self.snores < 0 and self.part not in ("beach", "last"):
             self.snores = 1.9
             self.run(self.snore())
+        self.front.alpha = 0
         if self.part in ("whale", "slide", "thrown"):
             self.put(self.whale, self.whale_x - self.camera, SEA - self.hill + self.whale_deep + lift - 8)
+            # the water he lies in, so only his back is out of it
+            self.front.alpha = 0.86 * self.whale.alpha
+            self.put(self.front, 320, HORIZON + 196 + 0.3 * lift)
             self.fluke.alpha = 1 if self.tail_up else 0
             self.put(self.fluke, self.whale_x + 262 - self.camera, SEA - 116 * self.tail_up + lift)
 
@@ -725,6 +803,8 @@ class Waves(Game):
         while t < 1.2:
             t += self.dt
             z.x, z.z, z.alpha = self.x - 92 - 9 * t, 262 - (self.y + self.lift - 78 - 20 * t), min(1, 2.4 - 2 * t)
+            if self.cover < 0.5 and (z.x - self.moon.x) ** 2 + (z.y - z.z - self.moon.y + self.moon.z) ** 2 < 54 ** 2:
+                z.alpha = 0                            # nobody can read it on the moon
             yield
         z.remove()
 

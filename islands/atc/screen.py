@@ -63,6 +63,8 @@ class Screen:
         self.box = world + "-box"
         # turns the numbers in the code into the places for the crates
         self.builds = builds
+        # True when the numbers on the ground are what it's about
+        self.ruler = ruler
         # what the code can change
         self.speed = 3
         self.jump = 0
@@ -92,6 +94,8 @@ class Screen:
         self.touches = 0
         # where the mouse sends him
         self.to = None
+        # how close he has to be to a duck. With the mouse it's easier, because he has to click every single one
+        self.reach = 18
         self.animal = None
         self.flag = self.door = self.plank = self.light = None
         self.won = False
@@ -244,6 +248,9 @@ class Screen:
                 break
             if i < wide:
                 duck = self.solid_thing("duck", start + i * 16, -18, AFLOAT)
+                if self.tidy:
+                    # he walks on these, and the white ones are the ones to catch
+                    duck.tint = "#a89aa0"
             else:
                 i -= wide
                 duck = self.solid_thing("duck", start + (wide + i // 8) * 16, i % 8 * 14 - 6, DUCK)
@@ -458,6 +465,8 @@ class Screen:
             return "The ducks are in his way."
         if self.thor.z < self.home[1]:
             return "He's stuck in the hole."
+        if self.world == "snow":
+            return "He ran into the ice."
         return "He ran into the crates." if self.built or len(self.blocks) > ACROSS else "He ran into something."
 
     def steer(self):
@@ -470,7 +479,9 @@ class Screen:
             self.to = game.mouse
         if way:
             self.to = None
+            self.reach = 18
         elif self.to:
+            self.reach = 30
             x, y = self.to
             way = 0 if abs(x - t.x) < 6 else 1 if x > t.x else -1
             above = y < FLOOR - t.z - 60 and abs(x - t.x) < 60
@@ -555,7 +566,7 @@ class Screen:
     def meet(self):
         t = self.thor
         for duck in self.loose:
-            if duck.alpha and abs(duck.x - t.x) < 18 and abs(duck.z - t.z) < 40:
+            if duck.alpha and abs(duck.x - t.x) < self.reach and abs(duck.z - t.z) < 40:
                 self.touch(duck)
                 break
         for b in self.barrels:
@@ -615,6 +626,12 @@ class Screen:
             game.broke("You deleted the ground.")
             for one in self.all:
                 one.fall = -random.randint(0, 20)
+
+    def narrow(self, x):
+        """True over a hole that's only one block wide. He could hardly get in there, so no duck goes there."""
+        c = int((x - LEFT) // TILE)
+        high = max([h for at, h in self.blocks if at == c] + [-1]) + 1
+        return (c - 1, high) in self.blocks and (c + 1, high) in self.blocks
 
     def drop_duck(self, x):
         """A duck on a parachute. When it lands it stands there like the others."""

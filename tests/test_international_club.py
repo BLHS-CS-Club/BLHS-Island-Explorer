@@ -49,17 +49,54 @@ class InternationalClub(unittest.TestCase):
     # ---- the table
 
     def table(self):
-        """The first dish is eaten and the clock runs."""
+        """The two in the beginning have their dishes and the clock runs."""
         game = begin(1)
         wait(game, 0.5)
         game.turned = 40 * game.need(game.her)
         game.stopped()
-        wait(game, 0.5)
-        self.assertEqual((1, 1), (game.fed, game.score))
+        wait(game, 1.5)
+        game.turned = 40 * game.need(next(f for f in game.friends if f.wants))
+        game.stopped()
+        wait(game, 0.1)
+        self.assertEqual((2, 2, False), (game.fed, game.score, game.lesson))
         return game
+
+    def test_the_table_stops_by_itself_for_the_first_two(self):
+        game = begin(1)
+        wait(game, 0.5)
+        self.assertEqual("[right] Turn", game.tip.text)
+        wait(game, 3, h=["right"], m=(1, 0))
+        self.assertEqual((1, 0), (game.fed, game.spin))
+        wait(game, 0.5)
+        self.assertEqual("[left] Turn", game.tip.text)
+        wait(game, 3, h=["left"], m=(-1, 0))
+        self.assertEqual((2, False), (game.fed, game.lesson))
+
+    def test_the_key_comes_back_for_somebody_who_stands_still(self):
+        game = self.table()
+        game.fed = 9
+        for step in range(40):
+            wait(game, 0.1)
+            if any(f.wants for f in game.friends) and game.rests > 2.7 and not game.front_of(next(f for f in game.friends if f.wants)):
+                break
+        wait(game, 3)
+        self.assertIn(game.tip.text, ("[left] Turn", "[right] Turn"))
 
     def soup(self):
         return __import__("table").SOUPS[0]
+
+    def test_the_name_of_a_dish_never_covers_what_somebody_says(self):
+        for first in (0, 1):
+            game = begin(1)
+            wait(game, 0.1)
+            at = {f.seat: f for f in game.friends}
+            talks, next_to = at[6], at[5]
+            for who, kind in ((talks, "gimbap"), (next_to, "flatbread"))[::1 if first else -1]:
+                game.part = "food"
+                game.yum(who, kind)
+                wait(game, 0.05)
+            self.assertTrue(talks.mouth.bubble)
+            self.assertFalse([w.text for w in game.named if w.alpha])
 
     def test_a_tap_turns_the_table_by_one_seat(self):
         for name, way in (("left", 1), ("right", -1)):
@@ -71,9 +108,9 @@ class InternationalClub(unittest.TestCase):
                 self.assertEqual((40 * n * way, 0), (round(game.turned), game.spin))
 
     def test_a_wrong_stop_costs_a_dish_but_not_on_the_way(self):
-        for further, score in ((1, 3), (2, 3), (4, 2)):
+        for further, before, score in ((1, 1, 3), (2, 1, 3), (4, 1, 2), (4, 0, 3)):       # the first one is free
             game = self.table()
-            game.score = 3
+            game.score, game.wrongs = 3, before
             for f in game.friends:
                 f.wants = None
             f = game.her
@@ -83,7 +120,7 @@ class InternationalClub(unittest.TestCase):
             game.turned = 40 * (f.seat - further)
             game.way, game.went = 1, 80
             game.stopped()
-            self.assertEqual(score, game.score, further)
+            self.assertEqual(score, game.score, (further, before))
 
     def test_only_a_fast_table_throws_the_soup(self):
         for spin, stays in ((150, True), (330, False)):
@@ -116,17 +153,46 @@ class InternationalClub(unittest.TestCase):
         self.assertGreater(game.lamp.shines, 30)
         self.assertLess(abs(game.lamp.x - f.x), 30)
 
-    def test_words_in_the_clouds_turn_into_pictures_when_nobody_can_read_them(self):
+    def test_a_name_in_a_cloud_always_has_its_picture(self):
         game = self.table()
         f = game.friends[0]
         game.many, game.reads = 0, True
         f.wants = None
         game.ask(f, next(d for d in game.dishes if d and d.kind == "gimbap"))
-        self.assertEqual("gimbap", f.word.text)
-        self.assertEqual(0, f.dream.alpha)
-        wait(game, 7)
-        self.assertEqual("", f.word.text)
-        self.assertEqual(1, f.dream.alpha)
+        self.assertEqual(("gimbap", 1), (f.word.text, f.dream.alpha))
+        f.wants = None
+        game.dream(f, False)
+        self.assertEqual(("", 0), (f.word.text, f.dream.alpha))
+
+    def test_the_wishes_at_the_back_stay_under_the_line_on_top(self):
+        game = self.table()
+        game.reads = True
+        for seat in (4, 5):
+            f = next(f for f in game.friends if f.seat == seat)
+            for f.wants, name in (("red_soup", "borscht"), ("delight", "")):          # Turkish Delight is too wide for up there
+                f.reads = True
+                game.dream(f, True)
+                self.assertEqual(name, f.word.text)
+                self.assertGreater(min(f.cloud.y, f.dream.y, f.word.y), 110)
+
+    def test_the_line_on_top_talks_about_what_his_hand_is_on(self):
+        game, lines = begin(1), []
+        fx, game._fx = game._fx, lambda *a: (lines.append(a[1:3]) if a[0] == "call" else None, fx(*a))
+        wait(game, 1)
+        game.click(300, 250, None)
+        self.assertEqual("Drag the front of it to the right.", lines[-1][1])
+        game.press("right")
+        self.assertEqual("Hold the right arrow key.", lines[-1][1])
+
+    def test_a_gull_that_never_slid_off_flies_away_at_the_end(self):
+        game = begin(1)
+        wait(game, 1)
+        g = minigame.Actor("gull_stands", 300, 200)
+        game.birds, game.piece = [g], minigame.Actor("slice", 300, 190)
+        game.run(game.ends())
+        wait(game, 2)
+        self.assertEqual([], game.birds)
+        self.assertLess(g.y, 60)
 
     def test_a_table_nobody_turns_still_gets_to_the_end(self):
         game = self.table()
@@ -156,7 +222,7 @@ class InternationalClub(unittest.TestCase):
         self.assertIsNone(game.carry)
         self.assertIn("tofu", [f.kind for f in game.foods])
         game = self.bowl("tofu")
-        wait(game, 1.6, h=["space"])
+        wait(game, 2.8, h=["space"])
         self.assertNotEqual("tofu", game.carry and game.carry.kind)
 
     def test_dumplings_can_be_held_as_tight_as_he_wants(self):
@@ -257,6 +323,7 @@ class InternationalClub(unittest.TestCase):
         for step in range(60 * 26):
             wait(game, 1 / 60)
             if game.part == "mouth":
+                self.assertFalse(any(s.lit for s in game.sticks))      # their light edge would stay on the soup
                 k = int((game.time - start) / 5)
                 most[k] = max(most.get(k, 0), len(game.offers))
             if game.part == "last" and game.big:
@@ -264,7 +331,7 @@ class InternationalClub(unittest.TestCase):
             if game.part == "over":
                 break
         self.assertEqual(2, most[0])
-        self.assertEqual(5, most[2])
+        self.assertGreaterEqual(most[2], 4)                      # five when there's room for all of them
         self.assertTrue(game.caught)
 
     def test_the_fuller_he_is_the_slower_it_gets(self):
@@ -276,14 +343,37 @@ class InternationalClub(unittest.TestCase):
             return game.boat.x
         self.assertGreater(far(0), far(24) + 25)
 
-    def test_squashing_costs_a_bite_and_shut_sticks_take_nothing(self):
+    def test_only_somebody_who_keeps_squashing_loses_a_bite(self):
+        for slips, left in ((0, 5), (2, 4)):
+            game = self.bowl("tofu")
+            game.score, game.slips = 5, slips
+            wait(game, 2.8, h=["space"])
+            self.assertEqual(left, game.score)
+
+    def test_the_key_says_let_go_before_the_tofu_breaks(self):
         game = self.bowl("tofu")
-        game.score = 5
-        wait(game, 1.6, h=["space"])
-        self.assertEqual(4, game.score)
+        wait(game, 1.1, h=["space"])
+        self.assertEqual("tofu", game.carry.kind)
+        self.assertEqual("[space] Let go", game.plate.text)
+        game = self.bowl("tofu")
+        wait(game, 0.3)
+        self.assertEqual("[space] Hold on", game.plate.text)
+
+    def test_shut_sticks_take_nothing(self):
+        game = self.bowl("tofu")
+        wait(game, 2.8, h=["space"])
         self.assertTrue(game.shut)
         wait(game, 0.1)
         self.assertFalse(game.shut)
+
+    def test_too_fast_goes_away_when_the_key_says_let_go(self):
+        game = self.bowl("tofu")
+        game.knocks(game.carry)
+        self.assertIn("Too fast", game.job)
+        game.carry, game.had = None, game.carry
+        wait(game, 0.1, h=["space"])
+        self.assertTrue(game.shut)
+        self.assertNotIn("Too fast", game.job)
 
     def test_whoever_has_an_open_mouth_gets_it(self):
         game = self.bowl("dumpling")

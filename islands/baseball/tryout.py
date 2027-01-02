@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Button, Key, Line, Words, clamp
+from minigame import Actor, KeyPlate, Line, Words, clamp
 from vine import until
 
 from evening import DARK, DUSK, HOLDS, HOMES, LIT, Evening
@@ -14,7 +14,8 @@ AREA = 262, 178, 386, 268                              # that far he can hold th
 RING = 17                                              # half of how wide it is
 NEAR = 28                                              # so far next to the ball it can be
 REACH, LATE = 0.17, 0.07                               # that far from the right moment is still a hit, and everybody is a bit late
-STARS = 8, 15, 21                                      # balls in the boats, out of 26
+STARS = 8, 17, 23                                      # balls in the boats, out of 26
+FIRST_STAR = 8, 6, 5                                   # and the first one after no, one or two lost rounds
 FLIGHT, ON_BEAT = 1.0, 0.15                            # how long a ball takes to him in the song, and how exact he has to be
 # how he holds his arm before he throws, and where the ball leaves it
 ARMS = {"over": ("kid_over", 335, 149), "side": ("kid_side", 347, 170), "under": ("kid_under", 343, 198)}
@@ -39,15 +40,18 @@ SONG = ((84, (("take", 2, 460), ("me", 1, 900), ("out", 1, 780), ("to", 1, 680),
         (96, (("take", 2, 460), ("me", 1, 900), ("out", 1, 780), ("with", 1, 680), ("the", 1, 560), ("crowd", 3, 680))))
 SORRY = ["Sorry!", "My bad!", "It slipped!", "Sorry about that!"]
 ROUND = [(math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)) for k in range(17)]
-GLOW = "#ffe9a8"
-BESIDE, LEFT = (446, 226), (158, 214)                  # next to the box and next to him there's room for a few words
+CLOSES, NOW, BAD = "#ffc21f", "#ffffff", "#ff5a4e"     # the big ring while it gets smaller, when it's time to swing, and for a ball to let go
+BESIDE = 398, 222                                      # right of the box there's room for a few words
+UNDER = 324, 291                                       # and under the ring for the key
 
 
 class Tryout(Evening):
     title = "Tryouts"
-    how = "You're trying out for the baseball team. Hold the ring on the ball and swing. Hit it into a boat, and let the bad ones go."
-    controls = [("arrows", "move the ring"), ("space", "swing"), ("mouse", "does both")]
-    goals = ("8 balls in the boats", "15 balls in the boats", "21 balls in the boats")
+    how = "You're trying out for the baseball team. Hold your ring on the ball and swing when the big ring gets small. Hit it into a boat, and let the bad ones go."
+    controls = [("arrows", "move the ring"), ("space", "swing"), ("mouse", "move the ring with it, click to swing")]
+    arrows_by = "mouse"
+    goals = ("8 balls in the boats", "17 balls in the boats", "23 balls in the boats")
+    first_star = tuple(["%d balls in the boats" % n for n in FIRST_STAR[1:]])
     sounds_like = "field"
     school = until("2027-03-01", "Practice starts on March 1, and you try out for varsity, JV or the C team.",
                    "Practice starts in March, and you try out for varsity, JV or the C team.")
@@ -59,9 +63,17 @@ class Tryout(Evening):
         self.box = Actor("try_box", x, y + 54, layer="floor", shadow=False, alpha=0.8)
         self.hand = Actor("round", x, y, alpha=0, shadow=False)        # where he holds it
         self.ring = Actor("round", x, y + RING, scale=0.79, layer="air", shadow=False)      # where it is, because a ball pulls it a little
-        self.balls, self.hits, self.hints, self.words = [], [], [], []
+        self.balls, self.hits, self.words = [], [], []
         self.busy = 0                                  # so long he can't swing again
         self.got = self.misses = self.thrown = 0
+        # 0 is as it is, 3 is a lot slower and wider. Every miss makes it easier, and every hit a bit less so
+        self.lost = min(2, self.lost_rounds)
+        self.aid = self.lost
+        self.wild = 0                                  # how often he hit the key again before he was done with the last swing
+        self.need = (FIRST_STAR[self.lost],) + STARS[1:]
+        self.tip = KeyPlate("space", "Swing", None, *UNDER)
+        self.tip.show()
+        self.reason, self.told = Words("", *BESIDE, size=2, plate=True, layer="air", alpha=0), 0
         self.taught, self.turned, self.singing, self.thief, self.told_full = [], [], False, None, False
         self.pull = 0.6
 
@@ -69,7 +81,7 @@ class Tryout(Evening):
 
     def counts(self):
         """How many of them are in the boats, and how many the next star needs."""
-        more = [n for n in STARS if n > self.got]
+        more = [n for n in self.need if n > self.got]
         return "%d of %d" % (self.got, more[0] if more else 26)
 
     def one_more(self, at):
@@ -81,16 +93,32 @@ class Tryout(Evening):
             self.float(str(self.got), at, "good")
         self.sound("right" if not self.singing else "pop")
         self.arms(0.6)
-        if self.got in STARS:
-            self.earn(STARS.index(self.got) + 1)
-        self.job(self.now[0], self.counts() if not self.singing else None)
+        if self.got in self.need:
+            self.earn(self.need.index(self.got) + 1)
+        self.job(self.now[0], self.counts())
+
+    def why(self, text, color="#ffe3b8", seconds=1.1):
+        """What was off, big and right next to the box, because that's where he looks."""
+        self.reason.text, self.reason.color, self.reason.alpha = text, color, 1
+        self.reason.x = BESIDE[0] + 8 + len(text) * 4.5
+        self.told = self.time + seconds
+
+    def reach(self):
+        """That far from the right moment is still a hit."""
+        return REACH + 0.04 * self.aid if self.wild < 3 else 0.1
+
+    def no_hit(self, off=0):
+        """A good one that he didn't get. Whoever only hits the key all the time gets no help for it."""
+        self.misses += 1
+        if off > -0.6:
+            self.aid = min(3, self.aid + 1)
 
     # ---- the story
 
     def play(self):
         """31 balls, and every few of them there's something new."""
         yield 0.3
-        self.job("Hold the ring on the ball and swing")
+        self.job("Swing when the big ring gets small")
         for i, (kind, x, y) in enumerate(PLAN):
             if i == 5:
                 self.run(self.more_boats())
@@ -117,19 +145,20 @@ class Tryout(Evening):
         self.kid.picture = picture
         yield 0.18 if kind != "slow" else 0.45
         self.sound("whoosh")
-        if self.misses and good and kind != "slow":    # it gets easier when nothing works
-            easy = min(self.misses, 2)
-            kind, off, seconds = "straight", (off[0] * (0.7 - 0.2 * easy), off[1] * (0.7 - 0.2 * easy)), 1.2 + 0.1 * easy
+        if self.aid >= 1 and good and kind != "slow":  # it gets easier when nothing works
+            easy = 0.7 - 0.2 * min(self.aid, 2)
+            kind, off, seconds = "straight", (off[0] * easy, off[1] * easy), 1.15
             x, y = ARMS["over"][1:]
-        self.pull = 0.6 if not i or self.misses else 0.5 if i < 6 else 0.35
-        p = self.ball(n, kind, good, (x, y), (BOX[0] + off[0], BOX[1] + off[1]), seconds * (1.2 if not i else 1), KINDS[kind][3:], i < STRANGE or self.misses > 0)
+        if kind != "slow":                             # the first ones give everybody time to look
+            seconds *= max(1 + 0.16 * self.aid, 1.4 if i < 6 else 1.15 if i < STRANGE else 1)
+        self.pull = max(0.6 if not i else 0.5 if i < 6 else 0.35, min(0.85, 0.5 + 0.12 * self.aid) if self.aid >= 0.5 else 0)
+        p = self.ball(n, kind, good, (x, y), (BOX[0] + off[0], BOX[1] + off[1]), seconds, KINDS[kind][3:], i < STRANGE or self.aid >= 0.5)
         yield 0.18
         self.kid.picture = "kid_done"
         if not i:
             yield self.until(lambda: p.far > 0.95 or p.over)
             if not p.over:
                 p.speed = 0.0002                       # the first one waits for him
-                self.hints = [Key("space", 400, 262, layer="air"), Words("swing", 400, 276, layer="air")]
         yield self.until(lambda: p.over)
         if not good and not p.swung and kind in ("high", "wide"):
             self.tell("Not in the box. Let those go")
@@ -147,7 +176,8 @@ class Tryout(Evening):
         for key in about:
             setattr(p, key, about[key])
         # it closes until the ball is there, so everybody sees when that is
-        p.circle = Line([], GLOW, 2, layer="air", alpha=0.7) if helped else None
+        p.helped = helped
+        p.circle = [Line([], color, wide, layer="air", alpha=0) for color, wide in (("#1b1830", 6), (CLOSES, 3))] if helped else []
         self.balls.append(p)
         return p
 
@@ -175,7 +205,7 @@ class Tryout(Evening):
     def song(self):
         """The five in front clap once every three beats, and every ball he hits lights up its word."""
         self.singing, self.sway, self.pull, self.news = True, 1, 1, 0
-        self.job("Hit them all while they clap!")
+        self.job("Every hit lights up a word", self.counts())
         self.kid.picture = "kid_set"
         self.kid.say("Here they all come!", 1.8)
         self.box.alpha = 0
@@ -184,29 +214,33 @@ class Tryout(Evening):
         yield 0.7
         self.busy = 0
         # whoever has few of them gets slower ones
-        calm = 1 if self.got >= STARS[0] - 1 else 0.75
+        if self.got < self.need[0] - 1:
+            self.aid = max(2, self.aid)
+        calm = self.calm()
         beat = 60 / (SONG[0][0] * calm)
         for k in range(6):                             # two bars, so everybody has the beat
             self.after(k * beat, self.clap, k)
         at = self.time + 6 * beat                      # when the first ball is there
         n, k = FIRST + len(PLAN), 0
         for line, (speed, words) in enumerate(SONG):
+            calm = min(calm, self.calm())
             beat = 60 / (speed * calm)
             self.line_of_words([w[0] for w in words])
             for nth in range(sum([w[1] for w in words])):
                 self.after(max(0, at - self.time + nth * beat), self.clap, nth)
             for word, beats, high in words:
-                yield self.until(lambda: self.time >= at - FLIGHT)
+                flight = FLIGHT + 0.2 * self.aid
+                yield self.until(lambda: self.time >= at - flight)
                 self.number(n)
                 self.kid.picture = "kid_over" if k % 2 == 0 else "kid_side"
                 self.sound("whoosh")
                 x, y = ARMS["over" if k % 2 == 0 else "side"][1:]
-                p = self.ball(n, "song", True, (x, y), (BOX[0] + (k % 3 - 1) * 12, BOX[1]), FLIGHT, (), True, high=high, boat=k % 3)
+                p = self.ball(n, "song", True, (x, y), (BOX[0] + (k % 3 - 1) * 12, BOX[1]), at - self.time, (), True, high=high, boat=k % 3)
                 p.word = self.words[words.index((word, beats, high))]
                 self.after(0.16, setattr, self.kid, "picture", "kid_done")
                 at += beats * beat
                 n, k = n + 1, k + 1
-            yield self.until(lambda: self.time >= at - FLIGHT - 0.1)
+            yield self.until(lambda: self.time >= at - FLIGHT - 0.2 * self.aid - 0.1)
             if not line:
                 yield self.until(lambda: not self.balls)
         yield self.until(lambda: not self.balls and not self.hits, 2.4)
@@ -216,6 +250,10 @@ class Tryout(Evening):
         self.cheer([])                                 # their arms are up already, so this is only what you hear
         yield 1.2
         self.line_of_words([])
+
+    def calm(self):
+        """How fast the song is, next to how fast it should be."""
+        return 1 - 0.13 * self.aid
 
     def clap(self, k):
         """The lamps get brighter on every beat, and everybody claps on the first one of three."""
@@ -232,7 +270,7 @@ class Tryout(Evening):
         wide = sum([len(w) * 9 + 14 for w in words]) - 14
         x = 320 - wide / 2
         for w in words:
-            self.words.append(Words(w, x + len(w) * 4.5, 62, size=2, color="#8f8cb4", layer="air"))
+            self.words.append(Words(w, x + len(w) * 4.5, 66, size=2, color="#dcd8f6", layer="air"))
             x += len(w) * 9 + 14
 
     # ---- number 75
@@ -245,7 +283,7 @@ class Tryout(Evening):
         self.lamps_off()
         self.pull = 1
         self.box.alpha = 0
-        yield self.banner("The last ball", "With 76 he'd have to rest for three days.", 2.2)
+        yield self.banner("The last ball", "With pitch 76 he'd have to rest for three days.", 2.2)
         self.kid.picture = "kid_up"
         yield 0.95
         self.kid.picture = "kid_over"
@@ -263,7 +301,6 @@ class Tryout(Evening):
             p = self.ball(LAST, "golf", True, (BOX[0], GROUND - 14), (BOX[0] + 2, GROUND - 6), 1)
             p.time, p.speed = 1, 0
             p.place()
-            self.hints = [Key("space", 400, 262, layer="air"), Words("swing", 400, 276, layer="air")]
             yield self.until(lambda: p.hit)
         yield from self.all_the_way()
 
@@ -374,30 +411,32 @@ class Tryout(Evening):
         return min(those, key=lambda p: abs(p.time - p.seconds)) if those else None
 
     def swing(self):
-        if self.busy > 0 or self.over:
+        if self.over:
+            return
+        if self.busy > 0:
+            self.wild = min(5, self.wild + 1)
             return
         p = self.next_ball()
-        for one in self.hints:
-            one.remove()
-        self.hints = []
         self.sound("whoosh")
         self.run(self.swoosh())
         if not p or p.kind == "song" and p.time < 0.12:
             return self.nothing_there()
         off = p.time - p.seconds - LATE                # less than 0 is early
-        if p.n == FIRST and p.speed == 1 and off < -REACH:
+        reach = self.reach()
+        if p.n == FIRST and p.speed == 1 and off < -reach:
             return self.nothing_there()                # the first one stays there until he hits it
         if p.speed < 1:
             off *= 0.4 if p.kind == "last" else 0
         if p.kind == "song":
             return self.in_the_song(p, off)
-        if not p.good or abs(off) > REACH:
-            return self.miss(p, off, "Way off!" if not p.good else "Too early!" if off < 0 else "Too late!")
+        if not p.good or abs(off) > reach:
+            return self.miss(p, off, "Bad ball, let it go" if not p.good else "Too early" if off < 0 else "Too late")
         side, up = self.beside(p)
-        room = NEAR + 9 * min(self.misses, 2)          # more of it for somebody who misses a lot
+        room = NEAR + 9 * min(self.aid, 2)          # more of it for somebody who misses a lot
         if p.speed == 1 and (abs(side) > room or abs(up) > room):
-            return self.miss(p, -0.1, "Next to it!")
-        self.contact(p, off / REACH, 0 if p.speed < 1 else up)
+            beside = ("left" if side < 0 else "right") if abs(side) - room > abs(up) - room else "high" if up < 0 else "low"
+            return self.miss(p, -0.1, "Ring too %s" % (beside if beside in ("high", "low") else "far " + beside))
+        self.contact(p, off / reach, 0 if p.speed < 1 else up)
 
     def swoosh(self):
         """Where the bat was a moment ago, from the plate round to his left."""
@@ -439,6 +478,7 @@ class Tryout(Evening):
 
     def nothing_there(self):
         """He swings at nothing, and that turns him round."""
+        self.why("Wait for the ball")
         if not self.dizzy():
             self.busy = 0.9
             self.spins(2)
@@ -450,16 +490,16 @@ class Tryout(Evening):
             return False
         self.turned = []
         self.busy = 2.6
-        self.float("Dizzy!", LEFT, "bad")
+        self.why("Dizzy! Swing only once", seconds=2)
         self.spins(2, 1.7)
         return True
 
     def miss(self, p, off, text):
         """The earlier he swings, the more often he turns round. When he's too late the bat gets away from him."""
         if p.good:
-            self.misses += 1
+            self.no_hit(off)
         p.swung = True
-        self.float("Oh no." if p.kind == "last" else text, LEFT, "bad")
+        self.why("Oh no." if p.kind == "last" else text)
         if p.kind != "last" and self.dizzy():
             return
         if off > 0 and p.kind != "last":
@@ -491,10 +531,10 @@ class Tryout(Evening):
     def crack(self, p, much):
         """The bat hits it, and for a moment nothing moves."""
         p.over = p.hit = True
-        self.misses = 0
+        self.misses, self.aid = 0, max(self.lost, self.aid - 0.34)
         self.balls.remove(p)
-        if p.circle:
-            p.circle.remove()
+        for one in p.circle:
+            one.remove()
         self.poses((0.13, "batter_hit"), (0.09, "batter_through"), (0.2 if self.singing else 0.4, "batter_done"))
         self.sound("crack")
         self.freeze(0.03 + 0.06 * much)
@@ -506,7 +546,7 @@ class Tryout(Evening):
     def contact(self, p, way, up):
         """Early goes left, late goes right. The ring a little under the ball sends it over the fence, on top of it and it only rolls."""
         self.busy = 0.45
-        far, easy = abs(way), 6 * min(self.misses, 2)
+        far, easy = abs(way), 6 * min(self.aid, 2)
         hit = self.crack(p, 1 - far)
         if p.kind in ("last", "golf"):
             hit.update(x=330, y=30, seconds=2.4, high=300, last=True)
@@ -519,7 +559,7 @@ class Tryout(Evening):
             side = "Early" if way < -0.2 else "Late" if way > 0.2 else None
             if side and side not in self.taught:
                 self.taught.append(side)
-                self.float("Early, so it goes left" if side == "Early" else "Late, so it goes right", BESIDE)
+                self.why("Early, so it goes left" if side == "Early" else "Late, so it goes right", seconds=1.5)
             self.who_gets(hit)
             # once a gull is faster than everybody in the boats
             if not self.thief and p.n > FIRST + STRANGE and far < 0.9:
@@ -529,7 +569,7 @@ class Tryout(Evening):
     def who_gets(self, hit):
         """The boat that can get there rows over, and one that's full doesn't. They row harder for somebody who doesn't have many."""
         x = hit["x"]
-        far = 150 if len(self.boats) < 3 or self.got * 2 < hit["n"] - FIRST else 96
+        far = (150 if len(self.boats) < 3 or self.got * 2 < hit["n"] - FIRST else 96) + 70 * self.aid
         near = [b for b in self.boats if b.has < HOLDS and abs(b.x - x) < far]
         hit["boat"] = b = min(near, key=lambda b: abs(b.x - x)) if near else None
         if b:
@@ -539,9 +579,10 @@ class Tryout(Evening):
 
     def in_the_song(self, p, off):
         """Only the beat counts now, and every ball knows its boat."""
-        if abs(off) > ON_BEAT:
+        if abs(off) > min(ON_BEAT + 0.035 * self.aid, self.reach()):
             p.swung = True
-            self.float("Too early!" if off < 0 else "Too late!", LEFT, "bad")
+            self.why("Too early" if off < 0 else "Too late", seconds=0.7)
+            self.no_hit(off)
             if not self.dizzy():
                 self.busy = 0.7
                 self.spins(1)
@@ -559,7 +600,7 @@ class Tryout(Evening):
     def rolls(self, hit, way):
         """He hit the top of it, so it only rolls, and the one who throws has to jump over it."""
         ball = hit["ball"]
-        self.float("On top of it, so it rolls", BESIDE)
+        self.why("Ring too high, so it rolls", seconds=1.5)
         x = 320 + 30 * way
         self.after(0.35, self.kid.hop, 26, 0.5)
         ball.z = 0
@@ -574,7 +615,7 @@ class Tryout(Evening):
     def straight_up(self, hit):
         """He got too far under it, so it goes up, and what goes up comes down."""
         ball = hit["ball"]
-        self.float("Too far under it", BESIDE)
+        self.why("Ring too low, so it goes up", seconds=1.5)
         ball.layer = "air"
         ball.y, ball.z = 294, 294 - hit["y0"]
         ball.shadow = False
@@ -652,7 +693,7 @@ class Tryout(Evening):
         else:
             self.splash(ball)
         if not self.singing:
-            self.float("Splash!", (self.free_water(x), y - 16), "bad")
+            self.float("Splash!", (self.free_water(x), y - 16))
 
     def free_water(self, x):
         """The spot next to x where words don't lie on a boat or on the board."""
@@ -671,14 +712,15 @@ class Tryout(Evening):
     # ---- everything that moves
 
     def update(self, dt):
-        self.busy = max(0, self.busy - dt)
+        self.busy, self.wild = max(0, self.busy - dt), max(0, self.wild - 0.8 * dt)
         self.update_place(dt)
         self.hold_ring()
+        self.help_him()
         for p in list(self.balls):
             p.step(dt)
             if p.circle and self.turns % 2:
                 self.closes(p)
-            if p.far > 1 + (REACH + LATE) / p.seconds + 0.03:
+            if p.far > 1 + (self.reach() + LATE) / p.seconds + 0.03:
                 self.went_by(p)
         for hit in list(self.hits):
             self.fly(hit, dt)
@@ -694,6 +736,22 @@ class Tryout(Evening):
         k = min(1, self.dt * 16)
         self.ring.x, self.ring.y = mix(self.ring.x, x, k), mix(self.ring.y, y + RING, k)
 
+    def help_him(self):
+        """The key under the ring for the first few, when he missed, and when a ball waits for him. Or what was off."""
+        p = self.next_ball()
+        if self.time < self.told:
+            return self.tip.show()
+        self.reason.alpha = 0
+        if not p or self.over or not (p.n < FIRST + 5 or self.aid >= 1 or p.speed < 1):
+            return self.tip.show()
+        if p.good:
+            self.tip.show("space", "Swing", now=p.speed < 1 or p.left < 0.5)
+            self.tip.alpha = max(0.85, self.tip.alpha)  # it's night, so pale would be too dark
+            return
+        self.tip.show()
+        if p.helped and p.far > 0.2:
+            self.why("Let it go", seconds=0.1)
+
     def closes(self, p):
         """A circle that gets smaller until the ball is there."""
         left = 1 - p.far
@@ -701,24 +759,27 @@ class Tryout(Evening):
         if p.speed < 1 and p.kind != "last":
             r = 17 + 3 * math.sin(self.time * 7)
         x, y = p.to
-        p.circle.points = [(x + r * a, y + r * b) for a, b in ROUND]
-        p.circle.alpha = clamp(1.1 - left * 1.3, 0, 0.8)
+        points = [(x + r * a, y + r * b) for a, b in ROUND]
+        for one, most in zip(p.circle, (0.55, 1)):
+            one.points = points
+            one.alpha = clamp(1.3 - left * 1.3, 0, 1) * most
+        p.circle[1].color = NOW if p.good and (p.speed < 1 or abs(p.time - p.seconds - LATE) < self.reach()) else CLOSES if p.good else BAD
 
     def went_by(self, p):
         """Nobody hit it. That's right when it was a bad one."""
         p.over, p.hit = True, False
         self.balls.remove(p)
         p.ball.remove()
-        if p.circle:
-            p.circle.remove()
+        for one in p.circle:
+            one.remove()
         if p.kind in ("last", "golf"):
             return
         self.sound("glove")
         if p.good and not p.swung:
-            self.misses += 1
-            self.float("Strike!" if p.kind != "song" else "Missed!", LEFT, "bad")
+            self.no_hit()
+            self.why("Strike, that one was good" if p.kind != "song" else "Too late", seconds=1.1 if p.kind != "song" else 0.6)
         elif not p.good and not p.swung:
-            self.float("Good eye!", LEFT, "good")
+            self.why("Good eye!", "#b6f2a0")
             if p.kind in ("high", "wide"):
                 self.shake(3, 0.2)
                 self.after(0.12, self.sound, "metal")

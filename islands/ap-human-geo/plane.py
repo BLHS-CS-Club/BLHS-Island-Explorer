@@ -2,7 +2,7 @@
 import math
 
 from minigame import Actor, Words, clamp
-from world import with_comma
+from world import CARD_X, CARD_Y, TALL, WIDE, with_comma
 
 
 def fly(game, a, b, far):
@@ -30,13 +30,17 @@ def fly(game, a, b, far):
             i = (dots + 0.5) * 9 / long
             game.litter.append(Actor("dot", a[0] + dx * i, a[1] + dy * i + 2, layer="floor"))
             dots += 1
-        count.text = with_comma(int(far * k)) + " miles"
+        count.text = with_comma(int(far * k)) + " miles off"
         count.x = clamp(plane.x, 50, 590)
         count.y = max(22, plane.y - 34)
         yield
     # half way along, so it doesn't cover the gold pin
     count.x = clamp((a[0] + b[0]) / 2, 50, 590)
-    count.y = max(60, (a[1] + b[1]) / 2 + 22)
+    middle = (a[1] + b[1]) / 2
+    count.y = max(60, middle + 22) if middle < 230 else middle - 40
+    if count.y > CARD_Y - TALL - 8:
+        # next to the postcard and not over its edge
+        count.x = max(count.x, CARD_X + WIDE / 2 + 38)
     plane.remove()
 
 

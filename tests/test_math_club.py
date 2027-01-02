@@ -29,6 +29,10 @@ def game_of(year, begins=True):
     return game
 
 
+def break_down():
+    return __import__("break_down")
+
+
 def solid(name):
     """How many pixels of every column of a picture aren't empty. A PNG is rows of numbers, each one kept as the step from its neighbor."""
     with open(os.path.join(ISLE, "art", name + ".png"), "rb") as f:
@@ -85,6 +89,63 @@ class MathClub(unittest.TestCase):
                 self.on_the_ship(game, n, mark)
                 with self.subTest(n=n, mark=mark):
                     self.assertEqual(-mark, game.answer(n))
+
+    def test_the_line_and_the_arrow_say_where_it_helps(self):
+        """Every crate he can get has a side, a number and an arrow, also when it can't make her level yet."""
+        game = game_of(3)
+        for n in range(1, 10):
+            for mark in (-5, -3, 1, 4):
+                game.crates = []
+                self.on_the_ship(game, n, mark)
+                crate = __import__("ship").Crate(game.fits())
+                with self.subTest(n=n, mark=mark, crate=crate.n):
+                    self.assertEqual("Put %d more on the %s side" % (n * abs(mark), "left" if mark > 0 else "right"), game.asks(crate))
+                    self.assertTrue(game.helps(crate.n) * mark < 0)
+
+    def test_the_key_beside_him_is_the_one_he_needs(self):
+        """First the way to the arrow, and over it the one that lets go."""
+        game = game_of(3)
+        self.steps(game, 0.3)
+        self.assertEqual("[left] Move", game.tip.text)
+        game.crane, game.rests, game.speed, game.swing = game.on_ship(-120)[0], -3, 0, 0
+        self.steps(game, 0.1)
+        self.assertEqual("[space] Let go", game.tip.text)
+
+    def test_the_first_wave_says_where_to_run(self):
+        """There's an arrow over the mark, and the line and the key say the same."""
+        game = game_of(3)
+        game.clock_on()
+        game.time_up()
+        self.assertTrue(self.steps(game, 6, lambda: game.wave and game.shows_mark))
+        self.steps(game, 0.1)
+        side = "left" if game.wave > 0 else "right"
+        self.assertEqual(-game.wave * game.counts // 8, game.shows_mark)
+        # the line names the place, so it's true wherever he stands, and the key is the way from there
+        for walks, key in ((-199, "right"), (199, "left")):
+            game.walks, game.speed = walks, 0
+            self.steps(game, 0.05)
+            with self.subTest(walks=walks):
+                self.assertEqual("Run to the %d on the %s side" % (abs(game.shows_mark), side), game.task[0])
+                self.assertEqual("[%s] Run" % key, game.tip.text)
+                # and it hangs in front of him, never over his face
+                self.assertGreater(abs(game.tip.x - game.runner.x), 50)
+        game.walks, game.speed = game.shows_mark * 40, 0
+        self.steps(game, 0.35)
+        self.assertEqual("Stay on the %d" % abs(game.shows_mark), game.task[0])
+        self.assertEqual("", game.tip.text)
+
+    def test_what_a_crate_counts_stays_long_enough_to_read(self):
+        """The sum stands still over the crate for a second and a half, and then it's gone."""
+        game = game_of(3)
+        self.on_the_ship(game, 6, 2)
+        crate = game.crates[-1]
+        game.part, crate.does = "load", "stands"
+        game.run(game.counts_out(crate, "6 x 2 = 12"))
+        sums = lambda: [a for a in game._all if getattr(a, "text", "") == "6 x 2 = 12"]
+        self.steps(game, 1.2)
+        self.assertEqual(1, len(sums()))
+        self.steps(game, 0.6)
+        self.assertEqual([], sums())
 
     def test_there_is_a_crate_for_every_x(self):
         game = game_of(3)
@@ -248,6 +309,52 @@ class MathClub(unittest.TestCase):
             for half in game.pieces:
                 half.remove()
 
+    def test_the_paw_says_what_to_press(self):
+        """First the way to the chalk line, and the key only once he stands there."""
+        game = game_of(4)
+        self.assertTrue(self.steps(game, 2, lambda: game.things and game.tip.text))
+        self.assertEqual("[right] Run", game.tip.text)
+        game.thor.x = game.things[0].x + game.things[0].spot_x
+        self.steps(game, 0.1)
+        self.assertEqual("[space] Cut", game.tip.text)
+        game.plucks()
+        self.assertLess(game.last[1], 4)
+
+    def test_whoever_is_last_gets_one_more_cut(self):
+        """Close enough and he stays in with a star. Too far off, and it says why there's none."""
+        for off, done in (2, [1]), (40, []):
+            game, heard = game_of(4), []
+            game.news = lambda text, sub=None, seconds=4: heard.append(text)
+
+            def one(*more, **others):
+                yield 0.1
+                return off
+            game.one = one
+            game.off, game.cuts = 90, 4
+            game.run(game.sits_down())
+            self.steps(game, 4)
+            with self.subTest(off=off):
+                self.assertEqual(done, game._done)
+                self.assertEqual(0, game.spare)
+                self.assertEqual(3, len(game.rivals))
+                self.assertEqual(not done, "You were off the most" in heard)
+
+    def test_the_words_say_which_side_was_wrong(self):
+        game = game_of(4)
+        self.assertEqual(["Too far right", "A bit too far left"], [game.beside(70, 50), game.beside(20, 25)])
+
+    def test_everything_can_be_cut_between_the_fires(self):
+        """Whatever comes in, he can get under the right spot while the string holds it."""
+        game_of(4)
+        knowdown = __import__("knowdown")
+        for name in knowdown.EASY + knowdown.MORE:
+            for want in (25, 33.33, 50, 66.67, 75):
+                thing = knowdown.Thing(name, 320, 200, want)
+                with self.subTest(thing=name, want=want):
+                    self.assertLess(abs(thing.share(320 + thing.spot()) - want), 4)
+                    for x in 40 + thing.wide / 2, 600 - thing.wide / 2:
+                        self.assertTrue(knowdown.WALK[0] - 12 < x + thing.spot() < knowdown.WALK[2] + 12)
+
     def test_the_things_weigh_what_the_pictures_say(self):
         if pump.locked(os.path.join(ISLE, "art", "paw_whole.png")):
             self.skipTest("the paintings only open in the game now")
@@ -297,6 +404,68 @@ class MathClub(unittest.TestCase):
                         ride.step(1 / 60)
                     self.assertGreater(ride.x, 520)
                     self.assertGreater(spots[-1][0], 520)
+
+    def test_the_first_way_up_waits_for_him(self):
+        """The key hangs there and nothing moves until he presses it, but nobody waits forever."""
+        game = game_of(1)
+        self.assertTrue(self.steps(game, 5, lambda: game.waited > 1))
+        where = game.chalk.x, game.ride.x
+        self.steps(game, 2)
+        self.assertEqual(where, (game.chalk.x, game.ride.x))
+        self.assertEqual("[up] Up", game.tip.text)
+        for _ in range(30):
+            pump.minigame._step(game, {"h": ("up",), "m": (0, -1), "p": None, "e": [], "n": 1})
+        self.assertGreater(game.chalk.x, where[0] + 20)
+        self.assertEqual(1, len(game.lessons))
+        self.assertTrue(self.steps(game, 20, lambda: not game.lessons))
+
+    def test_hitting_every_key_draws_no_line(self):
+        """Then only a dot right on the line counts. Somebody who goes up and down, or tries one wrong key, never notices."""
+        game = game_of(1)
+        for t in range(20):
+            game.time = 10 + t * 0.5
+            game.arrows = (0, -1 if t % 2 else 1)
+            self.assertFalse(game.too_wild())
+        game.press("space")
+        self.assertFalse(game.too_wild())
+        for key in ("space", "left", "a", "right", "1", "space"):
+            game.press(key)
+        self.assertTrue(game.too_wild())
+        game.time += 2.1
+        self.assertFalse(game.too_wild())
+
+    def test_the_line_on_top_says_the_same_way_as_the_key(self):
+        """After the rain it says down until he's at the dots, and it never says down when the key says up."""
+        plays = runpy.run_path(os.path.join(lazy.PLAYS, "math-club.py"))["plays"]
+        seen = set()
+
+        def watched(me, game):
+            plays(me, game)
+            if "rain" in game.starts and game.chalk.x > game.starts["rain"] and game.top > 1e8:
+                coming = next((one for one in game.graphs if one.ends > game.chalk.x), None)
+                between = coming and game.chalk.x < coming.x - 10 and abs(game.chalk.y - coming.dots[0].y) > 30
+                key = game.tip.text.split()[-1] if game.tip.text and game.tip.alpha else ""
+                if between and key:
+                    seen.add((key, game.task))
+        for n, who in enumerate(("slow", "good")):
+            lazy.play(game_of(1, begins=False), people.PEOPLE[who](n, watched))
+        self.assertIn(("Down", "Now down again, he lands there"), seen)
+        self.assertEqual([], [one for one in seen if one[0] == "Down" and "up" in one[1].split() or one[0] == "Up" and "down" in one[1]])
+
+    def test_a_nearly_flat_line_still_gets_him_over_the_rain(self):
+        game_of(1)
+        board = __import__("board")
+        line = board.Chalkline(0, 185)
+        line.draw_to(390, 185)
+        ride = board.Ride(line, 10, 185, cruise=136)
+        self.assertGreater(board.jump(ride, 390)[1][-1][0], 520)
+
+    def test_a_graph_he_drew_flat_goes_into_the_sky_too(self):
+        """The first numbers of the last hill are all within reach of a flat line."""
+        game = game_of(1)
+        game.keep([(0, 240), (50, 240), (100, 240)])
+        self.steps(game, 0.2)
+        self.assertEqual(1, len(game.sky))
 
     def test_the_circle_leaves_him_where_the_line_goes_on(self):
         game_of(1)
@@ -354,6 +523,7 @@ class MathClub(unittest.TestCase):
         game = self.watched(2, look)
         self.assertLess(hidden[0], seen[0] * 0.05)
         self.assertGreater(game.jaw.y, 262)            # in front of the head, or nobody sees it move
+
     def test_a_number_breaks_until_only_primes_are_left(self):
         pump.load("math-club")
         stones = __import__("stones")
@@ -383,7 +553,53 @@ class MathClub(unittest.TestCase):
             return total
         knows, jumps, runs = points(None), points(False), points(True)
         self.assertGreater(knows, jumps * 1.25)
-        self.assertGreater(knows, runs * 2)
+        self.assertGreater(knows, runs * 1.5)          # the gold ones are for everybody
+
+    def test_a_prime_turns_gold_by_itself(self):
+        """Nobody has to know all of them. After a lost round the gold comes sooner, and everything rolls slower."""
+        game = game_of(2)
+        game.gilded, game.asleep = False, False
+        stone = game.add(break_down().Stone(17, 500, 200, 0, 0), break_down().Whole(17))
+        self.assertNotIn("gold", stone.ball.picture)
+        for _ in range(int(game.glows * 60) + 5):
+            game.update(1 / 60)
+        self.assertIn("gold", stone.ball.picture)
+        self.assertEqual(sorted(break_down().GLOWS, reverse=True), list(break_down().GLOWS))
+        self.assertEqual(sorted(break_down().CALM, reverse=True), list(break_down().CALM))
+
+    def test_the_first_wrong_jump_costs_nothing(self):
+        game = game_of(2)
+        game.gilded, game.asleep = False, False
+        game.mine, game.paid, game.score = [2, 3, 5, 7, 11], [1] * 5, 5
+        game.clonk(game.add(break_down().Stone(17, 300, 200, 0, 0), break_down().Whole(17)))
+        self.assertEqual(5, game.score)
+        game.clonk(game.add(break_down().Stone(13, 300, 200, 0, 0), break_down().Whole(13)))
+        self.assertEqual(4, game.score)
+
+    def test_how_many_in_a_row_comes_when_the_sum_is_gone(self):
+        """Both hang over him, so they can't be there at the same time."""
+        game = game_of(2)
+        said = []
+        game.float = lambda text, at, tone="plain": said.append((text, bool(game.sign)))
+        game.clock, game.chain, game.runner.y = 60, 3, 150
+        game.tell("20 = 4 x 5", 300, 200)
+        for _ in range(180):
+            pump.minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1})
+        self.assertEqual([("3 in a row!", False)], [one for one in said if "row" in one[0]])
+
+    def test_the_key_under_him_goes_away_when_he_knows_it(self):
+        """He sees arrows when the gold one is far away, and nothing any more after he has done it a few times."""
+        game = game_of(2)
+        game.add(break_down().Stone(3, 560, 227, 0, 0), break_down().Whole(3)).seen = 1
+        game.runner.x = 100
+        game.hints()
+        self.assertEqual("[right] Grab it", game.tip.text)
+        game.right, game.quiet_for = 5, 0
+        game.hints()
+        self.assertEqual("", game.tip.text)
+        game.quiet_for = 3
+        game.hints()
+        self.assertEqual("[right] Grab it", game.tip.text)
 
     def test_the_head_falls_apart_for_everybody(self):
         """Also when nobody presses anything, because his team does it then."""

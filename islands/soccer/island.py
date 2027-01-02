@@ -28,7 +28,7 @@ island(
             "You're our goalkeeper, so don't let a ball in. If theirs leaves his goal, take the ball and run."],
     },
     after={
-        1: ["Half of our balls are on that roof now. For the real team you need a physical, and then you try out.",
+        1: ["Half of our balls are on that roof now. For the real team a doctor checks you first. That's a physical. Then try out.",
             until("2027-03-01", "The boys start on March 1 and the girls on August 23. Next year you get to be the dinosaur at halftime.",
                   until("2027-08-23", "The girls start on August 23 and the boys in the spring. Next year you get to be the dinosaur at halftime.",
                         "The boys play in the spring and the girls in the fall. Next year you get to be the dinosaur at halftime."))],
@@ -44,7 +44,7 @@ island(
     lost="Everybody has a day like that. Talk to me when you want to try it again.",
     tips={
         1: ["Wait until the ring is small before you kick, or the ball goes over the goal.",
-            "Bend the ball late. The goalkeeper can't turn around anymore once he has jumped."],
+            "When the goalkeeper jumps, hold the arrow to the other side. The ball turns in the air, and he can't turn back anymore."],
         2: ["Get more kids on your tail before you kick. Every kid makes the goal worth more.",
             "Turn your back to the kids in teal, so they run into your tail and not into the ball."],
         3: ["Don't pass too early. Wait until somebody is right in front of you, because then it's too late for her.",
@@ -57,7 +57,7 @@ island(
            until("2027-03-01", "Boys soccer starts on Monday, March 1, 2027."),
            until("2027-08-23", "Girls soccer starts on Monday, August 23, 2027."),
            "Everybody has to try out. Girls and boys have three teams each: varsity, JV and the C team.",
-           "You need a physical exam before your first practice, and it counts for two years.",
+           "You need a physical before your first practice. That's a checkup at the doctor, and it counts for two years.",
            "You can only play when you're passing five of your six classes.",
            "Pink Out Night is in October. Wear something pink and maybe bring an umbrella."],
     badges=["soccer-list", "soccer-dinosaur", "soccer-pink-out", "soccer-gloves"],

@@ -7,9 +7,11 @@ import minigame
 from tests import pump
 
 
-def starts(year):
+def starts(year, lost=0):
     pump.load("flag-football")
-    return pump.begin(__import__("island").tonight(year))
+    game = __import__("island").tonight(year)
+    game._easier(lost)
+    return pump.begin(game)
 
 
 def waits(game, seconds, keys=(), across=0):
@@ -36,10 +38,10 @@ class FlagFootball(unittest.TestCase):
         thor = game.thor
         self.assertTrue(thor.spin())
         self.assertFalse(thor.spin())
-        for step in range(int(players.SPIN * 60) + 2):
+        for step in range(int(thor.long * 60) + 2):
             thor.step(1 / 60, 0)
         self.assertFalse(thor.spins)
-        self.assertGreater(thor.dizzy, players.REST)
+        self.assertGreater(thor.dizzy, thor.rest)
 
     def test_after_a_touchdown_somebody_pulls_a_flag_off_him(self):
         game = starts(1)
@@ -109,6 +111,48 @@ class FlagFootball(unittest.TestCase):
             self.assertEqual((len(game.bulbs), game.in_step), (0, 0))
         self.assertEqual((game.touchdowns, game.shown_all), (0, 5))
 
+    def test_he_goes_on_from_where_he_lost_the_flag_and_the_key_waits_for_him(self):
+        tries, keys = [], set()
+        for game in self.drive(5, "dark", lambda sign: None):
+            tries.append(game.tries)
+            if game.waited and game.hint:
+                keys.add(game.hint.key)
+                # everything stands still until he has done it
+                game.thor.side = {"left": -4, "right": 4}.get(game.hint.key, game.thor.side)
+                if game.hint.key == "space" and not game.thor.spins:
+                    game.does()
+        self.assertTrue({1, 0} <= set(tries))
+        self.assertTrue(keys)
+
+    def test_whoever_only_presses_space_does_not_get_through(self):
+        for seed in range(6):
+            for game in self.drive(seed, "dark", lambda sign: None):
+                if game.waited and int(game.time * 60) % 12 == 0:
+                    game.does()
+                self.assertTrue(game.waited < 2 or game.waited >= 9)
+            self.assertEqual(game.touchdowns, 0)
+
+    def test_a_spin_a_bit_too_early_goes_on_until_they_are_there(self):
+        signals = __import__("signals")
+        for early, through in ((0.8, True), (1.3, False)):
+            game = starts(4)
+            game.lesson, game.part = [], "tent"
+            game._scripts, game.girls, game.rows_left = [], [], []
+            game.signs = ["spin"]
+            game.field.up = game.began = 10
+            game.rows_left = [(10 + signals.SPEED * early, game.row_of(0, 10 + signals.SPEED * early), "spin")]
+            game.live = game.thor.runs = True
+            game.thor.fast = signals.SPEED
+            game.does()
+            waits(game, early + 0.1)
+            self.assertEqual(game.live, through, early)
+
+    def test_after_lost_rounds_it_is_slower_and_the_first_star_costs_less(self):
+        rounds = [starts(4, lost=lost) for lost in (0, 1, 2)]
+        self.assertEqual([game.needs for game in rounds], [(3, 7), (2, 7), (1, 6)])
+        self.assertEqual([game.goals[0] for game in rounds], ["Score three touchdowns", "Score two touchdowns", "Score one touchdown"])
+        self.assertTrue(rounds[0].one_sign < rounds[1].one_sign < rounds[2].one_sign)
+
     def test_he_never_has_to_go_to_the_same_side_twice(self):
         game = starts(4)
         for many in (1, 2, 3, 4, 5) * 30:
@@ -130,7 +174,7 @@ class FlagFootball(unittest.TestCase):
             self.assertAlmostEqual(game.thor.side, 0, 1)
 
     def test_skyline_is_a_little_ahead_before_the_last_play(self):
-        for score, theirs in ((6, 0), (12, 7), (18, 14), (24, 21), (36, 35), (42, 35), (54, 49)):
+        for score, theirs in ((0, 0), (6, 0), (12, 7), (18, 14), (24, 21), (36, 35), (42, 35), (54, 49)):
             game = starts(4)
             game._scripts, game.score, game.theirs = [], score, theirs
             list(game.power_comes())
@@ -175,6 +219,48 @@ class OpeningNight(unittest.TestCase):
                 waits(game, 1 / 60, (), 1 if turns and girl.does == "jumps" else 0)
             self.assertEqual(girl.does, met)
 
+    def test_whoever_does_what_the_key_beside_him_says_gets_past(self):
+        opening_night = __import__("opening_night")
+        for many, keys in ((1, ("left", "right")), (2, ("space",)), ("sides", ("space",))):
+            game = self.runs(0)
+            game.sets(0, ((14, many),))
+            game.live = game.thor.runs = True
+            girl, seen = game.girls[0], ""
+            while girl.does in ("waits", "runs", "jumps"):
+                now = game.tip.text if game.tip and game.tip.now else ""
+                key = now[1:].partition("]")[0]
+                waits(game, 1 / 60, ("space",) if key == "space" and not seen else (), (key == "right") - (key == "left"))
+                seen = seen or key
+            self.assertIn(seen, keys)
+            self.assertEqual(girl.does, "lies", many)
+            self.assertTrue(game.live)
+
+    def test_space_a_moment_too_early_still_helps_and_up_does_nothing(self):
+        game = self.runs(0)
+        waits(game, 0.1, ("up",))
+        self.assertFalse(game.thor.spins)
+        game.sets(0, ((14, 2),))
+        game.live = game.thor.runs = True
+        while not (game.tip and game.tip.text):
+            waits(game, 1 / 60)
+        self.assertFalse(game.tip.now)
+        waits(game, 1 / 60, ("space",))
+        self.assertFalse(game.thor.spins)
+        girl = game.girls[0]
+        while girl.does in ("waits", "runs", "jumps"):
+            waits(game, 1 / 60)
+        self.assertEqual(girl.does, "lies")
+
+    def test_the_end_is_only_harder_for_somebody_who_scores_every_time(self):
+        for lost, nth, tough, harder in ((0, 4, 8, True), (0, 4, 4, False), (0, 2, 8, False), (1, 4, 8, False)):
+            game = starts(1, lost)
+            game.nth, game.tough, game.last = nth, tough, nth == 4
+            game.pace = 7
+            game.sets(0, ())
+            self.assertEqual(game.sharp > 0, harder)
+            self.assertEqual(game.pace > 7, harder)
+            self.assertEqual(game.early < 0.45, harder)
+
     def test_there_is_a_gap_between_two_who_guard_a_spot(self):
         for side, live in ((4.5, True), (0, False)):
             game = self.runs(3)
@@ -211,6 +297,16 @@ class OpeningNight(unittest.TestCase):
             waits(game, 7)
             self.assertTrue(game.over)
             self.assertEqual(3 in game._done, scored)
+
+    def test_whoever_spins_too_much_in_the_last_run_just_loses(self):
+        game = self.runs(4)
+        game.last, game.theirs = True, 7
+        game.add_row(30, 2)
+        game.guarding("")
+        game.run(game.loses())
+        waits(game, 7)
+        self.assertTrue(game.over)
+        self.assertEqual(game.thor.alpha, 1)
 
     def test_nobody_with_a_headscarf_lands_in_a_puddle(self):
         game = self.runs(2, True)
@@ -277,6 +373,68 @@ class Practice(unittest.TestCase):
             game.update(1 / 60)
         self.assertGreater(her.fast, 6)
 
+    def test_the_space_key_hangs_there_as_soon_as_he_can_get_her_flag(self):
+        game = self.comes()
+        game.play = lambda: iter(())
+        her = game.has
+        for girl in game.wave:
+            girl.fast = 0
+        game.close_by, her.side, her.lane = True, game.thor.side + 1, game.thor.side + 1
+        for near, key, now in ((12, False, None), (6, True, False), (2, True, True)):
+            her.up = game.thor.deep + near
+            game.update(1 / 60)
+            self.assertEqual("space" in game.tip.text if game.tip else False, key, near)
+            if key:
+                self.assertEqual(game.tip.now, now)
+
+    def test_the_line_on_top_says_the_same_as_the_key_beside_him(self):
+        game, said = self.comes(), []
+        game.play = lambda: iter(())
+        game.asks = lambda *words: said.append(words[1])
+        her = game.has
+        for girl in game.wave:
+            girl.fast = 0
+        game.close_by, her.up = True, game.thor.deep + 2
+        for off, word in ((8, "Use the arrows or the mouse"), (1, "Press Space or click"), (-8, "Use the arrows or the mouse")):
+            her.side = her.lane = game.thor.side + off
+            game.update(1 / 60)
+            self.assertEqual(said[-1], word)
+        self.assertEqual(len(said), 3)
+
+    def test_the_first_girl_waits_and_space_gets_her_flag_as_soon_as_the_key_is_there(self):
+        for off in (-2.5, 2.5):
+            game = starts(2)
+            for step in range(1800):
+                if game.hint and game.hint.key == "space":
+                    break
+                game.thor.side = game.has.side + off
+                waits(game, 0.02)
+            waits(game, 0.1, ["space"])
+            waits(game, 0.8)
+            self.assertEqual(game.flags, 1)
+
+    def test_nothing_tells_him_who_has_the_ball_while_nobody_can_see_it(self):
+        game = self.comes()
+        game.play = lambda: iter(())
+        game.easy, game.has.side = 2, game.thor.side + 8
+        game.helps(1 / 60)
+        self.assertIs(game.over_her, game.has)
+        game.hides = True
+        game.helps(1 / 60)
+        self.assertIsNone(game.over_her)
+        self.assertEqual(game.tip.text, "")
+
+    def test_the_first_star_costs_less_after_a_lost_round(self):
+        costs = []
+        for lost in (0, 1, 2, 3):
+            pump.load("flag-football")
+            game = __import__("island").tonight(2)
+            game._easier(lost)
+            pump.begin(game)
+            costs.append(game.needs[0])
+            self.assertEqual(game.goals[0], "Pull %d flags" % game.needs[0])
+        self.assertEqual(costs, [6, 5, 4, 4])
+
     def test_whoever_jumps_all_the_time_lies_on_the_ground_longer_and_longer(self):
         thor, took = starts(2).thor, []
         for jump in range(3):
@@ -310,14 +468,40 @@ class DownTheHill(unittest.TestCase):
         while game.air is this:
             waits(game, 1 / 60)
 
-    def test_he_has_it_when_he_jumps_as_the_rings_meet(self):
-        for left, taken in ((0.8, False), (0.34, True), (0.06, False)):
+    def test_he_has_it_when_he_jumps_while_the_ring_is_green(self):
+        for left, taken in ((0.8, False), (0.6, True), (0.34, True), (0.06, False)):
             game = self.ball()
             self.presses(game, left)
             self.assertEqual((game.taken, game.live), (taken, taken), left)
 
+    def test_space_hangs_next_to_him_and_is_bright_while_the_ring_is_green(self):
+        game = self.ball(far=4)
+        waits(game, 0.1)
+        self.assertEqual(game.tip.text, "[right] Run")
+        game.thor.side = game.air["side"]
+        waits(game, 0.1)
+        self.assertEqual((game.tip.text, game.tip.now), ("[space] Jump", False))
+        while game.left > 0.5:
+            waits(game, 1 / 60)
+        self.assertTrue(game.tip.now)
+        self.assertEqual(game.ring.color, "#7dffb0")
+
+    def test_there_is_only_one_ball_when_she_has_it(self):
+        game = self.ball(1)
+        while game.air:
+            waits(game, 1 / 60)
+        waits(game, 0.3)
+        self.assertEqual((game.has_it, game.thor.ball.alpha), (game.covers[0], 0))
+
+    def test_after_a_lost_round_the_ring_is_green_for_longer(self):
+        longer = []
+        for lost in range(3):
+            game = starts(3, lost)
+            longer.append(game.green)
+        self.assertTrue(longer[0] < longer[1] < longer[2], longer)
+
     def test_whoever_jumps_first_has_the_ball_and_the_next_one_is_a_new_one(self):
-        for left, taken in ((0.34, True), (0.15, False)):
+        for left, taken in ((0.34, True), (0.1, False)):
             game = self.ball(1)
             self.presses(game, left)
             self.assertEqual((game.taken, game.has_it is None), (taken, taken))
@@ -347,6 +531,14 @@ class DownTheHill(unittest.TestCase):
             waits(game, 1)
             self.assertEqual(3 in game._done, catches)
 
+    def test_the_tipped_ball_is_only_quicker_for_somebody_who_scores_every_time(self):
+        for lost, tough, mine, hops in ((0, 4, True, (3, 1.6)), (0, 8, True, (5, 1.2)), (0, 8, False, (6, 1.6)), (1, 8, True, (3, 1.6))):
+            game = starts(3, lost)
+            game.tough = tough
+            far, seconds = game.hops(mine)
+            self.assertAlmostEqual(far, hops[0])
+            self.assertAlmostEqual(seconds, hops[1])
+
     def test_whoever_taps_space_all_the_time_never_has_it(self):
         for every in (4, 6, 9, 13, 20):
             game, step = self.ball(), 0
@@ -358,7 +550,7 @@ class DownTheHill(unittest.TestCase):
     def test_the_first_ball_waits_until_he_can_jump_again(self):
         game = self.ball(far=4)
         game.lesson = ["jump"]
-        while game.left > 0.5:
+        while game.left > 0.8:
             waits(game, 1 / 60)
         waits(game, 1 / 60, ("space",))
         self.assertTrue(game.tired)

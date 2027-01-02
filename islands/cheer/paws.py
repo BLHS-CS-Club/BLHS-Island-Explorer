@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Key, Words, clamp, pictures
+from minigame import Actor, Box, Game, KeyPlate, Words, clamp, pictures
 
 COUNT = 60 / 132                      # one count of the music, in seconds
 FEET = 214                            # where her shoes are while she stands on both paws
@@ -13,12 +13,13 @@ TRICKS = ("dip", "fly", "toe", "caught")             # up there we see her from 
 WORDS = ("BUILD", "THE", "HILL")
 BOTH = ("dark", "dip", "air", "under")                      # then he needs both paws, and the mouse can press anywhere
 EIGHT = ("FIVE", "SIX", "SEVEN", "EIGHT!")
-HOPS = (2, 2, 2, 2, 2, 2, 1, 1, 2, 1, 1, 2, 2, 1, 1)       # counts from one hop to the next
+HOPS = (4, 4, 4, 3, 3, 2, 2, 2, 2, 1, 1, 2, 2, 1, 1)       # counts from one hop to the next, slow until he knows it
 CAUGHT = ("I'm okay. Again!", "Good catch. Put me back up.", "That was close.", "Thanks. One more time!", "I'm fine, keep going.")
 SAME = (4, 9, 12)                                           # here she comes down on the same paw again
 RING = 38                                                   # how high the ring of lamps hangs
 LAMPS = ((0, 22), (-59, 7), (59, 7), (-44, -13), (44, -13))  # the lamps in the ring that can turn, seen from its middle
 UNDER = (0, 1, 3, 2, 4, 5)                                  # who holds whom
+PALMS = 268                                                 # the key lies there, under her shoes and on his sleeves
 VIEW = 104                                                  # so far we look up while the hill is there, and the judges are out of the picture
 
 pictures("state_flyer.png", 144, 132, ["g_%s%d%s" % (p, i, f) for p in POSES for f in ("", "b") for i in range(5)], whole=True)
@@ -35,9 +36,11 @@ class OnYourPaws(Game):
     """She tips and he pushes, she hops from paw to paw, he throws her up into the roof, and in the end six others hang on to her."""
     title = "On Your Paws"
     how = "A new girl stands on your paws in front of the whole dome. Push on the side she tips to. The longer she stands still, the more points."
-    controls = [("left", "left paw"), ("right", "right paw"), ("space", "both")]
+    controls = [("left", "left paw"), ("right", "right paw"), ("space", "both"),
+                ("mouse", "click left or right of the paws, or on them for both")]
+    arrows_by = "click"
     scene = "state_dome"
-    goals = (45, 68, 90)
+    goals = (48, 72, 91)
     instruments = "bass-drum"
     sounds_like = "gym"
 
@@ -46,7 +49,7 @@ class OnYourPaws(Game):
     def start(self):
         self.world, self.still, self.was_up = [], [], None  # everything that slides down when she flies up, and what does nothing else
         self.beat, self.last = 0.0, 0
-        self.got, self.counted, self.clean = 0.0, 0, 0      # points like from a judge, the counts she had to stand still, and how many she did
+        self.got = 0.0                                      # points like from a judge
         self.tilt = self.turning = self.gust = self.pull = 0.0
         self.wild, self.easier, self.rock = 0.0, 1.0, 1.0
         self.part, self.falling, self.lesson = "dark", False, 0
@@ -97,9 +100,13 @@ class OnYourPaws(Game):
         self.girl = Actor("g_hips2", 320, 200, joint="bottom", shadow=False)
         self.paw = {side: Actor("state_paw_left" if side < 0 else "state_paw_right", 320, 196 + side, shadow=False) for side in SIDES}
         self.light = Actor(None, 320, 201, shines=82, shadow=False)
-        self.keys = {side: Key(key, 320, 290, alpha=0) for side, key in ((-1, "left"), (1, "right"), (0, "space"))}
-        self.big = Words("", 320, 57, size=3, color="#ffd98a", alpha=0)
-        self.chant = [Words(w, x, 62, size=3, color="#7ff0e0", alpha=0) for w, x in zip(WORDS, (214, 320, 420))]
+        self.next_key = KeyPlate(x=320, y=PALMS)             # the key he needs next, right on the paw that has to push
+        self.wobbly = 0                                     # the side she needs his paw on right now
+        self.teaching = False                               # in the first seconds she can't fall
+        self.easier = 1 - 0.13 * self.lost_rounds           # she wobbles less when he already lost here
+        self.said = Words("", 320, 80, size=2, plate=True, alpha=0)
+        self.big = Words("", 320, 86, size=3, color="#ffd98a", plate=True, alpha=0)
+        self.chant = [Words(w, x, 69, size=3, color="#7ff0e0", alpha=0) for w, x in zip(WORDS, (214, 320, 420))]
         self.darkness = 0.96
         self.places(0)
 
@@ -131,7 +138,7 @@ class OnYourPaws(Game):
         for side in SIDES:
             paw = self.paw[side]
             paw.x = self.hands + side * (APART + 10 * self.free[side])
-            paw.z = paw.y - (shoes + self.paw_tall - 10 * self.lifts[side] - 34 * self.free[side])
+            paw.z = paw.y - (shoes + self.paw_tall - 10 * self.lifts[side] - 16 * self.free[side])     # higher up you'd see where his arm ends
             paw.angle = side * 7 * self.free[side]
         her = self.girl
         her.x = self.hands + self.foot + self.side
@@ -241,6 +248,59 @@ class OnYourPaws(Game):
             self.alive(dt * 2)                              # the crowd and the judges are fine with every other step
         self.looks()
         self.places(dt)
+        if not self.turn:
+            self.hints()                                    # and the key with the other one
+
+    def hints(self):
+        """The key he needs right now, on the paw that has to push. It's pale as long as it's only coming."""
+        part, key, word, now, x = self.part, None, "", True, self.hands
+        if part in ("dark", "dip"):
+            key, word = "space", "Let go" if self.gripped else "Hold"
+            if part == "dip":
+                now = not self.gripped or self.beat > self.eight - 0.3
+                if self.let_go is not None and self.beat > self.eight - 0.8:
+                    key = None
+        elif part == "stand" and not self.falling:
+            leans = self.tilt + 0.25 * self.turning
+            if self.lesson:
+                self.wobbly = self.lesson
+            elif abs(leans) > (7 if self.used[-1] + self.used[1] < 12 or self.quiet_now else 10):
+                self.wobbly = 1 if leans > 0 else -1
+            elif leans * self.wobbly < 3:
+                self.wobbly = 0
+            if self.wobbly:
+                key, word, x = "left" if self.wobbly < 0 else "right", "Push", x + 46 * self.wobbly
+        elif part == "hops" and self.hop:
+            side, at, i = self.hop
+            key, word, x = "left" if side < 0 else "right", "Push", x + 46 * side
+            now = self.beat > at - 0.35
+        elif part == "air" and self.land and self.beat > self.land - 2.2:
+            key, word, now = "space", "Catch", self.beat > self.land - 0.35
+        elif part == "under":
+            far = self.light_x - self.hands
+            # first he has to get there, and in the last moment the catch is all that counts
+            if abs(far) > (22 if self.beat < self.land - 2.2 else 38 if self.beat < self.land - 0.6 else 80):
+                key, word, x = "left" if far < 0 else "right", "Move", x + (46 if far > 0 else -46)
+            elif self.beat > self.land - 2.2:
+                key, word, now = "space", "Catch", self.beat > self.land - 0.35
+        self.next_key.aside = x, PALMS
+        self.next_key.x = x
+        self.next_key.show(key, word, now)
+
+    def writes(self, text, at, well=False):
+        """How that went, big enough to read while she's in the air."""
+        said = self.said
+        said.text, said.color, said.alpha = text, "#ffd98a" if well else "#ff9d7a", 1
+        said.x, said.y = at
+        said.pop(1.3)
+        self.said_at = self.time
+        self.after(1.1, self.says_nothing)
+
+    def says_nothing(self):
+        if self.time > self.said_at + 1:
+            self.said.alpha = 0
+
+    said_at = 0
 
     def tips(self, dt, left, right):
         """She's a broom that stands on his paws: the more she tips, the faster she tips."""
@@ -259,6 +319,8 @@ class OnYourPaws(Game):
         push = 110 * (left - right)
         self.turning += (speed * self.tilt * (1.7 if left and right else 1) - 2 * self.turning + push + music + self.gust + self.pull) * dt
         self.tilt += self.turning * dt
+        if self.teaching and 14 < abs(self.tilt) < 20:
+            self.tilt, self.turning = math.copysign(14, self.tilt), 0
         if abs(self.tilt) > 19 and self.time > self.gasped + 2.5:
             self.gasped = self.time
             self.sound("gasp")
@@ -268,11 +330,9 @@ class OnYourPaws(Game):
     def counts(self):
         """On every count she stands still or she doesn't, and that's what the judges look at."""
         if self.part == "stand" and not self.lesson and self.scoring:
-            self.counted += 1
             if self.falling:
                 return
             how = 1 if abs(self.tilt) < 10 else 0.4 if abs(self.tilt) < 17 else 0
-            self.clean += how == 1
             self.gets(40 / 110 * how)
             self.mood = clamp(self.mood + (0.05 if how == 1 else -0.08), 0.2, 1)
 
@@ -290,7 +350,7 @@ class OnYourPaws(Game):
 
     def tells(self):
         if self.line:
-            self.call(self.line, "%d %s" % (self.score, "point" if self.score == 1 else "points"))
+            self.call(self.line)
 
     # ---- what moves by itself
 
@@ -372,19 +432,11 @@ class OnYourPaws(Game):
         yield self.until(lambda: self.beat >= goal)
         return goal
 
-    def shows(self, *sides):
-        """The keys lie on his paws until he knows them."""
-        for side, key in self.keys.items():
-            key.alpha = 1 if side in sides else 0
-            key.x = self.hands + side * 30
-
     def wakes_up(self):
         """Black. She stands low on his paws, and the first push up brings the light."""
         self.says_top("Hold Space, then let go")
-        self.shows(0)
         yield self.until(lambda: self.gripped)
         yield self.until(lambda: not self.gripped, 2.5)
-        self.shows()
         self.part = "air"
         self.sound("whoosh")
         began, was = self.time, self.feet
@@ -404,24 +456,19 @@ class OnYourPaws(Game):
     def stands(self):
         """Both feet on both paws. First she tips slowly and waits for him, then the beat rocks her."""
         self.part = "stand"
+        self.teaching = True
         self.says_top("Push on the side she tips to")
         yield 0.5
         for side in SIDES:
             self.lesson = side
-            self.shows(side)
-            yield self.until(lambda: not self.lesson, 4)
-            if self.lesson:
-                self.lesson = 0
-                self.tilt = 8 * side
-            else:
-                self.float("Yes!", (320 + 106 * side, 172), "good")
-                self.sound("right")
+            yield self.until(lambda: not self.lesson)        # it only goes on when he has done it once
+            self.writes("Yes!", (320 + 112 * side, 172), True)
+            self.sound("right")
             yield 0.55
-        self.shows(*[s for s in SIDES if self.used[s] < 2])
         goal = yield from self.on(4)
         self.scoring, self.wild = True, 0.05
         yield self.until(lambda: self.beat >= goal + 8)
-        self.shows()
+        self.teaching = False
         self.pose, self.wild = "vee", 0.12
         yield self.until(lambda: self.beat >= goal + 16)
 
@@ -430,7 +477,7 @@ class OnYourPaws(Game):
         yield self.until(lambda: not self.falling)
         for side in SIDES:
             goal = yield from self.on(2)
-            self.says_top("One paw! Push where she tips" if side < 0 else "Now the other paw! Push where she tips")
+            self.says_top("One paw! Push where she tips" if side < 0 else "The other paw! Push where she tips")
             self.sound("whoosh")
             self.pose = "lib" if side < 0 else "heel"
             self.turning = self.tilt = 0
@@ -460,20 +507,20 @@ class OnYourPaws(Game):
         """She hops from paw to paw, and the paw has to push when she lands."""
         self.pose, self.free[-1], self.free[1] = "heel", 0.0, 0.0
         self.scoring = False
+        self.part, self.tilt, self.turning = "hops", 0, 0   # from here on she can't tip over
         goal = yield from self.on(4)
-        self.part, self.tilt, self.turning = "hops", 0, 0
         self.says_top("Push the paw she lands on")
-        side, at = 1 if self.foot > 0 else -1, goal + 2
+        gaps = [max(gap, 2) for gap in HOPS] if self.lost_rounds else HOPS
+        side, at = 1 if self.foot > 0 else -1, goal + gaps[0]
         good_hops = 0
-        for i, gap in enumerate(HOPS):
+        for i, gap in enumerate(gaps):
             side = side if i in SAME else -side
-            self.hop = side, at, i
-            began, was = at - min(gap, 1.5), self.foot
-            yield self.until(lambda: self.beat >= began)
-            self.shows(side)
-            self.sound("whoosh")
+            self.hop = side, at, i                          # the lamp and the key are there before she jumps
             self.points(0, 320 + side * 46, color="#8ff0ff" if side < 0 else "#ffe09a")
-            high = 34 if gap == 2 else 22
+            yield self.until(lambda: self.beat >= at - min(gap, 1.5 if gap < 3 else 2))
+            began, was = self.beat, self.foot
+            self.sound("whoosh")
+            high = 34 if gap > 1 else 22
             while self.beat < at:
                 t = (self.beat - began) / (at - began)
                 self.foot, self.high = was + (side * APART - was) * t, high * 4 * t * (1 - t)
@@ -481,16 +528,16 @@ class OnYourPaws(Game):
                 self.pose = "lib" if 0.15 < t < 0.7 else "heel"         # she pulls the other leg up while she's in the air
                 yield
             self.foot, self.high, self.tilt = side * APART, 0, 0
-            yield self.until(lambda: self.on_time(side, at, 0.15) or self.beat > at + 0.15 / COUNT)
-            if self.on_time(side, at, 0.15):
-                good_hops += 1
-                self.gets(18 / len(HOPS))
-                self.lands(side, True)
-            else:
-                self.lands(side, False)
-            at += HOPS[i + 1] if i + 1 < len(HOPS) else 0
+            just, near = 0.15 + 0.04 * self.lost_rounds, 0.35
+            late = 0.2 if i + 1 < len(gaps) and gaps[i + 1] == 1 else near          # the next hop can't wait
+            yield self.until(lambda: self.on_time(side, at, near) or self.beat > at + late / COUNT)
+            well = 1 if self.on_time(side, at, just) else 0.5 if self.on_time(side, at, near) else 0
+            good_hops += well == 1
+            if well:
+                self.gets(18 / len(gaps) * well)
+            self.lands(side, at, well)
+            at += gaps[i + 1] if i + 1 < len(gaps) else 0
         self.hop = None
-        self.shows()
         self.hops_good = good_hops
         yield 0.5
         self.points(0, 320, color="#a6f2ea")
@@ -502,18 +549,22 @@ class OnYourPaws(Game):
         when = self.time + (at - self.beat) * COUNT
         return abs(now - when) <= near and now - before > 0.3 and abs(other - when) > 0.2
 
-    def lands(self, side, well):
+    def lands(self, side, at, well):
         paw = self.paw[side]
         self.sound("hand" if well else "slips")
         self.bend = 0.45 if well else 1
         x, y = paw.x, self.feet
+        when = self.time + (at - self.beat) * COUNT
+        mine, other = self.pressed[side][0], self.pressed[-side][0]
         if well:
-            self.burst("sparks", (x, y), 5)
+            self.burst("sparks", (x, y), 5 if well == 1 else 2)
             self.mood = min(1, self.mood + 0.06)
         else:
             self.tilt = 14 * side
-            self.float("Late" if self.pressed[side][0] < self.time - 0.4 else "Oops", (x + 84 * side, y - 40), "bad")
             self.mood = max(0.2, self.mood - 0.15)
+        text = "Yes!" if well == 1 else ("A bit early" if mine < when else "A bit late") if well else \
+            "Other paw" if abs(other - when) < 0.5 and mine < when - 0.5 else "Too early" if mine > when - 0.6 else "Too late"
+        self.writes(text, (320 + 124 * side, y - 42), well == 1)
 
     # ---- throwing her up
 
@@ -528,29 +579,28 @@ class OnYourPaws(Game):
         for word in self.chant:
             word.alpha = 0                                  # the counting needs their place
         self.says_top("Hold Space, let go on EIGHT")
-        if self.used[0] < 6:
-            self.shows(0)
         for i, word in enumerate(EIGHT):
             at = start + first + i
-            yield self.until(lambda: self.beat >= at or self.let_go is not None and self.let_go > self.eight - 0.4)
+            yield self.until(lambda: self.beat >= at or self.let_go is not None and self.let_go > self.eight - 0.75)
             if i == 3:
                 break
             self.shouts(word)
-        late = self.eight + 0.34 / COUNT
-        yield self.until(lambda: self.let_go is not None and self.let_go > self.eight - 0.4 or self.beat > late)
-        self.shows()
+        late = self.eight + 0.35 / COUNT
+        yield self.until(lambda: self.let_go is not None and self.let_go > self.eight - 0.75 or self.beat > late)
         self.shouts(EIGHT[3])
         off = 9 if self.let_go is None else abs(self.let_go - self.eight) * COUNT
-        well = 1 if off < 0.09 else 0.75 if off < 0.18 else 0
-        self.float("Perfect!" if well == 1 else "Good" if well else "Too late" if self.let_go is None or self.let_go > self.eight else "Too early",
-                   self.free_spot(), "good" if well else "bad")
+        more = 0.02 * self.lost_rounds
+        well = 1 if off < 0.09 + more else 0.75 if off < 0.18 + more else 0.5 if off < 0.36 else 0
+        late = self.let_go is None or self.let_go > self.eight
+        self.writes("Perfect!" if well == 1 else "Good" if well == 0.75 else ("A bit late" if late else "A bit early") if well else "Too late" if late else "Too early",
+                  self.free_spot(), well > 0.5)
         self.sound("whoosh")
         self.log.append(well)
         return well
 
     def free_spot(self):
         """Where a word can fly up without anybody behind it."""
-        return (545, 100) if self.look > 50 else (530, 125)
+        return (525, 80) if self.look > 50 else (470, 92)
 
     def shouts(self, word):
         """The whole team counts, and you can read it."""
@@ -589,28 +639,29 @@ class OnYourPaws(Game):
                 calm = True
                 self.slow(0.5, speed=0.4)
                 self.flashes(7)
-            if t > 0.7:
-                self.shows(0)
             yield
         self.high, self.up, self.size, self.pose, self.other_way = 0, 0, 1.0, "hips", False
         yield from self.catches(3)
-        self.shows()
 
-    def catches(self, worth, near=0.18, close=True):
-        """Both paws, just when she lands."""
+    def catches(self, worth, near=0.18, share=1):
+        """Both paws, just when she lands. A bit early or late is half of the points, and share is how well he stands under her."""
         when = self.time + (self.land - self.beat) * COUNT
-        good = lambda: close and abs(self.both_at - when) <= near and self.both_at - self.both_was > 0.35
-        yield self.until(good, max(0.01, when + near - self.time))
-        self.log.append(good())
+        wide = 0.36
+        near += 0.03 * self.lost_rounds
+        off = lambda: abs(self.both_at - when) if self.both_at - self.both_was > 0.35 else 9
+        yield self.until(lambda: share and off() <= wide, max(0.01, when + wide - self.time) if share else 0.01)
+        far, late = off(), self.both_at > when or self.both_at < when - 1
+        self.log.append(bool(share and far <= wide))
         if self.log[-1]:
-            self.gets(worth)
+            self.gets(worth * share * (1 if far <= near else 0.5))
             self.part, self.bend = "caught", 1
-            self.float("Got her!", self.free_spot(), "good")
+            self.writes("Got her!" if far <= near else "A bit late" if late else "A bit early", self.free_spot(), far <= near)
             self.sound("mat")
             self.shake(4)
             self.burst("stars", (320, FEET), 8)
             yield 0.3
         else:
+            self.writes(("Too late" if late else "Too early") if share else "Too far left" if self.hands < self.light_x else "Too far right", self.free_spot())
             self.tilt = random.choice((-20, 20))
             yield from self.comes_down()
         return self.log[-1]
@@ -685,7 +736,7 @@ class OnYourPaws(Game):
         self.says_top("Push where she tips")
         self.grows(0)
         self.run(self.tugs())
-        self.big.y = 62                                     # the ring is lower now, and the words fit over it
+        self.big.y = 82                                     # the ring is lower now, and the words fit into it
         goal = yield from self.on(4)
         yield self.until(lambda: self.beat >= goal + 16)
         for i in range(3):
@@ -844,14 +895,12 @@ class OnYourPaws(Game):
                 self.catchers[s].hx = self.hands + 130 * s
             if t > 0.8:
                 self.says_top("Now both paws, when she lands!")
-                self.shows(0)
             yield
         ribbon.remove()
-        self.high, close = 0, abs(self.hands - self.spot) < 38
+        self.high, far = 0, abs(self.hands - self.spot)
         self.foot = clamp(self.spot - self.hands, -34, 34)
         self.pose = "hips"
-        self.caught = yield from self.catches(12, 0.24, close)
-        self.shows()
+        self.caught = yield from self.catches(12, 0.24, 1 if far < 38 else 0.5 if far < 80 else 0)
         self.line = None
         self.call()
         if self.caught:
@@ -882,7 +931,7 @@ class OnYourPaws(Game):
             one.remove()
             if one in self.world:
                 self.world.remove(one)
-        self.looking, self.big.y = 0, 57                    # and there are the judges again
+        self.looking, self.big.y = 0, 86                    # and there are the judges again
 
     def reached(self):
         """How many stars that is, so the lamps and the place always say the same as the card."""
@@ -920,7 +969,7 @@ class OnYourPaws(Game):
         white.remove()
         yield 2
         place = ("Sixth place", "Fourth place", "Second place!", "First place!")[self.reached()]
-        self.finish(place, "She stood still for %d of %d counts." % (self.clean, self.counted),
+        self.finish(place, "The judges gave you %d of 100 points." % self.score,
                     "She never fell." if not self.falls else "She fell once, and somebody caught her." if self.falls == 1 else "She fell %d times, and somebody always caught her." % self.falls)
 
     def comes_running(self):

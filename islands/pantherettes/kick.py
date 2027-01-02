@@ -4,9 +4,7 @@ Everything goes in eights. A dance is a list of phrases with sixteen counts each
 l r  one leg, everybody at once     L R  a wave that starts at the left or the right end, and he's in the middle of it
 J    both legs, everybody jumps     W    two waves that meet at him, and he jumps
 """
-import random
-
-from minigame import Actor, Game, Key, Words, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Words, clamp, pictures
 
 SHEET = "thor braids headscarf auburn-curls dark-hair red-braids blond-curls red-hair curls black-headscarf letterman sweater glasses".split()
 POSES = "stand duck knee-l hip-l mid-l up-l knee-r hip-r mid-r up-r jump split look-l look-r".split()
@@ -30,15 +28,16 @@ EDGE = 212                                             # where the floor begins,
 LOW, HIGH = 262, 108                                   # how high the sun is with no light in it and with all of it
 UPS = 11, 12, 3, 4, 10, 13, 2, 5, 9, 14, 1, 6, 8, 15, 0, 7    # the parts of the stands, in the order they hold up their lights
 FAR, STEP = 75, 0.3                                    # how far a light rolls in a count, and how much later the next one in a wave kicks
-SHARP, NEAR = 0.095, 0.17                              # a kick this close to the count is worth two lights, and this close is worth one
+SHARP, NEAR = 0.1, 0.3                                 # a kick this close to the count is worth two lights, and this close is worth one
+NOW = 0.2                                              # so long before the count his key lights up. That's about how long a finger takes
+FOOT = 26                                              # how far from his middle a light is when it's at his foot, and there's the key for it
 
 BEAT = {"bass-drum": "x - ", "snare": "- x "}
 # counts a minute, the kicks, and which way the line is turned
-FIRST = [(112, "l0 l2 r4 r6 l8 l10 r12 r14", 0), (116, "l0 r2 l4 l5 r8 r9 l12 r14", 0), (124, "l0 r2 r3 l4 l6 l7 r8 r10 l11 r12 l14", 1),
-         (128, "r0 l1 r2 l4 l5 r8 r9 l12 r13 l14 r15", -1), (132, "L2 R6 L10 r12 l13 r14 l15", 0), (136, "l0 r1 J4 l6 r7 l8 l9 J12 r14 l15", 0)]
-LAST = [(150, "r1 l2 r3 l4 r5 l6 r7 l8 r9 l10 r11 L14", 0), (158, "l0 r1 l2 l3 r4 l5 r6 r7 l8 r9 l10 r11 W14", 1),
-        (166, "l0 r1 l2 r3 l4 l5 r6 l7 r8 r9 l10 r11 R14", -1), (174, "l0 r1 l2 r3 l4 l5 r6 l7 r8 r9 l10 r11 W14", 0)]
-LEFT = ["The other left!", "That was my leg!", "Whoa."]
+FIRST = [(104, "l4 r8 l11 r14", 0), (110, "r1 l4 r6 l8 l10 r12 r14", 0), (118, "l0 r2 r4 l6 l7 r9 r11 l12 r14", 1),
+         (126, "r0 l2 r3 l5 r8 r9 l11 l12 r14 l15", -1), (128, "L2 R6 L10 R14", 0), (132, "l0 r1 J4 l6 r7 l8 l9 J12 r14 l15", 0)]
+LAST = [(146, "r3 l4 r5 l6 r7 l8 r9 l10 r11 L14", 0), (154, "l0 r1 l2 l3 r4 l5 r6 r7 l8 r9 l10 r11 W14", 1),
+        (162, "l0 r1 l2 r3 l4 l5 r6 l7 r8 r9 l10 r11 R14", -1), (170, "l0 r1 l2 r3 l4 l5 r6 l7 r8 r9 l10 r11 W14", 0)]
 
 
 def between(a, b, t):
@@ -79,9 +78,10 @@ class Dancer(Actor):
 
 class Kick(Game):
     title = "Keep Counting"
-    how = "The arrow keys are your legs. Kick every light up into the sun when it gets to your foot. Two stars is good."
-    controls = [("left", "left leg"), ("right", "right leg"), ("space", "both legs")]
-    goals = (55, 120, 180)
+    how = "The arrow keys are your legs. When a light is at your foot, its key lights up. Kick then! Right on time counts double."
+    controls = [("left", "left leg"), ("right", "right leg"), ("space", "both legs"), ("mouse", "click on the left or the right side")]
+    arrows_by = "click"
+    goals = (60, 150, 195)
     scene = "y4_hall_off"
     school = "By 2024 the team had won state eleven times, and six of those were in kick."
     instruments = "snare bass-drum sticks"
@@ -106,7 +106,14 @@ class Kick(Game):
         self.stuck, self.dark, self.first_one, self.kicked = 0, False, None, 0
         self.hits, self.row, self.steady, self.most, self.pace, self.last = 0, 0, 0, 0, 60 / 136, None
         self.said, self.goal_line, self.flash, self.ease = None, None, 0, 0.24
-        self.keys = {}
+        self.recent, self.calm, self.wrongs, self.told_at = [], False, 0, -9
+        self.counting = False                          # the dark part, once it's his turn
+        # his keys are on the floor, right under the spot where a light gets to his foot
+        self.tips = {"l": KeyPlate("left", "", None, MID - FOOT, FLOOR + 40), "r": KeyPlate("right", "", None, MID + FOOT, FLOOR + 40),
+                     "b": KeyPlate("space", "Jump", None, MID, FLOOR + 40)}
+        for tip in self.tips.values():
+            tip.show()
+        self.shine = Actor("dome_glow", MID, FLOOR + 29, joint="middle", layer="floor", shadow=False, scale=0.5, alpha=0)    # the light around a key
         self.number = Words("", MID, 150, size=3, color="#d8ecff", alpha=0)
         self.draw(0)
 
@@ -127,6 +134,11 @@ class Kick(Game):
     def tempo(self, speed):
         self.song.speed = speed
 
+    def toward(self, tempo):
+        """A bit closer to how fast this part is. After a lost round everything is slower."""
+        tempo *= 1 - 0.08 * min(3, self.lost_rounds)
+        self.tempo(self.song.speed + clamp(tempo - self.song.speed, -0.2, 0.2))
+
     # ---- the dance
 
     def play(self):
@@ -138,22 +150,20 @@ class Kick(Game):
 
     def walk_on(self):
         """The first two lights stop at his foot until he has kicked them."""
-        self.goal_line = "Kick the light with that leg!"
+        self.goal_line = "Kick the light when it's at your foot!"
         self.song = self.music(BEAT, 112, again=True, loud=0.6)
         yield 0.4
         for side in "lr":
             light = self.roll(side, None)
             light.gap = 3.2
             self.first_one = light
-            key = Key("left" if side == "l" else "right", MID + (-44 if side == "l" else 44), FLOOR + 30)
-            yield self.until(lambda: self.first_one is None, 12)
-            key.remove()
+            yield self.until(lambda: self.first_one is None, 15)
             if self.first_one:                         # nobody kicked, so it goes out and the dance starts anyway
                 self.first_one = None
                 self.clear()
             yield 0.5
         self.song.stop()
-        self.goal_line = "Kick every light into the sun!"
+        self.goal_line = "Kick when your key lights up!"
         for n in (5, 6, 7, 8):
             self.shout(str(n) + ("!" if n == 8 else ""), n)
             yield 0.5
@@ -167,13 +177,14 @@ class Kick(Game):
             who.hop(3, 0.2)
 
     def first(self):
+        self.calm = self.lost_rounds > 0
         self.drums_for(FIRST)
         while self.beat() is not None and self.beat() < 96:
             n = int(self.beat() // 16)
             tempo, way = FIRST[n][0], FIRST[n][2]
-            self.tempo(self.song.speed + clamp(tempo - self.song.speed, -0.2, 0.2))
+            self.toward(tempo)
             self.slant = way
-            self.goal_line = "The wave! Kick when it gets to you" if n == 4 else "Two lights? Jump with Space!" if n == 5 else "Kick every light into the sun!"
+            self.goal_line = "The wave! Kick when your key lights up" if n == 4 else "Two lights? Jump with Space!" if n == 5 else "Kick when your key lights up!"
             yield
 
     def no_drums(self):
@@ -192,8 +203,8 @@ class Kick(Game):
             who.look = "look-r" if who.i < ME else "look-l" if who.i > ME else None
         yield 1.1
         self.line[5].say("Keep going! We'll follow you.", 2.2)
-        self.goal_line = "No drums! Keep kicking just as fast"
-        self.keys = {"l": Key("left", MID - 44, FLOOR + 30), "r": Key("right", MID + 44, FLOOR + 30)}
+        self.goal_line = "No drums! Left, right, left, right!"
+        self.counting = True
         self.last = None
         until = self.time + 17
         while self.steady < 16 and self.time < until:
@@ -214,9 +225,7 @@ class Kick(Game):
             phone.remove()
         self.lit_up = 16
         self.phones = [Actor("stand_" + half, MID, 10, z=10 - 202, layer="floor", shadow=False, home=MID, late=k) for k, half in enumerate("ab")]
-        for key in self.keys.values():
-            key.remove()
-        self.keys = {}
+        self.counting = False
         for who in self.line:
             who.look = None
         speed = clamp(60 / self.pace, 104, 160)
@@ -233,7 +242,7 @@ class Kick(Game):
         self.goal_line = "The drums are back! Every light!"
         while self.beat() is not None and self.beat() < 63.9:
             n = int(self.beat() // 16)
-            self.tempo(self.song.speed + clamp(LAST[n][0] - self.song.speed, -0.2, 0.2))
+            self.toward(LAST[n][0])
             self.slant = LAST[n][2]
             yield
 
@@ -242,7 +251,7 @@ class Kick(Game):
         self.song.stop()
         self.clear()
         self.slant = 0
-        self.goal_line = "Down on 8! Jump with Space!"
+        self.goal_line = "The splits! Jump with Space on 8!"
         light = self.roll("b", None, "J")
         light.gap, light.slow = 4, True
         self.first_one = light
@@ -318,6 +327,9 @@ class Kick(Game):
         beat = self.beat()
         while self.plan and beat is not None and beat > self.plan[0][0] - 4.4:
             at, kind = self.plan.pop(0)
+            if self.calm and at - self.rolled < 2 and kind in "lr":    # he misses a lot, so there are fewer of them for a while
+                continue
+            self.rolled = at
             self.roll("b" if kind in "JW" else kind.lower(), at, kind)
         for light in list(self.lights):
             fast = WIDE / STEP if light.kind in "LRW" else FAR
@@ -325,7 +337,10 @@ class Kick(Game):
                 light.gap = max(0, light.gap - dt * (1.7 if light.slow else 1.9))
             elif beat is not None:
                 light.gap = light.beat_at - beat
-            far = 14 + max(-0.1, light.gap) * fast
+            far = FOOT + max(-0.1, light.gap) * fast
+            light.scale = 1.25 if light.gap * 60 / self.song.speed < NOW else 1    # it flares up together with its key
+            if light.mate:
+                light.mate.scale = light.scale
             light.x = MID + (-far if light.side != "r" else far)
             light.y = self.row_y(light.x) + 14
             if light.mate:
@@ -337,8 +352,12 @@ class Kick(Game):
                 self.everybody(light)
             if light.half and self.time - light.half_at > 0.17:
                 self.hit(light, 1)
-            elif late > NEAR:
+            elif late > self.near():
                 self.missed(light)
+
+    def near(self):
+        """How far off a kick can be and still count. After a lost round it's more."""
+        return NEAR + 0.03 * min(3, self.lost_rounds)
 
     def lead_in(self, light):
         return not getattr(light, "told", False) and light.gap < 2.4
@@ -376,15 +395,16 @@ class Kick(Game):
         light = self.nearest()
         self.kick("b" if light and light.side == "b" else "l" if x < MID else "r")
 
-    def nearest(self):
-        """The light that's the closest to his foot right now, if there's one he can still get."""
+    def nearest(self, side=None):
+        """The light that's the closest to his foot right now, if there's one he can still get. One for the leg he kicks with comes first."""
         if self.first_one:
             return self.first_one if self.first_one.gap < 0.5 else None
         beat = self.beat()
         if beat is None:
             return None
-        near = [light for light in self.lights if abs(light.gap) * 60 / self.song.speed < NEAR]
-        return min(near, key=lambda light: abs(light.gap)) if near else None
+        near = [light for light in self.lights if abs(light.gap) * 60 / self.song.speed < self.near()]
+        mine = [light for light in near if light.side == side] or [light for light in near if light.side == "b"] or near
+        return min(mine, key=lambda light: abs(light.gap)) if mine else None
 
     def kick(self, side):
         if self.over or self.thor.is_down or self.time < self.stuck:
@@ -392,14 +412,14 @@ class Kick(Game):
         self.kicked += 1
         thor = self.thor
         if self.dark:
-            return self.by_count(side)
-        light = self.nearest()
+            return self.by_count(side) if self.counting else None
+        light = self.nearest(side)
         if side == "b":
             thor.leaps, thor.high = self.time - 0.05, 46
         else:
             thor.side, thor.top = side, self.time + 0.036
         if light is None:
-            return self.tangle(side, "Not yet!") if self.lights else None
+            return self.tangle(side, "Too early") if self.lights else None
         if light.side == "b" and side != "b":
             if light.half and light.half != side:
                 thor.leaps, thor.high = self.time - 0.05, 46
@@ -407,8 +427,27 @@ class Kick(Game):
             light.half, light.half_at = side, self.time
             return
         if light.side != side:
-            return self.tangle(side, random.choice(LEFT), light)
-        self.hit(light, 2 if light is self.first_one or abs(light.gap) * 60 / self.song.speed < SHARP else 1)
+            return self.tangle(side, "Two lights! Space!" if light.side == "b" else "The other leg!")
+        off = light.gap * 60 / self.song.speed
+        sharp = light is self.first_one or abs(off) < SHARP
+        if not sharp:
+            self.tell("A bit early" if off > 0 else "A bit late")
+        self.hit(light, 2 if sharp else 1)
+
+    def tell(self, text, tone="plain"):
+        """What was off, over his head. Never two of them at once."""
+        if self.time - self.told_at > 0.7:
+            self.told_at = self.time
+            self.float(text, (MID, 118), tone)
+
+    def went(self, well):
+        """Looks at his last six lights. When half of them got away fewer come, and when he has nearly all of them it's the whole dance again."""
+        self.recent = self.recent[-5:] + [well]
+        got = sum(self.recent)
+        if len(self.recent) == 6 and got < 4:
+            self.calm = True
+        elif got == 6:
+            self.calm = False
 
     def hit(self, light, worth):
         """It goes up into the sun."""
@@ -416,6 +455,8 @@ class Kick(Game):
         self.score += worth * (2 if both else 1)
         self.hits += 1
         self.row += 1
+        self.wrongs = max(0, self.wrongs - 0.5)
+        self.went(1)
         self.streak += 1
         x = self.thor.x + (0 if both else -20 if light.side == "l" else 20)
         for shoe in (-44, 44) if both else (0,):
@@ -434,9 +475,10 @@ class Kick(Game):
         self.lights.remove(light)
 
     def missed(self, light):
-        """It rolls against his foot and goes out."""
+        """It rolls against his foot and goes out. That costs nothing but the light."""
         self.row = self.streak = 0
-        self.score = max(0, self.score - 1)
+        self.went(0)
+        self.tell("Missed")
         self.sound("switch")
         self.run(self.goes_out(light.x, light.y))
         self.away(light)
@@ -452,24 +494,24 @@ class Kick(Game):
                 yield 0.03
         smoke.remove()
 
-    def tangle(self, side, text, light=None):
-        """The wrong leg, or no light there. His leg gets caught in the next one's, and for a moment nothing works."""
+    def tangle(self, side, text):
+        """The wrong leg, or no light there. Once costs nothing, but a few of them in a row cost light, and his leg gets caught in the next one's."""
         if self.first_one:
-            self.line[ME + (-1 if side == "l" else 1)].say("The other leg!", 1)
+            if self.first_one.gap < 0.5:
+                self.tell("The other leg!")
             return
+        self.wrongs += 1
+        cost = 0 if self.wrongs < 2 else 1 if self.wrongs < 4 else 2
+        if not cost:
+            return self.tell(text)
         self.row = self.streak = 0
-        self.score = max(0, self.score - 1)
-        self.stuck = self.time + 0.42
+        self.score = max(0, self.score - cost)
+        self.stuck = self.time + 0.3
         self.sound("wrong")
-        other = self.line[ME - 1 if side == "l" else ME + 1]
-        if text:
-            other.say(text, 0.9)
-        for who in (self.thor, other):
+        self.tell("%s  -%d" % (text, cost), "bad")
+        for who in (self.thor, self.line[ME - 1 if side == "l" else ME + 1]):
             who.wiggle()
             who.hop(8, 0.3)
-        if light:
-            self.away(light)
-            self.lights.remove(light)
 
     def by_count(self, side):
         """Without the drums it's right when it's the other leg and as long after the last kick as that one was."""
@@ -515,7 +557,32 @@ class Kick(Game):
 
     # ---- every step
 
-    lit, comes_back = 0, False
+    lit, comes_back, rolled = 0, False, -9
+
+    def show_keys(self):
+        """The key he needs next is pale, and it lights up when it's time to kick."""
+        side, now = None, False
+        if self.counting:
+            side = "l" if self.thor.side == "r" else "r"
+            since = self.time - self.last if self.last else 9
+            now = since > self.pace - NOW
+        elif self.lights and not self.dark:
+            light = min(self.lights, key=lambda one: one.gap if one.gap * 60 / self.song.speed > -0.17 else 99)
+            side = light.side
+            now = light.gap < 0.12 if light is self.first_one else light.gap * 60 / self.song.speed < NOW
+        for name, tip in self.tips.items():
+            if not side or (name == "b") != (side == "b"):
+                tip.show()
+            elif name != side:
+                tip.show("left" if name == "l" else "right", "", False)
+                tip.alpha = 0.3
+            else:
+                tip.show("left" if name == "l" else "right" if name == "r" else "space", "Jump" if name == "b" else "Kick", now)
+            if name != "b":                            # with its word it's wider, and the other one still has to fit next to it
+                tip.x = MID + (-1 if name == "l" else 1) * (44 if name == side else FOOT)
+        self.shine.alpha = 1 if now else 0
+        if side:
+            self.shine.x = self.tips[side].x
 
     def row_y(self, x):
         return FLOOR + self.turned * (x - MID) * 0.085
@@ -526,11 +593,12 @@ class Kick(Game):
             self.lit = int(beat) % 8 + 1
         self.turned += clamp(self.slant - self.turned, -dt * 0.7, dt * 0.7)
         self.lights_roll(dt)
+        self.show_keys()
         self.draw(dt)
         now = self.goal_line, self.score
         if now != self.said and self.goal_line and not self.over:
             self.said = now
-            self.call(self.goal_line, "Light: %d" % self.score)
+            self.call(self.goal_line, "Light: %d of %d" % (self.score, ([g for g in self.goals if g > self.score] or self.goals[-1:])[0]))
 
     def draw(self, dt):
         self.odd = not self.odd

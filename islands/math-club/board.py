@@ -4,8 +4,8 @@ import math
 from minigame import Actor, Line, Words, clamp
 
 GRID = 4                                               # the line knows how high it is every four pixels
-TOP, LOW = 100, 246                                    # the highest and the lowest the chalk can go
-ROOF = 96                                              # and the highest he flies
+TOP, LOW = 126, 246                                    # the highest and the lowest the chalk can go
+ROOF = 124                                             # and the highest he flies
 TRAY = 270                                             # so far down he falls, and there the gulls catch him
 FALLS = 420                                            # how fast he falls when there's no line under him
 KICK = 1.6                                             # he takes off faster than he rolls, or he never gets over the rain
@@ -69,7 +69,7 @@ class Chalkline:
 class Ride:
     """Somebody who rolls along the line, and flies where it stops or falls away under him."""
 
-    def __init__(self, line, x, y, speed=150, push=0):
+    def __init__(self, line, x, y, speed=150, push=0, cruise=160):
         self.line = line
         self.x, self.y = x, y
         self.speed = speed
@@ -79,6 +79,7 @@ class Ride:
         self.where = "line"                            # or "air", "ring" or "gulls"
         self.ring = None                               # the middle of the circle he's going to ride round
         self.way = 0                                   # how far round he is, from 0 to 1
+        self.cruise = cruise                           # how fast he rolls when it's flat
         self.power = False                             # on the last hill only the dots make him faster
         self.leap = None                               # how fast he takes off at the next wet place
 
@@ -110,8 +111,8 @@ class Ride:
         slope = self.line.slope(self.x)
         flat = 1 / math.sqrt(1 + slope * slope)
         if not self.power:
-            self.speed += (260 * slope * flat - 0.9 * (self.speed - 160 - self.push)) * dt
-            self.speed = clamp(self.speed, 125, 380)
+            self.speed += (260 * slope * flat - 0.9 * (self.speed - self.cruise - self.push)) * dt
+            self.speed = clamp(self.speed, self.cruise * 0.78, 380)
         x, falls = self.x + self.speed * flat * dt, self.y + self.vy * dt + FALLS * dt * dt / 2
         floor = self.line.at(x)
         if floor is None or floor > falls + 0.8:
@@ -152,14 +153,14 @@ class Ride:
 
 def jump(ride, start):
     """How fast he takes off when the line stops at start, and the spots he flies through."""
-    ghost = Ride(ride.line, ride.x, ride.y, ride.speed, ride.push)
+    ghost = Ride(ride.line, ride.x, ride.y, ride.speed, ride.push, ride.cruise)
     ghost.where, ghost.vx, ghost.vy = ride.where, ride.vx, ride.vy
     for _ in range(120):
         ghost.step(1 / 30)
         if ghost.x > start - 6:
             break
-    # he never flies so high that his ears are behind the signs on top
-    vx, vy = ghost.vx * KICK, clamp(ghost.vy * KICK, -math.sqrt(2 * FALLS * max(ghost.y - ROOF, 6)), -20)
+    # he never flies so high that his ears are behind the signs on top, and a line that's nearly flat still throws him a little
+    vx, vy = ghost.vx * KICK, clamp(ghost.vy * KICK, -math.sqrt(2 * FALLS * max(ghost.y - ROOF, 6)), -60)
     spots, seconds = [], 0
     while ghost.y + vy * seconds + FALLS * seconds ** 2 / 2 < LOW:
         spots.append((ghost.x + vx * seconds, ghost.y + vy * seconds + FALLS * seconds ** 2 / 2))
@@ -190,11 +191,11 @@ class Dots:
         self.words = []
         self.over = False
 
-    def touch(self, x, y):
+    def touch(self, x, y, near=22):
         """The chalk is here now. A dot it goes past closely lights up and sits down on the line."""
         while self.next < len(self.dots) and self.dots[self.next].x <= x:
             dot = self.dots[self.next]
-            if abs(dot.y - y) < 22:
+            if abs(dot.y - y) < near:
                 dot.picture = "dot_lit"
                 dot.y = y
                 dot.pop(1.4)
@@ -222,10 +223,10 @@ class Dots:
         return self.got == len(self.dots)
 
     def write(self):
-        """Its equation, next to it in the sky."""
+        """Its equation, under the line or so high that Thor fits through below it."""
         text, _, small = self.name.partition("^")
         middle = self.dots[len(self.dots) // 2].y
-        x, y = (self.x + self.ends) / 2, middle + (52 if middle < 170 else -36)
+        x, y = (self.x + self.ends) / 2, middle + (52 if middle < 205 else -112)
         self.words = [Words(text, x, y, 2, "#ffe9a8", layer="floor")]
         if small:
             self.words.append(Words(small, x + 5 * len(text), y - 7, 1, "#ffe9a8", layer="floor"))
@@ -237,7 +238,7 @@ class Dots:
 
 def hill(x, most):
     """The dots of y = 2^x. Every number is twice as big as the one before it, and that's how high it hangs."""
-    return [(x + 52 * n, LOW - 2.25 * 2 ** n) for n in range(most + 1)]
+    return [(x + 52 * n, LOW - 1.85 * 2 ** n) for n in range(most + 1)]
 
 
 def down(x, y, wide=230):

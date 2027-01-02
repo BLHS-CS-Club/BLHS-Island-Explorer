@@ -6,8 +6,8 @@ changing, because the suitcase falls over, floats, and ends up on a rope under a
 import math
 import random
 
-from hints import Hint, tell
-from minigame import Actor, Game, Words, chance, clamp, people, pictures
+from hints import tell
+from minigame import Actor, Game, KeyPlate, Words, chance, clamp, people, pictures
 
 LINE = people("boy-knit-hat girl-goggles boy-gray-jersey girl-red-braids boy-green-hoodie girl-rain-jacket boy-red-hair girl-curls")
 people("sailor")
@@ -62,18 +62,24 @@ class Stuff(Actor):
 
 class Suitcase(Game):
     title = "Where's My Passport?"
-    how = "Everybody's passport is in the big suitcase. Dig through the clothes, get all eight out, and hold on to them."
-    controls = [("arrows", "dig"), ("space", "kick")]
+    how = "Everybody's passport is in the big suitcase. Dig through the clothes and get all eight out. Later they fly away, and you have to catch them again."
+    controls = [("arrows", "dig, later fly"), ("space", "kick"), ("mouse", "dig and fly with it, click to kick")]
+    arrows_by = "mouse"
     scene = "dock_evening"
     clock = None
     ringer = None
     fresh = False
     had, had_at = -1, 0
-    goals = ("Hold on to 5 passports", "Hold on to 7 passports", "Hold on to all 8")
+    goals = ("Have 5 passports at the end", "Have 7 passports at the end", "Have all 8 at the end")
+    first_star = ("Have 5 passports at the end", "Have 4 passports at the end")
     sounds_like = "summit"
     moves = []
 
     def start(self):
+        self.need = STARS[0]
+        if self.lost_rounds > 1:
+            self.need = STARS[0] - 1
+        self.easy = (0, 2, 3, 3)[min(3, self.lost_rounds)]
         self.told = None
         self.rocks = 0                        # when the suitcase hit the water
         self.place = "outside"
@@ -92,6 +98,8 @@ class Suitcase(Game):
         self.spin = 0.0
         self.missed = []
         self.bumped = self.later_kick = self.lunge = 0
+        self.found_at = self.still = self.flown = 0.0
+        self.target = self.hopeless = None    # which passport the key over him leads to, and what a kick didn't move
         self.kicked = 0
         self.stirred = True                   # something in the heap has moved
         self.loose = []
@@ -106,10 +114,10 @@ class Suitcase(Game):
         if not self._acting:
             yield from self.on_the_dock()
         yield from self.look_for(2, 15, DOWN, None)
-        yield from self.look_for(2, 13, RIGHTWARD, "It's falling over!")
+        yield from self.look_for(2, 13, RIGHTWARD, "It's falling over! Keep digging!")
         yield from self.wakes_up()
-        yield from self.look_for(2, 14, DOWN, "We're on the water!", waves=2.2)
-        yield from self.look_for(2, 15, LEFTWARD, "We're flying!", swings=4.2)
+        yield from self.look_for(2, 14, DOWN, "We're on the water! Keep digging!", waves=2.2)
+        yield from self.look_for(2, 15, LEFTWARD, "We're flying! Keep digging!", swings=4.2)
         yield from self.nothing_weighs()
         yield from self.sky()
         yield from self.splash_down()
@@ -133,13 +141,19 @@ class Suitcase(Game):
 
     def count(self, do):
         self.doing = do
+        tell(self, do, self.so_far())
+
+    def so_far(self):
         n = len([i for i in self.held_now if i < 8])
-        tell(self, do, "%d of 8 passports" % n)
+        if self.place != "sky":
+            # nobody should think he's done as soon as he has enough for a star
+            return "%d of 8 passports%s" % (n, ", get more, because some can still fly away" if self.need <= n < 8 else "")
+        return "%d of %d back" % (n, self.flew) + (", %d got away" % self.lost_ones if self.lost_ones else "")
 
     def says_for(self, what, then, seconds=2):
         """The line on top says what's happening for two seconds, and then what to do again."""
         self.told = None
-        self.call(what)
+        self.call(what, self.so_far())
         self.after(seconds, lambda: self.count(then) if self.told is None and self.place != "sky" else None)
 
     # ------------------------------------------------------------ outside, before he goes in
@@ -190,12 +204,12 @@ class Suitcase(Game):
         self.teeth = Actor("zipper", 320, 500, z=431, layer="air", shadow=False)
         self.glow = Actor(None, 320, 50, shines=170)
         self.lantern = Actor("lit_lantern", 320, 66, layer="air", joint="top", shadow=False, shines=70)
-        self.space, self.arrow, self.moved = Hint("space"), Hint("down"), False
         self.c, self.r = self.c2, self.r2 = WIDE // 2, 0
         x, y = middle(self.c, self.r)
-        self.thor = Actor("thor", x, y, layer="air", joint=(66, 44), shadow=False, shines=120, lit=True)
+        self.thor = Actor("thor", x, y, layer="air", joint=(66, 56), shadow=False, shines=120, lit=True)
         self.thor.play("digs", again=True)
         self.lamp = Actor(None, x + 50, y, shines=62)
+        self.tip = KeyPlate(None, "", self.thor)
 
     def free(self, c, r):
         return 0 <= c < WIDE and 0 <= r < TALL and self.cells[r][c] is None
@@ -341,12 +355,13 @@ class Suitcase(Game):
             coin.remove()
         self.coins = []
         self.fill(spots, first=not says)
+        self.found_at, self.target, self.hopeless = self.time, None, None
         for i, (c, r) in zip(whose, spots):
             self.somebodys(i, c, r)
         yield 0.55
         if not says:
             self.count("Get everybody's passport out!")
-        until = self.time + longest
+        until = self.time + longest + 0.3 * self.easy
         next_wave, next_swing = self.time + 1.2, self.time + swings
         while self.time < until and self.passes:
             if waves and self.time > next_wave:
@@ -359,6 +374,7 @@ class Suitcase(Game):
         if self.passes:
             for p in self.passes:
                 self.missed.append(p.whose)
+                self.float("It slid away!", (clamp(p.x, 70, 570), p.y - p.z), "bad")
                 p.remove()
             self.passes = []
         for who in self.friends:
@@ -383,7 +399,7 @@ class Suitcase(Game):
         for who, what in zip(ears, ("Who brought an alarm clock?", "Make it stop!")):
             who.at_x, who.leaves, who.asleep = who.x, False, False
             who.words = Words(what, who.x, 122, plate=True)
-            self.after(2.2, who.words.remove)
+            who.says = self.time + 2.2
             self.friends.append(who)
         until, rings = self.time + 13, 0
         glow = [Actor("glow_gold", clock.x, clock.y, layer="air", joint="middle", shadow=False) for _ in range(2)]
@@ -434,8 +450,8 @@ class Suitcase(Game):
         who = Actor(HEADS[i], x, 10, layer="air", joint="middle", angle=180, shadow=False)
         who.at_x, who.leaves, who.asleep = x, False, i == 0
         self.friends.append(who)
-        who.words = Words(random.choice(("Mine's down there!", "It's right under me!", "I can see mine!")), clamp(x, 66, 574), 122, plate=True)
-        self.after(1.7, who.words.remove)
+        who.words = Words(random.choice(("Dig here!", "Down here!", "Under me!")), clamp(x, 66, 574), 126, size=2, plate=True)
+        who.says = self.time + 2.6
 
     def tips_over(self, down):
         self.down = down
@@ -522,7 +538,6 @@ class Suitcase(Game):
                 self.bumps(there)
                 return
             self.quiet = 0
-            self.moved = True
             self.going = way
             self.c2, self.r2 = c, r
             self.gone_by = 0.0
@@ -574,7 +589,7 @@ class Suitcase(Game):
         yield thing.toss(x, 84 if head else 10, 0.46, high=34)
         if head and not head.gone and thing.w * thing.h < 4:
             head.wears = thing
-            head.words.text = "Hey!"
+            head.words.text, head.says = "Hey!", self.time + 1
             self.sound("pick")
             thing.y, thing.x = 102, head.x
             thing.angle = 180
@@ -606,13 +621,14 @@ class Suitcase(Game):
     def got(self, p):
         """He has it. It opens in the corner, and the photo is terrible."""
         self.held_now.append(p.whose)
+        self.found_at = self.time
         self.sound("right")
         self.freeze(0.06)
         self.burst("stars", (p.x, p.y - p.z), 10)
         self.count(self.doing)
         for who in self.friends:
             if who.picture == HEADS[p.whose]:
-                who.words.text = "Thank you!"
+                who.words.text, who.says = "Thank you!", self.time + 1
                 who.leaves = True
         p.layer, p.y, p.z, p.shines = "air", p.y - p.z, 0, 60
         self.run(self.shows(p))
@@ -631,13 +647,20 @@ class Suitcase(Game):
 
     # ------------------------------------------------------------ the kick
 
+    def beside_the_clock(self):
+        clock = self.ringer
+        return bool(clock) and not clock.gone and not clock.shot and abs(clock.c - self.c) < 2 and abs(clock.r - self.r) < 2
+
     def kick(self):
         if self.flat > 0 or self.busy or self.going is not None:
             self.later_kick = self.time + 0.15
             return
+        clock = self.ringer if self.beside_the_clock() else None
+        if clock:                              # that one he always hits, around the corner too
+            self.faces = (clock.c - self.c, 0) if clock.c != self.c else (0, 1 if clock.r > self.r else -1)
         dc, dr = self.faces
         c, r = self.c + dc, self.r + dr
-        thing = self.at_cell(c, r)
+        thing = clock or self.at_cell(c, r)
         if thing is None and self.at_cell(c + dc, r + dr) not in (None, "wall") and self.at_cell(c + dc, r + dr).hard:
             thing = self.at_cell(c + dc, r + dr)
         if thing in (None, "wall"):
@@ -657,6 +680,7 @@ class Suitcase(Game):
         if thing is self.ringer:
             self.run(self.out_it_goes(thing, (dc, dr)))
             return
+        self.hopeless = thing                 # when it still lies there after this, the key shows him another way
         self.run(self.shoots(thing, (dc, dr), 99 if thing.picture == "hard_rock" else 4))
 
     def shoots(self, thing, way, through):
@@ -833,6 +857,7 @@ class Suitcase(Game):
                 x, y = s.home()
                 s.x = x + self.lean * (1 - 0.4 * s.r / TALL)
                 s.y = y - self.hop_at(x)
+        long = self.time - self.found_at       # the longer he looks for one, the easier it is to see
         for p in self.passes:
             x, y = middle(p.c, p.r)
             p.x = x + self.lean
@@ -840,10 +865,17 @@ class Suitcase(Game):
             covered = self.cells[p.r][p.c] is not None
             # only his lamp makes them glow through the clothes. until then he has to go by who hangs above it
             far = abs(p.x - self.thor.x) + abs(p.y - 60 - self.thor.y)
-            seen = 1 if self.doing_first else clamp((250 - far) / 90, 0, 1)
+            seen = 1 if self.doing_first else clamp((250 + 90 * max(0, long - 5) - far) / 90, 0, 1)
             p.alpha = seen * (0.8 + 0.2 * math.sin(self.time * 5 + p.c)) if covered else 1
             p.shines = (32 + 6 * math.sin(self.time * 5 + p.c)) * (seen if covered else 1)
         for who in list(self.friends):
+            if long > 5 and not who.leaves and not self.ringer and self.time > who.says:
+                who.words.text, who.says = "Dig here!", self.time + 2
+            under = abs(self.thor.x - who.words.x) < 112 and self.thor.y < 160      # nobody talks across his face
+            behind = who.words.x > 420 and not who.leaves and self.time < self.found_at + 1.9     # the passport lies open there, so he says it after that
+            if behind and self.time < who.says:
+                who.says += self.dt
+            who.words.alpha = 1 if self.time < who.says and not under and not behind else 0
             goal = 20 if who.leaves else 84 + 3 * math.sin(self.time * 5 + who.at_x)
             who.y += (goal - who.y) * min(1, 9 * dt)
             who.x = who.at_x + self.lean * 0.6
@@ -870,7 +902,7 @@ class Suitcase(Game):
             x += self.faces[0] * 14 * lunge
             y += self.faces[1] * 14 * lunge
         thor.x = x + self.lean * 0.8
-        thor.y = y - self.hop_at(x) + 4
+        thor.y = y - self.hop_at(x)                   # he lies right in his row, so nothing of him is cut off in the lowest one
         if self.faces == LEFTWARD:
             thor.flip = True
         elif self.faces == RIGHTWARD:
@@ -880,17 +912,53 @@ class Suitcase(Game):
             want = -want
         d = want - thor.angle
         thor.angle += d * min(1, 16 * dt)
-        ahead = self.at_cell(self.c + self.faces[0], self.r + self.faces[1])
-        stuck = self.going is None and ahead not in (None, "wall") and ahead.hard and (self.kicked < 3 or ahead is self.ringer)
-        self.space.at(x, y - 34, stuck, self.by_mouse)
-        if self.arrow and not self._acting:
-            self.arrow.at(x, y + 40, not self.moved, self.by_mouse)
-            if self.moved:
-                self.arrow = None
+        self.shows_the_key()
         # his headlamp comes a bit late
         lx, ly = x + self.faces[0] * 62, y + self.faces[1] * 62
         self.lamp.x += (lx - self.lamp.x) * min(1, 7 * dt)
         self.lamp.y += (ly - self.lamp.y) * min(1, 7 * dt)
+
+    def shows_the_key(self):
+        """Over him hangs the key he needs: all the time until he has the first passport, and later when he can't find the next one."""
+        c, r = self.c, self.r
+        ahead = self.at_cell(c + self.faces[0], r + self.faces[1])
+        hard = self.going is None and ahead not in (None, "wall") and ahead.hard
+        kick = hard and self.kicked < 3 and ahead is not self.hopeless or self.beside_the_clock()
+        key, word = None, ""
+        helps = not self._acting and (self.ringer or not self.held_now or self.time > self.found_at + 5)
+        if helps and not self.by_mouse:
+            if self.target not in self.passes:
+                self.target = min(self.passes, key=lambda p: abs(p.c - c) + abs(p.r - r)) if self.passes else None
+            key = self.way_there(self.ringer or self.target)
+            if key:
+                kick = hard and KEYS[key] == self.faces or self.beside_the_clock()
+                word = "Dig"
+        if kick:
+            key, word = ("click" if self.by_mouse else "space"), "Kick"
+        # never in front of him, of where he's going or behind the line on top
+        if self.faces[0]:
+            self.tip.aside = (0, 0) if r > 1 and key != "up" else (0, 131)
+            if key == "down" and r < 2:
+                self.tip.aside = (108 if self.target and self.target.c < c else -108), 128      # lower than what the heads up there say
+        else:
+            self.tip.aside = (84 if self.target and self.target.c < c else -84), 85 if r > 1 else 128
+        self.tip.show(key, word)
+
+    def way_there(self, goal):
+        """The arrow that brings him closer: first up or down, then to the side."""
+        if goal is None:
+            return None
+        across, down = goal.c - self.c, goal.r - self.r
+        ways = []
+        if abs(down) > 1:
+            ways.append("down" if down > 0 else "up")
+        if abs(across) > 1:
+            ways.append("right" if across > 0 else "left")
+        for key in ways + ["left", "right"]:
+            there = self.at_cell(self.c + KEYS[key][0], self.r + KEYS[key][1])
+            if there != "wall" and (there is None or there is not self.hopeless):
+                return key if ways else None
+        return None
 
     # ------------------------------------------------------------ the rope slips, and nothing weighs anything
 
@@ -904,7 +972,7 @@ class Suitcase(Game):
         self.shake(5, 0.4)
         yield 0.7
         self.place = "floats"
-        self.space.at(0, 0, False)
+        self.still, self.flown = 3.0, 0.0
         self.lantern.stop()
         self.lantern.turn(-170, 2.5)
         self.thor.stop()
@@ -919,12 +987,12 @@ class Suitcase(Game):
             s.vx, s.vy = random.uniform(-26, 26) * far, random.uniform(-22, 22) * far
             s.turning = random.uniform(-40, 40)
         self.passes = []
-        for i in self.missed[:2] + [8]:
+        for i in self.missed[:max(2, min(4, self.need - len(self.held_now)))] + [8]:
             x = random.choice((random.randint(60, 220), random.randint(420, 580)))
             p = Actor("passport" if i < 8 else "claw_passport", x, random.randint(130, 270), layer="air", joint="middle", shadow=False, shines=40)
             p.whose, p.vx, p.vy, p.turning = i, random.uniform(-20, 20), random.uniform(-16, 16), random.uniform(-50, 50)
             self.passes.append(p)
-        self.says_for("Nothing weighs anything!", "Grab the ones you missed!" if self.missed else "There's a ninth one! Get it!", 1.6)
+        self.says_for("Nothing weighs anything! Fly!", "Grab the ones you missed!" if self.missed else "There's a ninth one! Get it!", 1.6)
         until = self.time + 9
         while self.time < until and (self.passes or self.time < until - 4):
             yield 0
@@ -941,8 +1009,24 @@ class Suitcase(Game):
         self.speed_y = clamp(self.speed_y + way[1] * 150, -240, 240)
         self.sound("cloth")
 
+    def shows_how_to_fly(self, dt, flies):
+        """The arrows hang over him until he has flown for a second, and again when he stays in one spot for three."""
+        if flies:
+            self.flown += dt
+            if self.flown > 0.9:
+                self.still = 0
+        else:
+            self.still += dt
+        # with the mouse he goes wherever that is
+        if self.still >= 3 and self.passes and not self.by_mouse:
+            self.tip.aside = 0, 0
+            self.tip.show("left", "[up] [down] [right] Fly")
+        else:
+            self.tip.show()
+
     def floats(self, dt):
         way = self.wish()
+        self.shows_how_to_fly(dt, way)
         if way and self.time > self.next_push + 0.12:
             self.push(way)
         k = 1 - 0.75 * dt
@@ -995,7 +1079,9 @@ class Suitcase(Game):
 
     def sky(self):
         """The locks jump open. He falls through a huge evening sky, the suitcase falls next to him with everybody in it, and their passports fly around like birds."""
-        self.call()
+        self.flew, self.lost_ones = len([i for i in self.held_now if i < 8]), 0
+        self.told = None
+        self.call("The suitcase broke open!", "Catch your passports again, or they're gone" if self.held_now else None)
         self.sound("chest")
         self.sound("teeth_open")
         self.freeze(0.15)
@@ -1042,18 +1128,19 @@ class Suitcase(Game):
         self.next_boot, self.next_sock = self.time + 4, 0
         self.out = self.catching = len(flock)
         self.held_now = []
+        self.still, self.flown = 3.0, 0.0
         self.rubbish, self.rain, self.gull = [], [], None
         self.speed_x = self.speed_y = 0
         self.passes = []
         for k, i in enumerate(flock):
             self.flies(i, k, len(flock))
-        yield 0.9
+        yield 1.4
         for s in self.stuff:
             self.after(0.6, s.remove)
         self.stuff = []
         # some of them fly away under the stars, some in the thundercloud, and the last two when the lake is already there
         many = len(flock)
-        self.gentle = many < 7                     # whoever hasn't got them all yet doesn't lose another one to the ice, and they fly away slower
+        self.gentle = many < 7 or self.easy > 0        # whoever hasn't got them all yet doesn't lose another one to the ice, and they fly away slower
         last = 2 if many > 4 else 1 if many > 1 else 0
         storm = max(1, (many - last) // 2)
         yield from self.under_the_stars(last + storm)
@@ -1065,14 +1152,14 @@ class Suitcase(Game):
 
     def under_the_stars(self, stay):
         """One after the other leaves the others and flies off, and whoever isn't caught by then is gone."""
-        self.count("Catch them all again!")
+        self.count("Fly and catch them all again!")
         begun = self.time
         leaves = begun + 1.5
         while len(self.passes) > stay:
             self.case_to = ((430, 262), (208, 288))[min(1, int((self.time - begun) / 6.5))]
             left = [p for p in self.passes if not p.off]
             if left and self.time > leaves and len(self.passes) - len(left) + stay < len(self.passes):
-                leaves = self.time + 1.9
+                leaves = self.time + 1.9 + 0.2 * self.easy
                 # it's always the one that's furthest away from him
                 self.flies_off(max(left, key=lambda p: abs(p.x - self.thor.x)))
             self.things_come_up(2)
@@ -1144,7 +1231,7 @@ class Suitcase(Game):
         waiting, self.waits = self.waits[:many], self.waits[many:]
         self.flash(320)
         yield 0.5
-        self.count("Catch what glows!")
+        self.count("Fly to the light and catch it!")
         side = 1 if self.thor.x < 320 else -1
         again = 4                                  # so many times one of them comes out once more
         hailed = twice = False
@@ -1153,14 +1240,14 @@ class Suitcase(Game):
             two = len(waiting) == 2 and many > 2 and not twice
             if two:
                 twice, self.told = True, None
-                self.call("Two at once!")
+                self.call("Two at once! Catch both!")
             for _ in range(2 if two else 1):
                 whose = waiting.pop(0)
                 x = clamp(320 + side * random.randint(170, 230), 60, 580)
                 side = -side
-                spot = Actor("glow_gold", x, 1031, z=745, layer="floor", joint="middle", shadow=False, scale=0.5)
-                spot.grow(1.5, 0.55)
-                yield 0.55
+                spot = Actor("glow_gold", x, 262, layer="air", joint="middle", shadow=False, scale=0.4, alpha=0.8, lit=True, shines=120)
+                spot.grow(1.0, 0.8)
+                yield 0.85 + 0.08 * self.easy
                 spot.remove()
                 self.flash(x)
                 self.shoots_up(whose, x)
@@ -1168,7 +1255,7 @@ class Suitcase(Game):
                     yield 0.25
             if two:
                 self.told = None
-                self.after(0.8, lambda: self.count("Catch what glows!") if self.told is None and self.cloud else None)
+                self.after(0.8, lambda: self.count("Fly to the light and catch it!") if self.told is None and self.cloud else None)
             since = self.time
             while [p for p in self.passes if p.arc]:
                 for p in list(self.passes):
@@ -1192,10 +1279,10 @@ class Suitcase(Game):
     def hail(self):
         """Balls of ice as big as he is. There's always one way through, and whoever gets hit drops a passport."""
         self.told = None
-        self.call("Hail! Don't get hit!")
+        self.call("Hail! Fly between the balls of ice!", None if self.gentle else "Whoever gets hit drops a passport")
         self.flash(320)
         self.hails = True
-        yield 0.5
+        yield 0.3
         gap = clamp(self.thor.x, 130, 510)
         for k in range(9):
             if self.dropped:                       # it has done enough, now he needs the time to get it back
@@ -1205,14 +1292,14 @@ class Suitcase(Game):
                 x += random.randint(-22, 22)
                 if abs(x - gap) > 104 and chance(0.68):
                     s = Actor(ICE[0], x, 340 + random.randint(0, 40), layer="air", joint="middle", shadow=False, lit=True)
-                    s.rises, s.turning, s.hit, s.ice = 236 + 8 * k, 0, False, True
+                    s.rises, s.turning, s.hit, s.ice = 215 + 8 * k - 20 * self.easy, 0, False, True
                     self.rubbish.append(s)
             if k % 3 == 1:
                 self.flash(random.randint(80, 560))
-            yield 0.46
+            yield 0.49
         yield self.until(lambda: not self.passes and not [s for s in self.rubbish if s.ice], 5)
         self.hails = False
-        self.count("Catch what glows!")
+        self.count("Fly to the light and catch it!")
 
     def drops_one(self):
         """The ice hits him, and one of the passports he had slips out of his paws. It isn't gone yet."""
@@ -1224,11 +1311,11 @@ class Suitcase(Game):
         self.held_now.remove(whose)
         p = self.flies(whose, 0, 1)
         p.x, p.y = self.thor.x, self.thor.y - 20
-        self.flies_off(p)
+        self.flies_off(p, says=False)
         p.middle, p.from_y, p.rises, p.born = clamp(self.thor.x + random.choice((-90, 90)), 96, 544), max(150, self.thor.y), 34, self.time - 1
         self.float("Oh no!", (self.thor.x, self.thor.y - 40), "bad")
         self.told = None
-        self.count("Get it back!")
+        self.count("You dropped one! Get it back!")
 
     def shoots_up(self, whose, x):
         p = self.flies(whose, 0, 1)
@@ -1274,25 +1361,22 @@ class Suitcase(Game):
         self.passes.append(p)
         return p
 
-    def flies_off(self, p):
+    def flies_off(self, p, says=True):
         """It has seen enough and goes home. That's the one he should catch now."""
         # it stays on its side of him, so nobody gets it by waiting
         away = max(170, abs(p.x - self.thor.x)) * (1 if p.x > self.thor.x else -1)
         p.off, p.since, p.middle = True, self.time, clamp(self.thor.x + away, 96, 544)
-        p.from_y, p.rises = clamp(p.y, 150, 236), (27 if self.gentle else 33) + 1.7 * min(14, self.fallen)
+        p.from_y, p.rises = clamp(p.y, 150, 236), (27 if self.gentle else 36) - 2.5 * self.easy + 1.7 * min(14, self.fallen)
         self.sound("cloth")
-        if p.whose < 8:
+        if p.whose < 8 and says:
             self.others[p.whose].say(random.choice(("That one's mine!", "Mine's flying away!", "Not mine!", "Get that one!")), 1.2)
 
     def last_one(self, p):
         """Only one is left, and everything gets slow."""
         p.off, p.since, p.middle, p.from_y, p.rises = True, self.time + 0.4, 320, 176, 17
         self.slow(1.5, speed=0.45)
-        n = len([i for i in self.held_now if i < 8])
-        away = 8 - n - (p.whose < 8)
         self.told = None
-        self.doing = "Get the last one!"
-        tell(self, self.doing, "%d got away" % away if away > 1 else "one got away" if away else "%d of 8 passports" % n)
+        self.count("Get the last one!")
 
     def steals(self, p):
         """A gull takes one of them along. It lets go when he bumps into it."""
@@ -1397,6 +1481,7 @@ class Suitcase(Game):
             dx = dy = 0
         else:
             thor.angle += (dx * 24 + 5 * math.sin(self.time * 4) - thor.angle % 360 + (360 if thor.angle % 360 > 180 else 0)) * min(1, 9 * dt)
+        self.shows_how_to_fly(dt, dx or dy)
         k = min(1, 9 * dt)
         self.speed_x += (dx * 285 - self.speed_x) * k
         self.speed_y += (dy * 245 - self.speed_y) * k
@@ -1482,6 +1567,8 @@ class Suitcase(Game):
         self.float("Gone!", (clamp(p.x, 60, 580), 58), "bad")
         self.sound("whoosh")
         self.missed.append(p.whose)
+        self.lost_ones += p.whose < 8
+        self.count(self.doing)
         p.glow.remove()
         p.remove()
 
@@ -1492,6 +1579,10 @@ class Suitcase(Game):
             y = min(p.y, 210)
             p.arc = p.x, (90 if p.x < 320 else -90) * random.uniform(0.7, 1.2), y, -2 * math.sqrt(107 * clamp(y - 92, 26, 90))
             self.float("Slippery!", (clamp(p.x, 60, 580), max(96, p.y - 46)))
+            if len(self.slipped) < 3:
+                again = "It's wet and slips! Catch it again!"
+                self.count(again)
+                self.after(1.8, lambda: self.count("Fly to the light and catch it!") if self.doing == again and self.cloud else None)
             self.sound("plop")
             self.burst("drops", (p.x, p.y), 8)
             self.thor.pop(1.1)
@@ -1522,6 +1613,7 @@ class Suitcase(Game):
     def splash_down(self):
         """A cloud goes over everything, and behind it is the lake again. The suitcase comes down first, and then the bear catches him."""
         self.place = "falls"
+        self.tip.show()
         self.darkness = 0
         self.sound("whoosh")
         bank = [Actor("fall_bank", 320, 450 + 62 * i, layer="screen", shadow=False, flip=i % 2 == 1) for i in range(9)]
@@ -1599,16 +1691,16 @@ class Suitcase(Game):
             yield 1.7
             page.glide(320, -40, 0.3)
         yield 0.4
-        if n >= STARS[0]:
+        if n >= self.need:
             self.earn(1)
         if n >= STARS[1]:
             self.earn(2)
         if n >= STARS[2]:
             self.earn(3)
-        if n >= STARS[0]:
+        if n >= self.need:
             self.cheer()
             for who in self.crew:
                 who.hop(14, 0.35)
-        how = "Everybody can come along!" if n > 7 else "Most of them can come along!" if n >= STARS[0] else "We're still looking for the rest!"
+        how = "Everybody can come along!" if n > 7 else "Most of them can come along!" if n >= self.need else "We're still looking for the rest!"
         self.finish(how, "You held on to %d of 8 passports." % n,
                     *["There %s in that suitcase, too." % ("was 1 cent" if self.score == 1 else "were %d cents" % self.score)] * (self.score > 0))

@@ -32,6 +32,7 @@ import random
 # how many seconds until he has seen something, how many he's too early or too late at the most, every how many presses
 # one is wrong, how often he can press in a second, how long he thinks next to a normal person, and how many pixels off he clicks
 KINDS = {
+    "beginner": (0.75, 0.35, 3, 3, 2, 12),
     "slow": (0.5, 0.2, 5, 4, 1.6, 7),
     "normal": (0.35, 0.12, 10, 5, 1, 4),
     "good": (0.25, 0.06, 30, 6, 0.65, 3),
@@ -60,9 +61,10 @@ class Person:
     ways = 10
     tick = 2
     name = "normal"
+    kind = None
 
     def __init__(self, n, plays):
-        self.sees, self.off, self.wrong, self.fast, self.slow, self.shaky = KINDS[self.name]
+        self.sees, self.off, self.wrong, self.fast, self.slow, self.shaky = KINDS[self.kind or self.name]
         self.plays = plays
         # every other one plays with the mouse
         self.clicks = n % 2 == 1
@@ -296,6 +298,26 @@ class Normal(Person):
 
 class Good(Person):
     name = "good"
+
+
+class Beginner(Person):
+    """Somebody who hardly ever plays games. He knows little that isn't on the screen, and he forgets half of what he's told.
+
+    He's a slow one for plays(), so no island has to know him. tools/lazy.py doesn't play with him, so he isn't in PEOPLE.
+    """
+    name = "slow"
+    kind = "beginner"
+
+    def __init__(self, n, plays):
+        Person.__init__(self, n, plays)
+        self._minds = {}
+
+    def knows(self, what, odds=0.7):
+        return Person.knows(self, what, odds * 0.4 / 0.7)
+
+    def learns(self, what):
+        if self._minds.setdefault(self._name(what), random.random() < 0.5):
+            Person.learns(self, what)
 
 
 PEOPLE = {"slow": Slow, "normal": Normal, "good": Good}

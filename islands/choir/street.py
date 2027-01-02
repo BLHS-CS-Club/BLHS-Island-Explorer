@@ -6,9 +6,9 @@ against the moon before he sings it. What's in front of his voice is cold and bl
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, clamp, people, pictures, pitch, tune
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, people, pictures, pitch, tune
 
-from voices import GOLD, PALE, SINGERS, Ribbon, Singer, Sung, soft
+from voices import GOLD, PALE, SHAKY, SINGERS, Ribbon, Singer, Sung, soft
 
 BEAT, FAR = 0.55, 60                                   # a beat takes half a second, and the street is that long for each
 TIP, HIGH, LOW = 290, 40, 238                          # where the end of his voice is on the screen
@@ -26,6 +26,7 @@ pictures("bulbs.png", 14, 18, "bulb bulb0 bulb1 bulb2 bulb3 bulb4", whole=True)
 pictures("note_lamps.png", 33, 45, "lamp lamp_lit", whole=True)
 # how high the branches of the tree are and how far they go to each side
 BRANCHES = [(43, 60), (69, 53), (97, 47), (120, 41), (141, 33), (158, 25), (174, 0)]
+
 RAINBOW = ["#ff6b5e", "#ffd36b", "#6fdc8c", "#6bc7ff", "#d58bff"]
 
 JINGLE = "B4 B4 B4*2 B4 B4 B4*2 B4 D5 G4 A4 B4*4 C5 C5 C5*2 C5 B4 B4*2 B4 A4 A4 B4 A4*2 D5*2"
@@ -52,6 +53,14 @@ def dyed(warm):
     return None if warm >= 1 else "#%02x%02x%02x" % tuple(int(c + (255 - c) * warm) for c in COLD)
 
 
+def branch(high):
+    """How far the branches go to both sides that high up in the tree."""
+    for (low, wide), (top, slim) in zip(BRANCHES, BRANCHES[1:]):
+        if high < top:
+            return wide + (slim - wide) * max(0, high - low) / (top - low)
+    return 3
+
+
 class Caroler(Singer):
     """Somebody who walks along the street and sings to the right."""
 
@@ -67,11 +76,15 @@ class Window:
         self.x, self.y, self.note, self.kind, self.half, self.mine = x, y, note, kind, half, mine
         self.lit = self.past = False
         self.look = "baby" if kind == "baby" else "window" if half == 16 else "long"
-        self.held = 0
+        self.held = self.off = 0
+        self.color = self.frame = None                 # in the duet his windows are gold like his voice, and hers are blue
 
     def build(self):
         self.box = Actor(self.look, self.x, BASE + 1, z=BASE - 31 - self.y, shadow=False)
         self.bits = [self.box]
+        if self.color:
+            x, y = self.x, self.y
+            self.frame = Line([(x - 20, y - 23), (x + 20, y - 23), (x + 20, y + 23), (x - 20, y + 23), (x - 20, y - 24)], self.color, 2, alpha=1 if self.mine else 0.6)
         return self
 
 
@@ -121,7 +134,7 @@ class House:
             game.burst("smoke", (self.x + 18, BASE - 128), 2)
 
     def remove(self):
-        for bit in self.bits + [b for w in self.windows for b in w.bits]:
+        for bit in self.bits + [b for w in self.windows for b in w.bits + ([w.frame] if w.frame else [])]:
             bit.remove()
 
 
@@ -215,8 +228,9 @@ class Howl:
 class Street(Game):
     title = "Every Window"
     how = "Steer your voice into the dark windows. Every one you light up wakes somebody, and they come along."
-    controls = [("up down", "higher and lower"), ("mouse", "does it too")]
-    goals = (62, 84, 102)
+    controls = [("up down", "higher and lower"), ("mouse", "move it higher and lower")]
+    arrows_by = "mouse"
+    goals = (62, 90, 103)
     backs = [("valley", -42, 0.008), ("sidewalk", 262, 1)]
     instruments = "aah ooh xylophone triangle"
     called = "the song"
@@ -234,14 +248,18 @@ class Street(Game):
         self.snow = [Actor(p, 320, 300 - 310 * i, layer="screen", shadow=False) for i, p in enumerate(("snow_near", "snow_near", "snow_far", "snow_far"))]
         self.snow = [(f, (0, 310)[i % 2], (62, 34)[i // 2]) for i, f in enumerate(self.snow)]
         # what stands close to us goes by faster than the street
-        self.close = [(Actor("close_" + n, -400, 326, z=dz, layer="air", shadow=False), 380 * i) for i, (n, dz) in enumerate((("fence", 8), ("lamp", -14), ("wood", 0), ("fir", -4), ("lamp", -14)))]
+        self.close = [(Actor("close_" + n, -400, 326, z=dz, layer="air", shadow=False, alpha=0), 380 * i) for i, (n, dz) in enumerate((("fence", 8), ("lamp", -14), ("wood", 0), ("fir", -4), ("lamp", -14)))]
         self.lights = self.faces = self.babies = self.lost = self.lamps = self.chain = 0
         self.pack = []
         self.pull = self.crying = self.near = 0
         self.wanted, self.again, self.steered = None, 0, -9
         self.two = self.square_time = self.the_end = self.auto = self.home = False
         self.beat, self.pairs, self.guests, self.bulbs, self.low, self.sharp = -9, [], [], [], 0, 11
-        self.keys = [Key("up", TIP + 24, 0), Key("down", TIP + 24, 0)]
+        # a lost round makes the song slower, and the windows hear him from further away
+        self.pace, self.near_by = BEAT + 0.03 * min(2, self.lost_rounds), 3 * min(2, self.lost_rounds)
+        self.hint, self.needs_hint, self.stuck = KeyPlate(), 6, 0
+        self.hurry, self.turned, self.cracks = 0, (None, -9), False
+        self.news, self.news_until = Words("", 170, 90, size=2, color="#ffe9a8", plate=True, layer="screen"), 0
         self.lay()
         self.say_now("Sing into the dark windows")
 
@@ -317,12 +335,12 @@ class Street(Game):
     def dogs(self, x):
         """Two dogs howl, and the second one gets a lot higher and lower."""
         self.part(x, "dogs", [(b, "G", 4) for b in (0, 4, 8)] + [(b, "D", 3) for b in (13, 16, 19)])
-        for i, (at, long, middle, much, turn, tint) in enumerate(((x, 11.6 * FAR, 106, 44, 4 * FAR, SHADOW), (x + 13 * FAR, 9.4 * FAR, 139, 77, 3 * FAR, SHADOW))):
+        for i, (at, long, middle, much, turn, tint) in enumerate(((x, 11.6 * FAR, 106, 44, 4 * FAR, SHADOW), (x + 13 * FAR, 10.4 * FAR, 139, 70, 4 * FAR, SHADOW))):
             howl = Howl(at, long, middle, much, turn, tint)
             self.todo.append(howl)
-            for beat in ((1, 2, 3, 5, 6, 7, 9, 10, 11), (0.75, 2.25, 3.75, 5.25, 6.75, 8.25))[i]:
+            for beat in ((1, 2, 3, 5, 6, 7, 9, 10, 11), (1, 2, 3, 5, 6, 7, 9, 10))[i]:
                 self.house(at + beat * FAR, [Window(at + beat * FAR, howl.at(at + beat * FAR), "howl")])
-            for beat in ((0, 4, 8, 12), (1.5, 3, 4.5, 6, 7.5))[i]:
+            for beat in ((0, 4, 8, 12), (0, 4, 8))[i]:
                 self.house(at + beat * FAR, (), [w for h in self.todo[-9:] if isinstance(h, House) for w in h.windows if abs(w.x - at - beat * FAR) < 95])
         return x + 25 * FAR
 
@@ -332,6 +350,7 @@ class Street(Game):
         for i, (beat, his, her) in enumerate(notes):
             at, y1, y2 = x + beat * FAR, G4 + STEP - STEP * steps(his), G4 + STEP - STEP * steps(her)
             here = [Window(at, y1, his), Window(at, y2, her, mine=False)]
+            here[0].color, here[1].color = GOLD, PALE
             self.pairs.append((at, y1, y2))
             self.house(at, here)
             after = notes[i + 1][0] if i + 1 < len(notes) else beat + 3
@@ -358,23 +377,40 @@ class Street(Game):
     def say_now(self, text=None):
         """The line on top: what to do now, and how many are awake."""
         self.now = text or self.now
+        if self.cracks:
+            return
         self.call(self.now, "%d %s awake" % (self.lights, "is" if self.lights == 1 else "are") if self.lights else None)
 
+    def new_rule(self, text):
+        """What's different from here on also hangs at his voice for a moment, because that's where he's looking."""
+        self.news.text, self.news_until = text, self.time + 3
+        self.news.y = self.beside()
+        self.news.pop(1.2)
+
+    def beside(self):
+        """Over his voice or under it, wherever the key isn't."""
+        return clamp(self.tip.y + (46 if self.tip.y < 130 else -50), 66, 250)
+
     def update(self, dt):
+        if self.news.text:
+            self.news.y += (self.beside() - self.news.y) * min(1, 5 * dt)
+            if self.time > self.news_until or self.square_time:
+                self.news.text = ""
         for f, first, fast in self.snow:
             f.y = (first + self.time * fast) % 620 - 5
         for one, first in self.close:
             at = (first + 700 - self.camera * 1.5) % 1900 - 160
             if at < 740:
                 one.x = self.camera + at
-                one.alpha = clamp(one.alpha - dt, 0, 1) if self.square_time else 1
+                # nothing goes by in front of him before he has sung into a window
+                one.alpha = clamp(one.alpha + (dt if self.lights and not self.square_time else -dt), 0, 1)
         if self.the_end:
             return
         if self.square_time:
             return self.draw_garland(dt)
         # nobody walks on and nothing starts before he's in the first window
         if self.lights or self.camera < self.first - TIP - 5:
-            self.camera += FAR / BEAT * dt
+            self.camera += FAR / self.pace * dt
         x = self.camera + TIP
         while self.parts and x > self.parts[0][0]:
             self.begin(self.parts.pop(0)[1])
@@ -386,21 +422,38 @@ class Street(Game):
         for one in self.standing:
             one.update(self, dt)
         self.walk(dt)
+        self.calm_down(dt)
         self.steer_voice(x, dt)
         self.sing(x)
-        self.help(x)
+        self.help(x, dt)
         if x > self.end:
             self.square_time = True
             self.run(self.square())
 
-    def help(self, x):
-        """Until the first window is lit, the keys float next to his voice."""
-        for key, dy in zip(self.keys, (-16, 28)):
-            key.x, key.y = x + 26, self.tip.y + dy
-            if self.lights:
-                key.remove()
-        if self.lights:
-            self.keys = []
+    def way(self, x):
+        """Which way he has to go for what comes next, -1 is up and 1 is down."""
+        here = self.raw if self.wanted is None else self.wanted
+        howl = next((h for h in self.standing if hasattr(h, "at") and h.x - 50 < x < h.right - 30), None)
+        if howl:
+            off = howl.at(max(howl.x, x + 24)) - here
+        else:
+            one = next((w for w in self.ahead if w.mine and not w.past and (w.kind != "baby" or abs(w.y - here) < 34) and w.x + w.half > x + 6), None)
+            if not one or one.x - one.half > x + 130:
+                return 0
+            if one.kind == "baby":
+                return 1 if one.y < 150 else -1
+            off = one.y - here
+        return 0 if abs(off) < 15 else 1 if off > 0 else -1
+
+    def help(self, x, dt):
+        """The key he needs hangs at the end of his voice, until he has hit a few windows, and again after he misses one."""
+        way = 0 if self.auto else self.way(x)
+        self.stuck = self.stuck + dt if way else 0
+        if way and (self.needs_hint > 0 or self.stuck > 1.5):
+            self.hint.show("up" if way < 0 else "down", "Higher" if way < 0 else "Lower")
+        else:
+            self.hint.show()
+        self.hint.x, self.hint.y = x - 24, clamp(self.tip.y + (-22 if way < 0 else 54), 72, 300)
 
     def walk(self, dt):
         """Everybody he woke up stands there until the choir comes by, and then they walk along."""
@@ -445,7 +498,7 @@ class Street(Game):
             self.wanted = None
             # a voice slides, so with the mouse he has to look ahead too. only the dog's line is so steep that he gets to be quicker
             steep = any(hasattr(h, "at") and h.x - 30 < x < h.right for h in self.standing)
-            self.tip.steer(320 if steep else 170, (x, HIGH, x, LOW))
+            self.tip.steer(320 if steep else 240, (x, HIGH, x, LOW))
         moved = abs(self.tip.y - self.raw) > 0.5
         self.steered = self.time if moved or self.arrows[1] else self.steered
         if self.lights and self.time - self.steered > 6 and not self.auto:
@@ -454,7 +507,7 @@ class Street(Game):
             self.wanted = None if self.wanted is None else self.tip.y
         self.raw = clamp(self.tip.y, HIGH, LOW)
         # whoever steers and is nearly there gets a little help
-        near = [w for w in self.ahead if not w.past and w.mine and w.kind != "baby" and -12 < w.x - x < 30 and abs(w.y - self.raw) < 20 + self.lost * 1.5]
+        near = [w for w in self.ahead if not w.past and w.mine and w.kind != "baby" and -12 < w.x - x < 30 and abs(w.y - self.raw) < 20 + self.lost * 1.5 + self.near_by]
         if near and self.time - self.steered < (0.6 if self.wanted is None else 1.4):
             self.pull += clamp(near[0].y - self.raw - self.pull, -100 * dt, 100 * dt)
         else:
@@ -470,8 +523,28 @@ class Street(Game):
         self.again = self.time + wait
 
     def press(self, key):
-        if key in ("up", "down") and not self.square_time:
+        if self.square_time:
+            return
+        if key in ("up", "down"):
             self.step(-1 if key == "up" else 1, 0.22)
+            if key != self.turned[0] and self.time - self.turned[1] < 0.35:
+                self.hurry += 1
+            self.turned = key, self.time
+        elif key not in ("w", "s", "enter"):
+            self.hurry += 1
+        if self.hurry > 3.5 and not self.cracks:
+            # hitting everything at once doesn't wake anybody up
+            self.hurry, self.cracks = 5, True
+            self.ribbon.color = self.ribbon.glow.color = SHAKY
+            self.call("One key at a time, up or down")
+
+    def calm_down(self, dt):
+        """A voice that cracked is fine again after three seconds without hitting everything."""
+        self.hurry = clamp(self.hurry - dt, 0, 5)
+        if self.cracks and self.hurry < 2:
+            self.cracks = False
+            self.ribbon.color = self.ribbon.glow.color = GOLD
+            self.say_now()
 
     def courses(self, x):
         """Where the two voices belong right now: straight through a window, and then over to the next one."""
@@ -486,20 +559,24 @@ class Street(Game):
         if self.two:
             # when he's too high she's too low, so he steers both of them
             his, hers = self.courses(x)
-            self.hers = clamp(hers + his - y, HIGH - 20, LOW + 8)
+            # but only a little, so nobody thinks the wrong line is his
+            self.hers = clamp(hers + clamp(his - y, -26, 26), HIGH - 20, LOW + 8)
         for w in list(self.ahead):
             if w.x - w.half + 2 > x:
                 if w.x > x + 300:
                     break
                 continue
             here = y if w.mine else self.hers
-            if not w.lit and not w.past and (w.mine or self.two) and abs(here - w.y) < {"window": 17, "lamp": 15, "baby": 20}[w.kind] + self.lost * 0.6:
+            if x < w.x:
+                w.off = here - w.y
+            much = {"window": 17, "lamp": 15, "baby": 20}[w.kind] + self.lost * 0.6 + (self.near_by if w.kind != "baby" else 0) + (0 if self.lights else 10)
+            if not w.lit and not w.past and (w.mine or self.two) and abs(here - w.y) < much and not self.cracks:
                 getattr(self, w.kind + "_lit")(w)
             if w.lit and w.kind == "window" and abs(here - w.y) < 19 + self.lost:
                 now[w.mine] = w
                 if w.half > 16:
                     self.stay(w, x)
-            if w.x < x - w.half + 2:
+            if w.x < x - w.half + (2 if w.lit or w.kind != "window" else -6):
                 w.past = True
                 self.ahead.remove(w)
                 if not w.lit and w.kind == "window":
@@ -552,6 +629,7 @@ class Street(Game):
         self.score = self.lights
         self.lost = max(0, self.lost - 1)
         self.chain += 1
+        self.needs_hint -= w.mine
         w.box.picture = w.look + "_lit"
         w.box.pop(1.12)
         self.leans(w, w.x if w.half == 16 else w.x - w.half + 18)
@@ -591,6 +669,17 @@ class Street(Game):
         self.chain = 0
         w.box.picture = w.look + "_gone"
         self.sound("cloth")
+        if w.frame:
+            w.frame.alpha = 0.3
+        if w.mine:
+            # the key comes back, and a word says what was wrong
+            self.needs_hint = max(self.needs_hint, 3)
+            word = "Too low" if w.off > 17 else "Too high" if w.off < -17 else "Too late"
+            # "Too high" next to a key that says Higher is about two windows, and nobody knows which one to listen to
+            ahead = next((n for n in self.ahead if n.mine and not n.past and n is not w), None)
+            goes = ahead.y - w.y - w.off if ahead else 0
+            if not (word == "Too high" and goes < -15 or word == "Too low" and goes > 15):
+                self.float(word, (w.x, max(66, w.y - 8)), "bad")
 
     def lamp_lit(self, w):
         w.lit = True
@@ -629,18 +718,26 @@ class Street(Game):
     def begin(self, part):
         if part == "falala":
             self.say_now("Fa la la! Follow the lamps")
+            self.new_rule("Follow the lamps")
         elif part == "babies":
-            self.say_now("Babies are asleep in there. Go around them")
-            self.after(7 * BEAT, self.say_now, "Sing into the dark windows")
+            self.say_now("Babies sleep in the moons. Go around!")
+            self.new_rule("Go around the moons")
+            self.after(7 * self.pace, self.say_now, "Sing into the dark windows")
         elif part == "dogs":
-            self.say_now("The dog's in tune! Stay right on his line")
+            self.say_now("Stay on the dog's line, up and down")
+            self.new_rule("Stay on the dog's line")
+            self.needs_hint = 5
         elif part == "wish":
             self.low, self.sharp, self.two = 1, 10, True
             self.trail2, self.hers = [], self.pairs[0][2]
-            self.say_now("Two voices! Yours goes up, hers goes down")
+            self.say_now("A duet! You sing into the gold windows")
+            self.new_rule("Only the gold windows")
+            self.needs_hint = 5
         elif part == "cross":
-            self.say_now("They cross! Now you're the low one")
-            self.after(1.1 * BEAT, self.cross)
+            self.say_now("Now your gold windows are down low")
+            self.new_rule("Your windows are low now")
+            self.needs_hint = 5
+            self.after(1.1 * self.pace, self.cross)
         else:
             self.say_now("Sing into the dark windows")
 
@@ -652,7 +749,7 @@ class Street(Game):
     def hum(self, chord, beats):
         """The men are always there, and for every eight windows one more voice hums along."""
         for i, n in enumerate(CHORDS[chord].split()[:1 + min(5, self.lights // 8)]):
-            self.note(n, beats * BEAT + 0.05, "ooh", 0.5 if i == 0 else 0.26)
+            self.note(n, beats * self.pace + 0.05, "ooh", 0.5 if i == 0 else 0.26)
 
     # ---- Post & Pour
 
@@ -670,13 +767,15 @@ class Street(Game):
         c = self.square_at
         if not self.bulbs:
             self.set_up_square()
-        self.two = False
+        self.two = self.cracks = False
+        self.ribbon.color = self.ribbon.glow.color = GOLD
         self.other.quiet()
         self.second.hide()
-        self.say_now("Wind your voice around the tree")
+        self.say_now("Move the mouse over the bulbs" if self.mouse and self.wanted is None else "Light the bulbs with the arrow keys")
         for i, one in enumerate(self.guests + self.choir):
             one.go_to(c + (40, 200, 90, 250, 140, 300, 330, 60, 180, 360, 230, 110, 280, 20, 160)[i % 15], 268 + i * 5 % 12)
         self.pen, self.rung = Line([], GOLD, 3), 0
+        self.hint.show()
         began = self.time
         while self.time - began < 13 and self.rung < 28:
             yield 0.05
@@ -695,9 +794,13 @@ class Street(Game):
         else:
             c = self.square_at
             self.tip.steer(300, (c + 360, 50, c + 590, 252))
-        # it only stays where there are branches
-        if abs(self.tip.x - self.square_at - 470) < 6 + (self.tip.y - 50) * 0.45:
-            self.pen.add(round(self.tip.x), round(self.tip.y))
+        # it stays on the branches, also when he sings a bit beside them, so no end of it hangs in the air
+        middle, far = self.square_at + 470, branch(BASE + 10 - self.tip.y)
+        beside = self.tip.x - middle
+        if self.home or abs(beside) < far + 26:
+            self.pen.add(round(middle + clamp(beside, -far, far)), round(clamp(self.tip.y, BASE - 199, BASE + 10 - BRANCHES[0][0])))
+        else:
+            self.pen.up()
         for b in self.bulbs:
             if b.picture == "bulb" and abs(b.x - self.tip.x) < 17 and abs(b.y - b.z - 8 - self.tip.y) < 17:
                 self.ring(b)
@@ -774,8 +877,8 @@ class Street(Game):
         self.cheer(everybody, 1)
         yield 0.8
         self.finish("The whole street is up!" if self.lights > 60 else "Some of them slept through it.", "%d windows woke up." % self.lights,
-                    "%d of 18 lamps are on." % self.lamps,
-                    *(["%d %s awake too." % (self.babies, "baby is" if self.babies == 1 else "babies are")] if self.babies else []))
+                    "On the wires between the houses you lit %d of 18 lamps." % self.lamps if self.lamps else "Next time sing along the wires, and the lamps on them come on.",
+                    *(["You also woke %s. Go around the moons, they sleep in there." % ("a baby" if self.babies == 1 else "%d babies" % self.babies)] if self.babies else []))
 
     def demo(self):
         self.auto = True

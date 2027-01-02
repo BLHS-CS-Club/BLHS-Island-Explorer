@@ -50,7 +50,7 @@ def round_of(year, who="normal", number=1):
 class Names(unittest.TestCase):
     def test_nothing_is_called_like_something_the_engine_has(self):
         """sign, over, theirs and stars would quietly do something else."""
-        fine = {"title", "how", "controls", "goals", "school", "scene", "backs", "bounds", "start", "play", "update", "press", "click", "demo", "sounds_like", "darkness", "moves", "__module__", "__doc__"}
+        fine = {"arrows_by", "title", "how", "controls", "goals", "school", "scene", "backs", "bounds", "start", "play", "update", "press", "click", "demo", "sounds_like", "darkness", "moves", "__module__", "__doc__"}
         for year in (1, 2, 3, 4):
             game = begin(year)
             own = {n for n in type(game).__dict__ if hasattr(minigame.Game, n)} - fine
@@ -101,6 +101,23 @@ class Mud(unittest.TestCase):
         game.y, game.vy, game.steps, game.flies = mud.BASE - 100, 300, 20, True
         wait(game, 0.1)
         self.assertLess(game.vy, -200)
+
+    def test_the_key_over_his_number(self):
+        """It says hold down the hill and let go up the hill, and what was wrong costs nothing at first."""
+        game = begin(2)
+        self.assertEqual("[space] Hold", game.tip.text)
+        wait(game, 0.3, h=["space"])
+        x0, w, h, long = game.hills[1]
+        game.thor.x, game.flies = x0 + w * 0.2, False  # halfway up
+        self.assertEqual("Let go", game.advice())
+        game.thor.x = x0 + w * 0.7                     # and down again
+        self.assertEqual("Hold", game.advice())
+        game.time, game.passed, game.pressed = 5, 50, 1
+        game.flop()
+        self.assertEqual((50, "Wait for the top!"), (game.passed, game.news.text))
+        game.time = 20
+        game.flop()
+        self.assertEqual((47, "Wait for the top! 3 run past you"), (game.passed, game.news.text))
 
     def test_a_whole_round(self):
         """Tents fly behind him, thirty people do what he does, and at the end everybody stands there on their own feet."""

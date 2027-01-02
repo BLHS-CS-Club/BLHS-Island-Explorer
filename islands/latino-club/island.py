@@ -18,9 +18,9 @@ island(
     game=party,
     find="Talk to the girl with the cut paper.",
     hello={
-        1: ["Hi, I'm in Latino Club. We meet before school in {where}, on certain mornings from {time}.",
+        1: ["Hi, I'm in Latino Club. We meet in {where} from {time}, but only on certain mornings.",
             "Today we're flying kites. Everybody learned a different word for them at home, and we're up to nine.",
-            "There's hardly any wind, so they keep coming down. Dive past one and it goes up again. Can you get all nine up?"],
+            "There's hardly any wind, so they keep coming down. Fly into one and it goes up again. Can you get all nine up?"],
         2: ["It's winter night. Kids from the elementary schools come to our school to play, and our club helps out.",
             "They brought wooden tops, and it's all of them against you. Can you push theirs out of the ring?"],
         3: ["It's the big spring celebration. Our district has one every year, with dancing and art from lots of cultures.",
@@ -30,7 +30,7 @@ island(
     },
     after={
         1: ["So which word is right? All of them. It's the same kite.",
-            "If you want to come, ask {host} which mornings we meet. Next year you can help at winter night."],
+            "We don't meet every week, so ask {host} for the dates. Next year you can help at winter night."],
         2: ["They'll talk about that all week.",
             "A lot of clubs help at winter night, so you meet the whole school. Next year somebody has to carry the giant."],
         3: ["My arms hurt, and I wasn't even in it.",
@@ -42,14 +42,14 @@ island(
     again="Do you want to do that again with us?",
     lost="Nobody gets it the first time. Come back whenever you want to try it again.",
     tips={
-        1: ["You're fastest when you come from above, so fly up high and dive at the lowest one."],
+        1: ["Press Space when you're close to a kite. And when you come from above, it goes up the highest."],
         2: ["Chase one to the edge with your circle, and let go when you're right next to it."],
         3: ["Run to the side it's leaning to. And at the harbor, wait until the paw's all the way up."],
         4: ["When the first one of another line bumps into you, they're all yours."],
     },
     visitor="You have to be in Latino Club for this one, but walk around as long as you want.",
     board=["Latino Club meets on certain mornings from {time} in {where}.",
-           "Ask {host} which mornings.",
+           "It's not every week, so ask {host} for the dates.",
            "In December 2025 the club helped at the winter night for little kids."],
     badges=["latino-club-paper", "latino-club-winter", "latino-club-lamps", "latino-club-line"],
 )

@@ -18,6 +18,7 @@ table: a short wooden table, the way somebody carries it
 cocoa_machine: a shiny copper cocoa machine with a glass tank full of brown cocoa and a small tap
 cocoa: a red paper cup of hot cocoa with whipped cream on top
 black_shirt: a black T-shirt on a wooden hanger
+white_shirt: a white T-shirt on a wooden hanger
 phone: a black phone with a bright blue screen
 certificate: a framed certificate with a gold seal and a blue ribbon
 cloth: a pile of teal cloth under the needle of an old black sewing machine
@@ -45,7 +46,7 @@ folded: a stack of folded shirts
 beanie: a teal knit hat with a white pompom
 hoodie_row: three teal hoodies on the shelf
 chips_row: four bags of chips on the shelf
-shirt_row: three teal shirts on hangers
+white_shirt_row: three white shirts on hangers
 black_shirt_row: three black shirts on hangers
 beanie_row: three knit hats on the shelf
 crate_hoodie: a wooden crate full of hoodies

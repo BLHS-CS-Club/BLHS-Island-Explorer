@@ -40,7 +40,7 @@ class Stairs(unittest.TestCase):
         wait(game, 4)
         self.assertEqual((game.score, game.first().step), (0, 1))
         press(game, "up")
-        self.assertEqual((game.score, game.thor.stair), (1, 1))
+        self.assertEqual((game.score, game.thor.stair), (2, 1))
 
     def test_no_song_needs_a_ninth_step(self):
         import stairs
@@ -62,16 +62,22 @@ class Stairs(unittest.TestCase):
         self.assertEqual(game.thor.stair, 8)
         self.assertGreater(game.score, had)
 
-    def test_the_wrong_way_does_not_count_any_more(self):
-        game = begin(3)
-        sings(game, 1.5)
-        game.notes = []
-        game.put("0:8", game.beat + 0.2)
-        had = game.score
-        press(game, "down")
-        wait(game, 0.1)
-        press(game, "up")
-        self.assertEqual(game.score, had)
+    def test_the_wrong_way_costs_points(self):
+        """One wrong key first and it's half the points, two of them and it's nothing."""
+        for wrong, points in ((0, 2), (1, 1), (2, 0)):
+            game = begin(3)
+            sings(game, 4.5)
+            self.assertEqual(game.patient, 0)
+            game.notes, game.row = [], 0
+            game.put("0:8", game.beat + 1.5)
+            wait(game, 3, lambda: game.seconds_to(game.first().beat) < game.counts[1])
+            had = game.score
+            for _ in range(wrong):
+                press(game, "down")
+                wait(game, 0.21)
+            wait(game, 1, lambda: game.seconds_to(game.first().beat) < 0.02)
+            press(game, "up")
+            self.assertEqual(game.score - had, points, wrong)
 
     def test_everything_at_once_only_makes_him_stumble(self):
         game = begin(3)
@@ -142,28 +148,45 @@ class Window(unittest.TestCase):
         self.assertTrue(wait(game, 4, lambda: ring.off() > -26, h=("right",)))
         self.assertTrue(wait(game, 2, lambda: ring.sits))
 
-    def test_after_forty_chords_all_the_glass_is_lit(self):
+    def test_after_eighty_rings_all_the_glass_is_lit(self):
+        import window
         game = begin(4)
         self.assertEqual([ring.panes.alpha for ring in game.rings], [0, 0, 0, 0])
-        game.lights(45)
-        self.assertEqual(game.score, 40)
+        for n in range(window.BRIGHT):
+            self.assertLess(game.panes(), 40)
+            game.pays(game.rings[n % 4])
+        self.assertEqual((game.score, game.panes()), (window.BRIGHT, 40))
+        game.pays(game.rings[0])                        # and there's no glass left after that
+        self.assertEqual(game.panes(), 40)
         self.assertEqual([ring.panes.picture for ring in game.rings], ["panes%d_10" % n for n in range(4)])
 
-    def test_a_chord_that_fits_lights_a_pane(self):
-        game = begin(4)
-        self.assertTrue(fixes(game, 40, lambda: game.score == 3))
-        self.assertEqual([ring.panes.alpha for ring in game.rings], [0, 1, 1, 1])
+    def test_two_rings_that_fit_light_a_pane(self):
+        """From the inside to the outside, and then around."""
+        for score, lit in ((1, [0, 0, 0, 0]), (2, [0, 0, 0, 1]), (4, [0, 0, 1, 1]), (8, [1, 1, 1, 1])):
+            game = begin(4)
+            self.assertTrue(fixes(game, 40, lambda: game.score == score))
+            self.assertEqual([ring.panes.alpha for ring in game.rings], lit, score)
 
     def test_one_tap_the_right_way_and_not_the_wrong_way(self):
         game = begin(4)
+        self.assertTrue(wait(game, 4, lambda: game.going))
         ring = game.rings[2]
-        game.pick = 2
-        ring.goes_off(24, 0.01)
-        game.taps(1)
+
+        def out():
+            ring.fits(False)
+            ring.goes_off(24, 0.01)
+            game.pick, game.wrong = 2, False
+
+        out()
+        game.taps(1)                                    # the first wrong one only rattles
+        self.assertEqual((ring.sits, ring.off()), (False, 24))
+        game.taps(1)                                    # and the second one pushes it further out
         self.assertGreater(ring.off(), 24)
-        ring.goes_off(24, 0.01)
         game.taps(-1)
-        self.assertTrue(ring.sits)
+        self.assertEqual((ring.sits, game.score), (True, 0))    # back in its place, but nobody gets a point for trying both keys
+        out()
+        game.taps(-1)
+        self.assertEqual((ring.sits, game.score), (True, 1))
 
     def test_the_first_bars_of_the_chorus_show_which_key(self):
         game = begin(4)
@@ -175,19 +198,29 @@ class Window(unittest.TestCase):
 
     def test_what_is_lit_stays_lit(self):
         game = begin(4)
-        self.assertTrue(fixes(game, 40, lambda: game.score == 3))
+        self.assertTrue(fixes(game, 40, lambda: game.score == 8))
+        lit = [ring.panes.picture for ring in game.rings]
         wait(game, 40, lambda: game.time > 60)
-        self.assertGreaterEqual(game.score, 3)
-        self.assertEqual([ring.panes.alpha for ring in game.rings][1:], [1, 1, 1])
+        self.assertEqual(game.score, 8)
+        self.assertEqual([(ring.panes.picture, ring.panes.alpha) for ring in game.rings], [(name, 1) for name in lit])
 
-    def test_a_key_shows_the_way_when_it_takes_him_long(self):
+    def test_a_key_always_shows_the_way_and_gets_bright_when_it_takes_him_long(self):
         game = begin(4)
         wait(game, 1.5, lambda: game.keys["right"].alpha)
         self.assertEqual([game.keys[way].alpha for way in ("left", "right")], [0, 1])
-        self.assertTrue(fixes(game, 40, lambda: game.score == 5))
-        self.assertTrue(wait(game, 12, lambda: any(key.alpha for key in game.keys.values())))
-        ring = game.rings[game.pick]
-        self.assertEqual(game.keys["left"].alpha, 1 if ring.off() > 0 else 0)
+
+        def points():
+            ring = game.rings[game.pick]
+            return [bool(game.keys[way].alpha) for way in ("left", "right")] == [ring.off() > 0, ring.off() < 0]
+
+        # he knows how it goes by now, so the key is pale
+        self.assertTrue(fixes(game, 60, lambda: game.chord >= 6 and not game.everybody()))
+        wait(game, 0.1)
+        self.assertTrue(points())
+        self.assertEqual([(key.alpha < 1, key.now) for key in game.keys.values() if key.alpha], [(True, False)])
+        # and when he only stands there, it's bright again
+        self.assertTrue(wait(game, 2.5, lambda: [(key.alpha, key.now) for key in game.keys.values() if key.alpha] == [(1, True)]))
+        self.assertTrue(points())
 
     def test_the_moth_flaps_its_wings_and_sits_still_in_the_silence(self):
         game = begin(4)

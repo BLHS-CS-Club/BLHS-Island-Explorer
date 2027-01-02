@@ -4,7 +4,7 @@ Every panel asks for something new: he holds, then he pushes the brush where it 
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, chance, clamp, crowd, people, pictures
+from minigame import Actor, Game, Key, KeyPlate, Line, Words, chance, clamp, crowd, people, pictures
 from moment import spray
 from strokes import PANELS
 
@@ -20,17 +20,25 @@ LEFT, TOP = 140, 30                            # where the panel is that he pain
 APART = 372                                    # from one panel to the next
 HAND, HIS = (338, 262), (270, 262)             # where Thor and the artist hold their poles
 LEAD = 4                                       # so many beats before the first stroke
-SPEEDS = 96, 104, 112, 124
-WINDOW, SHARP = 0.28, 0.14                     # how many seconds next to the beat still count, and count in full
+SPEEDS = 90, 92, 96, 100
+SLOWER = 1, 0.97, 0.94, 0.94                   # after every round he lost it goes a bit slower
+WINDOW, SHARP = 0.42, 0.17                     # how many seconds next to the beat still count, and count in full
+HELD = 0.9                                     # a key he already holds for that long when a long ring closes still counts a bit
+# when each stroke comes, in beats. there's always time to look for the next ring
+WHEN = ((1, 5, 9, 13, 17, 21, 26, 27.5, 29, 30.5, 32.5), (1, 5, 8, 11, 14, 17, 26, 31.5, 33, 34.5, 36),
+        (1, 1, 5, 9, 10, 11, 12, 13, 14, 15, 16, 18, 18, 22.5, 27, 27.75, 28.5, 29.25, 30, 30.75, 31.5, 32.25, 34, 34),
+        (1, 4, 7, 10, 13, 14.5, 16, 17.5, 19.5, 24, 25.5, 27, 28.5, 30, 31.5, 33, 34.5, 36, 36, 37.25, 37.25, 38.5, 38.5, 39.75, 39.75, 41.75))
+FLIES = 9                                      # from this stroke on the paint flies on the last panel
+HIGH = 52                                      # no ring is higher up than this, or the line on top covers it
 LANTERN = 6                                    # every so many good strokes somebody lights a lantern
 SUNG = 10, 5                                   # points for a stroke, thick and shiny or thin and pale
-WHOLE = 0.93                                   # a stroke that's painted this far is a whole one
+WHOLE = 0.88                                   # a stroke that's painted this far is a whole one
 AWAY = 62                                      # the mouse can be this far from the light and still pushes the brush
 CORNER = LEFT + 176, TOP + 104, LEFT + 352, TOP + 174       # where he signs it
 # the arrows, and which way each one pushes
 ARROWS = ("right", 1, 0), ("left", -1, 0), ("down", 0, 1), ("up", 0, -1)
 MINE = [[stroke for stroke in panel if not stroke[9]] for panel in PANELS]
-ALL = sum([len(panel) for panel in MINE])
+ALL = sum([len(panel) for panel in MINE]) - len(WHEN[3]) + len(set(WHEN[3]))       # two drops that fly at the same time are one stroke
 # the four panels in the hallway, and the lights that go on from the front to the back: x, y and how far each one shines
 # every row of the ceiling has its own lights: his four first, then further and further back, and then the whole hallway
 ROWS = (((218, 34, 58), (309, 38, 74), (404, 38, 74), (490, 34, 58)), ((252, 88, 46), (315, 86, 58), (396, 86, 58), (464, 88, 46)),
@@ -38,8 +46,9 @@ ROWS = (((218, 34, 58), (309, 38, 74), (404, 38, 74), (490, 34, 58)), ((252, 88,
         ((320, 190, 420),))
 QUAD = (468, 12), (569, 12), (517, 67), (450, 67)
 # what he does on every panel, and what the artist says when the next one comes
-TELLS = "Press when the ring closes, and hold it", "Hold the arrow you see", "Paint your gold rings", "Hold the arrow you see"
-DRAGS = "Press when the ring closes, and hold it", "Drag the brush along the line", "Paint your gold rings", "Drag the brush along the line"
+TELLS = "Press when the ring closes, and hold it", "Hold the arrow when the ring closes", "Only paint the gold rings", "Hold the arrow when the ring closes"
+DRAGS = "Press when the ring closes, and hold it", "Drag the brush along the line", "Only paint the gold rings", "Drag the brush along the line"
+TAP, THROW = "Now only tap when the ring closes", "Tap when the ring closes"
 SAYS = "", "That's your sail. The captain is next, and now you push the brush.", "I'll help you with the winter night. The teal rings are mine.", "The last one is you, with paint all over the place."
 
 
@@ -76,10 +85,14 @@ class Stroke:
     def __init__(self, panel, k):
         self.beat, self.long, self.steps, self.wide, self.tall, self.x, self.y, self.color, self.path, self.his = PANELS[panel][k]
         self.name = "p%d_%02d_" % (panel + 1, k)
-        self.beat += LEAD
-        self.picture = self.ring = self.way = self.key = None
+        self.beat = WHEN[panel][k] + LEAD
+        self.flies = panel == 3 and k >= FLIES and not self.long
+        self.twin = None                       # a second drop that flies with this one
+        self.picture = self.ring = self.way = None
         self.state = "waits"                   # waits, on, done or missed
         self.good = self.dry = False
+        self.why = ""                          # what was off, in a few words
+        self.loose = self.wrong = 0            # how long nobody held it, and how long it was the wrong way
         self.done = 0                          # how much of it is painted, from 0 to 1
         self.legs = [far(*a, *b) for a, b in zip(self.path, self.path[1:])]
         self.whole = sum(self.legs)
@@ -95,10 +108,10 @@ class Stroke:
     def spot(self, k):
         """Where the brush is when that much of the stroke is done, on the screen."""
         if not self.legs:
-            return LEFT + self.path[0][0], TOP + self.path[0][1]
+            return LEFT + self.path[0][0], max(HIGH, TOP + self.path[0][1])
         i, part = self.leg(k)
         (ax, ay), (bx, by) = self.path[i], self.path[i + 1]
-        return LEFT + ax + (bx - ax) * part, TOP + ay + (by - ay) * part
+        return LEFT + ax + (bx - ax) * part, max(HIGH, TOP + ay + (by - ay) * part)
 
     def goes(self, k):
         """Which way the line runs there: how much to the right and how much down."""
@@ -107,11 +120,11 @@ class Stroke:
         return (bx - ax) / self.legs[i], (by - ay) / self.legs[i]
 
     def tidies(self):
-        """The ring, the line and the arrow are only there until the stroke is."""
-        for one in (self.ring, self.way, self.key):
+        """The ring and the line are only there until the stroke is."""
+        for one in (self.ring, self.way):
             if one:
                 one.remove()
-        self.ring = self.way = self.key = None
+        self.ring = self.way = None
 
     def arrow(self, k):
         """The arrow key that goes that way."""
@@ -121,9 +134,9 @@ class Stroke:
 
 class YourTile(Game):
     title = "Your tile"
-    how = "You paint the ceiling while the choir watches. Press when the ring closes, and hold it until the brush is at the end. Try to get 25 good strokes."
-    controls = [("space", "press and hold"), ("arrows", "push the brush, from the second tile on"), ("mouse", "or hold the button and drag it")]
-    goals = (180, 340, 490)
+    how = "You paint the ceiling while the choir watches. Press when the ring closes, and hold it until the brush is at the end. Try to get 27 good strokes."
+    controls = [("space", "press and hold, or only tap"), ("arrows", "push the brush, from the second tile on"), ("mouse", "or hold the button and drag it")]
+    goals = (270, 450, 560)                     # three stars leave room for one missed ring or two that were only close
     scene = "roof_dark"
     darkness = 0.72
     moves = []
@@ -149,6 +162,13 @@ class YourTile(Game):
         self.mine, self.other = self.a_brush(), self.a_brush()
         self.thor = Actor("thor", 330, 306, face="north", layer="front", shadow=False)
         self.shine = Actor(None, 320, 120, shines=0, shadow=False)
+        self.hint = KeyPlate(x=320, y=200)             # the key he needs next, right beside the ring
+        self.verdict = Words("", 320, 200, size=2, plate=True, layer="air", alpha=0)
+        self.told = 0
+        self.speeds = [speed * SLOWER[min(3, self.lost_rounds)] for speed in SPEEDS]
+        self.room, self.near = WINDOW + 0.04 * self.lost_rounds, SHARP + 0.03 * self.lost_rounds
+        self.empty = 0                                 # how many times in a row he pressed where no ring was
+        self.early = None                              # when that was, as long as he still holds the key
         self.follow_me = Line([], "#fff1c0", 2)        # the light he pushes the brush along with
         self.tip, self.tip2 = (320, 170), (250, 390)
         for part in self.other:
@@ -157,7 +177,7 @@ class YourTile(Game):
         self.now = self.helps = None                   # the stroke he's painting, and the one the artist is painting
         self.grip = None                               # the key he's holding
         self.half = 0                                  # which half of the choir sways in this frame
-        self.count = self.drips = self.tapped = self.bumped = 0
+        self.count = self.perfect = self.drips = self.tapped = self.bumped = 0
         self.shade = None                      # the umbrella, while it's up
         self.dry = self.pushes = self.drags = False
         self.track = self.pen = None
@@ -182,13 +202,20 @@ class YourTile(Game):
         yield from self.signs()
         yield from self.lights_on()
 
+    def second(self):
+        """How many seconds a beat has on this panel."""
+        return 60 / self.speeds[self.panel]
+
     def tells(self, text=None):
         """The line on top says what his hands have to do now."""
-        if self.panel == 3 and self.track and LEAD + 15.2 < self.track.beat < LEAD + 29:
-            text = "Press on every ring and throw the paint"
-        elif self.grip:
+        if self.grip:
             self.drags = self.grip == "mouse"
-        self.call(text or (DRAGS if self.drags else TELLS)[self.panel], "%d of %d strokes" % (self.count, ALL))
+        if not text:
+            text = (DRAGS if self.drags else TELLS)[self.panel]
+            left = [stroke for stroke in self.strokes if stroke.state in ("on", "waits") and not stroke.his]
+            if self.track and left and not left[0].long and self.panel != 2:
+                text = THROW if left[0].flies else TAP
+        self.call(text)
 
     def demo(self):
         """Behind the start sign somebody hits every ring of the first panel."""
@@ -202,52 +229,60 @@ class YourTile(Game):
             stroke = left()[0]
             yield self.until(lambda: self.track and self.track.beat >= stroke.beat - 0.05, 9)
             if stroke.long:
-                yield self.hold("space", stroke.long * 60 / SPEEDS[self.panel])
+                yield self.hold("space", stroke.long * self.second())
             else:
                 yield self.tap("space")
 
     def paints(self, n):
         """One panel, from the first stroke to the last."""
-        self.strokes = [Stroke(n, k) for k in range(len(PANELS[n]))]
-        self.track = Track(self, SPEEDS[n])
+        self.strokes = []
+        for k in range(len(PANELS[n])):
+            stroke, last = Stroke(n, k), self.strokes[-1] if self.strokes else None
+            if stroke.flies and last and last.beat == stroke.beat:
+                last.twin = stroke
+            else:
+                self.strokes.append(stroke)
+        self.track = Track(self, self.speeds[n])
+        self.empty, self.early, self.dry = 0, None, False
+        self.tells()
+        # whatever is new waits for him once: to hold it, to tap, and to push the brush with the arrows
         if n == 0:
-            yield from self.first_stroke()
-        elif n == 3:
-            yield self.until(lambda: self.track.beat > LEAD + 15.2)
-            self.tells()
-        yield self.until(lambda: self.track.beat >= LEAD + 32)
+            yield from self.waits_for(self.strokes[0], "Now press, and hold it")
+            yield from self.waits_for([stroke for stroke in self.strokes if not stroke.long][0], "One short tap is enough here")
+        elif n == 1:
+            yield from self.waits_for(self.strokes[0], "Press on the brush and drag it" if self.drags else "Now hold the arrow key")
+        end = max([stroke.beat + stroke.long for stroke in self.strokes]) + 0.7
+        yield self.until(lambda: self.track.beat >= end)
         self.now = self.helps = None
         for stroke in self.strokes:
             stroke.tidies()
         self.leads(None, 0)
+        self.hint.show()
         self.track = None
 
-    def first_stroke(self):
+    def waits_for(self, first, text):
         """The ring closes and everything waits for him, so he can find out how it works."""
-        first = self.strokes[0]
         yield self.until(lambda: first.state != "waits" or self.track.beat >= first.beat - 0.02)
-        key = None
-        while first.state in ("waits", "on"):
-            if self.grip or first.state == "on" and first.done > WHOLE:
-                self.track.go(SPEEDS[0])
-                if key:
-                    key.remove()
-                    key = None
-            elif not key:
+        since, told = self.time, None
+        while first.state in ("waits", "on") and self.time - since < 10:
+            k = clamp((self.track.beat - first.beat) / first.long, 0, 1) if first.long else 0
+            if first.state == "on" and (first.done > WHOLE or self.right(first, k)):
+                if self.track.speed < 1:
+                    self.track.go(self.speeds[self.panel])
+            else:
                 # nothing goes on without him
-                self.track.go(0.01)
-                self.tells("Now press, and hold it" if first.state == "waits" else "Hold it until the brush is at the end")
-                key = Key("space", self.thor.x + 44, self.thor.y - 12)
-                since = self.time
-            elif self.time - since > 12:
-                break
+                if self.track.speed > 1:
+                    self.track.go(0.01)
+                    self.dry = False
+                says = text if first.state == "waits" or self.panel else "Hold it until the brush is at the end"
+                if says != told:
+                    told = says
+                    self.tells(says)
             yield
-        if key:
-            key.remove()
         if first.state in ("waits", "on"):
             first.state, first.good = "missed", False
             self.now = None
-        self.track.go(SPEEDS[0])
+        self.track.go(self.speeds[self.panel])
         self.tells()
 
     def finished(self, n):
@@ -310,42 +345,99 @@ class YourTile(Game):
             return self.press_()
         if not self.track or self.pen:
             return
-        beat, second = self.track.beat, 60 / SPEEDS[self.panel]
+        beat, second = self.track.beat, self.second()
         self.grip = key
         now = self.now
         waiting = [s for s in self.strokes if s.state == "waits" and not s.his][:3]
         if now and now.long and beat < now.beat + now.long:
             # he only takes another arrow, or he's back again. close to the end it can be the next ring already
-            early = waiting and (waiting[0].beat - beat) * second < WINDOW and now.done > 0.85
+            early = waiting and (waiting[0].beat - beat) * second < self.room and now.done > 0.85
             if not early or key == now.arrow(1) or self.panel == 0:
                 return
         for i, stroke in enumerate(waiting[:2]):
-            off = abs(stroke.beat - beat) * second
-            room = min(WINDOW, 0.45 * second * (waiting[i + 1].beat - stroke.beat)) if i + 1 < len(waiting) else WINDOW
-            if off <= max(room, SHARP):
-                return self.begins(stroke, off <= SHARP)
+            off = (beat - stroke.beat) * second
+            if -self.beside(stroke, waiting[i + 1:]) <= off <= self.latest(stroke, waiting[i + 1:]):
+                return self.begins(stroke, abs(off) <= self.near, "Too early" if off < 0 else "Too late")
         if self.time - self.tapped > 0.14:
-            # nothing there for him, so the paint drips and the next stroke gets a dry brush
-            self.dry = True
+            # nothing there for him, so the paint drips. once is fine, but after the second time in a row the next stroke gets a dry brush
+            self.empty += 1
+            self.early = self.time
             if [s for s in self.strokes if s.his and abs(s.beat - beat) * second < 0.2]:
+                self.dry = True
                 self.bumps()
-            else:
-                self.drips_down()
+                return
+            self.dry = self.dry or self.empty > 1
+            soon = waiting and (waiting[0].beat - beat) * second < 1
+            self.reads("Too early" if soon else "Wait for the ring", waiting[0].spot(0) if soon else self.tip)
+            self.drips_down()
 
-    def begins(self, stroke, good):
+    def beside(self, stroke, others):
+        """How many seconds next to the beat still count for it. When the next ring comes soon it's less."""
+        return max(SHARP, min(self.room, 0.45 * self.second() * (others[0].beat - stroke.beat))) if others else self.room
+
+    def latest(self, stroke, others):
+        """A long stroke can start a good bit later and still counts a little."""
+        return max(self.beside(stroke, others), min(1, 0.45 * stroke.long * self.second()))
+
+    def reads(self, text, at, good=False):
+        """What the last stroke was worth and what was off, next to where the ring was, so he knows why the points moved or didn't."""
+        half = 9 + 4.3 * len(text)
+        side = -1 if at[0] < HAND[0] else 1
+        full, best = self.in_the_way(), None
+        for way, low in ((side, 40), (side, -22), (-side, 12), (-side, 40), (-side, -22), (side, 64), (-side, 64), (side, -46), (-side, -46)):
+            x, y = clamp(at[0] + way * (24 + half), half + 4, 636 - half), at[1] + low
+            if not 48 < y < 218:
+                continue
+            hides = sum([1 for px, py, wide in full if abs(px - x) < half + wide and abs(py - y) < 24])
+            if not best or hides < best[0]:
+                best = hides, x, y
+            if not hides:
+                break
+        x, y = best[1:] if best else (x, clamp(y, 49, 217))
+        self.verdict.x, self.verdict.y = x, y
+        self.verdict.text, self.verdict.color = text, "#a8e6a1" if good else "#ffd9a0"
+        self.verdict.alpha = 1
+        self.told = self.time
+
+    def in_the_way(self):
+        """Where the next ring and the key beside it are going to be as long as a word is up: x, y and how wide to both sides."""
+        todo = [s for s in self.strokes if s.state in ("on", "waits") and not s.his]
+        if not todo or not self.track:
+            return []
+        full, second, stroke = [], self.second(), todo[0]
+        for i in range(7):
+            beat = self.track.beat + i * 0.2 / second
+            if (stroke.beat - beat) * second > 1.5:
+                continue
+            on = bool(stroke.long) and beat > stroke.beat
+            k = clamp((beat - stroke.beat) / stroke.long, 0, 1) if on else 0
+            x, y = stroke.spot(k)
+            key, word, kx, ky = self.key_for(stroke, k, on)
+            wide = (18 if key != "space" and not self.drags else 27) + 4.3 * len(word) + 4
+            full += [(x, y + 10, 24), (kx, ky, wide)]
+            if not i and self.hint.text and far(kx, ky, self.hint.x, self.hint.y) <= 90:
+                # the key slides over from where it is now
+                full.append(((kx + self.hint.x) / 2, (ky + self.hint.y) / 2, wide))
+        return full
+
+    def begins(self, stroke, good, why=""):
         stroke.state = "on"
         stroke.good, stroke.dry = good and not self.dry, self.dry
+        stroke.why = "" if good else why
         self.dry = False
+        self.empty, self.early = 0, None
         self.tapped = self.time
         if self.now and self.now is not stroke:
             self.ends(self.now)
         self.now = stroke
         if stroke.long:
             return self.shows(stroke, 0)
-        stroke.done = 1
-        self.shows(stroke, stroke.steps - 1)
-        if self.panel == 3 and stroke.beat > LEAD + 16:
-            self.run(self.throws(stroke))
+        for one in (stroke, stroke.twin):
+            if one:
+                one.good, one.dry, one.done = stroke.good, stroke.dry, 1
+                self.shows(one, one.steps - 1)
+                if one.flies:
+                    self.run(self.throws(one))
         self.ends(stroke)
 
     def throws(self, stroke):
@@ -362,7 +454,7 @@ class YourTile(Game):
         picture.pop(1.3)
         picture.flash()
         self.shake(3, 0.12)
-        self.sound("splash" if stroke.beat % 1 else "plop")
+        self.sound("splash" if stroke.twin else "plop")
         spray(self, x, y, stroke.color, 6, 46)
 
     def shows(self, stroke, step, alpha=None):
@@ -387,6 +479,16 @@ class YourTile(Game):
         if stroke.done > 0.5 and not stroke.dry:
             points = SUNG[0] if stroke.good and stroke.done > WHOLE else SUNG[1]
         stroke.good = points == SUNG[0]
+        if stroke.dry:
+            why = "The brush was dry"
+        elif stroke.done <= WHOLE and stroke.loose > stroke.wrong:
+            why = "Let go too soon"
+        elif stroke.done <= WHOLE:
+            why = "Stay on the line" if self.drags else "Follow the arrow keys"
+        else:
+            why = stroke.why
+        self.reads("+%d" % points if stroke.good else "+%d  %s" % (points, why) if points else why, stroke.spot(stroke.done), stroke.good)
+        self.perfect += stroke.good
         self.score += points
         if points:
             self.count += 1
@@ -472,6 +574,8 @@ class YourTile(Game):
 
     def update(self, dt):
         self.sways(dt)
+        if self.verdict.alpha:
+            self.verdict.alpha = clamp((1.2 - self.time + self.told) * 4, 0, 1)
         if self.grip and self.grip != "mouse" and not self.held(self.grip):
             # with the arrows he goes from one to the next, so any of them is fine
             down = [key for key in ("space", "up", "down", "left", "right", "enter") if self.held(key)]
@@ -482,21 +586,23 @@ class YourTile(Game):
             return self.signing(dt)
         if not self.track:
             return
-        beat, second = self.track.beat, 60 / SPEEDS[self.panel]
+        beat, second = self.track.beat, self.second()
         ahead = [s for s in self.strokes if s.state == "waits"]
         mine = [s for s in ahead if not s.his]
-        # a ring that nobody pressed for is gone
-        if mine and (beat - mine[0].beat) * second > min(WINDOW, 0.45 * second * (mine[1].beat - mine[0].beat) if len(mine) > 1 else WINDOW) + 0.02:
+        if mine and mine[0].long and beat >= mine[0].beat and self.grip and self.early and self.time - self.early < HELD:
+            # he pressed a bit too early and still holds it, so that's a start too
+            self.begins(mine.pop(0), False, "Too early")
+        elif mine and (beat - mine[0].beat) * second > self.latest(mine[0], mine[1:]) + 0.02:
+            # a ring that nobody pressed for is gone
             missed = mine.pop(0)
             missed.state = "missed"
             self.dry = False
+            self.reads("You missed it", missed.spot(0))
             self.tells()
         first = mine[0] if mine else None
+        helps = [s for s in ahead if s.his][:1]
         for stroke in self.strokes:
-            if stroke.ring or stroke.key or stroke.way:
-                self.rings(stroke, beat, second, first)
-        for stroke in ahead[:5]:
-            if not stroke.ring:
+            if stroke.ring or stroke.way or stroke in mine[:2] or stroke in helps:
                 self.rings(stroke, beat, second, first)
         now = self.now
         self.pushes = False
@@ -506,6 +612,10 @@ class YourTile(Game):
             if self.pushes:
                 # the brush is behind for a moment when he was, and then it catches up
                 now.done = min(k, now.done + dt / second / now.long * 2.6)
+            elif not self.grip:
+                now.loose += dt
+            else:
+                now.wrong += dt
             self.shows(now, int(clamp(now.done, 0, 0.999) * now.steps))
             self.goes_to(*now.spot(now.done), 1)
             self.wets(now)
@@ -523,6 +633,7 @@ class YourTile(Game):
                 much = clamp(1 - (mine[0].beat - beat) / 1.6, 0, 1)
                 x, y = mine[0].spot(0)
                 self.goes_to(x, y + 26 * (1 - much), min(1, dt * (5 + 12 * much)))
+        self.hangs(self.now or first, beat, second, dt)
         self.artist_paints(beat, second, dt, [s for s in ahead if s.his])
         self.hums(beat)
 
@@ -554,26 +665,31 @@ class YourTile(Game):
         x, y = now.spot(k)
         self.follow_me.points = ring(x, y, 14)
         self.follow_me.color = "#fff1c0" if self.pushes else "#ff7a4d"
-        self.shows_arrow(now, k)
 
-    def shows_arrow(self, stroke, k):
-        """The arrow key he needs, a bit ahead of the brush."""
-        if self.grip == "mouse" and stroke.state == "on" or self.panel == 0 or not stroke.long:
-            if stroke.key:
-                stroke.key.remove()
-                stroke.key = None
-            return
-        ahead = min(1, k + (0.35 / stroke.long if stroke.state == "on" else 0))
-        which = stroke.arrow(ahead)
-        if not stroke.key or stroke.key.which != which:
-            if stroke.key:
-                stroke.key.remove()
-            stroke.key = Key(which, 0, 0, scale=1.5)
-            stroke.key.which = which
-            stroke.key.pop(1.4)
+    def hangs(self, stroke, beat, second, dt):
+        """The key he needs, beside the ring and then beside the brush. It's pale until it's time."""
+        if not stroke or (stroke.beat - beat) * second > 1.5:
+            return self.hint.show()
+        on, k = stroke.state == "on", clamp((beat - stroke.beat) / stroke.long, 0, 1) if stroke.long else 0
+        key, word, x, y = self.key_for(stroke, k, on)
+        new = not self.hint.text or not on and far(x, y, self.hint.x, self.hint.y) > 90
+        fast = 1 if new else min(1, dt * 9)
+        self.hint.x += (x - self.hint.x) * fast
+        self.hint.y += (y - self.hint.y) * fast
+        self.hint.show("mouse" if self.drags else key, word, now=on or (stroke.beat - beat) * second < 0.35)
+
+    def key_for(self, stroke, k, on):
+        """Which key a stroke needs at that spot, the word for it, and where the plate hangs."""
+        ahead = min(1, k + 0.35 / stroke.long) if on and stroke.long else 0
+        key, word = "space", "Hold" if stroke.long else "Throw" if stroke.flies else "Tap"
+        if stroke.long and self.panel:
+            key, word = stroke.arrow(ahead), "Drag" if self.drags else "Hold"
         x, y = stroke.spot(k)
-        dx, dy = stroke.goes(ahead)
-        stroke.key.x, stroke.key.y = clamp(x + 27 * dx, LEFT + 8, LEFT + 352), clamp(y + 27 * dy + 7, TOP + 16, TOP + 178)
+        # beside the ring, where his pole isn't. on the way it comes along behind the brush
+        side = -1 if x < HAND[0] else 1
+        if on and abs(stroke.goes(k)[0]) > 0.5:
+            side = -1 if stroke.goes(k)[0] > 0 else 1
+        return key, word, x + side * ((43 if key == "space" or self.drags else 34) + 4.3 * len(word)), y + 12
 
     def wets(self, now):
         """The paint is thick and wet right under the brush."""
@@ -621,7 +737,7 @@ class YourTile(Game):
     def rings(self, stroke, beat, second, first):
         """A ring closes where the stroke starts, and a thin line shows where it goes. His are gold and the artist's are teal."""
         left = (stroke.beat - beat) * second
-        if stroke.state != "waits" or left > 1.5:
+        if stroke.state != "waits" or left > 1.5 or self.now is stroke:
             if stroke.state != "on":
                 stroke.tidies()
             elif stroke.ring:
@@ -633,17 +749,25 @@ class YourTile(Game):
         if not stroke.ring:
             stroke.ring = Line([], "#7fe0d8" if stroke.his else "#ffd36b", 2)
             dots = ring(x, y, 9) + [None]
+            if stroke.twin:
+                dots += ring(*stroke.twin.spot(0), 9) + [None]
             for i in range(int(stroke.whole / 11) + 1 if stroke.long else 0):
                 a, b = stroke.spot(i * 11 / stroke.whole), stroke.spot((i * 11 + 4.5) / stroke.whole)
                 dots += [a, b, None]
             stroke.way = Line(dots, "#7fe0d8" if stroke.his else "#f3e6d8", 1.3, alpha=0.4 if stroke.his else 0.75)
-        near = left < SHARP
+        stroke.way.alpha = 0.4 if stroke.his else 0.9 if stroke is first else 0.35
+        if not stroke.his and stroke is not first:
+            # only one gold ring closes at a time. the one after it is just a pale spot
+            stroke.ring.points = []
+            return
+        near = left < self.near
         if not stroke.his:
             stroke.ring.color = "#ffffff" if near else "#ffd36b"
-            self.shows_arrow(stroke, 0)
         stroke.ring.wide = 5 if near else 3
-        stroke.ring.alpha = 0.55 if stroke.his else 1 if stroke is first else 0.5
-        stroke.ring.points = ring(x, y, 11 + 44 * clamp(left / 1.5, 0, 1))
+        stroke.ring.alpha = 0.55 if stroke.his else 0.6 if self.now else 1
+        # under the line on top there's only room for a smaller one
+        wide = min(30, y - 35) if 175 < x < 465 else 30
+        stroke.ring.points = ring(x, y, 11 + wide * clamp(left / 1.5, 0, 1))
 
     def hums(self, beat):
         """As long as his brush is on the ceiling and right, somebody in the choir hums along, and a note goes up."""
@@ -699,12 +823,13 @@ class YourTile(Game):
 
     def signs(self):
         """Five seconds for his name in the dark corner, with thick gold paint."""
-        self.call("Sign your painting in the corner", "hold and draw")
+        self.call("Sign your painting in the corner", "hold the button and draw" if self.drags else "draw with the arrow keys")
         self.pen = [LEFT + 208, TOP + 140]
         self.last = None
         self.left_ = 5.5
         yield self.until(lambda: self.left_ < 0)
         self.pen = self.grip = None
+        self.hint.show()
         self.call()
         # one light runs along the whole name
         self.sound("win")
@@ -735,6 +860,9 @@ class YourTile(Game):
         self.pen = [x, y]
         self.goes_to(x, y, 1)
         self.mine[2].tint = "#ffcf4d"
+        # he doesn't know yet which key draws, and after the first dab he does
+        self.hint.x, self.hint.y = x - 58, y + 10
+        self.hint.show(None if self.gold else "mouse" if self.drags else "right", "Draw")
         if not down or not inside:
             self.last = None
             if self.gold and self.gold[-1]:
@@ -787,7 +915,7 @@ class YourTile(Game):
         yield 0.5
         self.lit = 0
         self.press_ = self.switches
-        self.call("Hit the lights!", "press Space")
+        self.call("Hit the lights!", "Space, or click")
         key = Key("space", self.thor.x + 44, self.thor.y - 12)
         for n in range(len(ROWS)):
             yield self.until(lambda: self.lit > n, 2)
@@ -818,7 +946,7 @@ class YourTile(Game):
             yield 0.35
             self.signed.color = "#ffd95c"
         yield 3.4
-        self.finish("Your tile", "%d of %d strokes were right." % (self.count, ALL), "Your four tiles are on the ceiling now.")
+        self.finish("Your tile", "You painted %d of %d strokes, and %d of them perfectly." % (self.count, ALL, self.perfect), "Your four tiles are on the ceiling now.")
 
     def switches(self):
         self.lit += 1

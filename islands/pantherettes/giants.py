@@ -2,7 +2,7 @@
 whoever runs in front of it throws a shadow into the fog as high as the light towers. Thor's is a real panther."""
 import random
 
-from minigame import Actor, Game, Key, Words, chance, clamp, people, pictures
+from minigame import Actor, Game, Key, KeyPlate, Words, chance, clamp, people, pictures
 
 FOOT, GRASS = 212, 289                                 # where the giants stand, and where Thor runs
 TIERS = ((151, 212), (101, 151), (51, 101))            # the three terraces of the stand from top to bottom, the lowest one first
@@ -11,8 +11,11 @@ RUN, PUSH, UP, FALL, FLOAT, LONGEST = 262, 1900, 330, 1150, 455, 0.42    # how h
 SIDE, SEEN = 24, 26                                    # how far to the side people see him, and how much of a row he has to cover
 HALF, MOST = 20, 36                                    # so many blocks for one paw and for two
 READY = 0.26                                           # a giant needs this long on the ground before it can leap again, or it's only a small hop
-HIGH, TOP = 55, 95                                     # they only yell when he is up this high on 8, and right at the top is one more. a tap isn't enough
+HIGH, TOP = 55, 95                                     # so high up everybody yells, and right at the top is one more paw. a tap is only worth one
+LATE, EARLY = 0.3, 0.8                                 # a leap that starts this much after the 8 is still right, and one that's over this much before it brings one paw
+HOPS = 4                                               # whoever leaps more often than this between two 8s isn't counting
 TEMPO = 104
+JOB = "Run past the people, then leap on 8!"
 # who comes back, where they stand, what they remember, and what they say when they step into the light
 TEAM = (("judge-woman-green", 110, "kick", "KICK!", "I drove three hours for this."), ("girl-rain-jacket", 530, "pom", "POM!", "It rained back then too."),
         ("girl-red-braids", 250, "march", "MILITARY!", "Where do I stand?"), ("girl-blond-curls", 390, "freeze", "HIP HOP!", "Hold on, my kid's up there."))
@@ -58,15 +61,17 @@ class Old(Actor):
     def __init__(self, picture, x, dance, name, line):
         Actor.__init__(self, picture, -40 if x < 320 else 680, GRASS - 7, home=x, dance=dance, name=name, line=line, ready=False, busy=False)
         self.giant, self.tag = Actor("old_stand", self.x, FOOT - 1, shadow=False, alpha=0, thin=1), None
-        self.star = Actor("floor_star", x, GRASS - 4, layer="floor", alpha=0, shadow=False)
+        self.star = Actor("floor_star", x, GRASS + 1, layer="floor", alpha=0, shadow=False, scale=1.5)
 
 
 class Giants(Game):
     title = "Giants in the Fog"
-    how = "Your shadow is a giant, and whoever sees it gets up. Wake up the stands, and be up in the air on every 8, then they yell. 27 paws is good."
+    how = "Your shadow is a giant, and whoever sees it gets up. Wake up the stands, and be up in the air on every 8, then they yell. 28 paws is good."
     controls = [("arrows", "run"), ("space", "leap, hold it to leap higher"), ("mouse", "run there, press to leap")]
+    arrows_by = "mouse"
     scene = "fog_stand"
-    goals = (12, 27, 40)
+    goals = (16, 28, 41)
+    first_star = (12, 11, 11)                           # less than that would be a star for hitting all keys
     school = "In November everybody who used to be on the dance team comes back to a football game and dances along at halftime."
     instruments = "bass-drum snare"
     sounds_like = "stadium"
@@ -87,7 +92,16 @@ class Giants(Game):
         self.halo = Actor("fog_halo", 320, FOOT - 1, shadow=False)
         self.cat = Actor("still_0", 320, FOOT, shadow=False)
         self.team, self.together, self.fading, self.moth, self.song, self.jumped = [], [], [], None, None, 0
-        self.speed_x = self.speed_z = self.up_for = self.gone_far = self.top = self.landed = 0
+        self.speed_x = self.speed_z = self.up_for = self.gone_far = self.top = self.landed = self.hops = self.stood = self.shown = 0
+        # after a lost round the drums are slower and fewer people are enough
+        self.tempo, self.half, self.most = TEMPO - 7 * self.lost_rounds, HALF - 3 * self.lost_rounds, MOST - 4 * self.lost_rounds
+        # slower drums mean fewer 8s, so the third star costs less then
+        self.goals = (self.goals[0], self.goals[1], Giants.goals[2] - (0, 0, 5, 7)[min(3, self.lost_rounds)])
+        self.counting, self.learns, self.stays = False, True, None
+        self.tip = KeyPlate(None, "", self.cat)
+        self.spot = KeyPlate()
+        self.number = Words("", 320, 170, size=3, color="#ffe27a", layer="air", alpha=0)
+        self.verdict = Words("", 320, 95, size=2, plate=True, layer="air", alpha=0)
         self.wants_leap, self.chases, self.mine, self.big, self.skip, self.rears = -9, False, False, False, False, 0
         self.quiet = 0
         self.last, self.began, self.eights, self.empty, self.said, self.rang = -1, 0, 0, 0, None, -1
@@ -106,17 +120,19 @@ class Giants(Game):
                 yield self.hold(way, 0.6)
 
     def play(self):
-        self.count_on(TEMPO)
+        self.count_on(self.tempo - 14)
         yield 0.25
         if not self.skip:
             self.tells("Wait for the light!")
             yield from self.finds_out()
         self.darkness, self.cat.alpha = 0, 1
         self.mine = True
-        self.tells("Wake them up, then leap on 8!")
-        self.run(self.teaches())
+        if not self.skip:
+            yield from self.learns_it()
+        self.learns, self.counting = False, True
+        self.tells(JOB)
         yield self.until(lambda: self.time > 22)
-        self.count_on(TEMPO)
+        self.count_on(self.tempo)
         for who in TEAM:
             self.run(self.arrives(*who))
             yield 9.6
@@ -137,7 +153,7 @@ class Giants(Game):
         yield 1
         self.leaps(0.2)
         yield 0.75
-        self.voice_from(320, 96, "Whoa!", 1.4)
+        self.voice_from(470, 100, "Whoa!", 1.4)
         yield 0.9
 
     def calls(self, text):
@@ -152,24 +168,85 @@ class Giants(Game):
         who.say(text, seconds)
         self.after(seconds + 0.3, who.remove)
 
-    def teaches(self):
-        """Space hangs over the giant whenever the 7 comes, until he has been in the air on two of the 8s."""
-        key = Key("space", 320, 100, alpha=0)
-        while self.eights < 6 and self.score < 4:
-            key.x, key.y = self.cat.x, clamp(FOOT - self.cat.z - 84, 60, 200)
-            key.alpha = 1 if self.last % 8 in (5, 6) and not self.cat.z else 0
-            yield
-        key.remove()
+    def learns_it(self):
+        """First he only runs, until enough people are up, and they stay up. Then he only leaps, until they have yelled once."""
+        self.tells("Run past the people!")
+        yield self.until(lambda: self.awake() >= self.half, 12)
+        if self.awake() >= self.half:
+            self.sound("right")
+        self.tells("Now leap when the count says 8!")
+        yield self.until(lambda: self.last % 8 < 4)
+        self.counting = True
+        yield self.until(lambda: self.score, 14)
+        yield 1.2
+
+    def awake(self):
+        return len([b for b in self.blocks if b.awake])
+
+    def hints(self):
+        """What he needs next hangs right at the giant: an arrow when too many people still sit, and Space when the 8 comes. The count is on the giant itself."""
+        cat, n, now = self.cat, self.last % 8 + 1, self.time
+        plays = self.mine and not self.rears
+        if abs(self.speed_x) > 60 or cat.z:
+            self.stood = now
+        # the count
+        said = now < self.shown
+        if plays and self.counting and not self.moth and n > 4 and not said:
+            if self.number.text != str(n):
+                self.number.text, self.number.scale = str(n), 1.5
+            self.number.scale = max(1, self.number.scale - self.dt * 3)
+            self.number.color = "#ffffff" if n < 7 else "#ffe27a"
+            self.number.alpha = 1
+            self.number.x, self.number.y = clamp(cat.x, 30, 610), FOOT - cat.z - (90 if self.big else 34)          # on its dark belly, not between the legs
+        else:
+            self.number.alpha = 0
+        # what came out of the last 8. it hangs where the count was, so the count makes room
+        self.verdict.alpha = 1 if said else 0
+        if said:
+            self.verdict.x, self.verdict.y = clamp(cat.x, 100, 540), 95
+        # the place where he has to leap
+        it, tip = None, None
+        if plays and self.moth:
+            it = self.moth
+            self.spot.x, self.spot.y = it.x, it.y - it.z - 86
+        elif plays and self.stays and self.stays.ready:
+            it = self.stays
+            self.spot.x, self.spot.y = it.x, it.y - 78
+        here = it and abs(it.x - cat.x) < 42
+        key = "mouse" if self.chases else "space"
+        self.spot.show(key if it else None, "Leap here", now=here)
+        # the key over the giant
+        few = self.awake() < self.half
+        if plays and not cat.z and not said:
+            if it and not here:
+                if abs(it.x - cat.x) > 135:                                 # closer than that the two signs would touch
+                    tip = it.x > cat.x, "Run", True
+            elif it:
+                pass
+            elif self.big or self.counting and not few:
+                if self.counting and n > 4:
+                    tip = None, "Leap", n > 6
+            elif few and (self.learns or now > self.stood + 1):
+                tip = len([b for b in self.blocks if not b.awake and b.x > cat.x]) > len([b for b in self.blocks if not b.awake and b.x < cat.x]), "Run", True
+        if not tip:
+            self.tip.show()
+        elif tip[0] is None:
+            self.tip.show(key, tip[1], now=tip[2])
+        else:
+            self.tip.show("right" if tip[0] else "left", tip[1])
+
+    def says_so(self, text, good=True):
+        """One word at the giant that says what the 8 brought, and what was off about it."""
+        self.verdict.text, self.verdict.color, self.shown = text, "#ffe27a" if good else "#ffb49a", self.time + 1.3
 
     def tells(self, text):
         self.goal_line = text
         self.on_top()
 
     def on_top(self):
-        now = (self.goal_line, "Paws: %d" % self.score if self.goal_line and (self.score or self.eights) else None)
-        if now != self.said:
-            self.said = now
-            self.call(*now)
+        if self.goal_line != self.said:
+            self.said = self.goal_line
+            self.call(self.goal_line)
 
     def count_on(self, tempo):
         """The drums start again right where they are, so the count never stops."""
@@ -218,6 +295,7 @@ class Giants(Game):
                 b.way = -abs(b.way) if b.x > 320 else abs(b.way)
         if self.moth:
             self.moth_flaps(dt)
+        self.hints()
 
     def counts(self, n):
         for k, lamp in enumerate(self.lamps):
@@ -227,7 +305,7 @@ class Giants(Game):
                 b.picture = b.looks[(n + b.across) % 2]
                 b.z = 3 if n < 8 else 8
         self.jumped = self.time + (0.13 if n < 8 else 0.22)
-        if n == 1:
+        if n == 3:
             for p in self.paws:
                 p.picture = "paw_off"
         for k, o in enumerate(self.team):
@@ -238,50 +316,68 @@ class Giants(Game):
                 o.hop(9 if n == 8 else 3, 0.26)
                 if (n + 2 * k) % 8 == 1:
                     o.giant.flip = not o.giant.flip
-        if self.mine:
-            if n > 4:
-                self.float(str(n), (self.lamps[n - 1].x, 252), "good")
-            if n == 8:
+        if n == 8:
+            if self.mine and self.counting and not self.moth:
                 self.run(self.on_eight())
+            else:
+                self.hops = 0                                               # leaps at the moth or next to her don't count as hopping around
 
     def on_eight(self):
-        """Whoever is up now yells, but only for somebody who's up in the air. A leap that starts right on the 8 still counts."""
-        up = len([b for b in self.blocks if b.awake])
-        enough, high, since = (up >= HALF) + (up >= MOST), 0, self.time
+        """Whoever is up now yells, but only for somebody who leaps. One that starts a moment after the 8 is still right, and close to it is worth one paw."""
+        enough, since, cat = self.is_enough(), self.time, self.cat
+        high, best = (24, 32) if self.big else (HIGH, TOP)                  # the big one doesn't get that high, or its head would be out of the picture
         self.lights(enough)
         for b in self.blocks:
             b.counted = b.awake
-        while high < (TOP if not self.big else 32) and self.time < since + 0.22 and not self.rears:
-            high = max(high, self.cat.z)
+        early = not cat.z and since - self.landed < EARLY and self.eights + self.hops > 0
+        while not cat.z and self.time < since + LATE and not self.rears:
             yield
-        if self.rears:
-            leaps = top = self.rears > 0.8
-        else:
-            leaps, top = high > (24 if self.big else HIGH), high > (32 if self.big else TOP)     # the big one doesn't get that high, or its head would be out of the picture
-        n = enough + top if enough and leaps else int(enough == 2 and not self.big)
+        up = 0
+        while cat.z and up <= best and cat.z >= up and not self.rears:
+            up = max(up, cat.z)
+            yield
+        hops, self.hops = self.hops, 0
         self.eights += 1
-        self.empty = 0 if n else self.empty + 1
+        n, top, text = 0, False, None
+        if self.rears:
+            top = self.rears > 0.8
+            n = enough + top if top else 0
+            text = "+%d" % n if n else None
+        elif not up and not early:
+            text = "Leap on 8!"
+        elif not enough:
+            text = "Not enough people!"
+        elif hops > HOPS:
+            text = "Only leap on 8!"
+        elif up > high:
+            top = up > best
+            n = enough + top
+            text = "+%d" % n
+        else:
+            n = 1
+            text = "Too early! +1" if early or self.top > high else "Hold it longer! +1"
         if n:
             self.score += n
-            self.float("+%d" % n, (520, 90) if self.rears else (404, 124), "good")
             if n > 1 and self.eights % 2 and not self.big and self.time > 9:
                 self.calls(random.choice(CALLS))
-        elif self.moth:
-            pass
-        elif enough:
+        else:
             self.sound("cloth")
-            self.float("Leap on 8!", (clamp(self.cat.x, 70, 570), 144), "bad")
-        elif leaps and up:
-            self.float("Not enough people!", (clamp(self.cat.x, 90, 550), 144), "bad")
+        if text and self.mine:
+            self.says_so(text, n and text[0] == "+")
         if top and enough:
             self.paws[2].picture = "paw_on"
             self.paws[2].pop(1.5)
             if self.mine and not self.rears:
                 self.photo()
+        # they sit down when they've yelled, and until then they wait for him
         for b in self.blocks:
-            if b.counted and b.awake and self.mine:
+            if n and b.counted and b.awake and self.mine:
                 self.sits(b, 0.4)
         self.on_top()
+
+    def is_enough(self):
+        up = self.awake()
+        return (up >= self.half) + (up >= self.most)
 
     def photo(self):
         """Up there right on 8. He stays in the fog for a second."""
@@ -318,9 +414,8 @@ class Giants(Game):
         if self.rang < self.time - 0.25:                # shoes on the bleachers, because they all get up
             self.rang = self.time
             self.sound("step_metal")
-        up = len([x for x in self.blocks if x.awake])
-        if up in (HALF, MOST):
-            self.lights((up >= HALF) + (up >= MOST))
+        if self.awake() in (self.half, self.most):
+            self.lights(self.is_enough())
 
     def sits(self, b, soon=0):
         b.awake, b.yells = False, self.time + soon
@@ -354,6 +449,7 @@ class Giants(Game):
     def leaps(self, hold=None, ready=1):
         self.speed_z, self.up_for, self.top, self.wants_leap = (205 if self.big else UP) * (0.5 + 0.5 * ready), LONGEST * (1 - ready), 0, -9
         self.cat.z = 0.1
+        self.hops += 1
         self.for_long = hold
         self.sound("whoosh")
 
@@ -464,20 +560,29 @@ class Giants(Game):
         self.team.append(o)
         self.run(self.comes_up(o.giant))
         o.glide(o.home, GRASS - 7, 1.5)
-        yield 0.7                                                           # when she's still at the edge, half of her words are cut off
-        o.say(o.line, 3)
-        yield 0.8
+        self.run(self.says_hello(o))
+        yield 1.5
         o.face = "north"
         o.ready = True
         o.star.alpha = 1
         if len(self.team) == 1:
-            self.tells("Land next to her star!")
-            yield 1.6                                                       # the arrow waits until she has said her line
-            if o.ready:
-                self.point(o)
+            self.tells("Leap right next to her!")
+            self.counting = False                                           # only one thing at a time, so the 8 waits
+            yield 1.6                                                       # the sign waits until she has said her line
+            self.stays = o
             yield self.until(lambda: o.busy or self.time > 32)
-            self.point()
-            self.tells("Wake them up, then leap on 8!")
+            self.stays = None
+            self.tells(JOB)
+            yield self.until(lambda: self.last % 8 < 4)
+            self.counting = True
+
+    def says_hello(self, o):
+        """Not while somebody dances, or the name of the dance hangs on top of her words."""
+        yield 0.7                                                           # when she's still at the edge, half of her words are cut off
+        yield self.until(lambda: not any(other.busy for other in self.team), 4)
+        if not any(other.busy for other in self.team) and not self.moth:
+            self.quiet = max(self.quiet, self.time + 3)
+            o.say(o.line, 3)
 
     def comes_up(self, giant):
         while giant.alpha < 1:
@@ -486,7 +591,7 @@ class Giants(Game):
 
     def remembers(self, o):
         """She does the dance she remembers, and so does her giant."""
-        step, o.ready, o.busy, o.star.alpha = 60 / TEMPO, False, True, 0.25
+        step, o.ready, o.busy, o.star.alpha = 60 / self.tempo, False, True, 0.25
         o.hush()                                                            # the name of the dance comes where her words are
         o.tag = Words(o.name, o.x, 208, size=2, color="#ffe27a", plate=True)          # over her own head, so it's never on the giant that dances
         yield from getattr(self, "does_" + o.dance)(o, step)
@@ -559,9 +664,7 @@ class Giants(Game):
         self.moth = Actor("wings_0", -110, FOOT + 1, z=30, shadow=False, hits=0, flaps=0, safe=0)
         self.sound("wings")
         yield self.moth.glide(200, FOOT + 1, 1.4)
-        self.point(self.moth)
         yield self.until(lambda: self.moth.hits >= 3, 17)
-        self.point()
         yield from self.on_his_nose()
 
     def moth_flaps(self, dt):
@@ -578,6 +681,8 @@ class Giants(Game):
     def hits_moth(self):
         m = self.moth
         m.hits += 1
+        self.score += 1
+        self.says_so("+1")
         m.safe = self.time + 1.2
         self.shake(4)
         self.sound("wings")
@@ -593,7 +698,7 @@ class Giants(Game):
         """The moth flies off the lamp and gets as small as it is, and then it sits down right on his nose."""
         m, self.moth, self.mine, thor = self.moth, None, False, self.thor
         self.goal_line = None
-        self.tells("Everybody can see you!")
+        self.tells("The moth sits down on your nose!")
         m.grow(0.12, 0.8)
         yield m.glide(thor.x, GRASS, 0.8)
         m.remove()
@@ -638,7 +743,7 @@ class Giants(Game):
         self.speed_x = 0
         self.thor.glide(320, GRASS, 0.8)
         yield 1.1
-        self.count_on(TEMPO + 6)
+        self.count_on(self.tempo + 6)
         self.darkness = 0
         self.cat = Actor("big_0", 320, FOOT, shadow=False, scale=0.4)
         self.sound("breaker")
@@ -646,6 +751,8 @@ class Giants(Game):
         yield self.cat.grow(1, 0.4)
         self.shake(6, 0.4)
         self.big = self.mine = True
+        self.hops = 0
+        self.tip.who, self.tip.aside = self.cat, (0, 56)
         # the board hung behind the giants so far, but behind this one nobody would see it anymore
         for it in [self.board] + self.paws:
             it.y, it.z = it.y + 5, it.z + 5

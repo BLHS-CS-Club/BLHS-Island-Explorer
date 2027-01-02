@@ -5,7 +5,7 @@ import re
 import unittest
 
 import minigame
-from minigame import STEP, Actor, Ball, Board, Box, Button, Game, Key, Line, Words
+from minigame import STEP, Actor, Ball, Board, Box, Button, Game, Key, Line, KeyPlate, Words
 from tests import pump
 from tools import manifest
 
@@ -782,6 +782,180 @@ class ALine(unittest.TestCase):
     def test_it_is_over_everybody_unless_somebody_says_so(self):
         self.assertEqual((self.game.pen.layer, self.game.pen.shadow), ("air", False))
         self.assertEqual(Line([(0, 0), (math.pi, 1)], layer="floor").layer, "floor")
+
+
+class AKeyOverHisHead(unittest.TestCase):
+    """KeyPlate() is a key with a word on it that goes where somebody goes."""
+
+    class Jumps(Game):
+        def start(self):
+            self.thor = Actor("thor", 300, 200)
+            self.tip = KeyPlate("up", "Jump", self.thor)
+
+    def begin(self):
+        minigame._forget()
+        game = pump.begin(self.Jumps())
+        play(game, 0.1)
+        return game, game.thor, game.tip
+
+    def test_it_says_which_key_and_what_it_does(self):
+        game, thor, tip = self.begin()
+        self.assertEqual(tip._drawn(), ["tip", "[up] Jump", True, thor._id, 0, 0, None])
+        tip.show("space")
+        self.assertEqual(tip.text, "[space]")
+        with self.assertRaises(ValueError):
+            tip.show("a", "Jump")
+
+    def test_it_says_what_the_mouse_does_to_somebody_with_a_mouse(self):
+        game, thor, tip = self.begin()
+        hands = {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1}
+        def moves(*along):
+            for x in along:
+                minigame._step(game, dict(hands, p=(x, 200, False)))
+        game.arrows_by = {"up": "[mouse] Far [up]", "left": "mouse"}
+        moves(300, 310, 320)                               # only a bump
+        self.assertEqual("[up] Jump", tip._drawn()[1])
+        moves(360, 400, 440)
+        self.assertEqual("[mouse] Far [up] Jump", tip._drawn()[1])
+        tip.show("left", "Run")
+        self.assertEqual("[mouse] [left] Run", tip._drawn()[1])
+        tip.show("right", "Run")                           # nobody said that the mouse does this one
+        self.assertEqual("[right] Run", tip._drawn()[1])
+        self.assertEqual("[right] Run", tip.text)
+        tip.show("left", "Run")
+        minigame._step(game, dict(hands, e=[("press", "left")]))
+        self.assertEqual("[left] Run", tip._drawn()[1])
+
+    def test_it_goes_where_he_goes(self):
+        game, thor, tip = self.begin()
+        self.assertEqual(tip.x, 300)
+        self.assertLess(tip.y, 200 - 67)                    # over his ears
+        thor.x, thor.z = 400, 30
+        high = tip.y
+        play(game, 1 / 60)
+        self.assertEqual((tip.x, tip.y), (400, high - 30))
+
+    def test_it_stays_in_the_picture_and_off_his_face(self):
+        game, thor, tip = self.begin()
+        for thor.x in (4, 40, 320, 600, 636):
+            for thor.y in range(50, 300, 25):
+                for tip.aside in ((0, 0), (0, 30), (20, -40), (-90, 40)):
+                    play(game, 1 / 60)
+                    at = thor.x, thor.y, tip.aside, tip.x, tip.y
+                    self.assertTrue(39 <= tip.x <= 601 and 34 <= tip.y <= 296, at)
+                    over_or_under = tip.y <= thor.y - 67 or tip.y - 29 >= thor.y - 18
+                    self.assertTrue(over_or_under or abs(tip.x - thor.x) > 40, at)
+
+    def test_it_is_pale_until_it_is_time(self):
+        game, thor, tip = self.begin()
+        self.assertEqual((tip.alpha, tip.scale), (1, 1))
+        tip.show("down", "Duck", now=False)
+        self.assertLess(tip.alpha, 1)
+        tip.show("down", "Duck")
+        self.assertEqual(tip.alpha, 1)
+        self.assertGreater(tip.scale, 1.2)
+        for _ in range(90):                                 # a game can say it in every step
+            tip.show("down", "Duck")
+            play(game, 1 / 60)
+        self.assertEqual(tip.scale, 1)
+
+    def test_it_goes_away_and_comes_back(self):
+        game, thor, tip = self.begin()
+        tip.show()
+        play(game, 0.1)
+        self.assertEqual(tip.alpha, 0)
+        tip.show("space", "Cape")
+        play(game, 0.1)
+        self.assertEqual((tip.alpha, tip.scale), (1, 1))
+        thor.remove()
+        play(game, 0.1)
+        self.assertEqual(tip.alpha, 0)
+
+    def test_it_can_hang_under_or_beside_him(self):
+        game, thor, tip = self.begin()
+        tip.side = "under"
+        play(game, 1 / 60)
+        self.assertGreater(tip.y - 24, thor.y)
+        tip.side = "left"
+        play(game, 1 / 60)
+        self.assertLess(tip.x, thor.x - 40)
+        self.assertEqual(tip._drawn()[-1], "left")
+
+    def test_it_says_click_to_somebody_who_plays_with_the_mouse(self):
+        for controls, says in (([("space", "jump"), ("click", "does it too")], "[click] Jump"), ([("space", "jump"), ("mouse", "points the net")], "[space] Jump")):
+            game, thor, tip = self.begin()
+            game.controls = controls
+            tip.show("space", "Jump")
+            self.assertEqual(tip._drawn()[1], "[space] Jump")
+            play(game, 1 / 60, e=[["click", 300, 180, []]])
+            self.assertEqual((tip._drawn()[1], tip.text), (says, "[space] Jump"))      # the game itself still finds its own words in there
+            play(game, 1 / 60, e=[["press", "space"]])
+            self.assertEqual(tip._drawn()[1], "[space] Jump")
+
+    def test_it_says_click_right_away_when_he_played_the_round_before_with_the_mouse(self):
+        for do in ("start", "again"):
+            for mouse in (True, False):
+                game = self.begin()[0]
+                message = {"do": do, "seed": 1, "mouse": mouse}
+                new = minigame._answer(game, message)[0]
+                new.controls = [("space", "jump"), ("click", "does it too")]
+                tip = minigame.KeyPlate("space", "Jump", x=300, y=200)
+                self.assertEqual(tip._drawn()[1], "[click] Jump" if mouse else "[space] Jump")
+                self.assertIsNone(new._moused)                                              # he hasn't clicked in this round yet
+
+    def test_the_game_that_shows_itself_talks_to_the_mouse_too(self):
+        for mouse in (True, False):
+            old = self.begin()[0]
+            old._game = old
+            show = minigame._answer(old, {"do": "show", "seed": 1, "mouse": mouse})[0]
+            show.controls, show.arrows_by = [("arrows", "walk"), ("space", "jump"), ("mouse", "he walks to it, click to jump")], "mouse"
+            jump, walk = minigame.KeyPlate("space", "Jump", x=300, y=200), minigame.KeyPlate("right", "Walk", x=100, y=200)
+            show.tap("space")
+            news = minigame._step(show, {"do": "step", "n": 1})
+            self.assertEqual((jump._drawn()[1], walk._drawn()[1]), ("[click] Jump", "[mouse] [right] Walk") if mouse else ("[space] Jump", "[right] Walk"))
+            self.assertEqual(news["keys"], ["mouse", "click", "drag"] if mouse else ["space"])
+
+    def test_small_words_go_without_their_plate_where_a_game_wants_that(self):
+        game, thor, tip = self.begin()
+        for bare, at, rest in ((False, thor, [thor._id]), (True, thor, [thor._id, True]), (False, (30, 40), []), (True, (30, 40), [None, True])):
+            game.bare_words = bare
+            game.float("+10", at, "good")
+            self.assertEqual(list(game._news()["fx"][-1][5:]), rest)
+
+    def test_without_somebody_it_hangs_where_you_put_it(self):
+        self.begin()
+        tip = KeyPlate("e", "Open", x=120, y=90, now=False)
+        self.assertEqual((tip.x, tip.y, tip.alpha), (120, 90, 0.9))
+
+    def test_no_words_are_no_sign(self):
+        game, thor, _ = self.begin()
+        game._shows = []
+        game.float("", thor)
+        game.float(" ", thor)
+        self.assertEqual(game._shows, [])
+
+    def test_the_game_that_shows_itself_walks_without_a_mouse(self):
+        game, thor, tip = self.begin()
+        game.controls = [("space", "jump"), ("click", "does both")]
+        game.me = thor
+        game.tap(thor)
+        self.assertFalse(game._mousy)
+
+
+class AStarHeHas(unittest.TestCase):
+    def test_it_stays_when_he_loses_points(self):
+        game = Game()
+        minigame._open(game)
+        game.goals = (50, 100, 150)
+        game.score = 160
+        self.assertEqual(game._reached(), 3)
+        game.bad(minus=20)
+        self.assertEqual((game.score, game._reached(), game._next()), (140, 3, None))
+
+    def test_a_new_round_starts_without_one(self):
+        game = Game()
+        game.goals = (50, 100, 150)
+        self.assertEqual((game._reached(), game._next()), (0, 50))
 
 
 if __name__ == "__main__":

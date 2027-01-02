@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, clamp, people, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, clamp, people, pictures, shuffled
 
 TURNS, WAYS = 6, "ewsn"
 TOPS = "mine blue wine pink green violet white".split()
@@ -22,6 +22,8 @@ GLOW = {"mine": "#5fe3d2", "blue": "#6fa8ff", "wine": "#ff7a8c", "pink": "#ffb0d
 MANY = ((8, 2), (24, 3), (42, 4))               # how many of the kids' tops are in the ring from when on
 FAT, ROBOT, DARK, LAST = 38, 54, 62, 78
 WIDE, CHARGE, BASE, MORE, CHASE, BOWL, RIM, SCARED = 88, 0.55, 100, 430, 260, 2.4, 60, 400
+CALM = 12                                       # so long the others only try it gently, and nobody can push him out
+EASIER = (0.15, 0.3, 0.45, 0.5)                 # after every lost round theirs push him less, and his own slams push more to the outside
 
 
 class Top:
@@ -59,16 +61,19 @@ def ellipse(u, v, r, n=20):
 class Tops(Game):
     title = "Winter Night"
     how = "Hold Space and your top jumps up, let go and it slams down. Push the others out of the ring before they push you out."
-    controls = [("arrows", "move"), ("space", "hold, then let go"), ("mouse", "does both")]
+    controls = [("arrows", "move"), ("space", "hold, then let go"), ("mouse", "he goes to it, hold the button, then let go")]
+    arrows_by = "mouse"
     scene = "ring"
-    goals = (11, 17, 24)
+    goals = (12, 21, 25)
     sounds_like = "kids"
     moves = []
 
     def start(self):
         self.mode, self.chases, self.outs, self.news, self.shocks, self.warn = "first", False, 0, 0, [], []
         self.up, self.power_, self.wait, self.hits, self.guest, self.lost = None, 0., 0., 0, None, 0
-        self.tired = 0
+        self.tired, self.ease = 0, EASIER[min(3, self.lost_rounds)]
+        self.strong, self.short, self.slammed, self.why, self.toward = 0, -9., 0., "", "right"
+        self.helps, self.pressed = 0., False                        # so long the keys show again after he got pushed out
         self.snow = [Actor(n, 320, 342 - 384 * i, layer="screen", shadow=False, alpha=0.9) for n in ("snow_far", "snow_near") for i in (0, 1)]
         self.thor = Actor("thor", 74, 306, face="north-east", tint=NIGHT)
         self.host = Actor("hostess", 590, 306, face="north-west", tint=NIGHT)
@@ -80,14 +85,86 @@ class Tops(Game):
             self.kids.append(k)
         self.string = Line([], "#f3dcb0", 1, layer="floor")
         self.mark = Line([], "#fff0c0", 2, layer="floor")
-        self.dark, self.rings = Line([], "#ff9a6b", 2, layer="floor"), Line([], "#fff3d8", 2, layer="floor")
+        self.under = Line([], "#35101c", 6, layer="floor")          # red on orange needs a dark edge
+        self.dark = Line([], "#ff5548", 3, layer="floor")
+        self.rings = Line([], "#fff3d8", 2, layer="floor")
         self.trails = {look: Line([], c, 2, layer="floor", alpha=0.3) for look, c in GLOW.items()}
         self.me_ = Top("mine", 66, 26, 26, 1)
         self.easy = Top("violet", 142, 44, 22, 0.3, bowl=0.5, rim=20)       # the first one stands right next to him and can't be missed
         self.tops = [self.me_, self.easy]
         self.lights = []
+        self.tip = KeyPlate("space", "Hold", self.me_.pic)
 
     # ---- his top
+
+    def danger(self):
+        """Somebody is about to push him over the edge, or one comes down right where he stands."""
+        me = self.me_
+        for u, v, r, f in self.warn:
+            if f > 0.15 and (u - me.u) ** 2 + (v - me.v) ** 2 < 84 * 84:
+                return True
+        d = math.sqrt(me.u * me.u + me.v * me.v)
+        if d < R * 0.5:
+            return False
+        if (me.u * me.a + me.v * me.b) / d > 90 and d > R * 0.66:
+            return True
+        for t in self.tops:
+            if t is not me and not t.gone and not t.air and t.u * me.u + t.v * me.v < d * d:       # it's on the side of the middle
+                if (t.u - me.u) ** 2 + (t.v - me.v) ** 2 < (t.r + 74) ** 2:
+                    return True
+        return False
+
+    def hints(self):
+        """The key he needs next, right at his top."""
+        me, tip, up = self.me_, self.tip, self.up is not None
+        key = "mouse" if self.chases else "space"
+        some = [t for t in self.tops if t is not me and not t.gone and not t.air]
+        if me.gone or self.mode == "last" or self.over or self.mode == "ring" and not some and not up and not self.warn:
+            return self.shows()
+        hold = "Hold it longer" if self.time - self.short < 3 else "Hold"       # the last time he only tapped it
+        if self.tired:
+            return self.shows(key, "Let go first")
+        if self.mode == "all":
+            if self.ready:
+                self.shows(key, "Let go" if up and self.power_ > 0.7 else hold)
+            else:
+                self.shows()
+        elif up:
+            if self.outs > 5 and self.up < 1.3 and hold == "Hold" and self.time > self.helps:       # by now he knows
+                return self.shows()
+            t = min(some, key=lambda t: (t.u - me.u) ** 2 + (t.v - me.v) ** 2) if some else None
+            dx = dy = 0
+            if t:
+                d = math.sqrt(t.u * t.u + t.v * t.v) or 1           # a little closer to the middle is the best place
+                dx, dy = t.u - t.u / d * 24 - me.u, t.v - t.v / d * 24 - me.v
+            if dx * dx + dy * dy < 46 * 46 or self.mode == "first" or hold != "Hold" and self.power_ <= 0.7:
+                self.shows(key, "Let go" if self.power_ > 0.7 else hold)
+            elif self.chases:
+                self.shows("mouse", "Fly over one")
+            else:
+                flat = abs(dx) * (1.4 if self.toward in ("left", "right") else 0.7) > abs(dy)
+                self.toward = ("right" if dx > 0 else "left") if flat else "down" if dy > 0 else "up"
+                self.shows(self.toward, "Fly over one")
+        elif hold != "Hold":
+            self.shows(key, hold)
+        elif self.time_() > CALM and self.danger():
+            self.shows(key, "Hold to jump", self.wait <= 0)
+        elif self.outs <= 5 or self.time - self.slammed > 3 or self.time < self.helps:
+            self.shows(key, "Hold", self.wait <= 0)
+        else:
+            self.shows()
+
+    def shows(self, key=None, word="", now=True):
+        was, me = self.tip.text, self.me_
+        if CY + me.v * FLAT - me.z < 152:                           # at the back it hangs next to him, the line on top is up there
+            half = (18 if len(key or "") == 1 or key in ("up", "down", "left", "right") else 27) + len(word) * 4.3
+            left = self.toward == "right" if self.up is not None else me.u > 0
+            self.tip.aside = (-half - 34 if left else half + 34), max(50, 160 - (CY + me.v * FLAT - me.z))
+        else:
+            self.tip.aside = -30 if self.mode == "first" and len(word) > 9 else 0, 14       # the arrow is on the right of it
+        self.tip.show(key, word, now)
+        if now and key and was != self.tip.text and word in ("Let go", "Hold to jump", "Hold it longer", "Let go first"):
+            self.tip.scale = 1.3
 
     def hands(self, dt):
         """The arrows or the mouse move it. While Space is down it's up in the air, and when he lets go it comes down hard."""
@@ -112,23 +189,20 @@ class Tops(Game):
             self.tired = 0
         elif self.tired:                                            # he held it too long, so first he has to let go
             press = False
-            self.tired += dt
-            if self.tired > 1.6:
-                self.tired = 0.01
-                self.float("Let go first", (CX + me.u, CY + me.v * FLAT - 46), "bad")
         if me.gone:
             return
         if self.up is None:
             me.a += kx * 460 * dt
             me.b += ky * 460 * dt
             if press and self.wait <= 0:
-                self.up, self.power_ = 0., 0.
+                self.up, self.power_, self.pressed = 0., 0., True
                 me.air = True
                 self.sound("whoosh")
         else:
             self.up += dt
             self.power_ = min(1, self.up / CHARGE)
-            me.z += (74 - me.z) * min(1, 14 * dt)
+            high = clamp(CY + me.v * FLAT - 98, 14, 74)             # at the back not so high, or he's behind the line on top
+            me.z += (high - me.z) * min(1, 14 * dt)
             me.a = me.b = 0
             self.quick = min(1, self.quick + 3.2 * dt) if kx or ky else 0.3
             me.u += kx * 380 * self.quick * dt
@@ -145,6 +219,12 @@ class Tops(Game):
         me, c = self.me_, self.power_
         self.up, self.wait, me.air, me.z, me.spin = None, 0.22 if c > 0.4 else 0.7, False, 0, 1.      # whoever only taps the key wobbles
         self.hits += 1
+        self.slammed = self.time
+        if c > 0.5:
+            self.strong += 1
+            self.short = -9.
+        elif self.pressed and not self.tired:
+            self.short = self.time                                  # the key at his top says so
         n, go = 0, max(0, c - 0.25) / 0.75                          # a short hop hardly pushes anybody
         for t in self.tops:
             if t is me or t.gone or t.air:
@@ -154,8 +234,10 @@ class Tops(Game):
             near = d - max(0, t.r - 22) * 0.8
             if near < WIDE:
                 f = (20 + BASE * go + MORE * go * (1 - max(near, 0) / WIDE)) / t.m ** 0.55
-                t.a += dx / d * f
-                t.b += dy / d * f
+                far = math.sqrt(t.u * t.u + t.v * t.v) or 1         # always a bit to the outside too, so close to the right side counts
+                x, y = dx / d * (1 - self.ease) + t.u / far * self.ease, dy / d * (1 - self.ease) + t.v / far * self.ease
+                t.a += x * f
+                t.b += y * f
                 n += 1
         self.sound("slam" if c > 0.5 else "tock")
         self.shocks.append([me.u, me.v, 14, WIDE * (0.5 + 0.6 * c)])
@@ -172,6 +254,8 @@ class Tops(Game):
     def step(self, dt):
         """Everything slides back to the middle, bends with its spin and bumps into the others."""
         tops, me = self.tops, self.me_
+        safe = self.time_() < CALM
+        hard = clamp(self.time_() / 30, 0.3, 1) * (1.15 - self.ease)
         for t in tops:
             if t.air or t.gone or self.mode == "first" and t.pic.x and not self.hits:
                 continue
@@ -193,8 +277,8 @@ class Tops(Game):
                     t.a += dx * 5 * dt
                     t.b += dy * 5 * dt
                 elif not me.air:
-                    t.a += dx / d * CHASE * dt
-                    t.b += dy / d * CHASE * dt
+                    t.a += dx / d * CHASE * hard * dt
+                    t.b += dy / d * CHASE * hard * dt
             t.a, t.b = t.a + (-t.bowl * t.u - t.slow * t.a - bend * t.b) * dt, t.b + (-t.bowl * t.v - t.slow * t.b + bend * t.a) * dt
             t.u += t.a * dt
             t.v += t.b * dt
@@ -202,7 +286,7 @@ class Tops(Game):
             if d > R - t.r * 0.5:
                 nx, ny = t.u / d, t.v / d
                 go = t.a * nx + t.b * ny
-                if go > t.rim:
+                if go > t.rim * (1 + self.ease) and not (t is me and safe) if t is me else go > t.rim:
                     self.out(t, nx, ny, go)
                 elif go > 0:
                     t.a -= 1.6 * go * nx
@@ -238,6 +322,8 @@ class Tops(Game):
         p.b -= j * ny / p.m
         q.a += j * nx / q.m
         q.b += j * ny / q.m
+        if self.me_ in (p, q):
+            self.why = "push"
         p.spin -= 0.03
         q.spin -= 0.03
         if rel > 60:
@@ -254,13 +340,19 @@ class Tops(Game):
         self.run(self.flies_out(t, nx, ny, go))
         if t is self.me_:
             self.lost += 1
+            self.float("Pushed out!", (clamp(CX + t.u * 0.9, 60, 580), clamp(CY + t.v * FLAT - 30, 76, 300)), "bad")
+            self.helps = self.time + 7
+            self.tell("Pushed out! Hold %s to jump." % self.key() if self.why == "push" else "Pushed out! Avoid the red circles.", 3.4)
             self.cheer(self.kids, 1.4)
-            random.choice(self.kids).say("We got the panther!", 1.6)
+            self.loud().say("We got the panther!", 1.6)
             return
         self.outs += 1
         self.score = self.outs
         self.sound("right")
-        self.float("Out!", (CX + t.u * 0.94, CY + t.v * FLAT - 40), "good")
+        x, y, tip = CX + t.u * 0.94, CY + t.v * FLAT - 40, self.tip
+        if tip.text and abs(x - tip.x) < 110 and -24 < y - tip.y < 50:       # never over the key
+            y = tip.y - 34
+        self.float("Out!", (x, y), "good")
         self.thor.hop(10)
         self.tell()
 
@@ -282,7 +374,7 @@ class Tops(Game):
             yield 0.2
             p.joint, p.angle = None, 0
             t.u, t.v, t.a, t.b, t.gone, t.air, t.z = 0., 120., 0., 0., False, True, 74.
-            self.up, self.power_ = 0.12, 1.
+            self.up, self.power_, self.pressed = 0.12, 1., False     # this way down isn't his
             return
         who = min(self.kids, key=lambda k: abs(k.x - x) + abs(k.y - y))
         who.hop(14)
@@ -293,9 +385,13 @@ class Tops(Game):
 
     # ---- the kids
 
+    def loud(self):
+        """One who doesn't stand right behind the line on top, or nobody can read what he says."""
+        return random.choice(self.kids[:3] + self.kids[6:])
+
     def comes(self, look, r=22, m=0.65, name="", at=None, **more):
         """A kid throws one at him. First there's a circle on the floor, and then it comes down in it."""
-        who = random.choice(self.kids)
+        who = self.loud() if name else random.choice(self.kids)
         me = self.me_
         u, v = at or ((me.u + random.uniform(-50, 50), me.v + random.uniform(-50, 50)) if self.time_() > 20 and not me.gone else (random.uniform(-120, 120), random.uniform(-90, 40)))
         d = math.sqrt(u * u + v * v)
@@ -318,7 +414,7 @@ class Tops(Game):
             s += self.dt
             f = min(1, s / 0.78)
             t.u, t.v = (x0 - CX) * (1 - f) + u * f, (y0 + 30 - CY) / FLAT * (1 - f) + v * f
-            t.z = 30 * (1 - f) + math.sin(f * math.pi) * 96
+            t.z = 30 * (1 - f) + math.sin(f * math.pi) * 60
             spot[3] = f
             yield
         self.warn.remove(spot)
@@ -331,7 +427,8 @@ class Tops(Game):
             dx, dy = o.u - u, o.v - v
             d = math.sqrt(dx * dx + dy * dy) or 1
             if d < 74 and o is me:
-                f = 260 + 560 * (1 - d / 74)
+                f = (260 + 560 * (1 - d / 74)) * (1 - self.ease)
+                self.why = "landed"
                 o.a += dx / d * f
                 o.b += dy / d * f
                 self.shake(3, 0.15)
@@ -341,20 +438,21 @@ class Tops(Game):
 
     since, quick, big = None, 0.3, None
 
+    def key(self):
+        return "the mouse" if self.chases else "Space"
+
     def tell(self, text=None, seconds=0):
         """What to do, and how many are out."""
         if text:
             self.news = self.time + seconds
             self.call(text)
         elif self.time >= self.news and self.mode == "ring":
-            self.call("Push the others out of the ring!", "%d %s out" % (self.outs, "is" if self.outs == 1 else "are"))
+            self.call("Hold %s, fly over one, let go!" % self.key() if self.outs < 3 else "Push the others out of the ring!", "%d %s out" % (self.outs, "is" if self.outs == 1 else "are"))
 
     def play(self):
         self.call("Hold Space, then let go!")
         self.point(self.easy.pic)
-        key = Key("space", 128, 268)
-        yield self.until(lambda: self.hits > 0, 15)
-        key.remove()
+        yield self.until(lambda: self.strong > 0, 15)
         self.point()
         yield 0.7
         self.mode, self.since = "ring", self.time
@@ -483,14 +581,20 @@ class Tops(Game):
         self.kids[4].say("WAKE UP!", 1.4, big=True)
         yield 0.7
         self.mode = "all"
-        self.call("All together! Hold Space, then let go.")
         for n, lean in enumerate((4, 9, 16, 26)):
-            was, since = self.hits, self.time
-            yield self.until(lambda: self.hits > was, 4.5 if n == 0 else 3.5)
+            self.call("Together! Hold %s, then let go." % self.key(), "%d of 4" % (n + 1))
+            was, self.ready = self.strong, True
+            yield self.until(lambda: self.strong > was, 4.5 if n == 0 else 3.5)
+            self.ready = False
+            if self.strong > was:                                   # every one he helps with counts like one that's out
+                self.helped += 1
+                self.score = self.outs + self.helped
+                self.sound("right")
+                self.float("+1", (CX + self.me_.u, CY + self.me_.v * FLAT - 50), "good")
             yield from self.together(lean, n)
         yield from self.over_it_goes()
 
-    lean = 0
+    lean, helped, ready = 0, 0, False
 
     def walks(self, girl):
         while girl.x > 549:
@@ -567,12 +671,13 @@ class Tops(Game):
         self.thor.hop(20)
         self.sound("win")
         yield 1
-        self.girl.say("Again.", 2)
+        self.girl.say("Can we do that again?", 2)
         yield 1.3
         self.done()
 
     def done(self):
-        self.finish("Winter Night", "You pushed %d of them out of the ring." % self.outs if self.outs else "None of theirs went out this time.")
+        text = "You pushed %d of them out of the ring%s." % (self.outs, " and helped with the big one" if self.helped else "")
+        self.finish("Winter Night", text if self.outs else "None of theirs went out this time.")
 
     # ---- everything you see
 
@@ -580,6 +685,7 @@ class Tops(Game):
         self.hands(dt)
         if self.mode in ("ring", "first", "all", "last"):
             self.step(dt)
+        self.hints()
         now = self.time
         for t in self.tops:
             if not t.gone:
@@ -602,7 +708,7 @@ class Tops(Game):
         pts = []
         for u, v, r, f in self.warn:
             pts += ellipse(u, v, r * (0.35 + 0.65 * f)) + [None]
-        self.dark.points = pts
+        self.dark.points = self.under.points = pts
         pts = []
         for s in self.shocks[:]:
             s[2] += (s[3] - s[2]) * 9 * dt + 30 * dt

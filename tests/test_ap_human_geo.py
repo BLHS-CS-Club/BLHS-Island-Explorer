@@ -30,6 +30,8 @@ class Traveler:
         game.arrows = (0, 0)
         if game.next or (game.gulls and self.gulls):
             return [press("space")]
+        if not game.pin and game.peel_key.text:
+            return [press("e")]
         if not game.pin or game.dropped or game.robbed or game.held_for < self.think:
             return None
         x, y = self.guess(game)
@@ -88,6 +90,24 @@ class ThePostcards(unittest.TestCase):
 
     def play(self, year, bot, most=400):
         return pump.play(self.begin(year), bot, most)
+
+    def test_the_start_sign_is_about_the_postcards_he_gets(self):
+        for year in (1, 2, 3, 4):
+            with self.subTest(year=year):
+                his = self.begin(year)
+                pump.begin(his)
+                self.postcards.last.clear()
+                card = self.begin(year)._card()
+                self.assertEqual(card["how"], self.postcards.HOWS.get(year, self.postcards.Postcards.how))
+                self.assertEqual(["e", "take a stamp off"] in card["controls"], year == 4)
+                show, sign = pump.minigame._show(his, 5)
+                self.assertEqual(show.year, year)
+                self.assertEqual(show.how, self.postcards.HOWS.get(year, self.postcards.Postcards.how))
+                self.assertEqual("e" in [key for key, what in show.controls], year == 4)
+                # it plays itself for a while, and doesn't decide which postcards he gets
+                for i in range(40):
+                    pump.minigame._step(show, {"n": 30})
+                self.assertEqual(self.postcards.last, {})
 
     def test_every_postcard_is_from_the_country_it_says(self):
         for name, (title, lat, lon, land, why) in self.places.PLACES.items():
@@ -178,6 +198,25 @@ class ThePostcards(unittest.TestCase):
         caught = self.play(1, Traveler(think=25))
         self.assertIn("Hey! That's our postcard!", bored.told)
         self.assertEqual(caught.score - bored.score, 10)
+        self.assertEqual((caught.caught, bored.caught), (10, 0))
+
+    def test_the_points_for_the_gull_stand_over_the_postcard(self):
+        for year, words in ((1, "You got it back! +10"), (3, "You got both back! +20")):
+            game = pump.begin(self.begin(year))
+            for i in range(year // 3 + 1):
+                game.got_back()
+            game.show_extra()
+            self.assertEqual(game.extra.text, words)
+
+    def test_the_penguin_is_quiet_when_the_pin_is_where_his_words_would_be(self):
+        game = pump.begin(self.begin(1))
+        self.assertGreater(game.penguin.x - game.thor.x, 80)
+        for i in range(60 * 25):
+            pump.minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1})
+        self.assertTrue(game.penguin.bubble)
+        game.move_pin(571, 220)
+        pump.minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [], "n": 1})
+        self.assertFalse(game.penguin.bubble)
 
     def test_a_guess_before_the_gull_gets_there_counts(self):
         # the gull sets off 1.2 seconds after he gets the pin, and needs 0.8 to reach the postcard
@@ -208,9 +247,69 @@ class ThePostcards(unittest.TestCase):
                 return spots[game.aim]
 
         game = self.play(3, Mixer())
-        self.assertIn("You mixed them up!", game.told)
+        self.assertIn("You mixed them up! +50 for both", game.told)
         # he knew where both of them are, so it's still a star
         self.assertEqual(game.stars, 1)
+
+    def test_two_pins_that_are_far_off_are_not_mixed_up(self):
+        for i in range(4):
+            game = self.play(3, Traveler(off=(0, -65)))
+            self.assertFalse([text for text in game.told if text and "mixed" in text])
+
+    def waiting(self, year=1, lost=0):
+        """A game where the first pin is in his hand."""
+        game = self.begin(year)
+        game._easier(lost)
+        pump.begin(game)
+        while not game.pin or game.out_of:
+            self.step(game)
+        return game
+
+    def test_the_pin_slides_round_the_postcard(self):
+        game = self.waiting()
+        game.move_pin(198, 150)
+        for i in range(60):
+            game.move_pin(game.pin.x, game.pin.y + 1)
+        self.assertEqual((game.pin.x, game.pin.y), (206, 210))
+
+    def test_space_shows_the_arrows_before_he_has_moved_the_pin(self):
+        game = self.waiting()
+        self.step(game, [press("space")])
+        self.assertIsNone(game.dropped)
+        self.assertEqual(len(game.keys), 4)
+
+    def test_luck_is_not_worth_the_continent(self):
+        def drop(seconds):
+            game = self.waiting()
+            game.held_for = seconds
+            pin = pump.minigame.Actor("pin-red", 394, 190)
+            for _ in game.show_where("giza", pin):
+                self.step(game)
+            return game.score
+        self.assertLess(drop(0.5), 50)
+        self.assertGreaterEqual(drop(3), 50)
+
+    def test_after_lost_rounds_the_penguin_helps_sooner_and_the_same_cards_come_back(self):
+        self.waiting(1)
+        names = list(self.postcards.last[1])
+        game = self.waiting(1, lost=2)
+        self.assertEqual(game.goals[0], 60)
+        self.assertEqual(self.postcards.last[1], names)
+        for i in range(120):
+            self.step(game)
+        self.assertIn("I think it's in", game.penguin.bubble[0])
+
+    def test_nothing_gets_dropped_before_some_stamps_are_off(self):
+        game = pump.begin(self.begin(4))
+        for i in range(60 * 6):
+            self.step(game)
+        self.assertIsNone(game.pin)
+        self.assertIn("Take a stamp off", game.peel_key.text)
+        for i in range(3):
+            self.step(game, [press("e")])
+        for i in range(60):
+            self.step(game)
+        self.assertTrue(game.pin)
 
     def test_leaving_the_stamps_on_is_worth_more(self):
         class Peeler(Traveler):

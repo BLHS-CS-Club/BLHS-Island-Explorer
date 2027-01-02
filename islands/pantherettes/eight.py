@@ -7,7 +7,7 @@ toward us. turned(u, v, 1) is the same spot an eighth further around, and that's
 import math
 import random
 
-from minigame import Actor, Game, Key, clamp, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, clamp, pictures, shuffled
 
 MX, MY, FLAT = 320, 226, 0.28                        # the middle of the floor, and how flat it looks from here
 GX, GY, GW, GH = 320, 84, 0.44, 0.193                # the same floor in the mirror
@@ -74,6 +74,7 @@ class Eight(Game):
     title = "Eight of You"
     how = "Everybody on the team does what you do. Get each one of you next to a little kid, then run to the middle together. Ten times is good."
     controls = [("arrows", "run"), ("mouse", "run there"), ("space", "leap")]
+    arrows_by = "mouse"
     scene = "eight_red"
     goals = (8, 10, 13)
     school = "The Pantherettes teach dance classes for the town's little kids, and the kids get to dance at a real game."
@@ -147,6 +148,7 @@ class Eight(Game):
         self.late, self.sister, self.brother, self.quiet, self.read, self.at_once, self.when = 0, False, None, 0, 0, 0, -9
         self.apart = True                               # nobody thinks of a partner while they're all in one heap
         self.pace = 1
+        self.tip = KeyPlate("right", "Run", self.thor, y=18)
         self.first_kids()
         self.move_kids(0)                               # twice, because whoever waits only moves every second time
         self.move_kids(0)
@@ -164,13 +166,8 @@ class Eight(Game):
 
     def play(self):
         self.on_top()
-        keys = [Key("left", 0, 0), Key("right", 0, 0)]
-        while self.missing == 8 and self.time < 25:
-            for n, key in enumerate(keys):
-                key.x, key.y = self.thor.x + 78 * n - 39, self.thor.y - 20
-            yield
-        for key in keys:
-            key.remove()
+        yield self.until(lambda: self.missing < 8 or self.time > 25)
+        self.captain.say("See? They all do what you do.", 3)
         yield self.until(lambda: self.flowers > 0 or self.time > 25)
         self.runs = self.wound = True
         began = self.time
@@ -181,7 +178,7 @@ class Eight(Game):
                 k.mood = "runs"
             elif k.mood == "comes":
                 k.after = "runs"
-        self.tell("The little kids are running now!")
+        self.tell("Some kids run now. Get next to them!")
         yield self.until(lambda: self.new_ones(began + 33))
         self.run(self.evening())
         yield self.until(lambda: self.new_ones(began + 53))
@@ -196,9 +193,10 @@ class Eight(Game):
 
     def evening(self):
         """The sun goes down, and somebody's brother sits down on the crank, so the floor turns."""
-        self.tell("Somebody's brother is riding the crank!")
+        self.tell("The floor turns now. Watch the kids!")
+        self.captain.say("Somebody's brother is riding the crank!", 3)
         self.brother = Actor("boy-black-hoodie", CRANK[0], 193.7, shadow=False)
-        self.brother.say("Whee!", 2)
+        self.after(3.2, self.brother.say, "Whee!", 2)   # after the captain, because their words would lie on each other
         self.sound("motor")
         self.turns = 24
         while self.wine.alpha < 1:
@@ -209,7 +207,7 @@ class Eight(Game):
     def night(self):
         """It's dark, and half of the pom-poms are gold. A kid only takes the one it's thinking of."""
         self.turns, self.colors = 0, True
-        self.tell("Half of the pom-poms are gold now")
+        self.tell("Match the colors! Gold goes to gold")
         waiting = [k for k in self.kids if not k.dancer and k.mood != "leaves"]
         for w in self.eight:                            # there's one who thinks of the right color for everybody
             kid = w.partner or (waiting.pop() if waiting else None)
@@ -303,6 +301,7 @@ class Eight(Game):
         if g.awake:
             return
         self.asleep.remove(g)
+        self.idle = 0
         g.awake, g.tint = True, None
         g.glow = self.flat("eight_glow", g.x, g.y + 8, 26, alpha=0.9)
         if self.last == "middle":
@@ -434,7 +433,7 @@ class Eight(Game):
                 self.captain.say("That's my sister. She's three, and she runs from everybody.", 4.6)
                 self.read = self.time + 3               # that long it takes to read it, so she doesn't say anything else before
             self.kid(su, sv, wants=(k % 2 if self.colors else None), mood=how)
-        self.missing, self.took = 8, 0
+        self.missing, self.took, self.idle = 8, 0, 0
 
     def move_kids(self, dt):
         slow = 0.45 + 0.55 * self.pace
@@ -541,6 +540,10 @@ class Eight(Game):
     def meet(self, dt):
         """Does a kid stand next to somebody who has a pom-pom for it? It needs a moment to grab it, so running past isn't enough."""
         reach = REACH + (8 if self.lands > 0 else 0)
+        if self.flowers:                                # the first eight stand just out of reach on purpose
+            reach += 2 + 3 * min(2, self.lost_rounds)
+        if self.wild > 5:                               # nobody can grab anything from somebody who hits every key at once
+            return
         for k in list(self.kids):
             if k.mood in ("waits", "runs", "shy", "goes"):
                 for w in self.eight:
@@ -556,6 +559,7 @@ class Eight(Game):
         w.partner, k.dancer, k.mood = k, w, "has"
         k.side = 1 if k.x > w.x else -1
         self.missing -= 1
+        self.idle = 0
         self.at_once = self.at_once + 1 if self.time - self.when < 0.3 else 1
         self.when = self.time
         if self.at_once == 3:
@@ -570,7 +574,9 @@ class Eight(Game):
 
     def many(self):
         if self.at_once < 8 and self.missing >= 0:
-            self.float("%d at once!" % self.at_once, (self.thor.x, max(82, self.thor.y - 104)), "good")     # never up in the line at the top
+            self.bonus = self.time + 1.6
+            self.on_top()
+            self.after(1.65, self.on_top)
 
     # ---- all eight together ----
 
@@ -579,6 +585,7 @@ class Eight(Game):
         self.flowers += 1
         self.score += 1
         self.missing, self.ta_da, self.runs, self.apart = -1, 0.85, True, False
+        self.idle = 0
         self.spring, self.lasts = 1, 15 if self.flowers < 3 else 13
         self.freeze(0.06)
         self.jump(46)
@@ -638,12 +645,12 @@ class Eight(Game):
             self.missing += 1
         if got:
             self.float("Ow!", (MX, MY - 80), "bad")
-        self.on_top()
+        self.tell("Not the middle yet! Find the kids first")
 
     # ---- sixty times a second ----
 
     def press(self, key):
-        self.hits += 1
+        self.wild += 0.5
         if key == "space" and self.last == "middle":
             if self.calls > 0 and not self.leaps:
                 self.high_v()
@@ -655,6 +662,7 @@ class Eight(Game):
 
     def click(self, x, y, thing):
         self.follows = True
+        self.wild += 0.5
         if self.last == "middle":
             self.press("space")
 
@@ -668,7 +676,7 @@ class Eight(Game):
             if self.missing > 0:
                 self.took += dt
                 self.meet(dt)
-                if self.took > 13 and self.missing <= 3 and self.busy > 0 and self.hits < 5 and self.time - self.looked < 5:
+                if self.took > 8 - 2 * min(2, self.lost_rounds) and self.missing <= 3 and self.busy > 0 and self.wild < 1.5 and self.time - self.looked < 5:
                     for k in self.kids:
                         if k.mood in ("waits", "runs", "shy"):
                             k.mood = "goes"
@@ -676,7 +684,79 @@ class Eight(Game):
             if self.missing == 0 and r < TOGETHER + (0 if self.flowers else 24) and not self.last:
                 self.bloom()
             self.show(dt)
+        self.hint(dt)
+        if self.thor.sign:                              # the key hangs where his bubble is
+            self.thor.sign.alpha = 0 if self.tip.text and self.tip.who else 1
         self.machine(dt)
+
+    # ---- the key over his head ----
+
+    idle, goal, key, bonus = 0, None, None, 0
+
+    def hint(self, dt):
+        """The key that gets him there. It hangs over his head all the time at first, and later only when nothing has happened for a while."""
+        self.idle += dt
+        if self.goal and self.goal[1].lit and (self.goal[1].mood == "has" or self.missing < 1):
+            self.goal[1].lit = False
+        if self.still > 0 or self.stuck > 0 or self.ta_da or self.over:
+            return self.tip.show()
+        if self.last == "middle":
+            self.tip.who = self.thor
+            return self.tip.show("space", "High V", now=not self.leaps) if self.calls > 0 else self.tip.show()
+        wait = 0 if not self.flowers else max(1, (1.2 if self.flowers < 3 else 3) - self.lost_rounds)
+        to = self.next_spot() if self.idle >= wait else None
+        if not to:
+            self.key = None
+            return self.tip.show()
+        word = "Middle" if self.missing == 0 else "Run"
+        if self.follows:                                # the mouse goes there, so the sign hangs there
+            at = (self.mouse[0] - MX, (self.mouse[1] - MY) / FLAT) if self.mouse else (999, 999)
+            if far(at[0] - to[0], at[1] - to[1]) < 70 and far(self.u - at[0], self.v - at[1]) > 14:
+                return self.tip.show()                  # he's on his way there, and the sign would hang on his face
+            self.tip.who = None
+            self.tip.x, self.tip.y = clamp(MX + to[0], 60, 580), min(340, MY + to[1] * FLAT + 13)
+            return self.tip.show("Mouse", "Middle" if self.missing == 0 else "Here")
+        self.tip.who = self.thor
+        self.tip.show(self.arrow(to[0] - self.u, to[1] - self.v), word)
+
+    def next_spot(self):
+        """Where Thor has to be, so that everybody is in the middle, or the closest free one of them is at a kid or at a golden dancer."""
+        if self.missing == 0:
+            return 0, 0
+        if self.asleep:
+            return min((turned(g.u, g.v, -k) for g in self.asleep for k in range(8)), key=self.way_to)
+        if self.missing < 0:
+            return None
+        w, k = self.goal or (None, None)
+        if not k or w.partner or k.gone or k.mood not in ("waits", "runs", "shy", "goes") or (k.wants is not None and k.wants != w.k % 2):
+            if k:
+                k.lit = False
+            pairs = [(w, k) for k in self.kids if k.mood in ("waits", "runs", "shy", "goes") for w in self.eight
+                     if not w.partner and (k.wants is None or k.wants == w.k % 2)]
+            self.goal = min(pairs, key=lambda p: self.way_to(turned(p[1].u, p[1].v, -p[0].k))) if pairs else None
+            if not self.goal:
+                return None
+            w, k = self.goal
+        k.lit = self.flowers > 0
+        return turned(k.u, k.v, -w.k)
+
+    def way_to(self, to):
+        """How far it is, and right through the middle is a lot further, because eight heads would meet there."""
+        du, dv = to[0] - self.u, to[1] - self.v
+        t = clamp(-(self.u * du + self.v * dv) / max(1, du * du + dv * dv), 0, 1)
+        return far(du, dv) + (200 if far(self.u + t * du, self.v + t * dv) < NEAR + 12 else 0)
+
+    def arrow(self, du, dv):
+        """One key at a time: it stays the same until he's far enough that way."""
+        left = {"left": -du, "right": du, "up": -dv, "down": dv}
+        r = max(1, far(self.u, self.v))
+        if self.missing > 0 and r < NEAR + 24:          # next to the middle never straight at it
+            for name, inward in (("left", self.u), ("right", -self.u), ("up", self.v), ("down", -self.v)):
+                if inward > 0.75 * r:
+                    left[name] = -999
+        if left.get(self.key, 0) < 12:
+            self.key = max(("left", "right", "up", "down"), key=lambda name: left[name])
+        return self.key
 
     def wind(self, dt):
         """The box runs down, and it ticks slower and slower. When it stops, everybody stands still until she has wound it up again."""
@@ -702,13 +782,13 @@ class Eight(Game):
             if self.wound and self.runs:
                 self.sound("ticks")
 
-    busy, stands, looked, asleep, calls, hits, odd = 0, 0, 0, (), 0, 0, 0
+    busy, stands, looked, asleep, calls, wild, odd = 0, 0, 0, (), 0, 0, 0
 
     def steer(self, dt):
         """Where he runs, on the flat floor. All the others only look at him."""
         for name in ("stuck", "ta_da", "lands", "busy"):
             setattr(self, name, max(0, getattr(self, name) - dt))
-        self.hits = max(0, self.hits - 1.3 * dt)        # how many keys he hits, and it forgets one in less than a second
+        self.wild -= self.wild * dt / 2                 # about how many keys he hits in a second
         across, down = self.arrows
         if across or down:
             self.follows, self.busy = False, 3
@@ -723,6 +803,8 @@ class Eight(Game):
             if self.missing > 0 and far(u, v) < NEAR + 16:      # the mouse still lies in the middle after a flower, so he waits right next to it
                 r = max(1, far(self.u, self.v))
                 u, v = self.u / r * (NEAR + 16), self.v / r * (NEAR + 16)
+            elif self.missing == 0 and far(u, v) < 100:         # and a bit beside it still means the middle
+                u = v = 0
             most = max(1, far(u, v) / self.farthest)
             du, dv = u / most - self.u, v / most - self.v
             d = far(du, dv)
@@ -810,13 +892,12 @@ class Eight(Game):
         if far(self.u, self.v) > 95 or 0 < self.missing < 8 or self.took > 0.8:
             self.apart = True
         for w in self.eight:                                # whoever still needs a partner thinks of a little kid
-            if self.apart and self.missing > 0 and not w.partner:
+            if self.apart and 0 < self.missing < 5 and not w.partner:     # more than four of them only cover each other and the kids
                 if not w.sign:
                     w.sign = Actor("thinks%d" % (self.colors and w.k % 2), shadow=False)
                     w.attach(w.sign, 0, -HEADS[w.k])
-                    if self.time > 0.5:                 # the first ones are there already behind the 3, 2, 1
-                        w.sign.scale = 0.2
-                        w.sign.grow(1, 0.2)
+                    w.sign.scale = 0.2
+                    w.sign.grow(1, 0.2)
             elif w.sign:
                 w.sign.remove()
                 w.sign = None
@@ -935,15 +1016,19 @@ class Eight(Game):
         if self.time < self.quiet:
             return
         self.quiet = 0
+        bonus = "%d at once!" % self.at_once if self.time < self.bonus else None
         if self.asleep:
-            self.call("Wake up the golden dancers", "%d of 11" % (11 - len(self.asleep)))
+            self.call("Run past gold dancers to wake them", "%d of 11 awake" % (11 - len(self.asleep)))
         elif self.last == "middle":
             if self.calls:
-                self.call("High V! Press Space", "%d of 8" % (8 - self.calls))
+                self.call("High V! Press Space 8 times", "%d of 8 jumps" % (8 - self.calls))
         elif self.missing == 0:
-            self.call("Everybody into the middle!")
+            self.call("Now run to the middle together!", bonus)
+        elif self.missing == 8 and not self.flowers:
+            self.call("Run! The whole team runs with you")
         elif self.missing > 0:
-            self.call("Teal to teal, and gold to gold" if self.colors else "Everybody needs a dance partner", "%d of 8" % (8 - self.missing))
+            count = "%d of 8 done" % (8 - self.missing)
+            self.call("Teal to teal, and gold to gold" if self.colors else "Get everybody next to a little kid", count + ", " + bonus if bonus else count)
 
     # ---- it plays by itself behind the start sign ----
 

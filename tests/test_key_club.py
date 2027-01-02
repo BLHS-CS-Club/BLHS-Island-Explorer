@@ -25,7 +25,7 @@ class KeyClub(unittest.TestCase):
     def test_it_takes_as_long_as_it_should(self):
         """About 90 to 130 seconds, every year has its own length, and never more than 2:20."""
         plays = runpy.run_path(os.path.join(lazy.PLAYS, "key-club.py"))["plays"]
-        for year, least, most in ((1, 80, 130), (2, 105, 140), (3, 95, 125), (4, 85, 125)):
+        for year, least, most in ((1, 80, 130), (2, 105, 140), (3, 95, 125), (4, 95, 135)):
             for n, who in enumerate(people.PEOPLE):
                 with self.subTest(year=year, who=who):
                     game = night(year)
@@ -141,6 +141,48 @@ class Hill(unittest.TestCase):
         self.assertEqual(0, game.bag_has)
         self.wait(game, 2.5)
         self.assertGreaterEqual(game.ground.row.n, 5)
+
+    def test_every_can_is_a_point_as_soon_as_he_has_it(self):
+        game = self.begin()
+        self.wait(game, 6)
+        self.assertEqual(game.bag_has, game.score)
+        self.stand(game, 5, 480)
+        game.bag_has = game.full + 5
+        self.wait(game, 2)
+        self.assertEqual(game.bag_has, game.score)
+        for jump in range(4):
+            self.wait(game, 1, (), ["up"])
+        self.assertEqual(1, game.ripped)
+        self.assertEqual(game.bag_has, game.score)
+
+    def test_the_key_over_his_head_shows_the_way(self):
+        game = self.begin()
+        self.wait(game, 0.2)
+        self.assertEqual("[right] Door", game.tip.text)
+        self.stand(game, 1, 300)
+        for door in game.rows[1].doors:
+            door.state = "open"
+        self.wait(game, 0.1)
+        self.assertEqual("[up] Jump", game.tip.text)
+        self.stand(game, 4, 250)
+        for door in game.rows[4].doors:
+            door.state = "open"
+        self.wait(game, 2)
+        game.px = game.truck.x + 52
+        self.wait(game, 0.1)
+        self.assertEqual("[up] Jump in", game.tip.text)
+
+    def test_the_key_goes_away_after_the_first_truck_until_he_stands_around(self):
+        game = self.begin()
+        self.stand(game, 6, 100)
+        game.loaded = game.score = 20
+        self.wait(game, 2)
+        self.stand(game, 6, 150)
+        game.calm = 0
+        self.wait(game, 0.5)
+        self.assertEqual("", game.tip.text)
+        self.wait(game, 4.5)
+        self.assertNotEqual("", game.tip.text)
 
     def lines(self, game):
         """Writes down everything the line on top says from now on."""

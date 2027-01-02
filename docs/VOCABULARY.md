@@ -71,7 +71,8 @@ This is what you write at the top of your class, like in the example above:
 |---|---|
 | `title` | Its name on the start sign |
 | `how` | One sentence about how you play it |
-| `controls` | Which keys do what, like [("arrows", "run"), ("space", "jump")] |
+| `controls` | Which keys do what, like [("arrows", "run"), ("space", "jump"), ("mouse", "he runs to it, click to jump")] |
+| `arrows_by` | "mouse" when he goes where the mouse is, or "click" when he goes where somebody clicks. Then an arrow on a KeyPlate says so to whoever plays with the mouse. {"up": "[mouse] Far [up]"} says it in your own words |
 | `scene` | The place it's in: "market", "arena", "clubhouse", "deck", "world", or a painting of your own in the art folder, by the name of its file. It's evening in "market-2", "market-3" and "market-4", in "arena-2", "arena-3" and "arena-4", and in "deck-dusk" and "deck-night". "stage" is the place you describe under GAME in paint.txt, and it's a gray room until it's painted |
 | `darkness` | How dark the place is. 0 is day and 1 is black, and darkness = 0.9 is a night where people only see what has a light on it. A light is any Actor that shines |
 | `sounds_like` | What you hear around your game when it isn't out on the island: "gym", "stadium", "hall", "kids", "pool" or "fair", where people get louder by themselves when it goes well, or a place like "class", "field", "garden", "room" or "sea" |
@@ -110,10 +111,11 @@ These are the things your game can do. They need `self.` in front:
 | `self.call(text=None, sub=None, seconds=None, over=None)` | The line at the top saying what to do now. With seconds it goes away by itself, and with no text it goes away now. |
 | `self.banner(text, sub=None, seconds=2)` | Big words across the middle. Put yield in front to wait for them. |
 | `self.point(actor=None)` | Hangs an arrow over an actor to show what to do next. With nothing, takes it away. |
-| `self.goal(done, of)` | Shows how many of how many are done. |
+| `self.goal(done, of=None)` | Shows how many of how many are done. |
 | `self.float(text, at, tone='plain')` | Small words that drift up and fade, over an actor or at an (x, y). tone is "plain", "good" or "bad". |
 | `self.burst(kind, at, count=8)` | Bits flying out of an actor or an (x, y): "stars", "dust", "confetti", "smoke", "hearts", "drops" or "sparks". |
 | `self.earn(n)` | Gives him star 1, 2 or 3, when goals says what each one is for. |
+| `self.out_of_reach(*stars)` | Says that star 1, 2 or 3 can't be had any more this round, so nobody runs after it. |
 | `self.best(name, value, low=False)` | Keeps his best at something, even for the next time he comes back. True if this one beat it. |
 | `self.shake(much=4, seconds=0.25)` | Shakes the screen. |
 | `self.freeze(seconds=0.08)` | Stops everything for a moment, so a big hit feels big. |
@@ -142,6 +144,7 @@ And these are the ones it can look up, or change:
 | `self.clock` | Seconds left, or None for no clock |
 | `self.lives` | Hearts left, or None for no hearts. The game is over when there are none left |
 | `self.goals` | The points for one, two and three stars, or three things to do, one for each star. Then earn(1) gives him the first. None is a game without stars |
+| `self.first_star` | What the first star costs after one, two and three lost rounds, like (24, 20, 18). Without it that's 80 percent of the points, and then 60. When goals are things to do, it's the easier thing to do instead, like ("Pull 5 flags", "Pull 4 flags"), and the start sign and the card say it |
 | `self.sides` | The names of the two teams, his first, for a game against somebody |
 | `self.colors` | The color of each team at the top, his first, like ("#5b9be0", "#d9594a") |
 | `self.theirs` | The other team's points |
@@ -274,6 +277,7 @@ to be behind the import as well, and when you hover over one you see what else i
 | `Words(text, x=0, y=0, size=1, color='#ffffff', **settings)` | Words on the screen. Change .text to change what they say. |
 | `Button(text, x=0, y=0, key=None, **settings)` | A sign he can click. The game's click(x, y, thing) hears about it. |
 | `Key(key, x=0, y=0, **settings)` | A key of the keyboard, to show which one to press: "left", "space" or a letter. |
+| `KeyPlate(key=None, word='', who=None, x=0, y=0, now=True, side=None, **settings)` | A key he can read from the last row, and in a word or two what it does, like "^ Jump". |
 | `Board(rows, x=320, y=150, title=None, lit=None, **settings)` | A sheet of paper with rows on it, for who came first or what's on the menu. |
 | `Box(x, y, wide, tall, color, **settings)` | A flat block of one color, for a board, a bar or a square on a map. |
 | `Line(points, color='#ffffff', wide=3, **settings)` | A line through a list of points, for something he draws, a route or a graph. |

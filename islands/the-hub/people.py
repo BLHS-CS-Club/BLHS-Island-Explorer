@@ -23,7 +23,7 @@ PEOPLE = {
         "Are you in the race or are you just watching?",
         "I still have two left from this morning if you want them.")),
     "fish_seller_2": Person("Sail right into the bottles you see out there.", None, (
-        "There's ice all over the place again.",
+        "The ice for my fish melted all over the place again.",
         "Homecoming's my best day all year.",
         "You're here early today.",
         "I'm always out by noon.")),

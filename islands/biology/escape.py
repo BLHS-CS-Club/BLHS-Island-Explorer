@@ -7,7 +7,7 @@ import math
 import random
 
 from hall import COLORS, MOON, WATER
-from minigame import Actor, Box, Key, Line, clamp, people, pictures
+from minigame import Actor, Box, KeyPlate, Line, clamp, people, pictures
 from top import Top
 
 people("judge-man-gray boy-teal-shirt")
@@ -19,11 +19,12 @@ pictures("pipes.png", 440, 312, ["pipe-%d" % i for i in range(6)], whole=True)
 HALL, SEA, RIDE = 42, 27, 22                    # how many seconds he has in every place
 ALL = HALL + SEA + RIDE + 10                    # and ten more for the drain and the pipe
 CRAWLS, SWIMS = 135, 180
-SEEN = 0.8                                      # so long somebody can look at him before he's caught
-BREATH = 3.2
+SEEN = 1.15                                     # so long somebody can look at him before he's caught
+BREATH = 4.2                                    # so long he can stay flat, and that's longer than the moon shines
 TANK = 104, 228                                 # it stands on the old stage
 STACKS = (216, 262), (252, 264), (424, 262), (460, 264)
 DRAIN = 512, 262
+ORANGE = "#f08a3c"
 HOLE = 397, 240                                 # the one in the old ship, that's where he lives now
 # where the crackers lie: one row ends where the next one begins, they go straight or slanted, and each one is one good leap
 WAY = ((190, 204), (300, 114), (458, 114), (570, 160), (520, 242), (362, 242), (254, 150), (120, 122), (120, 242), (278, 242), (390, 142), (548, 142), (498, 242), (340, 242),
@@ -58,10 +59,11 @@ RIDES = "ride", "ride_sun", "ride_near"
 class Escape(Top):
     title = "The Great Escape"
     how = "You're an octopus on his way home. Light? Hold Space and he's invisible. Let go and he leaps."
-    controls = [("arrows", "crawl"), ("mouse", "crawl"), ("space", "hold it to hide, let go to leap")]
+    controls = [("arrows", "crawl"), ("mouse", "he crawls to it, hold the button to hide, let go to leap"), ("space", "hold it to hide, let go to leap")]
+    arrows_by = "mouse"
     backs = [("hall", -42, 0), ("hall_moon", -42, 0), ("pipe", -42, 0), ("sea", -42, 0), ("ride", -42, 0.36), ("ride_sun", -42, 0),
              ("ride_near", -42, 0.36), ("leap", -42, 0)]
-    goals = (70, 165, 245)
+    goals = (80, 170, 240)
     bounds = (0, 0, 60000, 300)
     darkness = 0.22
     own_start = True
@@ -74,6 +76,7 @@ class Escape(Top):
         self.place, self.free, self.showing = "hall", False, False
         self.flat = self.jumps = self.sits = None
         self.seen = self.load = self.breath = self.moon = self.held_fish = 0
+        self.tip, self.hides, self.meals, self.busy = KeyPlate(layer="screen"), 0, 0, 0
         self.speed = CRAWLS
         self.way = 1, 0
         self.floats, self.cones, self.poles, self.kelps = [], [], [], []
@@ -104,24 +107,24 @@ class Escape(Top):
         self.burst("drops", (TANK[0], TANK[1] - 70), 10)
         yield from self.flies_to(190, 204, 0.45, 50)
         self.free = True
-        self.job("Crawl to the crackers", "0 snacks")
+        self.tells("Crawl to the crackers")
         for i in range(4):
             self.cracker(242 + 22 * i, 204)
-        yield self.until(lambda: self.score or self.showing, 7)
-        guard = self.guard = Actor("judge-man-gray", 700, 266, speed=78)
+        yield self.until(lambda: self.score > 1 or self.showing, 9)
+        guard = self.guard = Actor("judge-man-gray", 700, 266, speed=78 - 9 * self.lost_rounds)
         lamp = Light(700, 190, 62)
         self.lights.append(lamp)
-        self.job("A light! Hold Space to hide", "%d snacks" % self.score)
-        self.shows_space()
+        self.tells("A light! Hold Space to hide")
         self.guard.say("Is somebody there?", 1.6)
         self.run(self.guards(guard, lamp))
-        yield self.until(lambda: self.flat, 5)
-        yield self.until(lambda: not self.flat, 4)
+        # nobody catches him before he has hidden once
+        yield self.until(lambda: self.hides, 14)
+        yield self.until(lambda: not self.flat, 5)
         self.clock = ALL
         self.tells()
         self.run(self.rows())
         yield self.until(lambda: self.gone_by(9))
-        self.news("The moon! Hide when it shines in, go when it's dark", 4)
+        self.news("Moonlight! Hold Space until it's gone", 4)
         self.run(self.moonlight())
         yield self.until(lambda: self.gone_by(18))
         self.run(self.forgot_a_bag())
@@ -154,22 +157,66 @@ class Escape(Top):
                 self.after(1.6, steam.remove)
             yield 0.45
 
-    def shows_space(self):
-        """The key hangs over him until he has held it once, and the mouse button counts too."""
-        self.run(self.key_over_him())
+    # ---- the key he needs right now
 
-    def key_over_him(self):
-        key, till = Key("space", self.him.x, self.him.y - 50), self.time + 7
-        while self.time < till and not self.flat:
-            key.x, key.y = self.him.x, max(74, self.him.y - 50)
-            yield
-        key.remove()
+    def hints(self):
+        """It hangs over him, or under him when the line on top is in the way. It says hold, and it says when to let go."""
+        key, word, now = self.needs()
+        self.tip.show(key, word, now)
+        him = self.him
+        if self.place == "ride":
+            self.tip.x, self.tip.y = 290, 246                       # on the back of the whale, where nothing flies by
+        else:
+            high = him.y - (40 if self.flat else 60)
+            up = self.flat and self.way[1] < -0.2                   # the dots go up there, so the key has to be on the other side
+            self.tip.x, self.tip.y = clamp(him.x - self.camera, 62, 578), high if high > 104 and not up else min(292, him.y + (66 if self.flat else 88))
+
+    def needs(self):
+        """Which key, what it does, and if it's time for it already."""
+        him, place, nothing = self.him, self.place, (None, "", True)
+        if place == "leap" or not self.free or self.jumps:
+            return self.big_leap if place == "leap" and self.big_leap else nothing
+        new = self.hides < 4 or self.time - self.busy > 3
+        if place == "hall" and not self.score:
+            return "right", "Crawl", True
+        if place in ("hall", "drain"):
+            lit, close = self.light_on_him(0), self.light_on_him(44)
+            if place == "drain" and self.on_the_drain():
+                return "space", "Hold", True
+            if self.flat:
+                return ("space", "Hold", True) if close else ("space", "Let go", True) if new or self.load == 1 else nothing
+            return ("space", "Hide", lit) if lit or close and new else nothing
+        if place == "pipe":
+            return self.slides
+        if place == "sea":
+            if self.flat:
+                return ("space", "Let go", True) if self.around > 2 or self.breath > 3 else ("space", "Hold", True)
+            near = [f for f in self.fish if (f.x - him.x) ** 2 + (f.y - him.y) ** 2 < 190 ** 2]
+            return ("space", "Hold", len(near) > 1) if self.meals < 3 or new else nothing
+        if place == "ride":
+            pole = min([p.x - him.x for p in self.poles if not p.hit and p.x > him.x - 40] or [999])
+            fish = min([s.x - him.x for s in self.snacks if s.x > him.x] or [999])
+            if self.calf_comes or pole < 250:
+                return "space", "Hold" if self.flat else "Duck", True
+            if self.flat:
+                return "space", "Let go" if fish < 130 else "Hold", True
+            if min(pole, fish) < 400:
+                return "space", "Duck" if pole < fish else "Hold", False
+        return nothing
+
+    big_leap, slides = None, (None, "", True)
+
+    def light_on_him(self, more):
+        """A light is on him, or so many pixels away from him. The moon counts when it starts to come out."""
+        him = self.him
+        return any([(l.glow.x - him.x) ** 2 + (l.glow.y - him.y) ** 2 < (l.reach + 12 + more) ** 2 for l in self.lights]) or \
+            self.moon > (0 if more else 0.4) and self.moonlit(him.x, him.y)
 
     def gone_by(self, seconds):
         return self.clock is None or self.clock < ALL - seconds
 
-    LINES = {"hall": "Eat the crackers, hide from the light", "drain": "The drain is open, get in!", "pipe": "Down the pipe!",
-             "sea": "Hide in the light, and the fish come", "ride": "Hold Space to duck, let go to leap", "leap": "Woohoo!"}
+    LINES = {"hall": "Eat the crackers, hide from the light", "drain": "The drain is open, get in!", "pipe": "Slide left and right to the crackers",
+             "sea": "Hold Space near the fish", "ride": "Hold Space to duck, let go to leap", "leap": "Woohoo!"}
 
     def tells(self, text=None):
         self.line = text or self.LINES[self.place]
@@ -272,14 +319,15 @@ class Escape(Top):
         """The clouds open and close, and now the whole hall plays red light, green light."""
         while self.place == "hall":
             self.fade("hall_moon", 1, 0.7)
-            for i in range(42):
-                self.moon = i / 42
+            slow = 60 + 10 * self.lost_rounds
+            for i in range(slow):
+                self.moon = (i + 1) / (slow + 1)
                 yield
             self.moon = 1
             yield 2.9
             self.fade("hall_moon", 0, 0.5)
             self.moon = 0
-            yield 2.6
+            yield 2.6 + 0.4 * self.lost_rounds
 
     def forgot_a_bag(self):
         who = Actor("boy-teal-shirt", -30, 268, speed=128)
@@ -323,10 +371,9 @@ class Escape(Top):
         self.shake(5)
         self.sound("whistle")
         self.guard.say(random.choice(("There you are!", "Not again.", "How do you do that?")), 1.8)
-        lost = min(5, self.score)
+        lost = min(4, self.score)
         self.score -= lost
-        if lost:
-            self.float("-%d" % lost, self.him, "bad")
+        self.float("The light got you! -%d" % lost, (clamp(self.him.x, 110, 530), max(96, self.him.y - 30)))
         self.tells()
         self.run(self.carried_back())
 
@@ -380,6 +427,7 @@ class Escape(Top):
                             self.after(0.2, self.whole_row)
                     self.eats(it, it.worth)
         self.eyes.x, self.eyes.y = him.x, him.y - 2
+        self.hints()
 
     def whole_row(self):
         self.score += 3
@@ -391,7 +439,7 @@ class Escape(Top):
     def moves_on(self, dt):
         him = self.him
         was = him.x, him.y
-        him.steer(self.speed, (50, 92, 590, 246) if self.place != "sea" else (40, 100, 600, 250))
+        him.steer(self.speed, (50, 112, 590, 246) if self.place != "sea" else (40, 112, 600, 250))
         dx, dy = him.x - was[0], him.y - was[1]
         far = (dx * dx + dy * dy) ** 0.5
         if far > 0.3:
@@ -405,7 +453,7 @@ class Escape(Top):
         """He presses himself on the wall and takes the color of the spot he's on. Only his eyes stay."""
         him = self.him
         him.stop()
-        self.flat, self.load, self.breath = True, 0, 0.001
+        self.flat, self.load, self.breath, self.busy = True, 0, 0.001, self.time
         him.angle = 0
         self.sound("plop")
         self.on_chair = None
@@ -418,7 +466,8 @@ class Escape(Top):
         him.picture = "octo_flat"
         table = COLORS if self.place in ("hall", "drain") else WATER if self.place == "sea" else None
         c = table[int(clamp(him.y // 16, 0, 18))].split()[int(clamp(him.x // 16, 0, 39))] if table else "8590ac"
-        him.tint = "#" + c
+        # on the whale nobody is looking for him, he only ducks. So there he stays orange
+        him.tint = "#" + c if self.place != "ride" else ORANGE
         him.shines = 0
         self.eyes.alpha = 1
         him.pop(1.12)
@@ -429,10 +478,11 @@ class Escape(Top):
         self.breath += dt
         self.load = min(1, self.load + dt / 0.85)
         x, y = self.lands()
-        self.aim(him, x, y, 18 * self.load + 4)
+        if self.place != "ride":
+            self.aim(him, x, y, 18 * self.load + 4)
         if self.breath > BREATH - 0.8:
             # he can't hold his breath any longer
-            him.tint = "#e07a34" if int(self.time * 9) % 2 else "#a0a0b0"
+            him.tint = ORANGE if int(self.time * 9) % 2 else "#a0a0b0"
 
     def lands(self):
         him = self.him
@@ -453,7 +503,7 @@ class Escape(Top):
                 self.way = dx / d, dy / d
                 far = min(far, max(d, 40))
         dx, dy = self.way
-        return clamp(him.x + dx * far, 50, 590), clamp(him.y + dy * far, 92 if self.place != "sea" else 100, 246)
+        return clamp(him.x + dx * far, 50, 590), clamp(him.y + dy * far, 112, 246)
 
     points = False
 
@@ -468,6 +518,8 @@ class Escape(Top):
         x, y = self.lands()
         self.unfolds()
         self.tries += 1
+        self.busy = self.time
+        self.hides += self.breath > 0.3
         self.breath = 0.001 if self.breath > BREATH else 0
         if self.load < 0.16:
             return                                                  # only a tap. For a leap he has to press himself down first
@@ -531,11 +583,11 @@ class Escape(Top):
             lit.was_on = True
         if lit and self.free and self.breath < 0.2:
             self.seen += dt
-            if self.seen > SEEN and not self.jumps:
+            if self.seen > SEEN + 0.25 * self.lost_rounds and not self.jumps and (self.hides or self.clock):
                 return self.gets_caught()
         elif not lit:
             self.seen = max(0, self.seen - dt)
-        him.bar = self.seen / SEEN if self.seen > 0.06 else None
+        him.bar = min(1, self.seen / (SEEN + 0.25 * self.lost_rounds)) if self.seen > 0.06 else None
 
     on_chair = None
     drift = 0, 0
@@ -567,12 +619,11 @@ class Escape(Top):
 
     def down_the_drain(self):
         """He has no bones, so he fits through every hole that's bigger than his beak."""
-        him, till, told = self.him, self.time + 10, False
+        him, till = self.him, self.time + 10
         while self.time < till and not (self.flat and self.on_the_drain()):
-            if self.free and self.on_the_drain() and not told:
-                told = True
-                self.tells("Hold Space, he fits through")
-                self.shows_space()
+            line = "Hold Space, he fits through" if self.free and self.on_the_drain() else self.LINES["drain"]
+            if line != self.line:
+                self.tells(line)
             yield
         self.point()
         while self.carried:                                         # first he has to be back from his tank
@@ -588,7 +639,7 @@ class Escape(Top):
         self.place = "gone"
         him.picture = "octo_thin"
         self.sound("bottle")
-        self.tells("No bones, so he fits through every hole")
+        self.tells("No bones. He fits through every hole")
         for i in range(46):
             him.y = 212 + i * 1.3
             him.x = DRAIN[0] + math.sin(i * 0.9) * 2.5
@@ -621,7 +672,7 @@ class Escape(Top):
         him.picture, him.scale, him.alpha, him.shines = "octo", 0.62, 1, 90
         self.darkness = 0.12
         self.free = True
-        a, till, next_one, n = math.pi / 2, self.time + 6.4, self.time + 0.3, 0
+        a, till, next_one, n, got = math.pi / 2, self.time + 6.6, self.time + 0.3, 0, 0
         self.sound("slide")
         self.floats = floats = []
         turn = random.choice((-1, 1))
@@ -638,7 +689,7 @@ class Escape(Top):
             if self.time > next_one and self.time < till - 1.2:
                 next_one = self.time + 0.24
                 n += 1
-                b = math.pi / 2 + turn * n * 0.34
+                b = math.pi / 2 + turn * n * (0.3 - 0.03 * self.lost_rounds)
                 it = Actor("cracker", 323, 154, joint="middle", shadow=False, scale=0.2, worth=1, row=None, shines=14)
                 it.to, it.k = b, 0
                 floats.append(it)
@@ -646,12 +697,20 @@ class Escape(Top):
                 it.k += self.dt / 1.15
                 k = it.k ** 1.8
                 it.x, it.y, it.scale = 323 + math.cos(it.to) * 118 * k, 154 + math.sin(it.to) * 92 * k, min(1, 0.25 + 0.8 * k)
-                if it.k > 0.85 and (it.x - him.x) ** 2 + (it.y - him.y) ** 2 < 46 ** 2:
+                if it.k > 0.8 and (it.x - him.x) ** 2 + (it.y - him.y) ** 2 < 54 ** 2:
                     floats.remove(it)
+                    got += 1
                     self.eats(it)
                 elif it.k > 1.4:
+                    got = 0
                     floats.remove(it)
                     it.remove()
+            # the key that brings him to the next one, until he has found out how it goes
+            self.slides = None, "", True
+            if floats and got < 4:
+                off = (floats[0].to - a + math.pi) % (2 * math.pi) - math.pi
+                if abs(off) > 0.2:
+                    self.slides = "left" if (off > 0) == (math.sin(a) > 0) else "right", "Slide", True
             yield
         for it in floats + [tunnel]:
             it.remove()
@@ -688,15 +747,14 @@ class Escape(Top):
         for i in range(12):
             self.new_fish(random.randint(200, 600))
         self.tells()
-        self.shows_space()
-        yield self.until(lambda: self.time > self.sea_till - SEA + 8)
-        self.news("They want squid. Watch out for the hooks", 3.4)
+        yield self.until(lambda: self.time > self.sea_till - SEA + 9)
+        self.news("Stay away from the hooks", 3.4)
         self.boat("boat_row", 200, 80, 45, 2, comes=-120)
         for c in self.cones:
             self.hangs_a_hook(c)
         yield self.until(lambda: self.time > self.sea_till - SEA + 16)
         # and now a whole swarm that swims in a ball, because something big is behind it
-        self.news("A whole swarm! Leap right through it", 3.4)
+        self.news("A whole swarm! Hold Space next to it", 3.4)
         self.sound("flock")
         self.ball = [700, 170]
         for i in range(14):
@@ -726,7 +784,7 @@ class Escape(Top):
         self.cones.append({"home": x, "side": side, "x": x + side, "at": comes if comes is not None else x, "y": y, "turn": turn, "boat": boat, "cone": cone, "glow": glow, "jig": None, "line": None})
 
     def hangs_a_hook(self, c):
-        c["jig"] = Actor("jig", c["x"], 90, joint="middle", shadow=False, shines=20)
+        c["jig"] = Actor("fish_hook", c["x"], 90, joint="middle", shadow=False, shines=34)
         c["line"] = Line([], "#e8dcae", 1, layer="floor")
         c["down"] = self.time
         self.stuff += [c["jig"], c["line"]]
@@ -757,8 +815,8 @@ class Escape(Top):
             if jig:
                 deep = min(1, (now - c["down"]) / 1.5)
                 jig.x, jig.y = c["x"] + 24 + 6 * math.sin(now * 2), 84 + deep * (82 + 66 * math.sin(now * 0.8 + c["turn"] * 2))
-                c["line"].points = [(c["x"] + 26, 62), (jig.x, jig.y - 10)]
-                if self.free and not self.flat and not self.jumps and (jig.x - him.x) ** 2 + (jig.y - him.y) ** 2 < 34 ** 2:
+                c["line"].points = [(c["x"] + 26, 62), (jig.x, jig.y - 24)]
+                if self.free and not self.flat and not self.jumps and deep == 1 and (jig.x - him.x) ** 2 + (jig.y - him.y) ** 2 < (34 - 3 * self.lost_rounds) ** 2:
                     self.hooked(c)
         if now > self.next_bubble:
             self.next_bubble = now + 0.5
@@ -797,10 +855,9 @@ class Escape(Top):
             if abs(f.vx) > 16:
                 f.flip = f.vx < 0
         self.around = near
-        if self.flat and near > 2 and self.line != "Now let go, and grab them!":
-            self.tells("Now let go, and grab them!")
-        elif not self.flat and not self.jumps and self.line == "Now let go, and grab them!":
-            self.tells()
+        line = self.LINES["sea"] if not self.flat else "Now let go, and grab them!" if near > 2 else "Keep holding, the fish come to you"
+        if line != self.line and not self.jumps and self.free:
+            self.tells(line)
         if len([f for f in self.fish if not f.swarm]) < 12 and now > self.next_fish:
             self.next_fish = now + 0.45
             self.new_fish(random.choice((14, 640)))
@@ -819,6 +876,7 @@ class Escape(Top):
             self.burst("stars", self.him, self.held_fish)
             self.him.pop(1.25)
             self.score += self.held_fish
+            self.meals += 1
             self.tells()
         self.held_fish = 0
 
@@ -830,25 +888,25 @@ class Escape(Top):
 
     def voice_at(self, x, y, text):
         """Somebody up there says something, right under the line on top."""
-        who = Actor("jig", x, y, alpha=0, shadow=False)
-        who.say(text, 1.6)
-        self.after(1.8, who.remove)
+        who = Actor(None, x, y, shadow=False)
+        who.say(text, 1.1)
+        self.after(1.2, who.remove)
 
     def pulled_up(self, c):
         """They wanted something else."""
         him, x, y, t = self.him, self.him.x, self.him.y, 0
         while t < 0.7 and self.place == "sea":
             t += self.dt
-            him.x, him.y = x + (c["x"] + 20 - x) * min(1, t / 0.7), y + (92 - y) * min(1, t / 0.7)
+            him.x, him.y = x + (c["x"] + 20 - x) * min(1, t / 0.7), y + (136 - y) * min(1, t / 0.7)
             yield
         if self.place != "sea":
             return                                                  # the whale was faster, and she takes him along
-        self.voice_at(clamp(c["x"], 90, 550), 124, "That's no squid.")
+        self.voice_at(him.x + (130 if him.x < 320 else -130), 146, "That's no squid.")
         lost = min(3, self.score)
         self.score -= lost
-        self.float("-%d" % lost, him, "bad")
+        self.float("The hook got you! -%d" % lost, (clamp(him.x, 110, 530), 216))
         self.tells()
-        yield 0.7
+        yield 1.1
         if self.place == "sea":
             self.sound("splash")
             self.burst("drops", (him.x, 70), 10)
@@ -879,7 +937,9 @@ class Escape(Top):
         # kelp close to us, it goes by faster than everything else
         self.calf = Actor("whale", 760, 290, shadow=False, swings=3, scale=0.42, tint="#7fa8b4", alpha=0.85, layer="floor")
         self.kelps = [Actor(name, 700 + 460 * i, 356 + 16 * (i % 2), layer="air", shadow=False, joint="bottom", swings=3, home=700 + 460 * i) for i, name in enumerate(("kelp_left", "kelp_right", "kelp_left"))]
-        self.job("Get on!", "%d snacks" % self.score)
+        self.load = 0
+        him.layer = "front"                                                  # nothing that goes by covers him
+        self.job("Here comes your ride!", "%d snacks" % self.score)
         self.poles = []
         t = 0
         while t < 1.3:
@@ -889,17 +949,19 @@ class Escape(Top):
             him.x = 420 - 130 * min(1, t / 1.2)
             yield
         him.x, him.y = 290, 138
+        eyes = self.eyes
+        eyes.remove()                                                        # and his eyes are in front of him again
+        self.eyes = Actor("octo_eyes", him.x, him.y, joint="middle", shadow=False, alpha=0, layer="front")
         him.pop(1.3)
         self.sound("bubbles")
         self.free = True
         self.tells()
-        self.shows_space()
         till = self.time + RIDE - 3
         n, next_x = 0, 760
         plan = "bow pole bow pole bow both bow pole both bow both both".split()
-        fast = 235
+        fast = 225 - 15 * self.lost_rounds
         while self.time < till:
-            fast = min(390, fast + 8 * self.dt)
+            fast = min(380, fast + 8 * self.dt)
             self.camera += fast * self.dt
             whale.x = self.camera + 190
             whale.y = 330 + 5 * math.sin(self.time * 1.6)
@@ -931,7 +993,7 @@ class Escape(Top):
                 if kind != "bow":
                     self.poles.append(Actor("poles", next_x + 40, 112, shadow=False, hit=False))
                     next_x += 210
-                next_x += 110
+                next_x += 110 + 30 * self.lost_rounds
             for it in list(self.poles) + list(self.snacks):
                 if it.x < self.camera - 60:
                     (self.poles if it in self.poles else self.snacks).remove(it)
@@ -1015,7 +1077,7 @@ class Escape(Top):
         pole.wiggle()
         lost = min(2, self.score)
         self.score -= lost
-        self.float("Ouch! -%d" % lost, self.him, "bad")
+        self.float("Hold Space to duck! -%d" % lost, (self.him.x, 96))
         self.tells()
 
     # ---- home
@@ -1046,7 +1108,7 @@ class Escape(Top):
         self.tells("Hold Space!")
         self.shake(8, 0.6)
         self.load = t = 0
-        key, squat = Key("space", 400, 130), False
+        squat, self.big_leap = False, ("space", "Hold", True)
         while t < 3.6:
             t += self.dt
             k = min(1, t / 2.1)
@@ -1066,10 +1128,11 @@ class Escape(Top):
                 him.scale = 1 - 0.14 * self.load + (0.03 * math.sin(t * 40) if self.load == 1 else 0)
                 if k == 1 and self.line != "Let go!":
                     self.tells("Let go!")
+                    self.big_leap = "space", "Let go", True
             elif squat and t > 1.2:
                 break
             yield
-        key.remove()
+        self.big_leap = None
         him.scale = 1
         self.run(self.falls_back(whale))
         yield from self.sails()
@@ -1153,7 +1216,7 @@ class Escape(Top):
                 want = clamp((self.mouse[0] - him.x) / 50, -1, 1)
             vx += (want * 270 - vx) * min(1, dt * 4)
             vy = min(vy + 240 * dt, 30 + 5 * t)
-            him.x, him.y = clamp(him.x + vx * dt, 40, 600), max(70, him.y + vy * dt)
+            him.x, him.y = clamp(him.x + vx * dt, 40, 600), max(88, him.y + vy * dt)
             if t < 0.75:
                 # head over heels
                 him.picture, him.angle = "octo_leap", -60 + 480 * t
@@ -1178,6 +1241,8 @@ class Escape(Top):
                         flock.remove(f)
                         self.eats(f, f.worth)
             self.flock = flock
+            up = [f for f in flock if t > f.since + 0.2]
+            self.big_leap = (("left", "right")[up[0].x > him.x], "Steer", True) if up and t < 3.4 and abs(up[0].x - him.x) > 40 else None
             yield
         self.sound("splash_big")
         self.shake(9, 0.6)
@@ -1185,7 +1250,7 @@ class Escape(Top):
             self.burst("drops", (him.x - 30 + 30 * i, 240), 10)
         for f in flock:
             f.remove()
-        self.flock = []
+        self.flock, self.big_leap = [], None
 
     follows_mouse = False
     flock = ()

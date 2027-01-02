@@ -2,16 +2,16 @@
 import math
 import random
 
-from minigame import Actor, Key, clamp
+from minigame import Actor, clamp
 
 from glass import GLASS
 from hall import FOAM, TEAM, Girl, Hall
 from swings import FOAM as FLOOR
-from swings import HIGH, LOW, Axle, Flyer, Held, Mat, Pendulum, Post, Swinger, Wheel, bird
+from swings import BACK, HIGH, LOW, Axle, Flyer, Held, Mat, Pendulum, Post, Swinger, Wheel, bird
 from tower import MX, MY, SIDES, WALL, Tower
 
 DAY = 5.2                                              # seconds
-STARS = (50, 100, 130)
+STARS = (65, 115, 145)
 TURN = 3                                               # every time around on the clock is worth that many flips
 LAST = 16                                              # and he has that many seconds for it
 ROWS = (1, 1, 2, 3, 3, 4, 3, 4, 4, 5)                  # so many bars come before the next mat
@@ -22,33 +22,34 @@ COUNTS = ("One!", "Two!", "Three!", "Four!", "Five!", "Six!", "Let go!", "Let go
 
 class FifteenDays(Hall):
     title = "Fifteen Days"
-    how = "Hold Space to hang on, let go to fly, and hold again to catch. The later you let go, the more flips you do. %d flips get you three stars." % STARS[2]
-    controls = [("space", "hang on"), ("click", "hang on")]
+    how = "Hold Space to hang on, let go on the way up, and hold again to catch the next bar. At the end you hang on the big clock, and every time around is 3 flips. You get three stars for %d flips." % STARS[2]
+    controls = [("space", "hold to hang on"), ("click", "hold to hang on")]
     goals = ("%d flips" % STARS[0], "%d flips" % STARS[1], "%d flips" % STARS[2])
+    first_star = ("%d flips" % int(STARS[0] * 0.8), "%d flips" % int(STARS[0] * 0.6))
     school = "You need 15 days of practice before your first meet, more than in any other sport."
     sounds_like = "gym"
     scene, backs, bounds, windows = "tower", [("tower_wall", -34, WALL), ("tower", -34, 0)], (0, 0, 40000, 300), GLASS + SIDES
 
     def start(self):
         self.made, self.gone, self.row, self.high, self.seen = 0, 0, 0, 0, set()
+        self.needs = (int(STARS[0] * (1, 0.8, 0.6)[min(2, self.lost_rounds)]),) + STARS[1:]            # after a lost round the first star is cheaper
         self.last, self.look = False, None
-        self.left, self.axle, self.there, self.bell = LAST, None, None, False              # the seconds on the clock
+        self.left, self.axle, self.there = LAST, None, None              # the seconds on the clock
         self.tally, self.told, self.news, self.line = {"clock": 0, "mats": 0}, set(), ("", 0), None
         self.tower = Tower(self)
+        self.bars = None
         self.thor = Flyer()
         self.bars = Swinger(self, self.thor)
         self.bars.on, self.bars.x = Mat(self, 180), 164
         self.far = 180
         self.more()
         self.bars.stands(0)
-        self.key = Key("space", 206, 190)
         self.tell()
 
     def play(self):
         self.line = None
         self.tell()
-        yield self.until(lambda: self.bars.lets or self.time > 40)
-        self.key.remove()
+        yield self.until(lambda: self.bars.lets or self.time > 30)
         while self.gone < 14:
             yield
             self.gone = min(14, self.gone + self.dt / DAY)
@@ -59,16 +60,21 @@ class FifteenDays(Hall):
         text, till = self.news
         after = "day %d of 15" % min(15, int(self.gone) + 1)
         if self.time >= till:
-            text = "As many flips as you can!"
+            lets = self.bars.lets if self.bars else 0
+            text = "Hold Space to hang on!" if lets < 1 else "Let go on the way up, hold to catch!" if lets < 7 else "Let go while the number is big!"
         if self.axle:
-            text, after = "Every turn is %d flips!" % TURN, "%d s left" % math.ceil(self.left)
+            text = "Hold Space to hang on the clock!" if self.bars.state == "stands" else "Hold on, every turn is %d flips!" % TURN
+            after = "%d s left" % math.ceil(self.left)
             if self.left <= 0:
                 text, after = "Now let go and land it!" if self.bars.state in ("turns", "flies") else "One last time, and land it!", "it's morning"
-            elif self.bell or self.axle.falls or self.bars.rounds > 2:
-                text, self.bell = "Let go when the bell rings!", True
+            elif self.left < 1.5 and self.bars.state != "stands" and self.line:
+                text = self.line[0]                    # it's over in a moment, so there's nothing new to read
+            elif self.bars.rounds > 2 and self.bars.state != "stands":
+                text = "Let go when the bell rings!"
         if self.gone >= 15:
             text, after = "All 15 days are done!", "the meet is today"
-        line = text, "%s, %s" % (self.flips(self.made), after)
+        left = [n for n in self.needs if n > self.made]
+        line = text, "%s, %s" % ("%d of %d flips" % (self.made, left[0]) if left else self.flips(self.made), after)
         if line != self.line:
             self.line = line
             self.call(*line)
@@ -117,7 +123,7 @@ class FifteenDays(Hall):
         self.sound("tick")
 
     def let_go(self):
-        self.key.remove()
+        self.tell()
 
     def flipped(self, many):
         self.sound("flip")
@@ -135,7 +141,7 @@ class FifteenDays(Hall):
     def adds(self, many):
         self.made += many
         self.tell()
-        for i, needs in enumerate(STARS):
+        for i, needs in enumerate(self.needs):
             if self.made >= needs:
                 self.earn(i + 1)
 
@@ -200,7 +206,6 @@ class FifteenDays(Hall):
         self.cat = Actor("cat-asleep", self.look + 545, 250, z=17, shadow=False)          # of course it sleeps right where he has to land
         self.tell()
         yield from self.turn_the_clock(mat)
-        self.key.remove()
         yield from self.ending()
 
     def goes(self, done):
@@ -215,8 +220,6 @@ class FifteenDays(Hall):
         bars, axle, there, tower = self.bars, self.axle, self.there, self.tower
         while True:
             bars.ahead = [axle]
-            self.key.remove()
-            self.key = Key("space", bars.on.x + (30 if bars.on is mat else -66), 190, alpha=0 if bars.state != "stands" else 1)
             if bars.on is mat:                                         # nothing goes on before he holds it
                 yield self.until(lambda: bars.state != "stands", LAST)
                 if bars.state == "stands":
@@ -225,8 +228,8 @@ class FifteenDays(Hall):
                     return
             yield from self.goes(lambda: bars.state != "stands" or self.left <= 0)
             if bars.state == "stands":                                 # he's over there already when it gets morning
+                bars.ahead = []                                        # and nobody jumps off again while everybody is happy
                 return
-            self.key.remove()
             yield from self.goes(lambda: bars.state == "turns")
             bars.ahead = [there]
             self.point(there.things[0] if self.tally["mats"] < 1 else None)
@@ -324,7 +327,7 @@ class FifteenDays(Hall):
 
     def update(self, dt):
         bars = self.bars
-        bars.speed = 150 if bars.lets < 1 else 190 + 60 * min(1, self.gone / 14)
+        bars.speed = (120 if bars.lets < 2 else 150 + 100 * min(1, self.gone / 12)) * (1, 0.9, 0.8)[bars.lost]
         bars.update(dt)
         here = bars.on.x
         if bars.state in ("flies", "jumps", "climbs") and bars.ahead:
@@ -342,5 +345,11 @@ class FifteenDays(Hall):
     def demo(self):
         yield 0.5
         while True:
-            yield self.hold("space", 0.3 + max(0.1, self.bars.until(52)))
-            yield 0.7
+            bars = self.bars
+            bars.t, was = 0, bars.t                                    # he counts from when he gets hold of it
+            swing = bars.until(58, BACK)
+            bars.t = was
+            yield self.hold("space", (0.34 if bars.state == "stands" else max(0, bars.due - bars.t)) + swing)
+            yield 0.45
+            while bars.state not in ("flies", "stands") or bars.state == "flies" and bars.ahead[0].lands or bars.state == "stands" and bars.t < 0.5:
+                yield

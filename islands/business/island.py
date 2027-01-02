@@ -20,7 +20,7 @@ island(
     hello={
         1: ["Hi, I'm {host}. I teach the business classes, where you learn how to sell things and run a store.",
             "Everybody starts small. You get a stool and five bags of chips, and people who wait for the ferry are hungry.",
-            "Slide a bag to everybody who comes, and get the money when it slides back. Can you make 60 dollars today?"],
+            "Slide one bag to each person, or hold Space for a long line. Get the money when it slides back. Can you make 80 dollars?"],
         2: ["This year you're in the student store. It's a real store at our school, and students run it as a class.",
             "You roll along the shelves on the ladder, grab what people want and drop it into their hands before they leave."],
         3: ["You're the manager of the student store now, and tonight it's open at the harbor, on four boats.",
@@ -53,7 +53,7 @@ island(
     },
     visitor="Only students in the business classes can work in the store. You can still look around.",
     board=["In the business classes you learn how to sell things, run the student store and plan your own business.",
-           "Intro to Business and Marketing comes first. It's one semester, and 9th graders can take it.",
+           "Intro to Business and Marketing comes first. It's half a year, and 9th graders can take it.",
            "After that you can take Retail Management, that's the student store, or Entrepreneurship, your own business.",
            "DECA is the business club. It meets on {days of deca} from {time of deca} in {where of deca}, with {host of deca}.",
            until("2027-01-14", "DECA gives good student stores a certificate. The papers for it are due January 14, 2027.")],

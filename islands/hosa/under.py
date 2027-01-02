@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, chance, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Words, chance, clamp, pictures
 
 from toys import Rip, Toy, path
 
@@ -14,12 +14,14 @@ LANE, TOYS, TOP, HERO = 280, 262, 84, 200
 # what's right about her prints, and whose the other ones are
 RULES = [("Follow the round prints with four toes", ("print_duck", "print_wheels", "print_ball")),
          ("She has no claws. A dog does", ("print_dog",)),
-         ("Old prints have dust in them. Hers are fresh", ("print_old", "print_dog"))]
+         ("Skip the dusty prints. Hers are fresh", ("print_old", "print_dog"))]
 FORKS = 11
+DUST, DUST_LOW = 0.5, 20
 # what lies around under a bed, and how high it is
 LOST = [("toy_shoe", 30), ("toy_duck", 32), ("toy_bus", 27), ("toy_king", 20), ("toy_pencil", 9)]
 BEASTS = "elephant panther rabbit giraffe".split()
 NIGHT = "#4a5486"
+INK = "#3a3450"
 
 
 class Fork:
@@ -30,8 +32,10 @@ class Fork:
         self.wide = (290, 330, 360)[n % 3]
         self.left, self.right, self.middle = x, x + self.wide, x + self.wide / 2
         self.pile = Actor("pile_%d" % (n % 3 + 1), self.middle, TOYS, shadow=False)
-        self.trail = []
+        self.trail, self.dust = [], []
         for i in range(self.wide // 62):
+            # dark prints on a dark floor are hard to see, so there's pale dust under the ones down here
+            self.dust.append(Actor("glow", x + 6 + i * 62, LANE + 10, z=-DUST_LOW, layer="floor", shadow=False, tint="#b9b4dc", alpha=0.8, scale=DUST))
             for high in (True, False):
                 hers = high == up
                 p = Actor("print_cat" if hers else other, x + 36 + i * 62 + (0 if high else -30), TOYS + 1 if high else LANE + 14,
@@ -39,7 +43,7 @@ class Fork:
                 self.trail.append(p)
 
     def parts(self):
-        return [self.pile] + self.trail
+        return [self.pile] + self.trail + self.dust
 
     def shows(self):
         self.helps = True
@@ -50,12 +54,13 @@ class Fork:
 class UnderTheBed(Game):
     title = "Who Took His Heart?"
     how = "Somebody took the bear's heart. Follow the right prints under his bed and stay ahead of the vacuum."
-    controls = [("space", "jump"), ("click", "jump"), ("hold", "jump high")]
+    controls = [("arrows", "walk, and drive later"), ("space", "jump, hold it to jump high"), ("mouse", "click to jump, hold it to walk or drive there")]
+    arrows_by = "click"
     backs = [("under_wall", -42, 0.45), ("under_floor", 198, 1)]
     bounds = (0, 0, 30000, 300)
     darkness = 0.12
     sounds_like = "room"
-    goals = (135, 560, 750)
+    goals = (160, 560, 750)
     school = "HOSA helped at the winter night for elementary school kids here in December 2025."
 
     def start(self):
@@ -72,6 +77,9 @@ class UnderTheBed(Game):
         self.cone = Actor("cone", HERO + 32, 250, layer="screen", shadow=False, joint="top", angle=-90, alpha=0, tint="#ffd27a")
         self.lamp = Actor("flashlight", 0, 0, shadow=False, alpha=0)
         self.blink = Actor("glow", 0, 340, layer="air", shadow=False, alpha=0, tint="#ff3a34")
+        self.tip = KeyPlate(None, "", self.thor, 0, 0)
+        self.jumped, self.picked, self.other = 0, 0, None
+        self.easy = 1 - 0.07 * min(3, self.lost_rounds)
         # the bed lies over everything until he slides down
         self.bed = [Actor("bed", 320, 342, layer="floor", shadow=False), Actor("giant_shut", 280, 228, shadow=False, tint="#a9a4bc"),
                     Actor("giant_belly", 292, 334, shadow=False, tint="#b8a8b4"), Actor("hole", 292, 335, z=52, shadow=False)]
@@ -94,10 +102,10 @@ class UnderTheBed(Game):
     def case(self):
         """His heart is gone. First of all somebody takes a photo, before anybody touches anything."""
         self.mode, self.snapped = "photo", False
-        self.call("His heart is gone. Take a photo before you touch anything")
-        key = Key("space", 118, 214)
+        self.call("His heart is gone. Take a photo first")
+        self.tip.show("space", "Photo")
         yield self.until(lambda: self.snapped, 5)
-        key.remove()
+        self.tip.show()
         self.mode = None
         self.sound("shutter")
         self.bed[3].flash()
@@ -105,6 +113,7 @@ class UnderTheBed(Game):
         self.bed.append(Actor("sign_one", 208, 336, z=58, shadow=False))
         self.photo = Actor("photo", 292, 260, layer="screen", shadow=False, scale=0.4)
         self.photo.attach(Actor("print_cat", layer="screen", shadow=False), 0, -20)
+        self.photo.attach(Words("Hers", color=INK, layer="screen"), 0, -3)
         self.photo.glide(596, 104, 0.5)
         self.photo.grow(1, 0.5)
         self.gets(10, self.thor)
@@ -116,11 +125,12 @@ class UnderTheBed(Game):
             self.sound("tap")
             yield 0.22
         self.bed += trail
-        self.call("Somebody left prints. Follow them", "Hold right")
-        self.mode, key = "follow", Key("right", 170, 250)
+        self.call("Somebody left prints. Follow them", "Hold the button on the right" if self._mousy else "Hold right")
+        self.mode = "follow"
+        self.tip.show("right", "Walk")
         since = self.time
         yield self.until(lambda: self.thor.x > 610 or self.time - since > 7)
-        key.remove()
+        self.tip.show()
         self.mode = None
 
     def down(self, seconds=1.1):
@@ -165,7 +175,8 @@ class UnderTheBed(Game):
         # never the same way three times
         ups = [f.up for f in self.old[-2:]]
         up = (True, False)[n] if n < 2 else not ups[0] if ups[0] == ups[1] else chance(0.5)
-        f = Fork(x, n, up, random.choice(RULES[rule][1]), n < 1)
+        # after a lost round the first one of every kind shines too
+        f = Fork(x, n, up, random.choice(RULES[rule][1]), n < 1 or self.lost_rounds and n % 4 == 0)
         self.forks.append(f)
         self.old.append(f)
         self.next = f.right + 60
@@ -173,7 +184,7 @@ class UnderTheBed(Game):
     def lies(self, x, n):
         picture, high = LOST[self.count % len(LOST)]
         self.count += 1
-        t = Actor(picture, x, LANE - 3, shadow=False, hard=high, passed=False, rolls=picture == "toy_pencil")
+        t = Actor(picture, x, LANE - 3, shadow=False, hard=high, passed=False, costs=0 if self.count == 1 else 5, rolls=picture == "toy_pencil")
         self.toys.append(t)
         for off, z in ((-36, 42), (0, 60), (36, 42)):
             self.tufts.append(Actor("tuft", x + off, LANE + 1, z=z, shadow=False, hovers=2, scale=0.7, tint="#ffe9cf"))
@@ -224,7 +235,7 @@ class UnderTheBed(Game):
             self.empty = 0 if self.useful or on_top or tried else self.empty + 1
             if self.empty > 1:
                 # 10, 40 and then 70, so hopping around all the time never gets anybody a star
-                self.bad(t, "Dust", min(70, 30 * self.empty - 50))
+                self.minus("Nothing to jump over", min(70, 30 * self.empty - 50))
                 self.burst("smoke", (t.x + 12, t.y - 8), 6)
                 t.say("Achoo!", 0.7)
         self.hops = False
@@ -242,6 +253,7 @@ class UnderTheBed(Game):
                 one.passed = self.useful = True
                 if 28 < one.x - self.from_ < 128:
                     self.score += 5
+                    self.jumped += 1
                     self.gap = min(260, self.gap + 12)
             if one.x < self.camera - 60 or self.vac and one.passed and one.x < self.vac.x + 96:
                 if one.x > self.camera - 40:
@@ -283,7 +295,8 @@ class UnderTheBed(Game):
             self.gap = min(260, self.gap + 45)
             self.blink.alpha = 0.9
         else:
-            self.bad(self.thor, "Not hers", 30)
+            # the very first one is only there to learn it
+            self.minus("Not hers", 30 if f.n else 0)
             self.row = 0
             self.gap -= 80
             self.burst("smoke", (self.thor.x + 30, self.thor.y - self.high - 20), 7)
@@ -301,18 +314,27 @@ class UnderTheBed(Game):
         rule = (f.n + 1) // 4
         if f.n + 1 < FORKS and (f.n + 1) % 4 == 0:
             self.call(RULES[rule][0])
-            self.shows(rule)
+            self.shows(RULES[rule][1][0])
 
-    def shows(self, rule):
-        """The photo in the corner always has one of hers, and next to it whose the others are."""
+    def shows(self, other):
+        """The photo in the corner always has one of hers, and next to it there's one that isn't."""
         if self.photo:
             self.photo.pop(1.3)
+            if self.other:
+                self.other.remove()
+            self.other = Actor("photo", 538, 104, layer="screen", shadow=False)
+            self.other.attach(Actor(other, layer="screen", shadow=False), 0, -20)
+            self.other.attach(Words("Not hers", color="#a8322c", layer="screen"), 0, -3)
+            self.other.pop(1.3)
         self.sound("card")
 
     def trips(self, one):
         self.gap -= 40
         self.slowed, self.rolls = 0.55, 0.5
-        self.bad(None, None, 5)
+        # he jumped too late, or he came down on it, or he didn't jump at all
+        what = "Too late" if self.airborne and self.up > 0 else "Too early" if self.airborne or one.x - self.from_ < 200 else "Jump over it"
+        self.minus(what, one.costs)
+        self.jumped = 0
         self.sound("crate")
         self.shake(3, 0.2)
         one.toss(one.x + 90, LANE - 20, 0.6, 60)
@@ -335,8 +357,7 @@ class UnderTheBed(Game):
         self.mode = "caught"
         self.sound("blow")
         self.shake(5, 0.3)
-        self.score = max(0, self.score - 10)
-        self.thor.say("My tail!", 1.3)
+        self.minus("It caught you", 10)
         t = self.time
         while self.time - t < 1.7:
             self.thor.x = self.vac.x + 30 + self.speed * self.dt
@@ -365,6 +386,7 @@ class UnderTheBed(Game):
             self.torch_on = 1
             yield 0.16
         self.torch_on, self.darkness = 0, 0.97
+        self.call("The light is out. Keep going")
         self.sound("breaker")
         self.vac.glide(self.vac.x - 100, self.vac.y, 1)
         v, self.vac = self.vac, None
@@ -373,9 +395,13 @@ class UnderTheBed(Game):
         self.cat = c = Actor("cat_runs", self.thor.x + 330, LANE + 4, shadow=False)
         self.sound("purr")
         self.call("That's her! Jump where she jumps")
+        # nobody needs the photos any more
+        self.photo.glide(740, 104, 0.5)
+        if self.other:
+            self.other.glide(700, 104, 0.5)
         yield 0.7
-        self.mode, self.speed, self.near, self.gap, self.shelf = "dark", 255, 230, 180, []
-        x, self.spots = self.thor.x + 560, []
+        self.mode, self.speed, self.near, self.gap, self.shelf = "dark", 255 * self.easy, 230, 180, []
+        x, self.spots, self.jumped = self.thor.x + 640, [], 0
         for i in range(9):
             self.spots.append([x, False, False])
             x += 330 - i * 14
@@ -422,7 +448,6 @@ class UnderTheBed(Game):
         for one in self.toys + self.tufts + self.shelf:
             one.remove()
         self.toys, self.tufts, self.shelf = [], [], []
-        self.photo.glide(740, 60, 0.5)
         x = self.camera
         self.thor.picture = "thor_belly"
         self.thump_ = self.thor.glide(x + 96, LANE, 0.4)
@@ -440,14 +465,15 @@ class UnderTheBed(Game):
         self.darkness = 0.84
         self.sound("purr")
         self.mode, self.open_, since = "sneak", False, self.time
-        self.call("Stand still when she looks", "Hold right")
         self.hissed = 0
         while self.thor.x < x + 296 and self.time - since < 13:
             self.open_ = not self.open_
             self.mom.picture = "cat_open" if self.open_ else "cat_shut"
+            self.call("Stand still when she looks", "Her eyes are open. Wait" if self.open_ else "Her eyes are shut. Hold %s" % ("the button on the right" if self._mousy else "right"))
             if self.open_:
                 self.mom.pop(1.01)
-            till = self.time + (1.0 if self.open_ else 1.25)
+            self.looks_since = self.time
+            till = self.time + (1.0 if self.open_ else 1.6)
             while self.time < till and self.thor.x < x + 296:
                 self.shut_soon = not self.open_ and till - self.time < 0.4
                 if till - self.time < 0.25:
@@ -462,9 +488,10 @@ class UnderTheBed(Game):
         moves = self.held("right") or self.held("space") or (self.mouse_down and self.mouse)
         if moves and self.hissed <= 0:
             self.thor.x += 74 * dt
-            if self.open_:
+            # nobody stops in the same moment
+            if self.open_ and self.time - self.looks_since > 0.3 + 0.1 * self.lost_rounds:
                 self.hissed = 0.7
-                self.bad(self.thor, None, 10)
+                self.minus("She saw you", 10)
                 self.mom.wiggle()
                 self.mom.say("Hsss!", 0.7)
                 self.sound("blow")
@@ -493,10 +520,10 @@ class UnderTheBed(Game):
         self.on_top = [k]
         yield 0.3
         yield self.thor.toss(v.x - 6, v.y + 1, 0.4, 50, z=52)
-        self.call("Pick up her kittens. It's warm on the vacuum", "1 of 4")
+        self.call("Drive to her kittens and pick them up", "1 of 4")
         for i, one in enumerate(self.kids):
             one.picture, one.wait, one.way = "kitten_runs", 0.3 + i * 0.3, 0
-        self.mode, self.until_ = "ride", self.time + 13
+        self.mode, self.until_, self.picked = "ride", self.time + 13, self.time - 9
         self.darkness = 0.55
         yield self.until(lambda: not self.kids, 14)
         self.mode = None
@@ -527,8 +554,9 @@ class UnderTheBed(Game):
                 self.on_top.append(one)
                 if far < 78:
                     self.gets(40, one)
+                    self.picked = self.time
                 self.sound("cloth")
-                self.call("Pick up her kittens. It's warm on the vacuum", "%d of 4" % len(self.on_top))
+                self.call("Drive to her kittens and pick them up", "%d of 4" % len(self.on_top))
                 continue
             one.wait -= dt
             if one.wait < 0 and far < 170:
@@ -570,12 +598,15 @@ class UnderTheBed(Game):
         self.heart.remove()
         self.hole.picture, self.hole.z = "rip-0", 44
         self.hole.pop(1.08)
-        self.call("Sew him up. Press when the needle is on a dot")
+        self.call("Press when the needle is on a dot")
         # the needle goes along the seam that's painted on his belly
-        self.rip = Rip(path([(-47, -4), (-24, -1), (0, 0), (24, -1), (47, -4)], x + 292, 255.5), [0, 0.8, 2.4, 3.2, 4.8, 5.6], 0.6)
+        self.rip = Rip(path([(-47, -4), (-24, -1), (0, 0), (24, -1), (47, -4)], x + 292, 255.5), [0, 0.8, 2.4, 3.2, 4.8, 5.6], 0.66 + 0.08 * min(3, self.lost_rounds))
+        self.tip.remove()
+        self.tip = KeyPlate("space", "Sew", None, x + 412, 278)
         self.mode, since = "sew", self.time
-        yield self.until(lambda: self.rip.done, 14)
+        yield self.until(lambda: self.rip.done, 15 + 2 * self.lost_rounds)
         self.mode = None
+        self.tip.show()
         self.call()
         # one pull at the thread, and it's shut
         for i in (64, 65):
@@ -633,13 +664,15 @@ class UnderTheBed(Game):
         yield 1.3
         for one in eyes:
             one.remove()
-        face.picture = "giant_happy"
+        won = self.score >= self.goals[0]
+        face.picture = "giant_happy" if won else "giant_shut"
         yield 0.7
-        self.finish("His heart is back!", "You followed the right prints %d times." % self.right)
+        self.finish("His heart is back!" if won else "The stitches are still loose", "You followed the right prints %d times." % self.right)
 
     # ---- his hands
 
-    snapped, lit, photo, torch_on, motor, old, spots, end, home, open_, hissed, shut_soon = False, 0, None, 0, None, (), (), 0, 0, False, 0, False
+    snapped, lit, photo, torch_on, motor, old, spots, end, home, open_, hissed, shut_soon, slips = False, 0, None, 0, None, (), (), 0, 0, False, 0, False, 0
+    looks_since = 0
     mom, heart, on_top, until_, shelf, from_ = None, None, (), 0, (), 0
 
     def press(self, key):
@@ -666,21 +699,37 @@ class UnderTheBed(Game):
             self.hole.picture = "rip-%d" % self.rip.stitched
             self.hole.pop(1.05)
         else:
-            self.bad(self.thor, None, 10)
+            ways = [self.rip.late(d) for d in self.rip.dots if d.got < self.rip.need]
+            near = min(ways, key=abs) if ways else 0
+            self.minus("Too early" if near < 0 else "Too late", 10)
 
     def gets(self, points, at):
         """Points that always count the same, however many came before."""
         self.score += points
+        self.slips = 0
         self.float("+%d" % points, at, "good")
         self.burst("stars", at)
         self.sound("right")
+
+    def minus(self, why, points):
+        """What was wrong, and it stands higher than the key so he can read both."""
+        # one slip never takes away a star he already has, but two in a row can
+        safe = 0 if self.slips else max([0] + [goal for goal in self.goals if goal <= self.score])
+        self.slips += 1
+        points = min(self.score - safe, points)
+        self.thor.wiggle()
+        self.bad(None, None, points)
+        # words stay where they are and he runs on, so they start a bit in front of him, and while he sews they're next to the needle
+        t, ahead = self.thor, self.speed * 0.5 if self.mode in ("run", "dark", "caught") else 0
+        at = (self.tip.x, self.tip.y - 34) if self.mode == "sew" else (t.x + ahead, t.y - t.z - 98)
+        self.float("%s -%d" % (why, points) if points else why, at, "bad")
 
     # ---- every step
 
     def update(self, dt):
         if self.mode in ("run", "dark"):
             if self.mode == "run":
-                self.speed = min(260, 200 + 60 * self.made / FORKS)
+                self.speed = min(260, 200 + 60 * self.made / FORKS) * self.easy
                 if self.made < FORKS and self.thor.x + 560 > self.next:
                     self.lays()
             self.step(dt)
@@ -692,7 +741,7 @@ class UnderTheBed(Game):
             if self.gap < 70:
                 # one of them hits him on the head, and he runs a bit faster
                 self.gap = 170
-                self.bad(self.thor, "Bonk", 10)
+                self.minus("Bonk", 10)
                 self.sound("board")
             self.she_runs(dt)
             self.topples()
@@ -709,6 +758,37 @@ class UnderTheBed(Game):
                 self.thor.z = 74 * max(0, 1 - ((self.thor.x - 292) / 150) ** 2)
         self.shines(dt)
         self.walks_by(dt)
+        self.hints()
+
+    def hints(self):
+        """The key he needs next hangs over his head. He knows how to jump after three good ones, and it comes back when he trips."""
+        t, tip = self.thor, self.tip
+        if self.mode in ("run", "dark"):
+            todo = [(o.x - t.x, 58, "Jump") for o in self.toys if not o.passed and o.x - t.x > 30] if self.jumped < 3 else []
+            # up on the books only when her prints shine already, or it would tell him which way is right
+            todo += [(f.left - t.x, 92, "Hold to jump high") for f in self.forks if f.helps and f.up and not f.done and f.left > t.x]
+            far, best, word = min(todo) if todo else (999, 0, "")
+            if far < 330 and not self.airborne and not self.high and not self.slowed:
+                tip.show("space", word, now=far < best + 0.3 * self.speed)
+            else:
+                tip.show()
+        elif self.mode == "sneak":
+            if self.open_ or self.shut_soon:
+                tip.show()
+            else:
+                tip.show("right", "Walk")
+        elif self.mode == "ride":
+            if self.kids and self.time - self.picked > 3:
+                # the way to the one that's closest to him
+                v = self.vac
+                one = min(self.kids, key=lambda k: abs(k.x - v.x) + 2 * abs(k.y - v.y))
+                tip.show("left" if one.x < v.x else "right", "Drive")
+            else:
+                tip.show()
+        elif self.mode == "sew":
+            tip.show("space", "Sew", now=any(abs(self.rip.late(d)) < self.rip.WIDE and d.got < self.rip.need for d in self.rip.dots))
+        elif self.mode in ("caught", None):
+            tip.show()
 
     def shines(self, dt):
         """His flashlight, and what else gives light down here."""

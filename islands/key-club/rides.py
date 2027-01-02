@@ -10,14 +10,18 @@ from jobs import Job
 class Ride(Job):
     """Clocks come along, and he catches them."""
     month, line = "June", "Catch the clocks, each is an hour"
-    seconds = 5.4
+    seconds = 11
+    reading = .5
     counted = True
-    first, apart = .5, 1.05                                 # when the first clock comes and how long until the next one
+    first, apart = .3, 1.15                                 # when the first clock comes and how long until the next one
+    hurry = 1.6                                             # how much faster the last clock is
     places = ()
-    tall = 30                                               # how far off he can be, up and down
+    tall = 31                                               # how far off he can be, up and down
 
     def set_up(self):
         self.clocks, self.sent, self.got = [], 0, 0
+        self.slow = 1 - .1 * self.ease
+        self.apart = self.apart / self.slow
         self.ready_up()
         self.live(0)
 
@@ -30,13 +34,16 @@ class Ride(Job):
 
     def send(self, place):
         one = self.put("h_clock", 690, 0, shadow=False, layer="air")
-        one.px, one.py, one.vx1, one.vy1 = 690, place, -330, 0
+        one.px, one.py, one.vx1, one.vy1 = 690, place, -310 * self.slow, 0
         return one
 
     def go(self, dt):
         if self.sent < len(self.places) and self.time > self.first + self.sent * self.apart:
             self.clocks.append(self.send(self.places[self.sent]))
             self.sent += 1
+            if self.sent == len(self.places) and not self.ease:         # the last one's in a hurry, but not after a lost round
+                self.clocks[-1].vx1 *= self.hurry
+                self.clocks[-1].vy1 *= self.hurry
         self.move(dt)
 
     def tick(self, dt, on):
@@ -70,7 +77,7 @@ class Ride(Job):
 
 class Sled(Ride):
     """The big dog pulls him through the woods."""
-    word, keys = "STEER!", "[up] [down]"
+    word = "STEER!"
     place = "h_jungle"
     drift = (("green-leaf", "round-leaf", "blossom"), -520, 20, .1, None)
     places = (176, 268, 176, 262)
@@ -86,6 +93,12 @@ class Sled(Ride):
 
     def move(self, dt):
         self.hand.steer(250, (self.x0 + 210, 214, self.x0 + 210, 298))
+
+    def hint(self):
+        far = self.clocks[0].py + 36 - self.hand.y if self.clocks else 0
+        if abs(far) < 18:
+            return None
+        return "up" if far < 0 else "down", "Steer", True, 186, self.hand.y - 122
 
     def live(self, dt):
         t, y = self.age, self.hand.y
@@ -109,7 +122,9 @@ class Sled(Ride):
 
 class Fly(Ride):
     """The balloons lift him over the clouds."""
-    word, keys = "FLY!", "hold [space]"
+    word = "FLY!"
+    tall = 25
+    hurry = 1.4
     place = "h_clouds"
     drift = (("blossom",), -200, 6, .25, "#ffd9c8")
     places = (156, 214, 160, 212)
@@ -128,6 +143,12 @@ class Fly(Ride):
         self.y += self.vy * dt
         if self.y < 138 or self.y > 224:
             self.y, self.vy = clamp(self.y, 138, 224), 0
+
+    def hint(self):
+        """Bright while he's below the clock, and pale when he can let go."""
+        if not self.clocks:
+            return "space", "Hold", False, 84, self.y + 20
+        return "space", "Hold", self.y + self.vy * .2 > self.clocks[0].py - 24, 84, self.y + 20
 
     def live(self, dt):
         t = self.age
@@ -156,11 +177,14 @@ class Fly(Ride):
 
 class Pickup(Ride):
     """The truck takes him along, and he jumps on the back of it."""
-    word, keys = "JUMP!", "[space]"
+    word = "JUMP!"
     place = "h_harbor"
     places = (128, 118, 128, 112)
-    first, apart = .7, 1.1
+    first, apart = .5, 1.25
+    hurry = 1                                               # the gulls are enough here
     street = 270
+    tall = 42
+    taps = True
 
     def ready_up(self):
         self.strips = []
@@ -179,10 +203,14 @@ class Pickup(Ride):
 
     def press(self, key):
         if key in ("space", "up", "enter"):
-            self.pressed = .16
+            self.pressed = .3
 
     def tapped(self, x, y):
         self.pressed = .16
+
+    def hint(self):
+        soon = [(one.px - 206) / -one.vx1 for one in self.clocks]
+        return "space", "Jump", self.high <= 0 and self.flat <= 0 and any(.1 < s < .75 for s in soon), 106, 176
 
     def move(self, dt):
         self.pressed = max(0, self.pressed - dt)
@@ -190,14 +218,14 @@ class Pickup(Ride):
         if len(self.gulls) < min(self.sent, 3):
             self.gulls.append(self.put("gull-flap", 690 + 330 * .55, 170, z=30, shadow=False, layer="air"))
         for one in self.gulls:
-            if not one.gone and abs(one.x - self.thor.x) < 30 and self.high > 14 and self.flat <= 0:
-                self.flat = .8                              # that was the gull, and he lies on his back for a while
+            if not one.gone and abs(one.x - self.thor.x) < 30 and self.high > 40 and self.flat <= 0:
+                self.flat = .6                              # that was the gull, and he lies on his back for a while
                 self.up = min(self.up, 0)
                 self.game.sound("gull")
                 self.game.shake(4, .2)
                 self.game.burst("dust", self.thor, 8)
         if self.pressed and self.high <= 0 and self.flat <= 0:
-            self.up, self.pressed = 372, 0
+            self.up, self.pressed = 390, 0
             self.game.sound("sail")
             self.game.burst("dust", (self.x0 + 206, self.street - 46), 5)
 
@@ -207,7 +235,7 @@ class Pickup(Ride):
             one.x -= 300 * dt
             if one.x < self.x0 - 368:
                 one.x += 1376
-        self.up -= 980 * dt
+        self.up -= 900 * dt
         self.high = max(0, self.high + self.up * dt)
         shake = math.sin(t * 21) * 1.2
         self.truck.z = 46 + shake
@@ -235,10 +263,10 @@ class Pickup(Ride):
 
 class Spout(Ride):
     """The whale carries him over the bay on its fountain."""
-    word, keys = "CATCH!", "[left] [right]"
+    word = "CATCH!"
     place = "h_bay"
     places = (130, 470, 220, 540)
-    first, apart = .4, 1.05
+    first, apart = .3, 1.2
     drift = (("blossom",), 30, 20, .4, "#fff0d8")
 
     def ready_up(self):
@@ -252,11 +280,17 @@ class Spout(Ride):
 
     def send(self, place):
         one = self.put("h_clock", place, 0, shadow=False, layer="air")
-        one.px, one.py, one.vx1, one.vy1 = place, -30, 0, 128
+        one.px, one.py, one.vx1, one.vy1 = place, -30, 0, 112 * self.slow
         return one
 
     def move(self, dt):
         self.hand.steer(430, (self.x0 + 70, 140, self.x0 + 570, 140))
+
+    def hint(self):
+        far = self.clocks[0].px - (self.hand.x - self.x0) if self.clocks else 0
+        if abs(far) < 30:
+            return None
+        return "left" if far < 0 else "right", "Catch", True, self.hand.x - self.x0 + (-84 if far < 0 else 84), 176
 
     def live(self, dt):
         t = self.age

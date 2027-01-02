@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, Words, chance, clamp, people, pictures
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, chance, clamp, people, pictures
 from runners import breathe, ordinal
 from slope import DOWN, LONG, UP, WIDE, Hills, Layer
 
@@ -26,6 +26,7 @@ people("neighbor")
 TOP, BOTTOM = 214, 268                                 # the far and the near edge of the trail, for his feet
 PACE, PUSH, SLING = 235, 150, 110                      # how fast everybody runs, how much faster he is when he pushes, and what the wind behind somebody adds
 REACH, LOAD = 88, 0.6                                  # this far behind somebody he's out of the wind, and after this long he shoots past her
+LOW = 0.3                                              # from here on the bar is red and it says to let go
 START = 0.05                                           # how much breath it takes to start running, so lots of short ones are a bad idea
 PATCH, WAGON, POND = 3400, 6600, 14300                 # where everything is on the way
 CORN, CORN_END, ROOM, OPEN = 9800, 13520, 620, 260     # the tunnel through the corn, and in every 620 of it there are 260 where he has room
@@ -82,8 +83,8 @@ class Racer(Actor):
 class Shoe(Game):
     title = "The Shoe"
     how = "You start last out of 60. Run past people, rest right behind somebody, and get into the top 10."
-    controls = [("right", "run past them"), ("up down", "over to the side"), ("mouse", "does both")]
-    goals = ("Finish in the first 30", "Finish in the top 10 and win The Shoe", "Finish in the top 3")
+    controls = [("right", "hold it to run past them"), ("up down", "over to the side"), ("mouse", "hold the button to run, move it up or down to go over")]
+    goals = ("Finish in the first 30", "Finish in the top 10", "Finish in the top 3")
     backs = [("farm_dusk", -14, 0)]                      # the evening sky, it's the only thing that stays where it is
     bounds = (0, TOP, FINISH + 1200, BOTTOM)
     school = "In 2024 the girl in front fell in the pond here and still won by 30 seconds."
@@ -100,7 +101,7 @@ class Shoe(Game):
         self.beams = Actor("farm_beams", 320, 2, z=-314, shadow=False)
         self.leaves = [Actor(random.choice(("maple-leaf", "red-leaf", "yellow-leaf")), random.randint(0, 640), random.randint(60, 260), layer="air", shadow=False,
                              drift=random.uniform(40, 90)) for i in range(5)]
-        self.thor = Actor("thor", 300, 250, far=300, lane=250, bar=1, face="east", shadow=False)
+        self.thor = Actor("thor", 300, 250, far=300, lane=250, face="east", shadow=False)
         self.shade = Actor("thor", 300, 600, layer="floor", joint="bottom", shadow=False, tint="#14081f", face="east", scale=0.66, flip=True, angle=222, alpha=0.45)
         self.wind = [Line([(0, 0), (random.randint(26, 60), 0)], "#ffe9c4", 1, layer="air", alpha=0) for i in range(8)]
         self.spot_light = Actor("farm_calm", -300, 0, layer="floor", shadow=False, alpha=0)
@@ -124,9 +125,13 @@ class Shoe(Game):
         self.she = self.others[-1]                     # the girl who's in front of everybody
         self.front, self.leads, self.last_ahead = self.others[-5:], [], None      # the five fastest stay together, so on the last straight there's always somebody to beat
         for k, one in enumerate(self.front):
-            one.who, one.mood, one.kick, one.lane = FAST[k], 20, (2.2, 2.1, 1.9, 1.3, 0.7)[k], (252, 228, 260, 238, 248)[k]
+            one.who, one.mood, one.kick, one.lane = FAST[k], 20, (2.2, 2.2, 2.6, 1.5, 0.8)[k], (252, 228, 260, 238, 248)[k]
         self.place, self.camera = self.many, 40
-        self.plate, self.word, self.shouted = Words("", 300, 160, 2, plate=True), Words("", 300, -60, 2, alpha=0), -9
+        self.plate, self.word, self.shouted, self.long = Words("", 300, 160, 2, plate=True), Words("", 300, -60, 2, plate=True, alpha=0), -9, 1.3
+        self.bag, self.air = Box(300, 160, 50, 9, "#14081f", line="#e8c170", layer="air"), Box(300, 160, 46, 5, "#7bd86b", layer="air")      # how much breath he has
+        self.tip = KeyPlate("right", "Run", self.thor, 0, -39)
+        self.tip.show()
+        self.hand, self.learns, self.good_runs, self.idle, self.thinks = "right", False, 0, 0, 0
         self.pumpkins, self.stands, self.spare, self.tidy, self.talks = [], [], [], 0, 0
         self.scenery = sorted(self.farm(), key=lambda it: it[0])
         self.giant, self.wagon, self.chasing, self.crowds = None, None, False, []
@@ -160,7 +165,7 @@ class Shoe(Game):
             out.append((PATCH + 560 * i + random.randint(-60, 60), lambda x, i=i: self.scarecrow(x, i)))
         far = PATCH + 150
         for i in range(15):
-            out.append((far, lambda x, i=i: self.pumpkin(x, random.choice((222, 236, 250, 264)), soft=i % 3 == 2)))
+            out.append((far, lambda x, i=i: self.pumpkin(x, random.choice((222, 236, 250, 264)), soft=i > 4 and i % 3 == 2)))
             far += random.randint(150, 260)
         for i in range(6):                             # six pieces of it, and the first and the last one have loose ends
             out.append((CORN - 90 + WIDE * i, lambda x, i=i: self.flat_on("farm_corn_in" if i == 0 else "farm_corn_out" if i == 5 else "farm_corn", x + WIDE / 2, 192)))
@@ -268,19 +273,21 @@ class Shoe(Game):
         self.sound("clapper")
         self.after(0.3, self.sound, "runners")
         self.call("Tie your shoe and go!")
-        me.say("My shoe!", 1.6, big=True)
+        self.plate.alpha = 0                           # his number hangs where these words are
+        me.say("My shoe!", 1, big=True)
         yield 1
         me.stop()
         self.going = True
+        self.after(0.3, setattr, self.plate, "alpha", 1)
+        self.learns = True                             # until he has rested once he can't run out of breath
         self.call("Hold it and run past people")
-        key = Key("right", 0, 0, scale=1.4)
-        me.attach(key, 46, -58)
         yield self.until(lambda: self.pushes, 6)
-        key.remove()
         yield self.until(lambda: self.gain >= 3 or self.breath < 0.5, 5)
         yield from self.lesson()
         yield self.until(lambda: me.far > PATCH - 100)
-        self.call("Kick the small pumpkins")
+        self.call("Run into small pumpkins to kick them")
+        yield self.until(lambda: me.far > PATCH + 850)
+        self.call("Go around the hollow pumpkins")
         yield self.until(lambda: me.far > WAGON - 500)
         self.run(self.lose_pumpkins())
         yield 1
@@ -293,7 +300,7 @@ class Shoe(Game):
         self.lost()
         yield self.until(lambda: me.far > CORN_END)
         self.run(self.in_the_pond())
-        self.call("The side by the pond is wet")
+        self.call("Stay down here, away from the pond")
         yield self.until(lambda: me.far > POND + SHORE - 100)
         self.call("Rest behind somebody, then run")
         yield self.until(lambda: me.far > HILL - 100)
@@ -308,11 +315,12 @@ class Shoe(Game):
 
     def lesson(self):
         """The first time, it says when to let go and when to run again."""
-        self.call("Now rest right behind somebody")
+        self.call("Let go and rest behind somebody", "The green bar is your breath")
         yield self.until(lambda: self.hid > LOAD, 7)
         if self.hid > LOAD:
-            self.call("Now run!")
-            yield self.until(lambda: self.pushes, 3)
+            self.call("Now hold it and run!")
+            yield self.until(lambda: self.pushes, 4)
+        self.learns = False
         self.call("Rest behind somebody, then run")
 
     def hurry(self):
@@ -365,6 +373,10 @@ class Shoe(Game):
             self.roll(dt)
             if self.chasing:
                 self.chase(dt)
+            self.thinks += dt
+            if self.thinks > 0.06:                     # a few times a second is enough, and the race stays smooth
+                self.hint(self.thinks)
+                self.thinks = 0
         elif self.cheers:
             self.run_on(dt)
         while self.scenery and self.scenery[0][0] < self.camera + 1000:
@@ -454,9 +466,62 @@ class Shoe(Game):
         me.shines = 48 if self.darkest > 0.3 else 0        # he brings a little light, so he can always be found
         self.shade.x, self.shade.y, self.shade.z = me.x, me.y - closer + 300, 298
         self.shade.alpha = 0 if self.swims or self.stuck_on or me.z > 30 else 0.45
-        self.plate.x, self.plate.y = me.x, me.y - 78 - me.z
+        head = me.y - me.z
+        self.plate.x, self.plate.y = me.x, head - 88
+        self.bag.x = me.x
+        self.bag.y, self.air.y, self.air.z = head - 62, head - 61, 3
+        self.air.wide = max(2, round(46 * self.breath))
+        self.air.x = me.x - 23 + self.air.wide / 2
+        self.air.color = "#7bd86b" if self.breath > 0.5 else "#f2b23e" if self.breath > LOW else "#ff6b57"
+        self.bag.alpha = self.air.alpha = 1 if self.racing and not self.stuck_on else 0
         since = self.time - self.shouted
-        self.word.x, self.word.y, self.word.alpha = clamp(me.x, self.camera + 80, self.camera + 560), 79 - 5 * min(1, since), clamp(6 - since * 4.2, 0, 1)
+        self.word.x, self.word.y, self.word.alpha = clamp(me.x, self.camera + 110, self.camera + 530), max(60, head - 116), clamp((self.long - since) * 4, 0, 1)
+
+    def hint(self, dt):
+        """The key he needs next hangs over him. What would hold him up comes first, and then when to run and when to let go."""
+        me, show = self.thor, self.tip.show
+        if self.mouse_down:
+            self.hand = "mouse"
+        elif self.held("right") or self.held("space") or self.arrows[1]:
+            self.hand = "right"
+        ready = self.hid >= LOAD or self.breath > 0.85
+        self.idle = self.idle + dt if ready and not self.pushes else 0
+        if not self.going or self.swims or self.stuck_on or self.tired or self.foot or self.time < self.shouted + self.long:
+            return show()
+        way, word = self.around()
+        if way:
+            return show("mouse" if self.hand == "mouse" else way, ("Move " + way) if self.hand == "mouse" else word)
+        last, free = me.far > FINISH - 1500, roomy(me.far + 20) and roomy(me.far + 60)
+        new = self.good_runs < 4 or self.idle > 2      # after a few good ones he knows it, and it only comes back when he stands still
+        if self.pushes:
+            if not free or self.breath < LOW and not last and not self.chasing or self.learns and self.breath < 0.55:
+                return show(self.hand, "Let go")
+            return show()
+        if self.chasing or last and not self.leads or last and ready:
+            return show(self.hand, "Hold")
+        if not free:
+            return show()
+        if ready and new:
+            return show(self.hand, "Hold")
+        if not self.ahead and not ready:
+            near = [o for o in self.others if o.look and 20 < o.far - me.far < 170 and abs(o.lane - me.lane) >= 17]
+            if near:
+                up = min(near, key=lambda o: o.far).lane < me.lane
+                return show("mouse" if self.hand == "mouse" else "up" if up else "down", "Get behind")
+        if new and self.ahead:
+            return show(self.hand, "Wait", now=False)
+        show()
+
+    def around(self):
+        """Up or down when there's a hollow pumpkin or the pond in his way, and what it's good for."""
+        me = self.thor
+        if POND - 260 < me.far < POND + SHORE - 460 and me.lane < WET + 3:
+            return "down", "Stay dry"
+        for p in self.pumpkins:
+            if p.soft and 10 < p.far - me.far < 260 and abs(p.lane - me.lane) < 15:
+                up = p.lane >= me.lane and me.lane > TOP + 14 or p.lane + 15 > BOTTOM
+                return "up" if up else "down", "Go around"
+        return None, None
 
     def roomy(self, far):
         return roomy(far)
@@ -494,7 +559,7 @@ class Shoe(Game):
 
     def shout(self, text, good=True):
         """A word that comes along with him, because one that stays where it is would be gone before anybody has read it."""
-        self.word.text, self.word.color, self.shouted = text, "#ffe27a" if good else "#ffb09c", self.time
+        self.word.text, self.word.color, self.shouted, self.long = text, "#ffe27a" if good else "#ffb09c", self.time, 1.3 if good else 2
         self.word.pop(1.25)
 
     def talk(self, who, text, seconds=1.6):
@@ -507,7 +572,7 @@ class Shoe(Game):
 
     def move_others(self, dt):
         """Everybody runs, and whoever is right in front of him is the one he can hide behind."""
-        me, before, left, right = self.thor, 0, self.camera - 90, self.camera + 720
+        me, before, left, right, home = self.thor, 0, self.camera - 90, self.camera + 720, 0
         self.leads = sorted([o for o in self.front if not o.off and not o.spot and o.far > me.far], key=lambda o: o.far + (9999 if o is self.she else 0))
         self.ahead, self.wall, self.close, best, last, near = None, None, False, REACH, None, 9999
         for one in self.others:
@@ -539,6 +604,7 @@ class Shoe(Game):
             gap = one.far - me.far
             if gap > 0 and one.counts:
                 before += 1
+                home += (FINISH - one.far) * 3.5 + 120 < FINISH - me.far     # nobody gets past her any more before the finish
                 near = min(near, gap)
             if left < one.far < right:
                 self.look_out(one, dt)
@@ -552,6 +618,9 @@ class Shoe(Game):
                     self.wall = one
             else:
                 self.hide(one)
+        home += len([o for o in self.others if o.spot and o.counts and o.far > me.far])
+        if self.racing and me.far < FINISH - 120:
+            self.out_of_reach(*[n + 1 for n, most in enumerate((30, 10, 3)) if home >= most])
         self.next_gap = near if near < 9999 else 0
         return before
 
@@ -636,9 +705,13 @@ class Shoe(Game):
         elif want:
             self.pushes = True
             if not pushed:
-                self.shoots() if self.hid >= LOAD else self.spend(START)
+                if self.hid >= LOAD:
+                    self.good_runs += 1
+                    self.shoots()
+                else:
+                    self.spend(START)
                 self.hid = 0
-            speed = pace + PUSH + (SLING if self.fast else 0)
+            speed = pace + (30 if self.learns and self.breath <= 0.12 else PUSH) + (SLING if self.fast else 0)
             if me.far < FINISH - 1500 and not self.fast:
                 self.spend((0.8 if HILL < me.far < PEAK else 0.27 if self.chasing else 0.4) * dt)
             self.slip(dt)
@@ -658,7 +731,6 @@ class Shoe(Game):
         self.steer_him(want, dt)
         self.pace += (speed - self.pace) * min(1, dt * (16 if self.fast else 9))
         me.far += self.pace * dt
-        me.bar = max(0.05, self.breath)
         me.angle = 7 if self.fast else 0
         self.where_to_rest()
         if self.time > self.nextpuff and not self.swims:   # big fast clouds when he's tired, small ones when he hides
@@ -666,10 +738,13 @@ class Shoe(Game):
             breathe(self, me, 0.45 + 0.65 * (1 - self.breath))
 
     def spend(self, much):
-        self.breath -= much
+        self.breath -= much * (1 - 0.1 * self.lost_rounds)
+        if self.learns:
+            self.breath = max(0.12, self.breath)
         if self.breath <= 0:
             self.breath, self.tired, self.pushes = 0, 1.9, False
-            self.shout("Out of breath!", False)
+            self.good_runs = min(self.good_runs, 2)    # so the key comes back
+            self.shout("Out of breath! Let go sooner", False)
             self.sound("deny")
 
     def shoots(self):
@@ -811,7 +886,7 @@ class Shoe(Game):
                 one.hop, one.late = 230, 0.8
                 p.up = 60
                 self.sound("pins")
-                if len(p.hits) == 1 and one.far < self.camera + 570:
+                if len(p.hits) == 1 and self.thor.far + 150 < one.far < self.camera + 570:
                     self.talk(one.look, random.choice(("Whoa!", "Who did that?", "Hey!", "Pumpkin!")), 1.4)
                 if len(p.hits) == 3:
                     self.float("Strike!", (p.x, p.y - 40), "good")
@@ -837,7 +912,7 @@ class Shoe(Game):
         self.thor.hops = True
         self.sound("pinata")
         self.shake(3)
-        self.shout("It's stuck!", False)
+        self.shout("You're stuck!", False)
         self.after(1.9, self.shake_off)
 
     def shake_off(self):
@@ -896,7 +971,7 @@ class Shoe(Game):
             self.sound("splash_big")
             self.burst("drops", me, 20)
             self.shake(5)
-            self.shout("Splash!", False)
+            self.shout("Too close to the pond!", False)
 
     def paddles(self):
         one = self.swimmer
@@ -936,10 +1011,9 @@ class Shoe(Game):
             if one.look and 0 < one.far - g.far:
                 one.hop = random.choice((0, 180, 230))
         self.talk(self.nearest(), "PUMPKIN!", 1.4)
-        me.say("!", 0.7)
 
     def nearest(self):
-        ahead = [o for o in self.others if o.look and 20 < o.far - self.thor.far < 300]
+        ahead = [o for o in self.others if o.look and 110 < o.far - self.thor.far < 330]
         return min(ahead, key=lambda o: o.far).look if ahead else None
 
     def chase(self, dt):
@@ -1133,7 +1207,8 @@ class Shoe(Game):
             if place <= most:
                 self.earn(star)
         won = place <= 10
-        me.bar = None
+        self.tip.show()
+        self.word.alpha = self.bag.alpha = self.air.alpha = 0
         self.plate.alpha = self.spot_light.alpha = 0
         self.call("You're in the top 10!" if won else "You came in %s" % ordinal(place))
         self.banner("%s!" % ordinal(place), "of %d" % self.many, 1.8)
@@ -1168,7 +1243,7 @@ class Shoe(Game):
             shoe.z = 74
         self.sound("trophy")
         self.burst("confetti", (at[0], at[1] - 70), 30)
-        self.call("The Shoe is ours for a year!" if won else "They keep The Shoe for a year")
+        self.call("The Shoe is ours for a year!" if won else "Sumner keeps The Shoe for a year")
         self.shake(4, 0.3)
         yield 1.6
         yield from self.last_one()

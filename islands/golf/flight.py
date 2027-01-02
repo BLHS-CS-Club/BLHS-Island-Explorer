@@ -6,6 +6,10 @@ BOUNCE, GRASS, SLOW = 0.5, 150, 150                      # what's left after a b
 SEA = 292
 
 
+def clamp(value, low, high):
+    return max(low, min(high, value))
+
+
 class Flight:
     """A ball on its way. The real one goes by these rules, and a test player who tries things out does too."""
 
@@ -13,6 +17,7 @@ class Flight:
         self.hole, self.x, self.y, self.vx, self.vy, self.clock = hole, x, y, vx, vy, clock
         self.rolls, self.heavy, self.over = vy == 0, False, False
         self.skips, self.held, self.told, self.age = 0, 0, "", 0
+        self.calm = False                                        # it's past the top of its way, where there's time to look
 
     def cup(self):
         return self.hole["cup"]
@@ -29,10 +34,23 @@ class Flight:
         return None
 
     def drop(self):
-        """He pressed: it stops in the air and comes straight down, and there it stays."""
-        self.vx *= 0.06
+        """He pressed: it stops in the air and comes straight down, and there it stays. Close to the hole it still gets there."""
         self.vy = max(self.vy, 150)
         self.heavy = True
+        if not self.over_it():
+            self.vx *= 0.06
+            return
+        h = self.hole
+        low = h["mouth"][1] + 30 if "mouth" in h else self.ground(self.cup())
+        down = (math.sqrt(self.vy * self.vy + 4 * FALLS * max(8, low - self.y)) - self.vy) / (2 * FALLS)
+        self.vx = clamp((self.cup() - self.x) / down, -240, 240)
+        self.falls_in = True
+
+    falls_in = False                                             # he dropped it close enough, and now nothing holds it up
+
+    def over_it(self):
+        """Is it close enough to the hole to drop it now?"""
+        return abs(self.cup() - self.x) < self.hole.get("reach", 0)
 
     def step(self, dt):
         """One small step. Gives back a word when something happened."""
@@ -50,7 +68,9 @@ class Flight:
             return self.roll(cup, dt)
         h, x, y = self.hole, self.x, self.y
         self.vy += FALLS * (2 if self.heavy else 1) * dt
-        self.vx += self.wind() * dt
+        if not self.falls_in:
+            self.vx += self.wind() * dt
+        self.calm = self.calm or self.vy > 0
         self.x += self.vx * dt
         self.y += self.vy * dt
         word = None
@@ -74,7 +94,7 @@ class Flight:
         if "mouth" in h:
             mx, high, low, half = h["mouth"]
             if abs(self.x - mx) < half and high < self.y < low and self.vy > -160:
-                if mouth_open(self.clock):
+                if self.falls_in or mouth_open(self.clock):
                     self.x, self.y, self.over = mx, low - 14, True
                     return "in"
                 self.x, self.y, self.vx, self.vy = x, y, -self.vx * 0.3, 40
@@ -148,7 +168,8 @@ class Flight:
             return self.nudge(x)
         if self.x > 652 or self.x < -12:
             self.x, self.vx = x, -self.vx * 0.3
-        if abs(self.vx) < SLOW and (abs(self.x - cup) < self.hole.get("wide", 4) or (x - cup) * (self.x - cup) < 0):
+        over = (x - cup) * (self.x - cup) < 0                    # a low hit rolls fast, so there the flag stops it too
+        if abs(self.vx) < SLOW and (abs(self.x - cup) < self.hole.get("wide", 4) or over) or over and abs(self.vx) < self.hole.get("quick", 0):
             return self.sinks(cup)
         ground = self.ground(self.x)
         if ground is None:

@@ -3,7 +3,7 @@ every count. Every line stands on a gear, so the one next to it always turns the
 import math
 import random
 
-from minigame import Actor, Game, Line, Words, chance, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Line, Words, chance, clamp, people, pictures
 
 CAPTAIN = people("dance-braids")[0]
 TEAM = people("""dance-headscarf dance-auburn-curls dance-dark-hair dance-red-braids dance-blond-curls dance-red-hair
@@ -31,8 +31,10 @@ RISE = 461                                              # how far the floor goes
 HALF, GAP, FLOOR = 76, 215, 240                         # half a line, from gear to gear, and how far down their middles are
 SIDES = "east south-east south south-west west north-west north north-east".split()
 SAYS = ((0, "Who's missing?"), (24, "That was hour four!"), (46, "Hour six!"), (68, "Hour nine! One more time!"))
-FASTER = ((0, .60), (24, .53), (46, .47), (68, .43))    # from this second on a count takes this long
+FASTER = ((0, .68), (24, .58), (46, .50), (68, .44))    # from this second on a count takes this long
 LAST = 90
+TAP = .25                                               # shorter than this is a tap, and that holds on to nobody
+HAMMER = .5                                             # the same for somebody who presses again and again
 
 
 def middle(k):
@@ -94,15 +96,18 @@ class Row:
 
 class Clockwork(Game):
     title = "Like Clockwork"
-    how = "Hold Space to hold on to the end of a line. Let go when you point at the next one, and hold on again before you get there. 42 lines is good."
-    controls = [("space", "hold on")]
+    how = "Hold Space to hold on to the end of a line. Let go when the gold line lights up, and hold on again before you get there."
+    controls = [("space", "hold on"), ("mouse", "hold on with the button")]
     bounds = (0, 150, 20000, 298)
-    goals = (13, 42, 50)
+    goals = (18, 42, 46)
+    first_star = (16, 14, 12)
     instruments = "snare bass-drum"
     sounds_like = "workshop"
 
     # ---- the course ---------------------------------------------------------
     def start(self):
+        less = min(3, self.lost_rounds)
+        self.goals = (18, 16, 14, 12)[less], Clockwork.goals[1] - (0, 6, 11, 14)[less], Clockwork.goals[2] - (0, 6, 11, 14)[less]    # slower clock, fewer lines
         self.opens, self.empties, self.t = set(), set(), 0  # t is how long it has been going, once he knows how it works
         self.beat, self.last, self.turned, self.way = 0.0, 0, 0, 1
         self.turning = None                             # from, to, and the counts it starts and ends at
@@ -115,14 +120,19 @@ class Clockwork(Game):
         self.wheels = [Actor("wheel_0", 0, 200 + n, z=-215 + n, layer="floor", shadow=False) for n in range(4)]
         self.near = [Actor("clock_near", 0, 299 + n, z=-208, shadow=False) for n in range(2)]
         self.march = [Actor("march_1", 0, 186, z=-1, layer="floor", shadow=False) for _ in range(2)]
-        self.gold = [Line([], color, wide, layer="floor", y=310) for color, wide in (("#8a5a20", 5), ("#ffe08a", 3))]
+        self.spot = Actor("ring", 0, 0, layer="floor", shadow=False, alpha=0, scale=.7)
+        self.gold = [Line([], color, wide, layer="floor", y=310) for color, wide in (("#8a5a20", 9), ("#ffe08a", 5))]
         self.rows = [Row(self, k) for k in range(1, 6)]
         self.thor = Actor("grab_2", 0, 0)
         self.glow = Actor("glow", 0, 0, layer="floor", shadow=False)
         self.ring = Actor("ring", 0, 0, layer="floor", shadow=False, alpha=0)
         self.moonlight = Actor("moonlight", 0, 342, layer="air", shadow=False)
         self.snow = Actor("snow_0", 0, 300, layer="air", shadow=False)
-        self.hint = Words("", 0, 0, size=2, plate=True)
+        self.tip = KeyPlate("space", "Hold", self.thor)
+        self.why = Words("", size=2, plate=True, layer="air", color="#ffd9a0", alpha=0)       # what was wrong, over the key
+        self.why_till, self.grabbed, self.hurries = 0, 0, False
+        self.owed, self.misses, self.leaves, self.presses, self.pointed = None, 0, None, [], None
+        self.soon = None
         self.captain = Actor(CAPTAIN, 0, 188)
         self.state, self.k, self.end, self.grip = "tail", 2, 0, False
         self.camera = middle(2) - 165
@@ -150,13 +160,25 @@ class Clockwork(Game):
 
     def length(self):
         """How long one count takes now."""
-        return [seconds for since, seconds in FASTER if self.t >= since][-1]
+        return [seconds for since, seconds in FASTER if self.t >= since][-1] * (1 + .12 * self.lost_rounds)
+
+    def hammers(self):
+        """He presses again and again, so it isn't holding on."""
+        self.presses = [at for at in self.presses if at > self.time - 3]
+        return len(self.presses) > 5
+
+    def spare(self):
+        """So many seconds early or late is still fine. Not for somebody who only taps the key and never holds on."""
+        return .08 if self.hammers() or self.presses and self.time - self.presses[-1] < .25 else (.3 if self.t < 46 else .22) + .04 * self.lost_rounds
 
     # ---- the clock that everything hangs on -----------------------------------
     def update(self, dt):
         was, self.grip = self.grip, self.held("space") or self.mouse_down
         if self.over:
             return
+        if self.grip and not was:
+            self.presses.append(self.time)
+            self.grabbed = self.time
         if self.state == "last":
             return self.is_last(dt, self.grip and not was)
         if self.lesson == 0:
@@ -164,7 +186,7 @@ class Clockwork(Game):
         rate = 1 / self.length()
         if self.lesson and self.stuck():
             self.waited += dt
-            rate = 0 if self.waited < 5 else rate
+            rate = 0 if self.waited < 8 else rate
         else:
             self.waited = 0
         self.beat += dt * rate
@@ -312,11 +334,16 @@ class Clockwork(Game):
     def is_tail(self, dt, pressed):
         """Somebody has him by the tail. Nothing counts until he holds on himself."""
         self.follow_hand()
+        if self.owed and self.time > self.owed[1]:
+            self.owed, self.chain = None, 0
+            self.explains("Hold on sooner")
         self.thor.picture = "stomp_%d" % (int(self.time * 6) % 5)
         if self.grip:
             self.state = "holds"
             self.thor.picture = "grab_2"
             self.thor.pop()
+            if self.owed:
+                self.counts(self.owed[0])
 
     def is_holds(self, dt, pressed):
         self.follow_hand()
@@ -324,17 +351,60 @@ class Clockwork(Game):
         low = self.thor.y > FLOOR + 30
         self.thor.picture = "hang_%d" % (2 - int(2 * math.sin(self.time * 7))) if low else "grab_%d" % (1 + int(self.time * 8) % 3)
         self.show_way()
+        if self.leaves is not None:
+            if self.last < self.leaves:
+                return                                  # a bit early, so he goes on the tick
+            self.leaves = None
+            if self.points():
+                return self.let_go(self.points(), self.last)
         if self.grip:
             return
+        if self.time - self.grabbed < (HAMMER if self.hammers() else TAP):
+            self.explains("Keep holding")
+            self.state, self.chain = "tail", 0
+            self.hide_way()
+            return self.missed()
         since, left = (self.beat - self.last) * self.length(), (self.last + 1 - self.beat) * self.length()
         far = self.points()
         begins = self.last
         if not far and not self.turning and not self.about:
-            if left < .12 and self.points(self.turned + self.way):
-                return                                  # a bit early, so he goes on the tick
-            if since < .12 and self.points(self.turned - self.way):
+            close = self.spare()
+            if left < close and self.points(self.turned + self.way):
+                self.leaves = self.last + 1
+                return
+            if since < close and self.points(self.turned - self.way):
                 far, begins = self.points(self.turned - self.way), self.last - 1
+        if not far:
+            self.explains("Keep holding" if self.turning or self.about else "Too late" if self.was_late() else "Too early")
+            if self.lesson:                             # the first two lines don't let him fall
+                self.state = "tail"
+                self.hide_way()
+                return self.missed()
         self.let_go(far, begins)
+
+    def missed(self):
+        """In the lesson. After four of them the clock starts anyway."""
+        if self.lesson:
+            self.misses += 1
+            if self.misses == 4:
+                self.knows(0)
+
+    def explains(self, text):
+        """What was wrong, on a small plate over the key, long enough to read it."""
+        self.why.text, self.why_till = text, self.time + 1.8
+
+    def tells(self, text, tone):
+        """Over the key that hangs over his head, or they cover each other."""
+        self.float(text, (self.thor.x, self.thor.y - 112), tone)
+
+    def was_late(self):
+        """If the last gold line is closer than the next one."""
+        for n in range(1, 8):
+            if self.leads(self.turned + self.way * n):
+                return False
+            if self.leads(self.turned - self.way * n):
+                return True
+        return False
 
     def let_go(self, far, begins):
         row = self.row(self.k)
@@ -342,14 +412,15 @@ class Clockwork(Game):
         a = row.angle(turned, self.end)
         self.going = across(a + 90 * row.way)
         self.starts = self.beat
-        self.from_ = (self.thor.x, self.thor.y) if not far else row.hand(turned, self.end)
+        self.from_ = self.thor.x, self.thor.y
+        x, y = row.hand(turned, self.end)
         self.hide_way()
         self.sound("whoosh")
         if not far:
-            self.state, self.slid = "slides", 0
+            self.state, self.slid, self.hurries = "slides", 0, False
             return
         long = GAP * 2 if far == 2 else HALF * 2
-        self.to = self.from_[0] + self.going[0] * long, self.from_[1] + self.going[1] * long / 2
+        self.to = x + self.going[0] * long, y + self.going[1] * long / 2
         self.lands, self.next = begins + far * 2, self.k + far
         self.state = "flies"
         ahead = self.row(self.next)
@@ -376,18 +447,23 @@ class Clockwork(Game):
             return
         row = self.row(self.next)
         near = [e for e in (0, 1) if abs(row.hand(self.turned, e)[0] - self.to[0]) + abs(row.hand(self.turned, e)[1] - self.to[1]) < 16]
-        if near and not self.turning and not row.empty and (self.grip or self.lesson):
+        if near and not self.turning and not row.empty:
             self.caught(row, near[0], far)
-        elif (self.beat - self.lands) * self.length() > .13 or not near:
-            self.state, self.slid, self.k = "slides", 0, self.next
+        else:
+            self.state, self.slid, self.k, self.hurries = "slides", 0, self.next, False
 
     def caught(self, row, end, far):
         for bell in self.row(self.k).bells:
             bell.swings = bell.alpha = 0
         self.k, self.end, self.state = row.k, end, "holds" if self.grip else "tail"
         row.side = end
-        if self.state == "tail":
-            return
+        self.leaves, self.owed = None, (far, self.time + .45 + .1 * self.lost_rounds)
+        if self.state == "holds":
+            self.counts(far)
+
+    def counts(self, far):
+        """He holds on to a new line, in time or only a bit late."""
+        self.owed, row = None, self.row(self.k)
         self.knows(self.lesson - 1)
         self.score += far
         self.sound("clap")
@@ -396,7 +472,7 @@ class Clockwork(Game):
         self.burst("sparks", (self.thor.x, self.thor.y - 34), 7)
         for n, who in enumerate(row.team):
             who.jump(12, .22)
-        self.float("+2" if far == 2 else "+1", self.thor, "good")
+        self.tells("+2" if far == 2 else "+1", "good")
         if self.calls and self.t > self.calls[0] and self.count in (1, 5) and not self.lesson:
             self.calls.pop(0)
             self.about = self.last + 3
@@ -424,8 +500,9 @@ class Clockwork(Game):
         self.thor.y = clamp(self.thor.y + self.going[1] * step / 2, 194, 292)
         self.thor.picture = "slide_%d" % (1 + int(self.time * 10) % 3)
         self.thor.flip = self.going[0] < -.1
+        self.hurries = self.hurries or pressed
         if self.slid > 130 or self.thor.y in (194, 292):
-            self.state, self.sits, self.chain = "sits", 1.1, 0
+            self.state, self.sits, self.chain = "sits", .5 if self.hurries else 1.1, 0
             self.falls += 1
             if self.falls == 3:
                 self.knows(0)
@@ -438,7 +515,7 @@ class Clockwork(Game):
         self.thor.picture = "slide_3" if self.sits > .6 else "clock_salute"
         if chance(dt * 5):
             self.burst("stars", (self.thor.x + 16, self.thor.y - 44), 2)
-        self.sits -= dt + (.3 if pressed else 0)
+        self.sits = min(self.sits, .15) if pressed and not self.hammers() else self.sits - dt
         if self.sits > 0 or self.turning or self.about:
             return
         # somebody has a hand free for him one or two counts before they point at the next line
@@ -467,65 +544,100 @@ class Clockwork(Game):
 
     # ---- what helps him ------------------------------------------------------------
     def show_way(self):
-        """A gold line on the brass, only while letting go is right."""
-        far = self.points()
-        if not far:
+        """A gold line on the brass. It's pale while it's still to come, and bright while letting go is right."""
+        now = self.last, self.k, self.end, self.turned, bool(self.turning or self.about)
+        if now != self.pointed:
+            self.pointed = now
+            self.soon = None if now[4] else next((n for n in range(8) if self.leads(self.turned + self.way * n)), None)
+            if self.soon is not None:
+                self.draw_way(self.turned + self.way * self.soon)
+        if self.soon is None:
             return self.hide_way()
-        row = self.row(self.k)
-        x, y = row.hand(self.turned, self.end)
-        gx, gy = across(row.angle(self.turned, self.end) + 90 * row.way)
+        if self.soon:
+            self.ring.alpha = self.spot.alpha = .5
+        else:
+            self.ring.alpha, self.spot.alpha = .7 + .3 * math.sin(self.time * 14), 0
+
+    def draw_way(self, turned):
+        row, far = self.row(self.k), self.leads(turned)
+        x, y = row.hand(turned, self.end)
+        gx, gy = across(row.angle(turned, self.end) + 90 * row.way)
         long = GAP * 2 if far == 2 else HALF * 2
-        for n, line in enumerate(self.gold):
-            line.points = [(x, y - 310), (x + gx * long, y + gy * long / 2 - 310)]
-        self.ring.x, self.ring.y, self.ring.alpha = x + gx * long, 307, .7 + .3 * math.sin(self.time * 14)
-        self.ring.z = 307 - (y + gy * long / 2 + 17)
+        to = x + gx * long, y + gy * long / 2
+        for line, pale in zip(self.gold, (.45, .6)):
+            line.points, line.alpha = [(x, y - 310), (to[0], to[1] - 310)], pale if self.soon else 1
+        for ring, at in ((self.ring, to), (self.spot, (x, y))):
+            ring.x, ring.y, ring.z = at[0], 307, 307 - at[1] - 17
 
     def hide_way(self):
-        self.ring.alpha = 0
+        self.ring.alpha = self.spot.alpha = 0
+        self.pointed = self.soon = None
         for line in self.gold:
             line.points = []
 
+    def help_him(self):
+        """The key over his head. Whoever got six lines in a row knows it by now."""
+        if self.state == "sits" and self.sits > 0:
+            return self.tip.show("space", "Get up")
+        if self.state == "slides" or self.state == "flies" and self.grip:
+            return self.tip.show()
+        if self.state != "holds":
+            return self.tip.show("space", "Hold")
+        if self.chain >= 6 and not self.lost_rounds and self.k + 1 not in self.empties:
+            return self.tip.show()
+        if self.soon == 0:
+            if "Let" not in self.tip.text:
+                self.tip.scale = 1.3
+            return self.tip.show("space", "Let go!")
+        self.tip.show("space", "Hold %d" % self.soon if self.soon and self.soon < 4 else "Hold")
+
     def look(self, dt):
-        # over the gears, which count as standing at 304
-        self.glow.x, self.glow.y, self.glow.z = self.thor.x, 306, 306 - self.thor.y - 18
         """The gear he's on stays on the left, and the next two are on the right."""
         to = middle(self.k) - 165
         if self.state == "flies":
             k = clamp((self.beat - self.starts) / (self.lands - self.starts), 0, 1)
             to += GAP * (self.next - self.k) * k
         self.camera += (to - self.camera) * min(1, dt * 7)
+        if self.state in ("slides", "sits", "pulled"):
+            self.thor.x = max(self.camera + 48, self.thor.x)                            # never out of the picture
+        # over the gears, which count as standing at 304
+        self.glow.x, self.glow.y, self.glow.z = self.thor.x, 306, 306 - self.thor.y - 18
 
     def top_line(self):
-        if self.state == "tail":
+        if self.state in ("tail", "pulled") or self.state == "sits" and self.sits <= 0:
             text = "Hold Space to hold on"
-        elif self.state in ("sits", "pulled", "slides"):
+        elif self.state in ("sits", "slides"):
             text = "Press Space to get up"
         elif self.about or self.turning:
             text = "Hold on!"
-        elif self.lesson and self.state == "flies":
-            text = "Hold on again!"
+        elif self.state == "flies" and (self.lesson or self.chain < 6 and not self.grip):
+            text = "Hold Space before you get there"
         elif self.lesson:
             text = "Let go at the gold line"
         elif self.state == "holds" and self.k + 1 in self.empties:
-            text = "Nobody there! Let go at the bells"
-        elif self.t < 48 and self.row(self.k).open and self.state == "holds":
-            text = "Bells! Let go early and fly past"
+            text = "Nobody there! Take the long gold line"
+        elif self.t < 48 and self.state == "holds" and self.row(self.k).open and self.soon is not None and self.points(self.turned + self.way * self.soon) == 2:
+            text = "The long gold line is worth 2"
         else:
             text = "Let go at the gold line, then hold"
         if (text, self.score) != self.said and self.time >= self.quiet:
             self.said = text, self.score
             self.call(text, self.lines())
-        show = self.lesson and self.state in ("tail", "holds", "flies")
-        self.hint.alpha = 1 if show else 0
-        if show:
-            self.hint.x, self.hint.y = self.thor.x, self.thor.y - 84
-            self.hint.text = "Hold [space]" if self.state != "holds" else "Let go!" if self.points() else "Hold on"
+        self.help_him()
+        if self.soon == 0:                              # it waits while the key says Let go!
+            self.why_till += self.dt
+        self.why.alpha = 1 if self.time < self.why_till and self.soon != 0 else 0
+        self.why.x, self.why.y = clamp(self.thor.x, self.camera + 84, self.camera + 556), max(82, self.thor.y - 137)
+        if (self.about or self.turning) and abs(self.why.x - self.captain.x) < 116:
+            self.why.x = self.captain.x - 116                                           # next to what she yells
 
     # ---- the last part: one single line under the open lid ---------------------------
     def time_up(self):
         if self.state != "last":
             self.state, self.clock, self.last_part = "last", None, "up"
             self.hide_way()
+            self.tip.show()
+            self.why.alpha = 0
             self.run(self.finale())
 
     def is_last(self, dt, pressed):
@@ -588,7 +700,7 @@ class Clockwork(Game):
         for who in self.crew:
             who.hops = False
         self.call("Let go at every bell, then hold", self.lines())
-        self.dangles = 0
+        self.dangles, self.rang = 0, -9
         self.tick_at, self.bell_at, self.drummed, self.last_part = 0.0, 0, 0, "round"
 
     def on_line(self, n, way=None):
@@ -599,7 +711,7 @@ class Clockwork(Game):
 
     def swings_him(self, dt, pressed):
         """Three times around. There's a bell on every count, and he only reaches it when he lets go."""
-        beat = self.pace = max(.34, .62 - .013 * self.bell_at)
+        beat = self.pace = max(.38, .68 - .013 * self.bell_at) * (1 + .1 * self.lost_rounds)
         self.tick_at += dt / beat
         self.whirl = 180 + 45 * self.tick_at
         face, way = SIDES[int(round((self.whirl + 90) / 45)) % 8], across(self.whirl)
@@ -628,11 +740,12 @@ class Clockwork(Game):
             self.thor.jump(22, .3)
             self.leaps += 1
             bell = self.belfry[n % 8]
-            if off >= .17:
+            if off >= .2:
                 self.dangles = self.tick_at + 1.2           # nothing there, so the girl next to him has him by the tail for a count
             elif 0 < n <= 24 and n not in self.hit:
                 self.hit.add(n)
                 self.rung += 1
+                self.rang = n
                 bell.swings = 26
                 self.after(.8, self.calm, bell)
                 self.sound("swings")
@@ -644,8 +757,13 @@ class Clockwork(Game):
                     self.score += 1
                     self.call("Let go at every bell, then hold", self.lines())
         self.held_on = self.grip
+        if n < 7 or n - self.rang > 3:                      # the key stays until he rings them by himself
+            self.tip.show("space", "Let go!" if -.25 < self.tick_at - n < .2 and n and n not in self.hit else "Hold")
+        else:
+            self.tip.show()
         if self.tick_at >= 24:
             self.last_part = "lets go"
+            self.tip.show()
             self.run(self.slides_home())
 
     def trail(self):

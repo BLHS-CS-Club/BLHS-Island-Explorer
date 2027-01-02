@@ -77,18 +77,103 @@ class TheMarket(unittest.TestCase):
         self.steps(game, 60, press("up"))
         self.assertEqual(game.happy, 1)
 
-    def test_the_wrong_thing_sends_them_away_but_not_the_first_time_in_the_first_year(self):
+    def test_they_only_leave_when_he_brings_the_wrong_thing_twice(self):
         for level in (1, 2, 3, 4):
             with self.subTest(level=level):
                 game = self.begin(level)
                 who = self.waiting(game)[0]
-                self.steps(game, 1, tap(self.wrong_crate(game, who)), tap(who))
-                self.wait(game, lambda: game.mistakes)
-                self.steps(game, 90)
-                self.assertEqual(who.bubble[1], list(who.wants)[0], "they show him what it was")
-                self.assertEqual(who.bar is None, level > 1)
-                self.assertEqual(game.happy, 1 if level == 1 else 0)
-                self.assertEqual(game.thor.carrying, [])
+                for wrong in (1, 2):
+                    self.steps(game, 1, tap(self.wrong_crate(game, who)), tap(who))
+                    self.wait(game, lambda: game.mistakes == wrong)
+                    self.steps(game, 90)
+                    self.assertEqual(who.bubble[1], list(who.wants)[0], "they show him what it was")
+                    self.assertEqual(who.bar is None, wrong == 2)
+                    self.assertEqual(game.happy, 1 if wrong == 1 else 0)
+                    self.assertEqual(game.thor.carrying, [])
+
+    def test_the_cat_can_be_the_one_who_gets_him_the_star(self):
+        game = self.begin(1)
+        game.happy = game.need[0] + 1
+        game.show_goal()
+        self.assertEqual(game._done, [1])
+
+    def test_the_first_star_takes_fewer_people_after_a_lost_round(self):
+        for level in (1, 2, 3, 4):
+            needs = []
+            for lost in (0, 1, 2, 3):
+                game = self.market.Market(level)
+                game._easier(lost)
+                self.assertIn(str(game.need[0]), game.goals[0])
+                needs.append(game.need[0])
+            self.assertTrue(needs[0] > needs[1] >= needs[2] == needs[3], needs)
+
+    def test_the_key_he_needs_is_always_next_to_him_at_the_start(self):
+        game = self.begin(1, served=False)
+        who = self.waiting(game)[0]
+        self.assertIn("Get it", game.tip.text)
+        self.steps(game, 200, ["click", game.crates[list(who.wants)[0]].x, 262, []])
+        # somebody who clicks gets told to click, and somebody who uses the keys gets the key
+        self.assertEqual(game.tip.text, "[click] Pick up")
+        self.steps(game, 2, press("space"))
+        self.assertIn("Bring it", game.tip.text)
+        self.steps(game, 200, ["click", who.x, 262, []])
+        self.assertEqual(game.tip.text, "[click] Hand over")
+        self.steps(game, 2, press("right"))
+        self.assertEqual(game.tip.text, "[up] Hand over")
+        self.steps(game, 2, tap(who))
+        self.assertEqual(game.tip.text, "")
+
+    def test_a_line_at_the_top_leaves_but_never_takes_a_newer_one_along(self):
+        game = self.begin(1, served=False)
+        lines = []
+        real = game._fx
+        game._fx = lambda *what: (lines.append(what[1]) if what[0] == "call" else None, real(*what))[1]
+        game.tell("one", seconds=1)
+        self.steps(game, 120)
+        game.tell("two", seconds=3)
+        self.steps(game, 90)
+        self.assertEqual(lines, ["one", "two"])
+        self.steps(game, 240)
+        self.assertEqual(lines, ["one", "two", None])
+
+    def test_the_gull_makes_him_run_but_never_away_from_who_wants_it(self):
+        game = self.begin(3)
+        who = self.waiting(game)[0]
+        good = list(who.wants)[0]
+        game.thor.lift(self.market.Actor(good, 0, 0, good=good))
+        game.bird = self.market.Actor("gull", -30, 230)
+        game.thor.x = who.x
+        self.assertNotIn("Run", " ".join(game.next_key()))
+        game.bird.x = 200
+        self.assertEqual(game.next_key(), ("up", "Hand over"))
+        who.shown = False
+        game.places = [who if p is who else None for p in game.places]
+        game.thor.x = 400 if who.x < 320 else 240
+        way = game.next_key()[0]
+        for x in (340, 320, 300):
+            if abs(x - who.x) > self.market.REACH:
+                game.thor.x = x
+                self.assertEqual(game.next_key(), (way, "Run away"))
+
+    def test_with_food_nobody_wants_he_reads_where_the_right_crate_is(self):
+        game = self.begin(3)
+        game.learning, game.picked, game.handed = False, 9, 9
+        who = next(p for p in self.waiting(game) if p.shown)
+        game.places = [who if p is who else None for p in game.places]
+        wrong, right = self.wrong_crate(game, who), game.crates[list(who.wants)[0]]
+        game.thor.lift(self.market.Actor(wrong.good, 0, 0, good=wrong.good))
+        game.at, game.still = None, 0
+        game.thor.x = 320 if abs(right.x - 320) > 20 else 400
+        self.assertEqual(game.next_key(), ("right" if right.x > game.thor.x else "left", "Get it"))
+
+    def test_asking_with_empty_hands_gets_a_picture(self):
+        for level in (3, 4):
+            game = self.begin(level)
+            self.wait(game, lambda: [p for p in self.waiting(game) if not p.shown], 90)
+            who = [p for p in self.waiting(game) if not p.shown][0]
+            game.offer(who)
+            self.assertTrue(who.shown)
+            self.assertEqual(who.bubble[1], list(who.wants)[0])
 
     def test_he_carries_things_for_one_person_at_a_time(self):
         game = self.begin(1)
@@ -97,14 +182,13 @@ class TheMarket(unittest.TestCase):
         self.steps(game, 250, tap(wrong), tap(right))
         self.assertEqual([t.good for t in game.thor.carrying], [right.good])
 
-    def test_a_picture_only_comes_with_a_word_thats_new_that_year(self):
-        for level in (2, 3, 4):
+    def test_the_first_ones_show_a_picture_and_later_they_wait_with_it(self):
+        for level in (3, 4):
             game = self.begin(level)
-            for _ in range(1500):
-                self.steps(game, 1)
-                for who in self.waiting(game):
-                    if who.shown and not game.mistakes:
-                        self.assertTrue(level == 2 and set(who.wants) & set(self.market.NEW[2]), who.words)
+            self.assertTrue(self.waiting(game)[0].shown)
+            self.wait(game, lambda: [p for p in self.waiting(game) if not p.shown], 90)
+            who = [p for p in self.waiting(game) if not p.shown][0]
+            self.wait(game, lambda: who.shown, self.market.EASIER[level] + 1)
 
     def test_the_start_card_never_covers_him(self):
         for level in (1, 2, 3, 4):

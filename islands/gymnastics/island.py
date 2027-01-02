@@ -18,11 +18,11 @@ def event(year):
 island(
     host="host",
     game=event,
-    find="Talk to the girl with chalk on both hands.",
+    find="Talk to the gymnast with chalk on both hands.",
     hello={
         1: ["Hi, I'm on the gymnastics team. It's a girls' sport, and we do four events: vault, bars, beam and floor.",
             "You need 15 days of practice before your first meet against another school, so we're here every day.",
-            "Today it's the bars. Swing, let go, do a flip and catch the next bar. Can you do 130 before the meet?"],
+            "Today it's the bars. Swing, let go, do a flip and catch the next bar. Can you do 145 flips before the meet?"],
         2: ["We have a meet against Sumner tonight, and it's on a ship. A judge gives you points, and ten is the most.",
             "You're on the beam. It's four inches wide, and there's a storm. Can you hold your poses when it's calm?"],
         3: ["This year you're on the floor. You do your routine to music, and there are springs under the carpet.",
@@ -32,7 +32,7 @@ island(
     },
     after={
         1: ["We fall into the foam all day in practice. That's how you learn it.",
-            "Nobody gets cut, so you don't have to be good yet. You need a physical first. Next year we have a meet."],
+            "Nobody gets cut, so just come. First get a physical, that's a checkup at the doctor. Next year we have a meet."],
         2: ["I've never seen a beam routine in a storm before.",
             "Practice starts in November, and state is in February. Next year you're on the floor."],
         3: ["They're still clapping up there on the cubes.",

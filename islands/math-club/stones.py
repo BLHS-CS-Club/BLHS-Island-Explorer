@@ -43,6 +43,7 @@ class Stone:
         self.calm = 1                                  # a prime hops lower every time, until it only lies there
         self.tilt = 0
         self.age = 0
+        self.seen = 0                                  # how long it has been in the hall, and no bump sets it back
         self.known = False                             # everybody has seen that it can't break
         self.cruise = abs(vx)                          # how fast it likes to roll
 

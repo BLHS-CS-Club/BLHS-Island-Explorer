@@ -4,7 +4,7 @@ import random
 
 from hills import CALM, EYE, FAST, FEW, FLAT, HILL, HOLES, LEAN, LOOP, MOST, ROLLS, ROWS, SIZES, SLOW, STEPS, STOP, TEE, TOP, WAYS, down, hill, soft, way
 import minigame
-from minigame import Actor, Box, Game, Key, Line, Words, chance, clamp, people, pictures
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, chance, clamp, people, pictures
 from sheets4 import SHEETS
 
 HALF = {}                                               # where the middle of a row of the light way is in its picture
@@ -30,7 +30,11 @@ AROUND = {16: ((3, 38, 80), (0, 196, 74), (1, 436, 72), (4, 606, 84)),          
           18: ((1, -6, 86), (4, 52, 78), (2, 192, 74), (5, 438, 72), (0, 584, 78), (3, 656, 88))}
 LAMPS, BETWEEN = 3, 2.4                                 # lanterns on each side at once, and how far apart they are
 NUMBERS = "ten nine eight seven six five four three two one".split()
-BEAT = 0.95                                             # that long is one of the ten seconds on the edge
+PACE = {16: 0.85, 17: 1.1, 18: 1.15}                    # the first hole goes slower than the others
+BEND, MORE = 1.1, 0.17                                  # how much the light way bends, and how much more on hole 17 as long as nobody lost a round
+AWAY_LESS, LET_GO = 0.2, 2.5                            # how much less a key does that takes you away from it, and how soon it calms down when he lets go
+CLOSE, LEARNS = 12, 20                                  # a bit beside the light grass still counts, and up to here on the first hole nobody lies still
+BEAT = 1.05                                             # that long is one of the ten seconds on the edge
 
 
 # where the kit has the seven things that change on something flat
@@ -60,11 +64,12 @@ class Far(Flat):
 
 class Putt(Game):
     title = "The Second Day"
-    how = "You're the golf ball. Lean left and right, stay on the light grass, and get into three holes with as few hits as you can."
-    controls = [("arrows", "lean left and right"), ("mouse", "lean to that side")]
+    how = "You're the golf ball. Lean left and right and stay on the light grass. On the dark grass you stop, and that costs an extra hit."
+    controls = [("left right", "lean to that side"), ("mouse", "or move it to that side")]
+    arrows_by = "mouse"
     scene = "day2_green"
     clock = None
-    goals = ("Do it in 9 hits", "Do it in 7 hits", "Do it in 4 hits")
+    goals = ("Do it in 9 hits", "Do it in 5 hits", "Do it in 3 hits")
     darkness = 0.12
     moves = []
     sounds_like = "field"
@@ -72,6 +77,7 @@ class Putt(Game):
     # ---- getting ready
 
     def start(self):
+        self.lost = min(3, self.lost_rounds)
         self.hole, self.z, self.x, self.v, self.sideways = HOLES[0], 0.0, 0.0, 0.0, 0.0
         self.hits = self.mine = 0                       # all of them, and the ones on this hole
         self.high = self.lifts = 0.0                    # how high it flies
@@ -93,18 +99,27 @@ class Putt(Game):
         self.club = Actor("day2_club", 346, -180, joint=(84, 0), layer="air", shadow=False, angle=-52)
         self.bug = Flat("day2_bug", 320, 180, joint="bottom", shadow=False, alpha=0, layer="air")
         self.bug.off, self.bug.away = 0, 1
+        self.keys = [KeyPlate(None, "", self.ball, -88, 40), KeyPlate(None, "", self.ball, 88, 40)]
+        self.bright, self.since = 0, 0.0                # which way the bright key points, and for how long already
+        self.here = Words("Leaf", 320, 100, size=2, color="#ffe9b8", plate=True, layer="air", alpha=0)
         self.flown, self.heart, self.phone, self.pressed = 0, 0, None, 0
         self.sets(self.hole)
         self.draws(0)
 
     def sets(self, hole):
-        """Everything that lies and stands on this hole."""
+        """Everything that lies and stands on this hole. After a lost round the light way bends less."""
+        bend = BEND - 0.13 * self.lost + (MORE if hole["name"] == 17 and not self.lost else 0)
+        a, one, b, two, turned = hole["way"]
+        gentle = dict(hole, way=(a * bend, one, b * bend, two, turned))
+        gentle["dents"] = [(z, side + way(gentle, z) - way(hole, z)) for z, side in hole["dents"]]
+        hole = gentle
         self.part = "ride"
         for one in (self.ball, self.shade, self.front, self.corners):
             one.alpha = 1
         for one in self.things:
             one.remove()
         self.hole, self.z, self.x, self.v, self.sideways, self.mine, self.view, self.lean, self.high, self.wider = hole, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0
+        self.pace = PACE[hole["name"]] * (1 - 0.07 * self.lost)
         self.sky.picture = {16: "day2_dusk", 17: "day2_blue", 18: "day2_night"}[hole["name"]]
         self.darkness = {16: 0.08, 17: 0.24, 18: 0.32}[hole["name"]]
         tag = "w" if hole["name"] == 16 else "s"
@@ -162,7 +177,7 @@ class Putt(Game):
             self.rolling = False
             if hole["name"] == 18:
                 yield from self.on_the_edge()
-            elif abs(self.x) > 118:
+            elif abs(self.x) > 130 + 12 * self.lost:
                 yield from self.past_it()
             yield from self.drops_in()
         yield from self.looks_up()
@@ -172,11 +187,14 @@ class Putt(Game):
         if what:
             self.what = what
         elif not getattr(self, "what", None):
-            self.what = "Lean, stay on the light grass"
+            self.what = "Stay on the light grass"
         line = self.what, "Hole %d, %d hit%s so far" % (self.hole["name"], self.hits, "" if self.hits == 1 else "s")
         if line != self.told:
             self.told = line
             self.call(*line)
+        # every hole that's left takes one more hit at least
+        least = self.hits + HOLES[-1]["name"] - self.hole["name"]
+        self.out_of_reach(*[n + 1 for n, most in enumerate((9, 5, 3)) if least > most])
 
     def hit(self):
         """TOCK. The club comes in from the right and goes on to the left."""
@@ -194,7 +212,7 @@ class Putt(Game):
         self.burst("dust", (self.ball.x, self.ball.y - 6), 10)
         for one in self.giants:
             one.hop = 0.5
-        self.v, self.sideways, self.wider, self.rolling = TEE, 0.0, 10, True
+        self.v, self.sideways, self.wider, self.rolling = TEE * self.pace, 0.0, 10, True
         self.run(self.follows_through())
 
     def follows_through(self):
@@ -212,7 +230,7 @@ class Putt(Game):
             self.sound("rock")
             self.shake(3, 0.2)
         yield 0.35
-        self.float("One more hit", (320, 150), "bad")
+        self.tells_why("In a dirt hole! One extra hit" if why == "dent" else "Dark grass! One extra hit")
         to = clamp(self.x, -150, 150) * 0.6 + way(self.hole, self.z) * 0.4
         if why == "dent":
             to = way(self.hole, self.z)
@@ -220,9 +238,13 @@ class Putt(Game):
             self.x += (to - self.x) * min(1, self.dt * 9)
             yield
         self.dug = 0
-        if self.mine == MOST:
-            self.hits += 1
         yield from self.hit()
+
+    def tells_why(self, text):
+        """Why there's one more hit, on a dark sign so you can read it over everything."""
+        sign = Words(text, 320, 78, size=2, color="#ffb48a", plate=True, layer="air")
+        sign.pop(1.2)
+        self.after(1.9, sign.remove)
 
     def fades(self, to, seconds):
         self.run(self._fades(to, seconds))
@@ -250,14 +272,16 @@ class Putt(Game):
         hole, last = self.hole, self.hole["name"] == 18
         left = hole["long"] - self.z
         calm = last and left < 22                       # the last few steps to the last hole
-        middle, wide = way(hole, self.z), self.wide + (16 if self.wider > 0 else 0)
+        middle, wide = way(hole, self.z), self.wide + CLOSE + 8 * self.lost + (16 if self.wider > 0 else 0)
         self.on = abs(self.x - middle) < wide or self.high > 0
         falls = hill(hole, self.z)
         self.pressed = 0.5 if self.arrows[0] else self.pressed - dt
-        calms = CALM + (2.2 if self.by == "keys" and not self.arrows[0] and self.pressed > 0 else 0)      # whoever lets go wants to go straight
-        self.sideways += (LEAN * self.lean + HILL * falls - calms * self.sideways) * dt
+        calms = CALM + (LET_GO if self.by == "keys" and not self.arrows[0] and self.pressed > 0 else 0)      # whoever lets go wants to go straight
+        off = self.x - middle
+        helps = 1 if self.lean * off <= 0 else 1 - (AWAY_LESS + 0.1 * self.lost) * min(1, abs(off) / wide)      # the wrong key takes you less far than the right one
+        self.sideways += (LEAN * helps * self.lean + HILL * (1 - 0.2 * self.lost) * falls - calms * self.sideways) * dt
         self.x += self.sideways * dt
-        steep = down(hole, self.z)
+        steep, top = down(hole, self.z), (TOP + 2.2 * down(hole, self.z)) * self.pace
         if self.high > 0 or self.lifts > 0:
             self.lifts -= 620 * dt
             self.high += self.lifts * dt
@@ -267,11 +291,13 @@ class Putt(Game):
         elif calm:
             self.v += (max(0.34, 0.34 + 2.3 * (left / 22) ** 0.85) - self.v) * min(1, 2.4 * dt)
         elif self.on:
-            self.v = min(max(self.v, TOP + 2.2 * steep), self.v + ((TOP + 2.2 * steep - self.v) * FAST + 1.4 * steep) * dt)
+            self.v = min(max(self.v, top), self.v + ((top - self.v) * FAST + 1.4 * steep) * dt)
         else:
             self.v += (-SLOW + 0.9 * steep) * dt
         if left < 7:
             self.v = max(self.v, 1.4 if not calm else 0.34)
+        if hole["name"] == 16 and self.z < LEARNS:
+            self.v = max(self.v, 2.2)
         if self.mine >= MOST and not calm:
             self.v = max(self.v, ROLLS)
         self.z += self.v * dt
@@ -283,7 +309,7 @@ class Putt(Game):
         for one in self.dents:
             if one.seen == 1 and self.z >= one.far:
                 one.seen = 0.999
-                if abs(self.x - one.side) < 56 and not self.high and self.mine < MOST:
+                if abs(self.x - one.side) < 48 - 5 * self.lost and not self.high and self.mine < MOST:
                     self.dug = 9
                     return self.again("dent")
         for one in self.leaves:
@@ -291,13 +317,13 @@ class Putt(Game):
                 one.seen = 0.999
                 if abs(self.x - one.side) < 100:
                     self.high, self.lifts = 1, 280
-                    self.v = max(self.v, TOP)
+                    self.v = max(self.v, TOP * self.pace)
                     self.sound("whoosh")
                     self.sound("leaves")
         for one in self.jets:
             if abs(self.z - one.far) < 0.45 and abs(one.side - self.x) < 62:
-                self.sideways += (1 if self.x > one.side else -1) * 1500 * dt
-                self.v -= 1.6 * dt
+                self.sideways += (1 if self.x > one.side else -1) * 1000 * dt
+                self.v -= 1.2 * dt
                 if one.seen == 1:
                     one.seen = 0.999
                     self.sound("splash")
@@ -333,26 +359,51 @@ class Putt(Game):
         one.say(text, seconds)
         self.after(seconds + 0.2, one.remove)
 
+    def plates(self, show, bright, both=True):
+        """The two keys, left and right. bright is the one he needs, and with both the other one is there too, but pale."""
+        for key, side, name in zip(self.keys, (-1, 1), ("left", "right")):
+            if not show or not (both or bright == side):
+                key.show()
+            elif self.by == "mouse":
+                key.show(name, "", now=bright == side)
+                key.text = "Left" if side < 0 else "Right"
+            else:
+                key.show(name, "Lean", now=bright == side)
+
+    def hints(self, dt):
+        """On the first hole both keys are next to the ball and the right one is bright. Later one only comes when he rolls off the light grass."""
+        if self.part != "ride":
+            return
+        if not self.rolling or self.high > 0 or self._acting:       # behind the start sign there's no room for them
+            return self.plates(0, 0)
+        self.since += dt
+        if self.since > 0.3:                            # ten times a second is enough, and nothing flickers
+            side = self.wanted(0.5)
+            self.since = 0.2 if side == self.bright or not self.bright else 0.0
+            self.bright = side
+        learns = self.hole["name"] == 16 or self.lost > 0
+        self.plates(learns or not self.on, self.bright, learns)
+
     def now(self):
         """What to do right now, for the line on top."""
         z, hole = self.z, self.hole
         if hole["name"] != 18 and hole["long"] - z < 10:
-            return "Lean it into the hole"
+            return "Roll it into the hole"
         if hole["name"] == 17:
             if self.frog and self.frog.seen == 1:
-                return "Careful, that's a big frog"
-            for one in self.leaves:
-                if 0 < one.far - z < 9:
-                    return "Jump off the leaf"
-            return "Light grass, and out of the dents" if z > 9 else "Lean, stay on the light grass"
+                return "A big frog! Just keep rolling"
+            for one in self.things:                     # the next one comes first
+                if 0 < one.far - z < 6 and one.kind in ("leaf", "dent"):
+                    return "Roll over the leaf to jump" if one.kind == "leaf" else "Roll around the dirt hole"
         if hole["name"] == 18:
             if hole["long"] - z < 22:
-                return "Slow now, line it up with the hole"
+                return "Line the ball up with the hole"
             if z > 56:
                 return "Downhill! Stay on the light grass"
-            if 12 < z < 42:
-                return "Go in between the sprinklers"
-        return "Lean, stay on the light grass"
+            for one in self.jets:
+                if 0 < one.far - z < 7:
+                    return "Stay away from the water"
+        return "Stay on the light grass"
 
     def downhill(self, dt):
         """Faster and faster, and hats fly."""
@@ -423,13 +474,13 @@ class Putt(Game):
         self.sound("blow")
         self.night.alpha = 0
         self.frog.seen = 0
-        self.z, self.high, self.lifts, self.v, self.x, self.sideways = self.hole["long"] - 13, 20, 470, 7, 0, 0
+        self.z, self.high, self.lifts, self.v, self.x, self.sideways = self.hole["long"] - 13, 20, 470, 5.6, 0, 0
         self.rolling, self.free = True, False
         self.somebody("Whoa!", True)
 
     def past_it(self):
         yield 0.3
-        self.float("One more hit", (320, 150), "bad")
+        self.tells_why("Past the hole! One extra hit")
         self.hits += 1
         self.tells()
         self.sound("tap")
@@ -472,7 +523,7 @@ class Putt(Game):
         mole.jump(12, 0.3)
         for i, one in enumerate(around):
             one.jump(9 + 4 * (i % 3), 0.34)
-        here.append(Words("Only one hit!" if mine == 1 else "%d hits on this hole" % mine, 320, 48, size=2, color="#ffe9b8", layer="screen"))
+        here.append(Words("Only one hit!" if mine == 1 else "%d hits on this hole" % mine, 320, 78, size=2, color="#ffe9b8", plate=True, layer="screen"))
         yield ball.glide(320, 222, 0.12)
         yield ball.glide(320, 242, 0.12)
         self.sound("tap")
@@ -488,37 +539,37 @@ class Putt(Game):
         self.fades(1, 0.1)
         yield 0.16
         self.part, self.view, self.tip, self.steps, self.used, self.went, self.jolt = "edge", 0, 0.0, 0.0, [], 0, 0
+        self.leant, self.leant_at, self.leans = 0, -1, 0
         for one in self.things:
             one.remove()
         self.things = []
         for one in self.road + [self.ball, self.shade, self.bug]:
             one.alpha = 0
-        self.keys = [Key("left", 236, 286, alpha=0), Key("right", 404, 286, alpha=0)]
+        self.first, self.bright = self.time + 1.5, 0
+        for key, x in zip(self.keys, (176, 464)):
+            key.who, key.x, key.y = None, x, 112
         self.ring = Actor("day2_ring", 0, 0, joint="bottom", layer="floor", shadow=False)
         self.big = Actor("day2_large", 0, 0, joint="middle", layer="air", shadow=False, shines=110)
         self.lies = Actor("day2_shadow", 0, 0, joint="middle", layer="floor", shadow=False)
         self.draws(0)
         self.fades(0, 0.2)
-        self.tells("Lean left and right when they count")
+        self.tells("Lean to the bright side each time")
         number = Words("", 320, 104, size=3, color="#fff1c4")
-        said, self.first = -1, self.time + 1.5
-        for key in self.keys:
-            key.scale = 1.7
+        said = -1
         while self.steps < 4.5 and self.time < self.first + 10 * BEAT:
             n = int((self.time - self.first) / BEAT) if self.time >= self.first else -1
             if n != said and n < 10:
                 said, number.text = n, NUMBERS[n]
                 number.pop(1.2)
                 self.sound("heartbeat")
-                self.keys[self.went <= 0].pop(1.5)
-            for i, key in enumerate(self.keys):
-                key.alpha = 1 if (self.went <= 0) == (i == 1) else 0.3
+            side = 1 if self.went <= 0 else -1
+            self.plates(side, side * (self.time > self.first - 0.2 and int((self.time - self.first + 0.2) / BEAT) not in self.used))
             yield
-        for key in self.keys + [number]:
-            key.remove()
+        self.plates(0, 0)
+        number.remove()
         if self.steps < 4.5:
             self.hits, self.mine = self.hits + 1, self.mine + 1
-            self.float("One more hit", (320, 110), "bad")
+            self.tells_why("Out of time! One extra hit")
             self.sound("golf")
             self.tells()
         self.tip, self.big.alpha, self.lies.alpha = 9, 0, 0
@@ -531,15 +582,26 @@ class Putt(Game):
         for one in (falls, self.ring, self.big, self.lies):
             one.remove()
 
+    def leans_again(self):
+        """Once is enough for a number. One more is fine, but whoever goes on and on loses a step every time."""
+        n = int((self.time - self.first + 0.2) / BEAT)
+        if n != self.leant_at:
+            self.leant_at, self.leans = n, 0
+        self.leans += 1
+        if self.leans > 2 and self.time > self.first:
+            self.steps = max(0, self.steps - 1)
+            if self.leans == 3:
+                self.float("Only once a number", (320, 150), "bad")
+
     def changes(self, side):
-        """He leans to the other side now. Right when they say a number that's a whole step, and one step a number is all you get."""
-        self.went = side
-        t = self.time - self.first
-        n = max(0, int(t / BEAT + 0.5))
-        if t < -0.3 or n in self.used:
+        """He leans to the other side now. Soon after they say a number that's a whole step, and one step a number is all you get."""
+        t = self.time - self.first + 0.2                # a bit too early is fine
+        n = int(t / BEAT)
+        if t < 0 or n in self.used:
             return
+        self.went = side
         self.used.append(n)
-        whole = abs(t - n * BEAT) < 0.2
+        whole = t - n * BEAT < 0.9
         self.steps += 1 if whole else 0.5
         self.jolt = 9 if whole else 4
         self.shake(7 if whole else 3, 0.22)
@@ -610,8 +672,10 @@ class Putt(Game):
         for i in range(5):
             self.burst("confetti" if i % 2 else "stars", (110 + 105 * i, 70 + 30 * (i % 2)), 16)
             self.sound("firework")
+            if i < 3 and self.hits <= (9, 5, 3)[i]:
+                self.earn(i + 1)
             yield 0.36
-        self.finish("It's in!", "Three holes, %d hits." % self.hits, stars=3 if self.hits <= 4 else 2 if self.hits <= 7 else 1 if self.hits <= 9 else 0)
+        self.finish("It's in!", "Three holes, %d hits." % self.hits, stars=3 if self.hits <= 3 else 2 if self.hits <= 5 else 1 if self.hits <= 9 else 0)
 
     # ---- what you see
 
@@ -736,6 +800,13 @@ class Putt(Game):
             turn = (self.time / one.turn_time + one.begins) % 1
             one.side = -330 + 660 * (turn * 2 if turn < 0.5 else 2 - turn * 2)
         self.places(self.things)
+        self.here.alpha = 0
+        for one in self.leaves:
+            if 1.5 < one.far - z + 1 < 6.5 and ride and self.rolling:
+                self.here.x, self.here.y = self.where(one.side, one.far - z + 1, 20)
+                self.here.y -= 22
+                self.here.alpha, one.shines = 1, 60
+                break
         self.front.angle = self.tilt * 0.5 + math.sin(self.time * 1.3)
         if self.part == "edge":
             return self.hangs_over(dt)
@@ -785,10 +856,15 @@ class Putt(Game):
             self.view += (0.55 * self.x - self.view) * min(1, 9 * dt)
         elif self.part == "edge":
             side = (want > 0.3) - (want < -0.3)
+            if side != self.leant:
+                self.leant = side
+                if side and self.steps < 4.5:
+                    self.leans_again()
             if side and side != self.went and self.steps < 4.5:
                 self.changes(side)
             self.tilt += (9 * self.lean - self.tilt) * min(1, 9 * dt)
             self.dip += (0 - self.dip) * min(1, 3 * dt)
+        self.hints(dt)
         self.draws(dt)
 
     def demo(self):

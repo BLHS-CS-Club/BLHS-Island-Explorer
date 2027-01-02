@@ -61,7 +61,7 @@ island(
 
 person("dancer", "girl-black-headscarf", at=(240, 364), facing="south", label="A sophomore", does="dances")
 person("painter", "boy-green-hoodie", at=(210, 347), facing="west", label="A junior")
-person("freshman", "boy-teal-shirt", at=(363, 306), facing="north", label="A freshman")
+person("freshman", "boy-teal-shirt", at=(348, 310), facing="north", label="A freshman")
 
 
 def says(who, *years):

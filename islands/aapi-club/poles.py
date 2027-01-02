@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, Words, clamp, people, pictures
+from minigame import Actor, Game, KeyPlate, Words, clamp, people, pictures
 
 HOLD = ("open", "shut", "happy")
 pictures("poles_back.png", 80, 76, ["back%d_%s" % (n, p) for p in HOLD for n in range(7)], whole=True)
@@ -19,8 +19,14 @@ APART, SHUT = 18, 5                                    # how far each pole is fr
 HOP, TURN, AIR = 0.14, 0.27, 0.34
 WORTH = (2, 3, 4, 5)                                   # what the first turn in a pair is worth, the second, the third and every one after it
 # when, how long open open shut takes, and how many beats later the next pair opens
-PARTS = ((0, 2.0, 0), (18, 1.8, 2), (36, 1.7, 2), (54, 1.5, 2), (72, 1.35, 2))
-DARK, RUN = 54, 86
+PARTS = ((0, 2.7, 0), (18, 2.4, 2), (36, 2.1, 2), (54, 1.8, 2), (72, 1.6, 2))
+RUN = 86
+LOW = 264                                              # where the keys and what went wrong hang: on the floor in front of his feet, where nobody has a face
+HIGH = 104                                             # and what went right, over the heads
+# like a traffic light: what the poles look like while they're open, in the last beat before they shut, and shut
+DAY = (("bamboo", None), ("bamboo", "#ffae54"), ("bamboo_glows_red", None))
+NIGHT = (("bamboo_teal", None), ("bamboo_gold", None), ("bamboo_glows_red", None))
+GLOW = ("#5fe6d6", "#ffd36b", "#ff6a5a")
 # the way over the pier. o is a pair that's open, and over x he has to jump
 PIER = "ooooxoooxooxoxoooxxooxoo"
 
@@ -33,7 +39,7 @@ class Pair:
         self.poles = [Actor("bamboo", x + s * APART, 300, layer="floor", shadow=False) for s in (-1, 1)]
         self.back = Actor("back%d_open" % (n % 7), x, 178, shadow=False, hops=False)
         self.front = Actor("front%d_open" % ((n * 3 + 1) % 7), x, 326, shadow=False, hops=False)
-        self.apart, self.jumps, self.rests, self.red, self.count, self.kind, self.held = APART, 0, 0, False, 0, "bamboo", "open"
+        self.apart, self.jumps, self.rests, self.red, self.count, self.light, self.held = APART, 0, 0, False, 0, 0, "open"
         self.glow = None
 
     def part(self):
@@ -50,7 +56,7 @@ class Pair:
     def step(self, dt):
         game, part = self.game, self.part()
         if not game.moves_on or self.rests > game.time:
-            want, high = APART, 0
+            want, high = SHUT if game.shown == 2 else APART, 0
         elif part < 2:
             want = APART - (1.6 * math.sin(game.time * 70) if self.left() < 0.17 else 0)
             high = 6 * abs(math.sin((part % 1) * 3.14))
@@ -59,6 +65,9 @@ class Pair:
         self.apart += clamp(want - self.apart, -330 * dt, 190 * dt)
         for s, pole in zip((-1, 1), self.poles):
             pole.x, pole.z = self.x + s * self.apart, high
+        light = game.shown if not game.moves_on else 0 if self.rests > game.time else min(2, int(part))
+        if light != self.light:
+            self.looks(light)
         held = "happy" if self.rests > game.time else "open" if self.apart > 11 else "shut"
         if held != self.held:
             self.held = held
@@ -70,10 +79,13 @@ class Pair:
             self.count = count
             game.knocks(self, count)
 
-    def looks(self, kind):
-        self.kind = kind
+    def looks(self, light):
+        """Yellow is open, orange is the last beat, and red is shut."""
+        self.light = light
         for pole in self.poles:
-            pole.picture = kind
+            pole.picture, pole.tint = (NIGHT if self.game.dark else DAY)[light]
+        if self.glow:
+            self.glow.tint = GLOW[light]
 
     def away(self):
         for one in self.poles + [self.back, self.front] + ([self.glow] if self.glow else []):
@@ -82,9 +94,10 @@ class Pair:
 
 class Poles(Game):
     title = "Tinikling"
-    how = "Hop in between the poles, turn as often as you dare, and get out before they shut. Only then it counts."
-    controls = [("arrows", "hop"), ("space", "turn"), ("up", "jump over them"), ("mouse", "press where he should go")]
-    goals = (40, 200, 400)
+    how = "Hop in between the poles, turn around, and hop out before they shut. Every turn is worth more than the last one."
+    controls = [("left right", "hop in and out"), ("space", "turn"), ("up", "jump over shut poles"), ("mouse", "click where he should go")]
+    arrows_by = "click"
+    goals = (40, 250, 440)
     sounds_like = "beach"
     backs = [("poles_sunset", -42, 0)]
     moves = []
@@ -94,17 +107,33 @@ class Poles(Game):
         self.hall = Actor("poles_hall", 320, -42, layer="floor", joint="top", shadow=False)
         self.hall_dark = Actor("poles_dark", 320, -41, layer="floor", joint="top", alpha=0, shadow=False)
         self.slower = 1
-        self.beat, self.easy, self.phase, self.moves_on, self.dark, self.running = 2 / 3, 1.0, 0.0, False, False, False
+        self.tip, self.word, self.word_until, self.way, self.did = None, None, 0, 1, 0
+        self.double, self.jump_tries = None, 0
+        self.beat, self.easy, self.phase, self.moves_on, self.dark, self.running = 0.9, 1 + 0.15 * self.lost_rounds, 0.0, False, False, False
         self.pairs = [Pair(self, n, FIRST + WIDE * n) for n in range(PAIRS)]
         self.thor = Actor("thor", self.x_of(6), FLOOR, face="south")
         self.bird = Actor("bird", self.x_of(9), FLOOR + 4, shadow=True, hops=False, lit=True)
         self.spot, self.does_, self.until_, self.bank, self.turns, self.queue = 6, "stands", 0, 0, 0, None
-        self.number, self.steps, self.key, self.taught, self.score, self.near = None, 0, None, 0, 0, 0
+        self.number, self.steps, self.taught, self.score = None, 0, 0, 0
         self.bird_spot, self.bird_next, self.dust, self.clock_from, self.red = 9, 0, [], None, None
         self.caught_n, self.friends, self.sneaker, self.best_one, self.lost_shoe = 0, [], None, 0, False
         self.gate = Actor("poles_gate", 482, -12, layer="floor", shadow=False)
         self.dusts = [Actor("puff", random.randint(300, 620), random.randint(60, 290), scale=0.14, alpha=0.5, tint="#ffd9a0", layer="floor", shadow=False) for n in range(16)]
         self.white = None
+        self.tip = KeyPlate(None, "", None, self.thor.x, LOW)
+
+    def tells(self, text, good=False):
+        """What went right is over the heads, and what went wrong is where the key was."""
+        if self.word:
+            self.word.remove()
+        self.word = Words(text, self.thor.x, HIGH if good else LOW, 2, "#ffe08a" if good else "#ffb09a", plate=True)
+        self.in_front(self.word, len(text) * 4.3 + 12)
+        self.word.pop(1.2)
+        self.word_until, self.word_good = self.time + 1.1, good
+
+    def in_front(self, words, half):
+        """Right in front of him, and never over the edge of the picture."""
+        words.x = self.camera + clamp(self.thor.x - self.camera, half, 640 - half)
 
     # ---- where things are
 
@@ -123,10 +152,11 @@ class Poles(Game):
         if key == "down":
             key = "space"
         if key in ("left", "right", "up", "space"):
-            self.slower = 1
+            self.slower, self.did = 1, self.time
             self.wants(key)
 
     def click(self, x, y, thing):
+        self.did = self.time
         self.slower = 1.6                             # a mouse has a way to go before every click, so the poles give it time
         dx, dy = x + 0 - self.thor.x, y - self.thor.y
         if dy < -58 and abs(dx) < 60:
@@ -176,7 +206,7 @@ class Poles(Game):
         self.sound("feet")
         if was:
             left = was.left()
-            if self.moves_on and was.rests < self.time and 0 <= left < 0.1:
+            if self.moves_on and was.rests < self.time and -self.beat * 0.6 < left < 0.1:
                 self.the_tail(was)
             self.takes_out()
 
@@ -193,34 +223,30 @@ class Poles(Game):
         self.look("thor", "south")
         self.thor.wiggle()
         self.sound("bump")
-        self.bird.say("...", 0.8)
-        self.bump()
+        self.bump("Red is shut!")
 
-    def bump(self):
+    def bump(self, why="Red is shut!"):
         """Now and then it's for free, but whoever just presses everything runs into poles all the time, and that costs more and more."""
         self.bumps += 1
-        self.easy = min(1.5, self.easy + 0.05)
-        self.loses(clamp(4 * int(self.bumps - 1), 0, 20))
-
-    def loses(self, n):
+        self.easy = min(1.7, self.easy + 0.05)
         self.clean = 0
-        n = min(n, self.steps)
-        if n:
-            self.steps -= n
-            self.score = self.steps
-            self.float("-%d" % n, (self.thor.x, FLOOR - 62), "bad")
-            self.told()
+        # the first star stays his once he has it, only not when he bumps into everything
+        n = clamp(4 * int(self.bumps - 1), 0, min(20, max(0, self.steps - (self.goals[0] if self.most >= self.goals[0] and self.bumps < 4 else 0))))
+        self.steps -= n
+        self.score = self.steps
+        self.tells(why + (" -%d" % n if n else ""))
+        self.told()
 
-    clean, bumps = 0, 0                                # how many times in a row nothing went wrong, and how often it did
+    clean, bumps, most = 0, 0, 0                                # how many times in a row nothing went wrong, and how often it did
 
     def gets(self, n):
         """What he has in his paws so far. It isn't his before he's outside."""
         pair = self.inside()
         self.bank += n * (2 if pair and pair.red else 1)
         if not self.number:
-            self.number = Words("", 0, 0, 2, "#ffe08a")
+            self.number = Words("", 0, 0, 2, "#ffe08a", plate=True)
         self.number.text = "+%d" % self.bank
-        self.number.color = "#ff8a7a" if pair and pair.red else "#ffe08a" if self.bank < 14 else "#ffc23c"
+        self.number.color = "#ffe08a" if self.bank < 14 else "#ffc23c"
         self.number.pop(1.3)
 
     def takes_out(self):
@@ -233,7 +259,7 @@ class Poles(Game):
             self.clean += 1
             self.bank += min(self.clean - 1, 6)
             if self.clean in (4, 8, 16, 32):
-                self.bird.say("%d in a row!" % self.clean, 1.1)
+                self.tells("%d in a row!" % self.clean, True)
             if self.number:
                 self.number.text = "+%d" % self.bank
             self.steps += self.bank
@@ -250,7 +276,7 @@ class Poles(Game):
                 self.burst("stars", (self.thor.x, self.thor.y - 40), 8)
                 self.cheers(pair)
             if self.turns > 2:
-                self.easy = max(0.86, self.easy - 0.02)
+                self.easy = max(0.75, self.easy - 0.03)
             if pair.red:
                 self.gives_red(pair)
         self.bank = self.turns = 0
@@ -263,14 +289,14 @@ class Poles(Game):
     def the_tail(self, pair):
         """Everything was out but the tail."""
         self.bank += 2
-        self.float("Close one! +2", (self.thor.x, FLOOR - 76), "good")
+        self.tells("Close one! +2", True)
         self.sound("boing")
         self.look("thor_tail")
         self.until_ = self.time + 0.3
         self.freeze(0.05)
 
     def caught(self, pair):
-        """The poles have his foot. What he had is gone, and he hops on one leg."""
+        """The poles have his foot. Half of what he had is gone, and he hops on one leg."""
         self.caught_n += 1
         self.does_, self.until_ = "ouch", self.time + 1.1
         self.look("thor_ouch")
@@ -283,16 +309,21 @@ class Poles(Game):
             number.color = "#ff8a7a"
             number.glide(number.x, FLOOR + 20, 0.35)
             self.after(0.4, number.remove)
-        self.bank = self.turns = 0
-        self.easy = min(1.5, self.easy + 0.1)
+        if self.jumps_now:
+            self.jump_tries, self.jumps_now = self.jump_tries + 1, False
+        half = self.bank // 2
+        self.steps += half
+        self.score = self.steps
+        self.told()
+        self.clean = self.bank = self.turns = 0
+        self.easy = min(1.7, self.easy + 0.1)
         pair.jumps = 0
         to = self.spot + (1 if self.spot < PAIRS * 2 - 1 else -1)
         self.spot = to
         self.thor.glide(self.x_of(to), FLOOR, 0.3)
         for k in range(4):
             self.after(0.25 * k, self.thor.hop, 9, 0.22)
-        self.float("Ouch!", (self.thor.x, FLOOR - 80), "bad")
-        self.loses(3)
+        self.tells("Too late! Half of it: +%d" % half if half else "Too late!")
 
     # ---- the poles
 
@@ -311,7 +342,7 @@ class Poles(Game):
                 if self.does_ == "jumps" and self.thor.z > 4:
                     self.over_it(pair)
                 else:
-                    self.pending = (pair, self.time + 0.07)
+                    self.pending = (pair, self.time + 0.12 + 0.05 * min(2, self.lost_rounds))
         elif near:
             self.wood("knock_low" if count == 0 else "knock_high")
 
@@ -341,20 +372,29 @@ class Poles(Game):
             self.hops_to(self.spot + (1 if self.spot < PAIRS * 2 - 1 else -1), "right" if self.spot < PAIRS * 2 - 1 else "left")
 
     def gives_red(self, was=None):
-        """The best one from Sumner ties red ribbons around somebody else's poles."""
+        """One pair counts twice, and when he has danced it, it's another one."""
         if was:
             was.red = False
-            was.looks("bamboo_teal" if self.dark else "bamboo")
         there = [p for p in self.pairs if p is not was and 1 < abs(p.x - self.thor.x) / WIDE < 5]
         self.red = random.choice(there)
         self.red.red = True
-        self.red.looks("bamboo_glows_red" if self.dark else "bamboo_red")
-        self.red.back.say("Twice as many!", 1.6)
+        if not self.double:
+            self.double = Words("x2", 0, 0, 2, "#ffe08a", plate=True, layer="floor")
+        self.double.x, self.double.y = self.red.x, 204
+        self.double.alpha = 1
+        self.double.pop(1.5)
 
     # ---- from the hall in the evening to the pier
 
     def told(self):
-        self.call("Run! They shut right behind you" if self.running else "Hop in, turn, and get out before they shut", "%d steps" % self.steps)
+        if self.running:
+            text = "Run right! Jump over the red poles"
+        elif self.red and self.red.red:
+            text = "Hop in, turn, hop out. x2 counts twice"
+        else:
+            text = "Hop in, turn, hop out before red"
+        self.most = max(self.most, self.steps)
+        self.call(text, "%d steps" % self.steps)
 
     def play(self):
         yield from self.first()
@@ -376,7 +416,7 @@ class Poles(Game):
         yield self.until(lambda: self.time - self.clock_from >= RUN)
         yield from self.the_run()
 
-    period, teach = 2.0, False
+    period, teach = PARTS[0][1], False
 
     def pause(self, text, late):
         """Everybody takes a breath, and then they start together."""
@@ -389,43 +429,41 @@ class Poles(Game):
         self.phase, self.moves_on = 0.0, True
 
     def first(self):
-        """One pair, and nothing goes wrong before he has been in and out once."""
+        """One pair, and nothing goes wrong before he has been in and out once. Then he sees them shut."""
         self.call("Hop in between the poles")
-        for p in self.pairs:
-            p.looks("bamboo")
         pair = self.pairs[3]
+        self.bird.say("Follow me!", 2.5)
         yield 0.5
-        self.bird_goes(7)
-        yield 0.5
-        self.key = Key("right", pair.x, FLOOR - 84)
-        self.key.attached = True
+        self.tip.show("right", "Hop in")
         yield self.until(lambda: self.spot == 7)
-        self.key.remove()
+        self.tip.show()
         self.call("Turn around in there")
-        self.key = Key("space", pair.x, FLOOR - 86)
+        yield 0.2
+        self.tip.show("space", "Turn")
         yield self.until(lambda: self.turns or self.spot != 7)
-        self.key.remove()
-        self.call("And out, before they shut")
-        self.key = Key("right", pair.x + 46, FLOOR - 84)
-        self.bird_goes(9)
+        self.tip.show()
+        self.call("And hop out")
+        yield 0.3
+        self.tip.show("right", "Hop out")
         yield self.until(lambda: self.spot % 2 == 0, 14)
         if self.spot % 2:
             self.hops_to(8, "right")
-        self.key.remove()
-        self.key = None
-        for p in pair.poles:
-            p.glide(pair.x + (p.x > pair.x) * 10 - 5, 300, 0.06)
-        yield 0.1
-        self.sound("clack")
-        self.shake(3, 0.15)
-        self.cheer([p.back for p in self.pairs] + [p.front for p in self.pairs], 0.8)
-        yield 0.8
+        self.tip.show()
+        self.call("Red means shut")
+        for light in (1, 2):
+            self.shown = light
+            self.sound("clack" if light > 1 else "knock_high")
+            if light > 1:
+                self.shake(3, 0.15)
+            yield 0.9
+        self.shown = 0
 
     def night(self):
         """The sun's gone, the gate falls shut, and the paint on the poles begins to glow."""
         self.moves_on = False
         for p in self.pairs:
             p.red = False
+        self.double.alpha = 0
         self.gate.glide(482, 166, 0.22)
         yield 0.22
         self.sound("gate")
@@ -436,15 +474,15 @@ class Poles(Game):
             p.back.tint = p.front.tint = "#4a427c"
             for pole in p.poles:
                 pole.alpha = 0
-        self.thor.tint = "#8a86c0"
+        self.thor.tint = "#d6d2f4"
         self.bird.tint = "#d4c4e0"
         for d in self.dusts:
             d.alpha = 0
         self.call()
         yield 1.3
         for n, p in enumerate(self.pairs):
-            p.looks("bamboo_teal" if n % 2 else "bamboo_gold")
-            p.glow = Actor("lamp_glow", p.x, 262, scale=2.4, alpha=0, layer="floor", tint="#5fe6d6" if n % 2 else "#ffd36b", shadow=False)
+            p.looks(0)
+            p.glow = Actor("lamp_glow", p.x, 262, scale=2.4, alpha=0, layer="floor", tint=GLOW[0], shadow=False)
             for pole in p.poles:
                 pole.alpha = 1
             p.glow.alpha = 0.6
@@ -467,6 +505,8 @@ class Poles(Game):
             self.number.remove()
             self.number = None
         self.call()
+        self.red = None
+        self.double.remove()
         for n in range(3):
             self.sound("gate")
             self.shake(4 + 2 * n, 0.2)
@@ -499,7 +539,7 @@ class Poles(Game):
         self.after(0.35, self.white.remove)
         self.does_, self.until_ = "stands", 0
         self.told()
-        self.wave, self.pace, self.falls, self.passed = -1.4, 0.68, 0, 0
+        self.wave, self.pace, self.falls, self.passed = -2.4, 0.74 + 0.1 * self.lost_rounds, 0, 0
         while self.passed < len(PIER):
             yield
             self.chases()
@@ -517,7 +557,7 @@ class Poles(Game):
         p.back.tint = p.front.tint = "#ffd2b8"
         if p.shut_:
             p.apart = SHUT
-            p.looks("bamboo_red")
+            p.looks(2)
             p.back.picture = "back%d_shut" % (n % 7)
         self.pairs.append(p)
 
@@ -537,8 +577,7 @@ class Poles(Game):
                 self.after(0.12, self.thor.glide, self.pier_x(self.spot), 236, 0.12)
                 self.thor.wiggle()
                 self.sound("bump")
-                self.float("Jump!", (self.thor.x, 160), "bad")
-                self.bump()
+                self.bump("Jump over red!")
                 return
             self.spot += 1
             self.does_, self.until_ = "hops", self.time + 0.12
@@ -581,7 +620,8 @@ class Poles(Game):
     def gets_tail(self, p):
         """They only get his tail, and it throws him two pairs further. Those two don't count."""
         self.falls += 1
-        self.float("My tail!", (self.thor.x, 150), "bad")
+        self.tells("Too slow!")
+        self.pace += 0.1
         self.sound("boing")
         self.look("thor_tail")
         to = min(len(PIER) * 2, (p.n + 3) * 2)
@@ -599,7 +639,7 @@ class Poles(Game):
         self.call()
         end = self.pier_x(len(PIER) * 2) + 90
         self.follow()
-        last = Pair(self, 90, end)
+        last = Pair(self, 94, end)                      # somebody who isn't at one of the four pairs before it
         last.shut_ = False
         last.back.tint = last.front.tint = "#ffd2b8"
         self.pairs.append(last)
@@ -635,7 +675,6 @@ class Poles(Game):
     # ---- what goes on all the time
 
     def bird_goes(self, spot):
-        spot = clamp(spot, 1, PAIRS * 2 - 1)
         if spot != self.bird_spot and not self.running:
             self.bird.flip = spot < self.bird_spot
             self.bird_spot = spot
@@ -664,6 +703,8 @@ class Poles(Game):
         if self.number:
             # in the gap next to him, because right over him it lies on the face of whoever holds the poles
             self.number.x, self.number.y = self.thor.x + (46 if self.thor.x < 560 else -46), FLOOR - 92
+        if self.double and self.red and self.red.red and not self.running:
+            self.double.alpha = 0 if self.inside() is self.red else 1           # it would lie on his face
         if self.pending and now >= self.pending[1]:
             pair, _ = self.pending
             self.pending = None
@@ -693,27 +734,69 @@ class Poles(Game):
                 self.bird.toss(self.bird.x + 92, 238, 0.3, 26)
         elif self.moves_on and now > self.bird_next:
             self.bird_next = now + 0.1
-            here = (self.spot + 1) // 2 * 2 - 1
-            want = here + 2 if here + 2 <= PAIRS * 2 - 1 else here - 2
+            want = clamp(self.spot + (self.way if self.spot % 2 == 0 else 2 * self.way), 1, PAIRS * 2 - 1)
+            if want == self.spot:                       # he's in the last pair, so it waits where he hops out
+                want -= self.way
             pair = self.pairs[(self.bird_spot - 1) // 2] if self.bird_spot % 2 else None
             if pair and 0 < pair.left() < 0.14 and pair.rests < now:
                 self.bird.toss(self.bird.x, FLOOR + 4, 0.4, 34)
                 self.bird_next = now + 0.4
             elif self.bird_spot != want and self.bird._trip is None:
-                there = self.pairs[(want - 1) // 2]
-                if there.left() > 0.4:
+                # where he is it would sit on his shirt, so from there it goes right away
+                if want % 2 == 0 or self.bird_spot == self.spot or self.pairs[want // 2].left() > 0.4:
                     self.bird_goes(want)
         self.bird.picture = ("bird_up" if int(now * 11) % 2 else "bird_down") if self.bird.z > 3 else "bird_pecks" if self.does_ == "waits" and int(now * 3) % 5 == 0 else "bird"
 
     def keys(self, now):
-        """The key for the jump hangs over him until he has done it once."""
-        pair = self.inside()
-        want = self.teach and self.taught < 2 and pair and self.moves_on and 0 < pair.left() < 0.34 and self.does_ == "stands" and self.turns
-        if want and not self.key:
-            self.key = Key("up", self.thor.x, FLOOR - 104)
-        elif self.key and not want and self.moves_on:
-            self.key.remove()
-            self.key = None
+        """The next key hangs in front of his feet. Once he has the hang of it it's gone, and it comes back when something goes wrong or he waits."""
+        if self.word and now > self.word_until:
+            self.word.remove()
+            self.word = None
+        self.in_front(self.tip, 56)
+        if self.word:
+            self.in_front(self.word, len(self.word.text) * 4.3 + 12)
+        if self.running:
+            return self.keys_outside(now)
+        if not self.moves_on:
+            if self.clock_from is not None:
+                self.tip.show()
+            return
+        if self.red and self.red.red and self.spot % 2 == 0:
+            self.way = 1 if self.red.x > self.thor.x else -1
+        if not 1 <= self.spot + self.way <= PAIRS * 2 - 1:
+            self.way = -self.way
+        if self.word and not self.word_good or self.does_ not in ("stands", "turns", "hops"):
+            return self.tip.show()
+        pair, arrow = self.inside(), "right" if self.way > 0 else "left"
+        helps = self.clean < 5 or now - self.did > 2.5
+        # jumping over them is for somebody who can already do the rest
+        jump = self.teach and self.taught < 2 and self.jump_tries < 2 and self.clean >= 5
+        if not pair:
+            there = self.inside(self.spot + self.way)
+            self.jumps_now = jump
+            self.tip.show(*((arrow, "Hop in", there.left() > self.beat * 0.9) if helps else ()))
+        elif self.jumps_now and self.turns:
+            self.tip.show("up", "Jump over them", pair.left() < 0.34)
+        elif not helps and self.turns:
+            self.tip.show()
+        elif pair.left() > self.beat or not self.turns and pair.left() > self.beat * 0.6:
+            self.tip.show("space", "Turn")
+        else:
+            self.tip.show(arrow, "Hop out")
+
+    jumps_now, shown = False, 0                        # shown is how the poles look while nobody moves them
+
+    def keys_outside(self, now):
+        """Out on the pier it's only run and jump."""
+        there = next((p for p in self.pairs if p.n == self.spot // 2), None)
+        if self.does_ == "waits" or self.does_ == "flies" or self.word or not there:
+            self.tip.show()
+        elif there.shut_ and self.spot % 2 == 0:
+            self.tip.show("up", "Jump")
+        elif self.passed < 4 or self.falls or now - self.did > 1:
+            self.tip.show("right", "Run")
+        else:
+            self.tip.show()
 
     def the_air(self, now, dt):
         for n, d in enumerate(self.dusts):

@@ -4,10 +4,10 @@ import random
 
 from areas import AREAS
 from job import Job
-from minigame import Actor, Box, Game, Key, Line, Words, clamp, crowd, people, pictures, shuffled
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, clamp, crowd, people, pictures, shuffled
 
 FLOOR, BACK = 246, 232                                 # where he runs, and where the scale stands
-WALK = 34, FLOOR, 606, FLOOR
+WALK = 64, FLOOR, 576, FLOOR                          # between the two fires, so nothing burns in front of him
 PIVOT, REACH, STAGE = 74, 114, 212                     # the middle of the beam, how long its arms are, where the floor begins
 STRIP, TALL = {"rainier": 16}, {"rainier": 140}        # how wide a strip is and how tall the thing. Everything else is 8 and 120
 for name, row in AREAS.items():
@@ -17,7 +17,7 @@ RIVALS = people("girl-goggles boy-teal-shirt girl-curls boy-red-hair")
 SPOTS = 588, 52, 118, 522                              # where their columns are
 EASY = "flex_chair", "the_shoe", "school_bus", "painted_rock", "washington", "black_stairs"
 MORE = "teapot", "sneaker", "hat", "duck", "robot", "mitten"
-PARTS = {25: "a quarter", 33.33: "a third", 66.67: "two thirds", 75: "three quarters"}
+PARTS = {25: "a quarter", 33.33: "a third", 66.67: "two thirds"}
 PLACE = "1st", "2nd", "3rd", "4th", "5th"
 
 
@@ -34,7 +34,7 @@ class Thing:
         self.strip, self.tall = STRIP.get(name, 8), TALL.get(name, 120)
         self.wide = self.strip * len(self.row)
         self.look = Actor(name + "_whole" if name in AREAS else name, 0, 0, joint="bottom", shadow=False)
-        self.extra, self.vx, self.gone, self.slow = [], 0, False, 0
+        self.extra, self.vx, self.gone, self.marked = [], 0, False, False
         self.goes(x, y)
 
     def goes(self, x, y):
@@ -55,6 +55,22 @@ class Thing:
         at = clamp((x - self.x + self.wide / 2) / self.strip, 0, len(self.row))
         n = int(at)
         return 100 * (sum(self.row[:n]) + (self.row[n] * (at - n) if n < len(self.row) else 0)) / self.all
+
+    def spot(self):
+        """Where it has to be cut, seen from its middle."""
+        x = -self.wide / 2
+        while self.share(self.x + x) < self.want and x < self.wide / 2:
+            x += 1
+        return x
+
+    def marks(self):
+        """A chalk line where it has to be cut."""
+        x = self.spot_x = self.spot()
+        self.marked = True
+        points = []
+        for y in range(4, self.tall + 8, 12):
+            points += [(x, 4 - y), (x, -3 - y), None]
+        self.extra.append(Line(points, "#ffffff", 2, layer="front"))
 
     def under(self, x):
         return abs(x - self.x) < self.wide / 2 + 6
@@ -131,8 +147,9 @@ class Scale:
 
 class Knowdown(Job, Game):
     title = "The Knowdown"
-    how = "Run under something and pluck the string to cut it. The closest one wins, whoever's off the most sits down."
-    controls = [("left", "run"), ("right", "run"), ("space", "pluck the string"), ("mouse", "run and pluck, works too")]
+    how = "Your golden string cuts what hangs over you. Cut everything exactly in half. Whoever's off the most sits down."
+    controls = [("left", "run"), ("right", "run"), ("space", "cut"), ("mouse", "he runs to it, click to cut")]
+    arrows_by = "mouse"
     scene = "y4_theater"
     windows = ((0, 0, 170, STAGE + 6), (470, 0, 170, STAGE + 6))
     goals = ("Stay in for one round", "Stay in for two rounds", "Win the Knowdown")
@@ -151,7 +168,8 @@ class Knowdown(Job, Game):
         self.burns, self.flare = 1, 0
         self.fans = crowd("hall", colors="panthers", y=420)
         self.things, self.pieces = [], []
-        self.shown = Words("", 320, 162, 2, "#ffe9a8", plate=True, alpha=0)
+        self.shown = Words("", 320, 150, 2, "#ffe9a8", plate=True, alpha=0)
+        self.why = Words("", 320, 178, 2, "#ffb39a", plate=True, alpha=0)
         self.reads = Words("", 320, 100, 2, "#ffe9a8", plate=True, alpha=0)
         self.rivals = []
         for name, x in zip(RIVALS, SPOTS):
@@ -159,10 +177,15 @@ class Knowdown(Job, Game):
             who.column = Actor("y4_column", x, 0, layer="behind", shadow=False, tint=None if x < 320 else "#a9c4ec")
             self.rivals.append(who)
         self.off, self.cuts, self.all_offs = 0, 0, []  # how far off he was, since the last time somebody sat down
-        self.calculator, self.last, self.rounds = False, None, 0
-        self.key = None
+        self.calculator, self.last, self.rounds, self.downs = False, None, 0, 0
+        self.tip = KeyPlate(None, "", self.thor, 62, 30)
+        self.missed, self.waits_since = False, 0
+        # when he's last he gets one more cut, until he has his first star. Not when he only hits the key all the time
+        self.spare, self.empty, self.wild = 1 + self.lost_rounds, 0, 0
         self.hooked, self.push, self.by_mouse = None, 0, False
-        self.task = "Run under the middle of the paw"
+        self.task = "Run under the white line"
+        # the longer he has lost, the longer the string holds on to everything, and the more chalk lines there are
+        self.holds = (0.14, 0.12, 0.1, 0.09)[min(3, self.lost_rounds)]
         self.settle(0)
 
     # ---- every step
@@ -171,6 +194,27 @@ class Knowdown(Job, Game):
         self.job(self.task, self.place())
         self.runs(dt)
         self.settle(dt)
+        self.hints(dt)
+
+    def hints(self, dt):
+        """The key he needs hangs next to him while there's a chalk line, and when he stands under something and does nothing."""
+        thing = self.things[0] if self.things and self.things[0].name == "paw" else self.hooked
+        cuts = "mouse" if self.by_mouse else "space"
+        self.tip.aside = 80 if self.by_mouse else 62, 30
+        self.waits_since = self.waits_since + dt if thing and not self.arrows[0] else 0
+        if not thing or thing not in self.things or self.ready:
+            self.tip.show()
+        elif thing.marked:
+            far = thing.x + thing.spot_x - self.thor.x
+            # when he stands there and thinks he's right, close is good enough
+            if abs(far) < 7 or self.waits_since > 2 and not self.calculator and abs(far) < (44 if thing.name == "paw" else 26):
+                self.tip.show(cuts, "Cut")
+            else:
+                self.tip.show("right" if far > 0 else "left", "Run")
+        elif self.waits_since > 2.5:
+            self.tip.show(cuts, "Cut")
+        else:
+            self.tip.show()
 
     def runs(self, dt):
         """He runs, until the string gets caught in something. Then that pulls him along, and the arrows move him under it bit by bit."""
@@ -207,14 +251,9 @@ class Knowdown(Job, Game):
         self.string_x = x
         much = 9 * self.shakes * math.sin(self.time * 95)
         self.string.points = [(x + much * math.sin(math.pi * n / 8), -10 + n * (FLOOR - 40) / 8) for n in range(9)] if self.shakes else [(x, -10), (x, FLOOR - 50)]
-        if self.key:
-            self.key.x, self.key.y = x + 40, FLOOR - 20
-            if self.last:
-                self.key.remove()
-                self.key = None
         for thing in self.things:
             for part in thing.extra:
-                part.x, part.y = thing.x, thing.y
+                part.x, part.y = thing.x, thing.y - getattr(part, "above", 0)
         for half in self.pieces:
             if half.on_pan:
                 at = self.scale.at[half.side]
@@ -235,15 +274,22 @@ class Knowdown(Job, Game):
             here = [self.hooked] if self.hooked in self.things else [t for t in self.things if t.under(x)]
             self.reads.alpha = 1 if here else 0
             if here:
+                # it hangs on the side of the left piece, because that's the one it counts
                 self.reads.text = "%d%%" % here[0].share(x)
-                self.reads.x, self.reads.y = x, here[0].y + 26
+                self.reads.x, self.reads.y = x - 42, FLOOR - 20
+                self.reads.color = "#9cf0a0" if abs(here[0].share(x) - here[0].want) < 3.5 else "#ffe9a8"
+            now = here[0] if here else self.things[0] if self.things else None
+            if now:
+                self.task = "The left piece has to be %d%%" % now.want
 
     def place(self):
         """Where he is right now, by how far off everybody was."""
         if not self.cuts:
             return None
         better = len([who for who in self.rivals if who.off < self.off])
-        return "%s of %d" % (PLACE[better], len(self.rivals) + 1)
+        if better == len(self.rivals):
+            return "You're last, and the last one sits down"
+        return "You're %s of %d" % (PLACE[better], len(self.rivals) + 1)
 
     def got(self):
         """How many stars he has."""
@@ -264,8 +310,13 @@ class Knowdown(Job, Game):
         self.ready, self.shakes = 0.4, 0.5
         self.sound("tap")
         self.burst("sparks", (self.string_x, 150), 4)
+        self.empty += 1
+        self.wild += 1
         for thing in [self.hooked] if self.hooked in self.things else list(self.things):
-            if thing.under(self.string_x):
+            # a key that was meant for the one before doesn't cut what's still coming in
+            if thing.under(self.string_x) and 30 < thing.x < 610:
+                self.empty -= 1
+                self.wild -= 1
                 self.cut(thing, self.string_x)
 
     def cut(self, thing, x):
@@ -279,22 +330,26 @@ class Knowdown(Job, Game):
         self.freeze(0.06)
         self.shake(3, 0.15)
         self.burst("sparks", (x, thing.y - 60), 14)
-        self.last = share, off
+        self.last, self.missed = (share, off), False
         self.all_offs.append(off)
         if self.calculator:
             self.scores(off, 3, 12)
-            self.float("%d percent off" % round(off) if off >= 1 else "Exactly!", (x, thing.y - 70), "good" if off < 5 else "bad")
+            self.float("Exactly!" if off < 1 else "So close!" if off <= 4 else self.beside(share, thing.want), (clamp(x, 90, 550), thing.y - 70), "good" if off <= 4 else "bad")
             for half in self.pieces:
                 self.run(self.drops(half))
             self.pieces = []
 
     # ---- one thing after the other
 
+    def beside(self, share, want):
+        """What was wrong with his cut, in words."""
+        return ("Too far %s" if abs(share - want) > 12 else "A bit too far %s") % ("right" if share > want else "left")
+
     def flies(self, thing, seconds, side):
-        """It flies over the stage, high in the middle and low at both ends. When the string holds it, it gets slower."""
+        """It flies over the stage, high in the middle and low at both ends. Once all of it is in the picture, the string holds it."""
         t = 0
         while t < 1 and not thing.gone:
-            wants = side * 830 / seconds * (0.32 if self.hooked is thing else 1)
+            wants = side * 830 / seconds * (self.holds if self.hooked is thing and abs(thing.x - 320) < 290 - thing.wide / 2 else 1)
             thing.vx = thing.vx + clamp(wants - thing.vx, -900 * self.dt, 900 * self.dt) if thing.vx else wants
             t += abs(thing.vx) * self.dt / 830
             u = 2 * t - 1
@@ -303,7 +358,7 @@ class Knowdown(Job, Game):
         if not thing.gone:
             thing.remove()
             self.things.remove(thing)
-            self.last = (0 if side > 0 else 100), 30
+            self.last, self.missed = ((0 if side > 0 else 100), 30), True
             self.all_offs.append(30)
             self.float("Missed it", (clamp(self.thor.x, 60, 580), 130), "bad")
             if self.calculator:
@@ -328,7 +383,7 @@ class Knowdown(Job, Game):
         self.sound("metal")
         self.scale.wants = clamp((100 - 2 * share) * (0.55 if want == 50 else 0.3), -17, 17)
         self.scale.turns += self.scale.wants * 1.5
-        self.shown.text = "%d : %d" % (round(share), 100 - round(share))
+        self.shown.text = "%d : %d" % (round(share), 100 - round(share)) if want == 50 else "%d instead of %d" % (round(share), round(want))
         self.shown.alpha = 1
 
     def clears(self):
@@ -340,7 +395,7 @@ class Knowdown(Job, Game):
         self.pieces = []
         self.scale.wants = 0
         self.scale.shade("#4a5478")
-        self.shown.alpha = 0
+        self.shown.alpha = self.why.alpha = 0
 
     def drops(self, half):
         while half.y < 420:
@@ -349,7 +404,7 @@ class Knowdown(Job, Game):
         half.remove()
 
     def nice(self, text):
-        self.float(text, (clamp(self.thor.x, 70, 570), 150), "good")
+        self.float(text, (clamp(self.thor.x, 70, 570), 136), "good")
         self.burst("stars", (self.thor.x, FLOOR - 40), 8)
 
     def scores(self, off, low, high):
@@ -370,13 +425,16 @@ class Knowdown(Job, Game):
         elif off > 14:
             self.sound("page")
 
-    def one(self, name, want, seconds, low, high, paper=False):
-        """One thing flies, he cuts it, and it gets weighed. The next one is in the air while the scale still swings."""
+    def one(self, name, want, seconds, low=0, high=0, paper=False, mark=False):
+        """One thing flies, he cuts it, and it gets weighed. Says how far off he was."""
         # it comes in where he is, and pulls him over to the other side
         side = 1 if self.thor.x < 320 else -1
         thing = Thing(name, 320 - side * 415, 232, want)
         if paper:
             thing.on_paper()
+        if mark or self.missed:
+            # the one after a miss has a chalk line too
+            thing.marks()
         self.things.append(thing)
         self.last = None
         self.sound("whoosh")
@@ -385,28 +443,47 @@ class Knowdown(Job, Game):
         share, off = self.last
         if self.pieces:
             yield from self.weighs(share, want)
-        self.scores(off, low, high)
+            if off > 4:
+                self.why.text, self.why.alpha = self.beside(share, want), 1
+        if high:
+            self.scores(off, low, high)
         yield 1.25
         self.clears()
+        return off
 
     def sits_down(self):
-        """Whoever was off the most goes down with the column."""
+        """Whoever was off the most goes down with the column. When that's him, one more cut decides."""
         worst = max(self.rivals[1:], key=lambda who: who.off)
-        if self.off >= worst.off:
-            self.news("The two of you were off the most", "You get one more chance.", 2.6)
-        else:
+        stays = self.off < worst.off
+        if not stays and self.spare and not self.rounds and self.empty < 8:
+            self.spare -= 1
+            stays = yield from self.one_more(worst)
+        if stays:
             self.rounds += 1
             if self.rounds < 3:
                 self.earn(self.rounds)
+        else:
+            self.downs += 1                            # there are three of these, and two stars in them
+            self.out_of_reach(*range(4 - self.downs, 3))
+            self.news("You were off the most", "Somebody else sits down for you, but you get no star.", 3.4)
         self.rivals.remove(worst)
         worst.say("Aww.", 1.2)
         self.sound("rock")
         self.run(self.sinks(worst))
-        self.off = self.cuts = 0
+        self.off = self.cuts = self.empty = 0
         for who in self.rivals:
             who.off = 0
             who.hop(10)
-        yield 1.6
+        yield 1.6 if stays else 3
+
+    def one_more(self, worst):
+        """One more cut for him, and he has to be closer than the one who's next to last. True if he is."""
+        theirs = 9 + 5 * random.random() + 3 * self.lost_rounds
+        self.news("You're last, so you get one more cut", "Be less than %d percent off and you stay in." % (theirs + 1), 4)
+        yield 2.2
+        self.task = "Cut it exactly in half"
+        off = yield from self.one(random.choice(EASY), 50, 4, mark=self.lost_rounds > 0)
+        return off < int(theirs + 1)
 
     def sinks(self, who):
         while who.now > -80:
@@ -421,51 +498,75 @@ class Knowdown(Job, Game):
     def play(self):
         yield from self.first_one()
         self.task = "Cut it exactly in half"
-        for n, name in enumerate(shuffled(EASY)[:5]):
-            yield from self.one(name, 50, 3.2 - 0.12 * n, 5, 12)
+        begins = self.time
+        for n, name in enumerate(shuffled(EASY)):
+            # whoever is quick gets a few more
+            if n > 3 and self.time > begins + 20:
+                break
+            yield from self.one(name, 50, 3.6 - 0.12 * n, 5, 12, mark=n < 1 + 2 * self.lost_rounds)
         yield from self.sits_down()
         self.news("Now you have paper", "The left piece has to be a quarter.", 2.6)
-        for name, want in ("school_bus", 25), ("washington", 33.33), ("painted_rock", 66.67), ("black_stairs", 25):
+        begins = self.time
+        for n, (name, want) in enumerate((("school_bus", 25), ("painted_rock", 66.67), ("black_stairs", 33.33), ("washington", 33.33))):
+            if n > 2 and self.time > begins + 15:
+                break
             self.task = "The left piece has to be %s" % PARTS[want]
-            yield from self.one(name, want, 3.2, 2, 8, paper=True)
+            yield from self.one(name, want, 3.6, 2, 8, paper=True, mark=n < 1 + self.lost_rounds)
         yield from self.sits_down()
         yield from self.with_calculator()
         yield from self.sits_down()
         yield from self.last_two()
 
     def first_one(self):
-        paw = Thing("paw", 400, 178)
-        self.things.append(paw)
-        spot = Actor(None, 400, FLOOR, shadow=False)
-        self.point(spot)
-        yield self.until(lambda: abs(self.thor.x - 400) < 8 or self.last)
-        self.point()
-        if not self.last:
-            self.task = "Pluck the string"
-            self.key = Key("space", 0, 0)
-        yield self.until(lambda: self.last)
-        yield from self.weighs(self.last[0], 50)
-        self.nice("Perfect!" if self.last[1] < 1.5 else "That's how it works")
+        """Nothing counts yet. He runs under the chalk line and cuts, and when that went wrong there's another paw."""
+        for n in range(2):
+            self.last = None
+            paw = Thing("paw", 400, 178)
+            paw.marks()
+            self.things.append(paw)
+            spot = Actor(None, 400 + paw.spot_x, FLOOR, shadow=False)
+            self.point(spot)
+            while not self.last:
+                there = self.tip.text.endswith("Cut")
+                self.point(spot if abs(self.thor.x - spot.x) > 130 else None)
+                self.task = "Cut it in half now" if there else "Run under the white line"
+                yield
+            self.point()
+            spot.remove()
+            share, off = self.last
+            yield from self.weighs(share, 50)
+            if off < 10 or n:
+                break
+            self.why.text, self.why.alpha = self.beside(share, 50), 1
+            yield 1.4
+            self.clears()
+        self.nice("Perfect!" if off < 1.5 else "That's how it works")
         self.flare = 1
         yield 1.2
         self.clears()
 
     def with_calculator(self):
-        """Two or three at the same time, each with its own number."""
-        self.calculator, self.task = True, "Cut each one at its number"
-        self.news("Now you have a calculator", "Cut each one at its number.", 3.2)
+        """Every thing has its own number. Two are there at the same time once he has cut a few."""
+        self.calculator = True
+        self.news("Now you have a calculator", "The number next to you is how big the left piece is.", 3.2)
         names = shuffled(MORE + EASY[:3])
         begins, n = self.time, 0
-        while self.time < begins + 21:
-            side = 1 if n % 2 else -1
-            thing = Thing(names[n % len(names)], 320 - side * 415, 232, random.choice((50, 25, 75, 10, 40, 60)))
-            thing.extra.append(Words("%d%%" % thing.want, 0, 0, 2, "#ffffff", plate=True))
+        while self.time < begins + 21 and n < 11:
+            side = 1 if self.thor.x < 320 else -1
+            thing = Thing(names[n % len(names)], 320 - side * 415, 232, random.choice((50, 25, 75, 30, 40, 60)))
+            number = Words("%d%%" % thing.want, 0, 0, 2, "#ffffff", plate=True)
+            # so two numbers never lie on top of each other
+            number.above = 76 if n % 2 else 40
+            thing.extra.append(number)
+            if n < 1 + self.lost_rounds or self.missed:
+                thing.marks()
             self.things.append(thing)
             self.sound("whoosh")
-            self.run(self.quick(thing, 4.4 - n * 0.12, side))
+            self.run(self.quick(thing, 4.6 - n * 0.1, side))
             n += 1
-            yield 2.6 - 0.09 * n
-        yield self.until(lambda: not self.things, 4)
+            yield 1.6
+            yield self.until(lambda: len(self.things) < (1 if n < 3 or self.lost_rounds else 2))
+        yield self.until(lambda: not self.things, 9)
         self.calculator = False
         self.reads.alpha = 0
 
@@ -498,8 +599,11 @@ class Knowdown(Job, Game):
             self.finish("You won the Knowdown!", "You cut Mount Rainier into %.1f and %.1f." % (self.last[0], 100 - self.last[0]))
         else:
             her.hop(20)
-            mine = "You were %.1f percent off" % mine if mine < 50 else "You didn't cut it in time"
-            self.finish("Second place!", "%s, and she was %.1f off." % (mine, hers))
+            text = "You were %.1f percent off" % mine if mine < 50 else "You didn't cut it in time"
+            if self.rounds:
+                self.finish("Second place!", "%s, and she was %.1f off." % (text, hers))
+            else:
+                self.finish("She won the Knowdown", "You were off the most in every round, so there's no star yet.")
 
     def comes_down(self, who):
         """She hops off her column, because now it's only the two of them."""
@@ -527,18 +631,23 @@ class Knowdown(Job, Game):
         thing = Thing("rainier", 320, -20)
         self.last, t, waits = None, 0, 1.6 if her else 20
         # the spot she picks is a tiny bit off
-        spot, off = -thing.wide / 2, 2.5 + 2.5 * random.random()
+        spot, off = -thing.wide / 2, 2.5 + 2.5 * random.random() + min(2, self.lost_rounds)
+        if self.wild > 25:
+            # against somebody who only hits the key all the time she's better
+            off = 0.5
         while thing.share(thing.x + spot) < 50 - off:
             spot += 1
         string = Line([(0, -10), (0, -9)], "#8ff0e0", 2, layer="front") if her else None
+        # it never comes down with its middle right over him
+        x = 320 if her else 358 if self.thor.x < 320 + thing.spot() else 282
         while t < 0.9:
             t += self.dt
-            thing.goes(320, -20 + 210 * min(1, t / 0.9))
+            thing.goes(x, -20 + 210 * min(1, t / 0.9))
             yield
         self.things = [] if her else [thing]
         while not self.last:
             t += self.dt
-            thing.goes(320 + 24 * math.sin((t - 0.9) * 1.4), 190)
+            thing.goes(x + 24 * math.sin((t - 0.9) * 1.4), 190)
             thing.vx = 34 * math.cos((t - 0.9) * 1.4)
             waits -= self.dt
             if her:
@@ -568,10 +677,7 @@ class Knowdown(Job, Game):
             thing = self.things[0] if self.things else None
             if not thing or self.ready:
                 continue
-            spot = -thing.wide / 2
-            while thing.share(thing.x + spot) < thing.want:
-                spot += 2
-            far = thing.x + spot - self.thor.x
+            far = thing.x + thing.spot() - self.thor.x
             if abs(far) > 5:
                 yield self.hold("right" if far > 0 else "left", clamp(abs(far) / 300, 0.05, 0.6))
             else:

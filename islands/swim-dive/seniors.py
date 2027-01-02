@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Key, Line, Words, clamp, people, pictures, shuffled
+from minigame import Actor, KeyPlate, Line, Words, clamp, people, pictures, shuffled
 from pool import Pool
 
 TIP, WOOD, WATER = 190, 178, 240                  # where he stands on the board, how far up its wood is, and where they come down
@@ -12,7 +12,7 @@ DOWN = 0.13                                       # the board takes that long to
 UP, ROLLED, SAILS = 900, 1300, 600                # how hard it pulls on the way up, rolled up, and with his arms out
 ROWS = [195, 174, 153, 132, 111]                  # where the rows stand, from the front to the back. Their feet are five higher than that
 SEATS = [262 + 54 * i for i in range(7)]
-AMBER, NIGHT, SOAKED = "#ffc65c", "#bcc2e0", "#e6f1ff"
+AMBER, GOOD, NIGHT, SOAKED = "#ffc65c", "#a8f0c0", "#bcc2e0", "#e6f1ff"
 RING = [(math.cos(a * math.pi / 10), 0.5 * math.sin(a * math.pi / 10)) for a in range(21)]          # a circle that lies on the ground
 WIDE = [(math.cos(a * math.pi / 14), 9 * math.sin(a * math.pi / 14)) for a in range(29)]
 
@@ -50,6 +50,8 @@ class Senior:
         self.state, self.x, self.up, self.v, self.vx, self.angle = "waits", 27, 0, 0, 0, 0
         self.level, self.beat, self.used, self.good, self.pressed, self.bounces, self.landed = 0, 0, True, False, None, 0, None
         self.rolled, self.since, self.began, self.again, self.eased, self.sank, self.wet = False, 0, None, 0, 0, False, None
+        self.stops, self.stood, self.hangs, self.flown = False, 0, 0, 0                     # the board waits for him, for how long so far, and how long he may hang in the air
+        self.sailed, self.aimed, self.tried, self.idle, self.taps, self.missed, self.hasty = False, False, False, 0, 0, None, False
         self.actor = Actor(STANDS.get(self.look, "stand_" + self.look), 27, 170, shadow=False, face="south")
         self.friend = None
 
@@ -66,15 +68,18 @@ class Again:
 
     def __init__(self, n, look, actor, beat, to):
         self.n, self.look, self.actor, self.beat, self.to = n, look, actor, beat, to
-        self.used, self.good, self.best, self.thrown, self.out, self.level = False, False, False, False, False, 0
+        self.used, self.good, self.best, self.thrown, self.out, self.level, self.taps = False, False, False, False, False, 0, 0
         self.x, self.y = 24 + 17 * n, 186 + 9 * (n % 2)
 
 
 class SeniorSplash(Pool):
     title = "Senior Splash"
     how = "Tap Space when the board is all the way down, and you go higher. Then hold it to jump. Get everybody in the stands wet."
-    controls = [("space", "tap to bounce, hold to jump"), ("arrows", "where you fly")]
-    goals = (44, 70, 100)
+    controls = [("space", "tap to bounce, hold to jump"), ("left right", "where you fly"),
+                ("mouse", "move it to steer, click to bounce, hold it to jump")]
+    arrows_by = "mouse"
+    goals = (80, 110, 145)
+    first_star = (64, 60, 60)                          # the last splash alone is 36, so it never gets cheaper than this
     school = "On Senior Night the seniors walk to the diving board with their families, and then they all jump in."
     scene = "high"
     bounds = (0, 0, 640, 300)
@@ -84,7 +89,7 @@ class SeniorSplash(Pool):
     def start(self):
         self.cam, self.world, self.fans, self.mates = 0, [], [], []
         self.now, self.next, self.turn, self.by_mouse = None, None, 0, False
-        self.lamps, self.wild, self.landing, self.show, self.last, self.more, self.wowed, self.stamped = [], 0, None, False, False, 0, -9, 0
+        self.lamps, self.wild, self.landing, self.show, self.last, self.wowed, self.stamped = [], 0, None, False, False, -9, 0
         self.tick, self.was_at, self.warned, self.walking = 0, None, [], 0
         self.swims, self.spots = [], []
         self.row, self.in_row, self.shiny, self.light, self.divers, self.dip, self.host, self.tapped = [], 0, 0, -1, None, 0, None, -9
@@ -102,7 +107,7 @@ class SeniorSplash(Pool):
         self.glow = Actor(None, TIP, 100, shines=86)
         self.sky = [Actor("night_cloud_%d" % (1 + i % 3), x, 0, shadow=False, layer="floor", alpha=0.9, far=far, by=x) for i, (x, far) in enumerate(((470, 330), (60, 420), (560, 540)))]
         self.ring, self.mark = Line([], AMBER, 2, layer="air"), Line([], AMBER, 2, layer="air")
-        self.key = Key("space", TIP + 44, 0, alpha=0)
+        self.tip, self.word, self.aim, self.hard, self.hush = KeyPlate(), None, None, 0, 0        # the key he needs, what was wrong, where most of them are still dry
         self.near = [Actor(name, x, 0, layer="air", shadow=False, tint="#9aa3cc", face="north") for name, x in zip(NEAR, (22, 68, 576, 622))]
         self.ducks = 0
         self.seats = shuffled(STAND)
@@ -159,12 +164,9 @@ class SeniorSplash(Pool):
         fan.wet, fan.tint, fan.picture, fan.x = True, None if self.last else SOAKED, fan.look + ("_back" if fan.row else "_wet"), fan.by
         fan.hop(14, 0.3)
         self.burst("drops", (fan.x, fan.y - 40), 4)
-        if self.last:
-            self.more += 1
-        else:
-            self.score += 1
-            if all(f.wet or f.host for f in self.fans):
-                self.after(0.3, self.all_of_them)
+        self.score += 1
+        if not self.last and all(f.wet or f.host for f in self.fans):
+            self.after(0.3, self.all_of_them)
 
     def all_of_them(self):
         """Not one of them is dry, and that's as good as it gets."""
@@ -175,13 +177,14 @@ class SeniorSplash(Pool):
         for x in (250, 360, 470, 580):
             self.burst("confetti", (x, 60 + self.cam), 12)
 
-    def dry(self, more=True):
+    def dry(self, more=True, loud=True):
         """Everybody shakes the water off, one more row squeezes in on top, and then they want it again."""
         for i, fan in enumerate(shuffled(self.fans)):
             self.after(0.02 * i, self.shakes, fan)
         if more:
             self.after(0.5, self.sit, max(f.row for f in self.fans) + 1)
-        self.after(0.8, self.shout, "AGAIN! AGAIN!")
+        if loud:
+            self.after(0.8, self.shout, "AGAIN! AGAIN!")
 
     def shakes(self, fan):
         fan.wet, fan.tint, fan.picture = False, NIGHT, "host_dry" if fan.host else fan.look
@@ -191,14 +194,18 @@ class SeniorSplash(Pool):
     def shout(self, text, seconds=1.3):
         """Somebody in the top row says it, and everybody hops."""
         row = max(f.row for f in self.fans)
-        random.choice([f for f in self.fans if f.row == row and not f.host and f.by > 460]).say(text, seconds, big=True)
+        random.choice([f for f in self.fans if f.row == row and not f.host and f.by > 460 and self.can_talk(f)]).say(text, seconds, big=True)
+
+    def can_talk(self, fan):
+        """The line on top and the Leave button hang over the last two rows, so up there only the one between them says something."""
+        return fan.row < 3 or 480 < fan.by < 530
 
     def umbrellas(self):
         """Not everybody wants it that badly. The host has the best seat, and a dry towel."""
         for i, fan in enumerate(f for f in self.fans if (f.row, int((f.by - 244) // 54)) in ((0, 1), (0, 4), (1, 2), (1, 5), (2, 0), (2, 3))):
             self.after(0.15 * i, self.opens, fan)
         self.after(0.9, self.opens, self.host)
-        self.after(1.3, self.host.say, "You'll never get me!", 2.4, None, 1, True)
+        self.after(1.3, self.host.say, "You'll never get me!", 2.4)
 
     def opens(self, fan):
         fan.umbrella = Actor("umbrella_open", shadow=False)
@@ -230,11 +237,12 @@ class SeniorSplash(Pool):
         self.try_it()
 
     def room(self, s):
-        return 0.2 if s.kind == "thor" or s.level < 2 else 0.16 if s.level < 4 else 0.11
+        """So much too early is still good. After a lost round it's more."""
+        return (0.2 if s.kind == "thor" or s.level < 2 else 0.16 if s.level < 4 else 0.11) + 0.03 * self.lost_rounds
 
     def late(self, s):
         """And that much after it."""
-        return min(0.22, self.room(s) + self.lag)
+        return min(0.22 + 0.02 * self.lost_rounds, self.room(s) + self.lag)
 
     def try_it(self):
         """One try for every bounce. When the board is all the way down it's a good one."""
@@ -248,28 +256,54 @@ class SeniorSplash(Pool):
         if s.state == "skips":                                                     # the duck is on the water right now
             s.again += 1
             return self.skip(s)
+        if s.state == "flies":
+            s.taps += 1
         if s.state != "bounces" or s.used:
             return
         twice, off = self.time - self.tapped < 0.3, self.time - s.beat
         s.pressed = self.tapped = self.time
+        s.taps += 1
+        if s.missed and self.time - s.missed < 0.42 and s.taps == 1:               # that one was for the bounce before, and it costs nothing
+            s.missed, s.tried = None, True
+            return self.tells("Too late")
         if off < -0.35 and (twice or s.kind == "thor"):                            # a finger that slipped, or somebody who can't wait for the moon. That one doesn't count
             return
-        s.used, fine, exact = True, -self.room(s) <= off <= self.late(s), abs(self.off_by(-off)) < 0.05
-        self.learns(off)
+        s.tried, s.idle = True, 0
+        s.used, fine, exact = True, -self.room(s) <= off <= self.late(s), abs(self.off_by(-off)) < 0.05 and not s.stops
+        if not s.stops:
+            self.learns(off)
+        if s.taps > 3 and s.kind != "thor":                                        # somebody who only hammers on it stays as low as he is
+            s.used, s.level, s.hasty = s.kind != "first", max(0, s.level - 1), True
+            return self.tells("One tap is enough")
+        if not fine and abs(off) <= 0.36 and s.level < 3 and s.taps < 2:           # down here close is good enough
+            self.goes_well(s)
+            return self.tells("A bit early" if off < 0 else "A bit late")
         if not fine:
-            self.float("Too early" if off < 0 else "Too late", (TIP + 40, self.see(s) - 40), "bad")
-            if s.kind != "thor":
+            self.tells("Too early" if off < 0 else "Too late")
+            if s.kind == "first":                                                  # he's the one they learn it with, so the board waits for the next tap
+                s.used = False
+            elif s.kind != "thor" and s.taps > 1:                                  # one wrong tap costs nothing but this one bounce
                 s.level = max(0, s.level - 1)
             return self.sound("drop")
         self.goes_well(s, exact)
+
+    def tells(self, text, x=TIP, color=AMBER, seconds=0.75):
+        """A word big enough to read, on the water where nobody stands."""
+        if self.word:
+            self.word.remove()
+        self.word = word = Words(text, clamp(x, 70, 570), 236, size=2, color=color, plate=True, layer="screen")
+        word.pop(1.25)
+        self.after(seconds, word.remove)
 
     def goes_well(self, s, exact=False):
         """The board throws him higher than before."""
         s.level = min(7, s.level + (2 if s.sank else 1))                           # the board had given up on him already
         s.used, s.good, s.sank = True, True, False
+        if s.kind == "first":                                                      # high enough to learn it
+            s.level, exact = min(4, s.level), exact and s.level < 4
         if exact and s.kind != "thor":                                             # exactly then it's worth two
             s.level = min(7, s.level + 1) if s.level < 5 else s.level
-            self.float("Perfect!", (TIP + 44, self.see(s) - 50), "good")
+            self.tells("Perfect!", color=GOOD)
         self.boing(s.level)
         if s.v > 0 and s.up >= 0 and self.time > s.beat + DOWN * 0.9:              # a little late is still on time
             s.v = math.sqrt(2 * UP * self.highest(s))
@@ -299,7 +333,7 @@ class SeniorSplash(Pool):
         yield from self.walks(s.actor, 98, 188, 105)
         if s.with_him:                                                             # a hug, and then they wave
             s.with_him[0].hop(8, 0.3)
-            s.actor.say(None, 1, "says-heart")
+            s.with_him[0].say(None, 1, "says-heart")
         s.state = "ready"
 
     def walks(self, who, x, y, speed):
@@ -329,7 +363,7 @@ class SeniorSplash(Pool):
         while s.x < TIP:
             s.x = min(TIP, s.x + 150 * self.dt)
             yield
-        s.level = min(2, s.turn // 2) if s.kind != "thor" else 0                   # by now the board swings from the ones before
+        s.level = (0, 1, 2, 2, 2, 2, 2)[s.turn] + (1 if s.turn and self.lost_rounds else 0) if s.kind != "thor" else 0                   # by now the board swings from the ones before
         s.state, s.up, s.v, s.began = "bounces", 0, math.sqrt(2 * UP * HIGH[s.level]), self.time
         self.next_beat(s, self.till_wood(s) + DOWN)
 
@@ -354,10 +388,20 @@ class SeniorSplash(Pool):
             if self.turn == 0 and not s.level and not s.used and s.eased < 3 and self.now is s:
                 s.eased += 1                                                       # the first times it's all a little slower
                 self.slow(0.45, speed=0.4)
+            if s.kind == "first" and self.now is s and not s.used and self.time >= s.landed + DOWN and s.stood < 14:
+                s.stops = True                                                     # all the way down, and there it waits until he has tapped
+                s.stood += dt
+                s.began += dt
+                s.landed, s.beat = self.time - DOWN, self.time
+            else:
+                s.stops = False
             s.up = -(5 + min(13, self.highest(s) / 14)) * math.sin(math.pi * (self.time - s.landed) / (2 * DOWN))
         else:
             if not s.used and s.kind != "thor":                                    # nobody pushed, so it's a little lower every time
-                s.sank, s.level = s.level > 0, max(0, s.level - 1)
+                s.idle += 1
+                if s.idle % 2 == 0:                                                # once doesn't count, and whoever has tapped keeps a small one
+                    low = min(s.level, 0 if s.hasty or not s.tried else 2)
+                    s.sank, s.level = s.level > low, max(low, s.level - 1)
             s.landed, s.up, s.v = None, 0, math.sqrt(2 * UP * self.highest(s))
             self.sound("whoosh") if s.level > 2 else None
             if s.level > 3 and s.good:
@@ -367,7 +411,8 @@ class SeniorSplash(Pool):
 
     def next_beat(self, s, wait):
         """In so many seconds the board is all the way down again."""
-        s.beat, s.used, s.good, s.sank = self.time + wait, False, False, False
+        s.missed = None if s.used or s.beat > self.time else s.beat
+        s.beat, s.used, s.good, s.sank, s.taps = self.time + wait, False, False, False, 0
         s.bounces += 1
         if not self.is_down():
             s.pressed = None
@@ -378,6 +423,8 @@ class SeniorSplash(Pool):
 
     def leaves(self, s):
         """He keeps it down, so he's off the board and rolled up."""
+        s.hangs = {"sail": 3, "two": 1.8, "duck": 1.4}.get(s.kind, 0.9) + 0.6 * self.lost_rounds
+        s.taps = 0
         s.state, s.vx, s.v, s.rolled, s.since, s.flown = "flies", 80, max(s.v, 90), True, self.time, self.time
         self.sound("whoosh")
         if self.next:
@@ -397,7 +444,8 @@ class SeniorSplash(Pool):
 
     def flies(self, s, dt):
         """Rolled up he drops like a stone, and with his arms out he sails."""
-        down = self.is_down() or s.out_of_time
+        down = self.is_down() or s.out_of_time or s.kind == "first"                # the first one only has to jump
+        dt *= self.slowly(s, down, dt)
         if down != s.rolled:
             s.rolled, s.since = down, self.time
             self.sound("whoosh" if down else "cloth")
@@ -405,14 +453,15 @@ class SeniorSplash(Pool):
         s.up += s.v * dt
         most = 400 if s.kind == "wind" else 270
         if down:
-            s.vx += (50 - s.vx) * min(1, 4 * dt)
+            s.vx += (self.drift(s) - s.vx) * min(1, 4 * dt)
         else:
+            s.sailed = True
             s.vx += clamp(self.way(s) * most - s.vx, -1100 * dt, 1100 * dt)
         s.x = clamp(s.x + (s.vx + (90 * math.sin(self.time * 2.1) if s.kind == "wind" and not down else 0)) * dt, 206, 604)
         s.angle = s.angle + 900 * dt if down else 10 * math.sin(self.time * 14) + s.vx / 22
         if s.up <= WOOD - WATER:
             s.wet = s.wet or self.time
-            if down or self.time - s.wet > 0.09:                                   # somebody who's only a moment late still gets his splash
+            if down or self.time - s.wet > 0.12 + 0.05 * self.lost_rounds:                                   # somebody who's only a moment late still gets his splash
                 return self.comes_down(s)
             s.up = WOOD - WATER
 
@@ -422,13 +471,45 @@ class SeniorSplash(Pool):
         pull = ROLLED
         fall = math.sqrt(2 * max(0, top + WATER - WOOD) / pull) if s.v > 0 else (s.v + math.sqrt(s.v * s.v + 2 * pull * max(0, s.up + WATER - WOOD))) / pull
         t = fall + max(0, s.v) / UP
-        return clamp(s.x + 50 * t + (s.vx - 50) * (1 - math.exp(-4 * t)) / 4, 206, 604)
+        drift = self.drift(s)
+        return clamp(s.x + drift * t + (s.vx - drift) * (1 - math.exp(-4 * t)) / 4, 206, 604)
+
+    def drift(self, s):
+        return 150 if s.kind == "first" else 50
+
+    def slowly(self, s, down, dt):
+        """He hangs in the air for a moment when there's something to do and nobody does it. The second one does it longest, they learn to fly with him."""
+        if s.hangs > 0 and s.kind != "first" and not s.out_of_time and self.now is s:
+            if down and s.v <= 0 and not s.sailed or not down and s.up < 0:
+                s.hangs -= dt
+                s.began += dt
+                return 0.08
+            if s.kind == "sail" and not down and s.v < 200:
+                return 0.6
+        return 1 - 0.1 * self.lost_rounds if not down and s.v < 0 else 1
+
+    def best_spot(self, s):
+        """Where the most people are still dry."""
+        half, best, most = self.half(s.level), 320, 0
+        dry = [(f.by, half - 7 * f.row) for f in self.fans if f.row < clamp(s.level, 1, 5) and not f.wet and not f.umbrella]
+        for x in range(212, 600, 24):
+            n = -abs(x - 400) / 900
+            for by, far in dry:
+                off = abs(by - x)
+                if (abs(off - 74) if s.friend else off) <= far:
+                    n += 1
+            if n > most:
+                best, most = x, n
+        return best
 
     # ---- and into the water
 
     def comes_down(self, s):
         level, x = s.level, s.x
         self.landing = None
+        if s.rolled and s.taps > 3 and s.kind != "first":                          # he opened and closed all the way down, so there's not much of a splash
+            level = min(level, 1)
+            self.after(0.5, self.tells, "Hold Space only once", x, AMBER, 1.2)
         if s.rolled:
             self.boom(x - 74 if s.friend else x, level)
             if s.friend:
@@ -441,14 +522,17 @@ class SeniorSplash(Pool):
             self.sound("plop")
             self.run(self.tens(x))
             self.shout("Awww, too clean!")
+            self.hard = self.turn + 2
+            self.tells("Hold it all the way down", x, seconds=1.4)
             self.sound("groan")
         else:
-            self.water(x, 1)
             self.sound("splash")
             self.shake(3, 0.15)
-            self.float("Ouch!", (x, WATER - 60), "bad")
-            for i, fan in enumerate(self.in_reach(x, 1, 60)):
+            self.hard = self.turn + 2                                              # the key hangs over the next two again
+            self.tells("Ouch! Hold it sooner", x, seconds=1.4)
+            for i, fan in enumerate(self.in_reach(x, max(1, level // 2), self.half(level) * 0.7)):       # and it still gets some of them
                 self.after(0.05 * i, self.wet, fan)
+            self.water(x, max(1, level // 2))
         self.is_in(s)
 
     def tens(self, x):
@@ -459,6 +543,7 @@ class SeniorSplash(Pool):
 
     def skip(self, s):
         """The duck jumps off the water once more."""
+        s.taps = 0
         s.state, s.v, s.up, s.vx, s.rolled, s.since = "flies", 520, WOOD - WATER + 1, 150, False, self.time - 1
         self.boing(s.level)
         self.float("Quack!", (s.x, WATER - 70), "good")
@@ -494,17 +579,17 @@ class SeniorSplash(Pool):
         for mate in self.mates:
             mate.hop(8, 0.3)
         if n:
-            self.after(0.45, self.float, "+%d" % n, (x, WATER - 40 - 20 * clamp(level, 1, 5)), "good")
+            self.after(0.45, self.tells, "+%d" % n, x, GOOD)
             if n > 3 and not self.row:
                 self.after(0.5, self.says_wow)
             if n > 7:
                 self.after(0.4, self.sound, "cheer_gym")
         elif level and not self.row:
-            self.after(0.4, self.shout, "Over here!")
+            self.after(0.4, self.shout, "I'm still dry!")
 
     def says_wow(self):
         """Only one of them at a time, or you can't read any of it when the two friends land."""
-        wet = [f for f in self.fans if f.wet and not f.host]
+        wet = [f for f in self.fans if f.wet and not f.host and self.can_talk(f)]
         if wet and self.time > self.wowed + 1.4:
             self.wowed = self.time
             random.choice(wet).say(random.choice(WOW), 1.3, big=True)
@@ -546,14 +631,15 @@ class SeniorSplash(Pool):
 
     def once_more(self):
         """They climb out of the water, stand in a row, and the board throws one after the other. It gets faster and faster."""
-        beat, wait, crew = self.time + 2.5, 0.8, []
+        beat, wait, crew = self.time + 2.5, 0.9 + 0.08 * self.lost_rounds, []
         for n, mate in enumerate(self.mates):
             crew.append(Again(n, mate.look, mate, beat, 250 + 50 * n))
             beat += wait
-            wait = max(0.52, wait - 0.045)
+            wait = max(0.56 + 0.1 * self.lost_rounds, wait - 0.045)
         self.mates, self.in_row = [], 0
         self.row = crew
-        self.shout("EVERYBODY AGAIN!", 1.8)
+        self.hush = self.time + 1.2
+        self.shout("EVERYBODY AGAIN!", 1.2)
         for one in crew:
             self.world.remove(one.actor)
             self.run(self.climbs_out(one))
@@ -581,19 +667,22 @@ class SeniorSplash(Pool):
 
     def throws(self):
         """A tap while the board is down, and whoever stands on its end flies. One try for everybody."""
+        tapped = False
         for c in self.row:
             off = self.time - c.beat
+            if not c.used and off < 0 and not tapped:                              # only the one who's next
+                c.taps, tapped = c.taps + 1, True
             if not c.used and -0.34 < off < DOWN + 0.07:
                 c.used, c.best = True, abs(self.off_by(-off)) < 0.05
                 self.learns(off)
-                if off < -0.16:
-                    self.in_row = 0
-                    self.float("Too early", (TIP + 40, WOOD - 60), "bad")
+                if off < -0.24 - 0.02 * self.lost_rounds or c.taps > 2:
+                    self.in_row //= 2
+                    self.tells("One tap is enough" if c.taps > 2 else "Too early", seconds=0.5)
                     return self.sound("drop")
                 self.in_row += 1
                 c.good, c.level = True, min(5, 1 + self.in_row)
                 if c.best:
-                    self.float("Perfect!", (TIP + 44, WOOD - 70), "good")
+                    self.tells("Perfect!", color=GOOD, seconds=0.4)
                 return self.boing(min(7, 1 + self.in_row))
 
     def long_row(self):
@@ -628,9 +717,9 @@ class SeniorSplash(Pool):
             else:                                                                  # nobody pushed, so he only falls in
                 k = (t - DOWN) / 0.45
                 a.x, a.y, a.angle = TIP + 26 * k, WOOD + (WATER - WOOD) * k - 40 * k * (1 - k), 50 * k
-                self.in_row = 0 if not c.used else self.in_row
                 if k >= 1:
                     c.thrown = True
+                    self.in_row = self.in_row if c.used else self.in_row // 2
                     self.water(a.x, 0)
                     self.sound("plop")
                     self.back_in(c)
@@ -781,30 +870,66 @@ class SeniorSplash(Pool):
             self.ring.points = [(TIP + r * x, WOOD + 9 + self.cam + r * y) for x, y in RING]
         else:
             self.ring.points = []
-        self.key.alpha = 1 if self.divers or near < 0.3 and (self.row or s and s.state == "bounces" and self.turn < 2) else 0
-        self.key.x, self.key.y = (320, 232) if self.divers else (TIP + 44, WOOD + 34 + self.cam)
+        self.which_key(s, near)
         if self.landing is None:
             self.mark.points = []
         else:
             r = self.half(s.level)
             self.mark.points = [(self.landing + r * x, WATER + 6 + self.cam + y) for x, y in WIDE]
 
+    def which_key(self, s, near):
+        """The key he needs hangs where he's looking: under the board, or over whoever flies."""
+        tip = self.tip
+        if self.word and self.word.gone:
+            self.word = None
+        tip.who, tip.x, tip.y = None, TIP, min(290, 236 + self.cam)
+        if self.divers:
+            tip.x = 320
+            return tip.show("space", "Tap, tap, tap")
+        if self.row:
+            return tip.show() if self.word or near > 2 else tip.show("space", "Tap", now=near < 0.25)
+        if not s:
+            return tip.show()
+        if s.state == "moon" and not s.rolled and s.asked:
+            tip.who, tip.aside = s.actor, (0, 116)         # under his feet, so you see all of him in front of the moon
+            return tip.show("space", "Hold", now=self.time > s.asked)
+        if s.state == "bounces" and not self.word and self.cam < 60:
+            jump = s.level > 1 and s.kind != "thor" and (self.turn < 3 or self.time - s.began > 5)
+            return tip.show("space", "Hold" if jump else "Tap", now=s.stops or not s.used and near < 0.25)
+        if s.state != "flies" or s.kind == "first" or self.turn > 3 and self.turn > self.hard:
+            return tip.show()
+        tip.who, tip.aside = s.actor, (0, 5 if s.actor.y > 100 else 99)          # under him when he's up where the words are
+        if s.rolled:
+            return tip.show("space", "Let go") if not s.sailed and s.v < 300 else tip.show()
+        if self.tick % 20 == 0 or self.aim is None or not s.aimed:
+            self.aim, s.aimed = self.best_spot(s), True
+        off = self.aim - self.landing if self.landing else 0
+        if s.up < 12 and s.v < 0 or abs(off) < 26:
+            return tip.show("space", "Hold")
+        if self.by_mouse:
+            return tip.show("click", "Point over there")
+        tip.show("right" if off > 0 else "left", "Fly")
+
     def what_now(self):
         s = self.now
+        if self.time < self.hush:                                                  # somebody up there is saying something
+            return None
         if self.divers:
             return "Everybody in! Tap as fast as you can!"
         if self.row:
-            return "Tap for everybody who lands on the board!"
-        if not s or self.last:
-            return self.how_many() if self.score and not self.last else None
-        if s.kind == "first" and s.state == "bounces":
-            return "Now keep it down to jump!" if s.level > 1 else "Tap when the board is all the way down"
-        if s.kind == "sail" and s.state == "flies":
-            return "Let go to fly, and hold it again to land"
-        return self.how_many() if self.score else None
-
-    def how_many(self):
-        return "%d people got wet" % self.score if self.score > 1 else "One of them got wet"
+            return "Tap for each one on the board"
+        if not s:
+            return None
+        if s.kind == "thor":
+            if s.state == "moon" and not s.rolled:
+                return "Hold Space to come down!" if s.asked and self.time > s.asked else "Wait for it"
+            return "Your turn! Tap up to the moon" if s.state == "bounces" else None
+        if s.state == "bounces":
+            if s.level < 2:
+                return "Tap when the board is all the way down"
+            return "Now hold Space to jump" if s.kind == "first" or s.level > 4 else "Tap to go higher, or hold it to jump"
+        if s.state == "flies" and s.kind != "first":
+            return "Let go of Space to fly" if s.rolled and not s.sailed else "Fly to dry people, then hold Space"
 
     # ---- the whole evening
 
@@ -825,12 +950,12 @@ class SeniorSplash(Pool):
             yield 0.35
         yield self.until(lambda: len(self.mates) == 8, 3)                          # the last one has to come up again first
         yield 0.5
-        self.dry(False)
+        self.dry(False, False)
         yield 0.9
         yield from self.once_more()
         self.dry(False)
         self.last = True
-        self.call("The last senior is you.", seconds=3.4)
+        self.call("The last senior is you.", seconds=3)
         self.run(self.comes(len(SENIORS) - 1))
         yield self.until(lambda: self.next and self.next.state == "ready", 5)
         yield 0.5
@@ -842,7 +967,10 @@ class SeniorSplash(Pool):
         if s.kind == "umbrellas":
             yield 2.6
             self.umbrellas()
+            yield 1.3
+            self.hush = self.time + 2.4
         if s.kind == "scared":
+            self.hush = self.time + 2
             s.actor.say("That's way too high.", 2, big=True)
             yield 1.4
             self.shout("YOU CAN DO IT!", 1.6)
@@ -900,12 +1028,8 @@ class SeniorSplash(Pool):
                 return
             if s.asked is None:
                 s.asked = self.time + 1.7
-            if self.time > s.asked and self.said != "Hold it!":
-                self.said = "Hold it!"
-                self.call("Hold it!")
             if self.is_down() and self.time > s.asked + 0.1 or self.time > s.asked + 4:
                 s.rolled, s.since, a.tint = True, self.time, None
-                self.call()
                 self.sound("whoosh")
                 self.sound("gasp")
         else:
@@ -978,7 +1102,7 @@ class SeniorSplash(Pool):
         """Nobody wants to sit in the stand any more."""
         yield 2.2
         self.host.say("Okay. You got me.", 1.8, big=True)
-        yield 1.5
+        yield 1.9
         self.spots = [(44 + 46 * i, 256) for i in range(13)] + [(22 + 46 * i, 275) for i in range(14) if abs(22 + 46 * i - 320) > 40]
         self.spots += [(67 + 46 * i, 238) for i in range(12)]                         # nobody in front of the seniors, it's their night
         self.divers = shuffled([f for f in self.fans if not f.host])
@@ -994,7 +1118,7 @@ class SeniorSplash(Pool):
         yield 0.7
         self.run(self.jumps_in(self.host))                                         # and she's the very last one
         yield 1.3
-        self.finish("Everybody is wet!", "%d people got wet before your big jump." % self.score)
+        self.finish("Everybody is wet!", "People got wet %d times tonight." % self.score)
 
     def jumps_in(self, fan):
         """Nobody waits for the stairs."""

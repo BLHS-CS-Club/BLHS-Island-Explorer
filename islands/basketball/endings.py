@@ -10,33 +10,33 @@ from team import FLOOR
 # letters, and the clock only runs when he does. again is what helps next time.
 # wear is the theme night: what everybody has on, what it's called, and what's true about it
 ENDINGS = [
-    dict(team="Curtis", who="gray", us=51, them=52, what="Nobody's on you. Run to the hoop and jump.", x=170, guard=84, tip="Run [right]", quick=180,
-         again="Run all the way to the hoop before you jump."),
-    dict(team="South Kitsap", who="red", us=60, them=60, what="Run to the cross, catch the ball and shoot right away.", x=230, guard=130, eyes=0.3, quick=125, spot=420, left=1.8, tip="Run to the cross", catch=True,
-         again="Get to the cross first, then hold it till you're at the top.",
+    dict(team="Curtis", who="gray", us=51, them=52, what="Nobody's in your way. Run to the hoop, then jump.", x=170, guard=84, quick=180,
+         again="Run to the hoop, hold the button, and let go up there."),
+    dict(team="South Kitsap", who="red", us=60, them=60, what="Run to the cross and stop there. The ball comes to you.", x=230, guard=130, eyes=0.3, quick=125, spot=420, left=2.4, catch=True,
+         again="Stop at the cross. When you have the ball, jump right away.",
          wear=("white", "Whiteout", None)),
-    dict(team="Puyallup", who="gray-b", us=44, them=46, what="You need a three. Run to the cross, stop there and shoot the ball.", x=90, guard=176, eyes=0.4, spot=276, tip="Run [right]",
+    dict(team="Puyallup", who="gray-b", us=44, them=46, what="You need a three. Stop at the cross and shoot the ball.", x=90, guard=176, eyes=0.5, quick=170, slow=95, spot=276,
          again="Stop at the cross and shoot the ball before he's back.",
          wear=("pink", "Pink Out", None)),
-    dict(team="Olympia", who="gray-c", us=57, them=58, what="Two free throws, and you need both of them.", x=434, guard=330, free=2, tip="Hold [space]",
+    dict(team="Olympia", who="gray-c", us=57, them=58, what="Two free throws, and you need both.", x=434, guard=330, free=2,
          again="Let go when you're all the way up.",
          wear=("neon", "Neon Night", None)),
-    dict(team="Graham-Kapowsin", who="gray", us=38, them=39, what="Tap to fake. When he jumps, run right under him.", x=300, guard=352, eyes=0.05, tip="Tap [space]", under=True,
+    dict(team="Graham-Kapowsin", who="gray", us=38, them=39, what="Just tap to fake. When he jumps, run past him.", x=300, guard=352, eyes=0.05, under=True,
          again="Just tap it, and run while he's in the air.",
          wear=("dark", "Lights Out", None)),
-    dict(team="Spanaway Lake", who="gray-b", us=48, them=49, what="If it doesn't go in, get up there and put it back.", x=250, guard=392, friend=340, putback=True, tip="Run to the hoop",
-         again="Wait till it comes off the rim, then jump."),
-    dict(team="Bethel", who="gray", us=45, them=46, what="They're just running out the clock. Take it when the ball's on your side.", x=150, guard=330, left=6, steal=True, tip="Run [right]",
-         again="Wait till he turns around, then take it.",
+    dict(team="Spanaway Lake", who="gray-b", us=48, them=49, what="She shoots the ball. When it bounces off, jump and put it in.", x=250, guard=392, friend=340, putback=True,
+         again="Wait under the hoop till the ball bounces off, then jump."),
+    dict(team="Bethel", who="gray", us=45, them=46, what="Run up to him. Take the ball when it's on your side.", x=150, guard=330, left=6, steal=True,
+         again="Wait till he turns to you, then take the ball.",
          wear=("dark", "Blackout", None)),
-    dict(team="Yelm", who="gray-b", us=53, them=54, what="You're not getting through. Pass it to her when she's open.", x=210, guard=262, friend=420, other=384, left=6, mate=True, tip="Pass [space]",
-         again="Wait till she calls for it, then pass right away."),
-    dict(team="Rogers", who="gray-c", us=55, them=57, what="One second left, and you're way back here. Just throw it.", x=112, guard=250, left=1, tip="Hold [space]", heave=True,
+    dict(team="Yelm", who="gray-b", us=53, them=54, what="Pass her the ball when she calls \"Here!\"", x=210, guard=262, friend=420, other=384, left=6, mate=True,
+         again="Wait till she calls \"Here!\", then pass right away."),
+    dict(team="Rogers", who="gray-c", us=55, them=57, what="One second left. Just throw it from here.", x=112, guard=250, left=1, heave=True,
          wear=("white", "Everybody's standing", None),
          again="Let go at the top, same as always."),
     # this one is real: January 8, 2026, at home, and their last shot was too short
-    dict(team="Sumner", who="purple", us=50, them=47, what="They need a three. Stay close, and only jump when he really does.", x=330, guard=530, eyes=0.1, theirs=True, tip="Stay close to him",
-         again="Stay right on him, and jump when he does.",
+    dict(team="Sumner", who="purple", us=50, them=47, what="They need a three. Stay close, and jump when he really jumps.", x=330, guard=530, eyes=0.1, theirs=True,
+         again="Little hops are fakes. Jump when he holds the ball up high.",
          wear=("home", "Sumner's here", "Both sides are full tonight.")),
 ]
 
@@ -45,13 +45,18 @@ class Endings(Live):
     """What's special about some of them. four_seconds.py goes through all of them."""
 
     def throw_in(self, x):
-        """Somebody throws it from the other end, and he has to be where it comes down."""
-        ball = Ball(60, 60)
+        """Somebody throws it from the other end as soon as he's at the cross, and he has to be where it comes down."""
+        wide = 44 + 12 * self.lost_rounds
         self.catching = True
-        ball.toss(x, FLOOR + 1, 1.5, 150)
-        yield self.until(lambda: ball.near(self.thor, 34) and ball.z < 90, 1.5)
+        yield self.until(lambda: abs(self.thor.x - x) < 60, 5)
+        ball = Ball(60, 60)
+        self.point()
+        self.thrown = True                             # from now on the other one runs too
+        ball.toss(x, FLOOR + 1, 1.2, 130)
+        yield self.until(lambda: ball.near(self.thor, wide) and ball.z < 90, 1.2)
         self.catching = False
-        if ball.near(self.thor, 34):
+        self.pressed = self.down                       # whoever holds it already goes right up
+        if ball.near(self.thor, wide):
             ball.stop()
             self.sound("catch")
             self.thor.take(ball)
@@ -69,7 +74,7 @@ class Endings(Live):
             self.pressed = False
             yield self.until(self.pushed)
             self.write()
-            thor.leap()
+            self.go_up()
             yield self.until(lambda: not self.down or not thor.since)
             if not thor.since:
                 self.float("You landed with it", thor, "bad")
@@ -87,9 +92,8 @@ class Endings(Live):
             return
         if not self.bounced and ball.up < 0 and ball.x > HOOPS[1] - 24:
             self.bounced = ball.touched = True
-            ball.across, ball.up = -34, 175
+            ball.across, ball.up = -34, 205 + 15 * self.lost_rounds
             self.sound("rim")
-            self.tell("[space]", True)
         if not self.bounced and thor.since and thor.x > HOOPS[1] - 90 and ball.up < 60:
             self.balls.remove(ball)                    # that's another real rule: nobody touches a ball that's over the ring
             ball.remove()
@@ -113,7 +117,7 @@ class Endings(Live):
         self.turn -= dt
         if self.turn < 0:
             him.face = "east" if him.face == "west" else "west"
-            self.turn, self.turns = 0.8 if him.face == "east" else 1.1 + 0.4 * self.help, self.turns + 1
+            self.turn, self.turns = 0.8 if him.face == "east" else 0.9 + 0.8 * self.help + 0.25 * self.lost_rounds, self.turns + 1
         him.x += (24 if him.face == "east" else -24) * dt
         if not self.pushed():
             return
@@ -132,7 +136,6 @@ class Endings(Live):
             him.wiggle()
             self.sound("catch")
             self.float("You got it!", thor, "good")
-            self.tell("Run to the hoop", True)
 
     def pass_on(self, dt):
         """Somebody's in front of Thor, and somebody else stays next to her. Now and then she gets away from him, and then she calls."""
@@ -143,7 +146,7 @@ class Endings(Live):
             if self.free:
                 her.go_to(her.x + (88 if her.x < 440 else -88), her.y)
                 her.say("Here!", 1.2 + 0.4 * self.help, big=True)
-                self.turn = 1.3 + 0.4 * self.help
+                self.turn = 0.85 + 1.1 * self.help + 0.25 * self.lost_rounds
             else:
                 self.turn = random.uniform(0.7, 1.1)
         if not self.free:
@@ -180,17 +183,23 @@ class Endings(Live):
         thor, him = self.thor, self.guard
         if not him.ball:
             return
-        if thor.since and not him.real and not self.fell:
+        if thor.since and (him.lifts or him.real) and abs(thor.x - him.x) < 84 and not self.fell:
+            self.with_him = True
+        elif thor.since and not him.lifts and not him.real and not self.fell:
             self.fell = True
             self.float("That was a fake" if him.since else "Too early", thor, "bad")
         if him.since:
             if him.late > 0.1 and not him.faking:
-                near = thor.since and abs(thor.x - him.x) < 84 and not self.fell
                 ball = self.let_go(him, HOOPS[0], 3, late=0)
-                if near:
+                if self.with_him:
                     ball.shoot(HOOPS[0], 0.32)
                     self.float("Short!", him)
                 self.pace = 0.65
+        elif him.lifts:                                # the ball's over his head now, so this one's real
+            self.wait -= dt
+            if self.wait <= 0 or self.with_him or self.left < 0.1:
+                him.lifts = False
+                him.leap()
         elif self.fell:                                # Thor has jumped at nothing, so there's nobody in his way
             him.leap()
         elif self.path and not 0 < him.x - thor.x < 37:
@@ -207,4 +216,4 @@ class Endings(Live):
             him.leap()
             self.after(0.1, him.fake)
         else:
-            him.leap()
+            him.lifts, self.wait = True, 0.25 + 0.8 * self.help + 0.1 * self.lost_rounds

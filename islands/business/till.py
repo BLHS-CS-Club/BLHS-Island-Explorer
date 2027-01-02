@@ -37,7 +37,8 @@ class Till(Game):
     def loses(self, at, why, tip, dollars=0):
         """Something went wrong. The tip for what went wrong most often is on the card at the end."""
         self.sound("wrong")
-        self.float(why + (" -$%d" % dollars if dollars else ""), at, "bad")
+        if why or dollars:
+            self.float((why + (" -$%d" % dollars if dollars else "")).strip(), at, "bad")
         self.score = max(0, self.score - dollars)
         self.mistakes.append(tip)
         self.what_now()

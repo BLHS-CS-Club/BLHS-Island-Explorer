@@ -86,7 +86,7 @@ class Fan:
 
     def draw(self, game, who):
         if self.path is None:
-            self.path, self.when = [(min(620, x), min(290, max(174, y))) for x, y in self.shape(game, who)], None
+            self.path, self.when = [(min(606, x), min(290, max(174, y))) for x, y in self.shape(game, who)], None
             self.pen = (who.x, who.y)
         if not self.after(game, self.think):
             return None
@@ -279,6 +279,112 @@ class Football(unittest.TestCase):
             self.assertGreater(tries.count("open"), 5)
             self.assertNotIn(("open", "open"), list(zip(tries, tries[1:])))
 
+    def test_the_key_to_throw_hangs_at_whoever_gets_the_ball(self):
+        """Only while somebody is open or has run all of his line, and the box says to wait before that."""
+        for year in (1, 2):
+            random.seed(year)
+            game, seen = tonight(year), []
+            throw = game.throw
+            game.throw = lambda who: seen.append((game.hint.text, game.hint.who is who, who.open or who.went >= who.line.long or game.coming)) or throw(who)
+            pump.play(game, Fan(keys=True, **dict(NORMAL, wrong=0)), most=600)
+            self.assertGreater(len(seen), 5)
+            self.assertLessEqual(set(seen), {("[space] Throw", True, True), ("[space] Catch", True, True)})
+
+    def test_only_the_one_who_gets_the_ball_says_he_is_open(self):
+        """And nobody says it while he still draws the lines, or after the play."""
+        both, says = [], []
+        for seed in range(3):
+            random.seed(seed)
+            bot = Fan(keys=True, **dict(GOOD, sees=1))
+
+            def look(game):
+                loud = [who for who in game.receivers if who.bubble]
+                both.append(sum(who.open for who in game.receivers) > 1)
+                says.append(len(loud) if game.live else 9 * len(loud))
+                return bot(game)
+            pump.play(tonight(2), look, most=600)
+        self.assertTrue(any(both))
+        self.assertEqual({0, 1}, set(says))
+
+    def test_the_box_says_so_when_somebody_runs_at_him(self):
+        random.seed(5)
+        game, came = tonight(2), []
+        sack = game.sack
+        game.sack = lambda: came.append((game.coming, game.hint.text)) or sack()
+        pump.play(game, Fan(**dict(NORMAL, sees=3)), most=600)
+        self.assertTrue(came)
+        self.assertEqual({True}, {coming and text.startswith("[space]") for coming, text in came})
+
+    def test_the_first_year_is_easy_until_the_first_touchdown(self):
+        """The guard falls down again after a throw that came too early, and never once he has scored."""
+        random.seed(2)
+        game, bot, throws = tonight(1), Fan(**GOOD), []
+        right, throw = bot.throw, game.throw
+        game.throw = lambda who: throws.append((game.touchdowns, game.easy)) or throw(who)
+        bot.throw = lambda g: [press("space")] if not throws else right(g)
+        pump.play(game, bot, most=600)
+        self.assertEqual([(0, True), (0, True)], throws[:2])
+        self.assertEqual([], [n for n, (done, easy) in enumerate(throws) if easy != (done == 0)])
+        self.assertGreater(throws[-1][0], 0)
+
+    def test_in_the_rain_nobody_tells_him_to_draw_a_sharp_turn(self):
+        said, wet = [], 0
+        for seed in range(4):
+            random.seed(seed)
+            game, bot = tonight(1), Fan(**dict(NORMAL, knows=0))
+            call = game.call
+            game.call = lambda text=None, *rest: said.append((game.wet, text or "")) or call(text, *rest)
+            pump.play(game, bot, most=600)
+            wet += game.wet
+        self.assertTrue(wet)
+        self.assertTrue(any("sharp turn in" in text for rain, text in said if not rain))
+        self.assertEqual([], [text for rain, text in said if rain and "sharp turn in" in text])
+
+    def test_the_line_he_is_shown_in_the_rain_is_round(self):
+        for wet in (False, True):
+            game = tonight(1)
+            pump.begin(game)
+            who, Line = game.receivers[0], __import__("players").Line
+            who.lit, who.line = True, Line(who.x, who.y)
+            made, shown, game.wet = Line.draw_to, [], wet
+            try:
+                Line.draw_to = lambda line, x, y: shown.append(line) or made(line, x, y)
+                for step in game.show_him(who):
+                    game.dt = 1 / 60
+                    if len(shown) > 200:
+                        break
+            finally:
+                Line.draw_to = made
+            self.assertGreater(shown[0].long, 130)
+            self.assertEqual(wet, not shown[0].corners)
+
+    def test_when_the_time_runs_out_while_he_draws_he_hears_that_it_is_the_last_play(self):
+        said = []
+        game, bot = tonight(1), Fan(**GOOD)
+        call = game.call
+        game.call = lambda text=None, *rest: said.append((game.clock > 0, text)) or call(text, *rest)
+
+        def slow(game):
+            if 10 < game.clock < 20 and any(who.lit for who in game.receivers):
+                game.clock = 0.5                       # as if he had thought about it for that long
+                bot.when = game.time + 2
+            return bot(game)
+        random.seed(1)
+        pump.play(game, slow, most=600)
+        self.assertEqual(1, said.count((False, "This is the last play")))
+
+    def test_who_only_watches_still_gets_a_few_seconds_for_the_last_play(self):
+        """It said this is the last play, and a moment later the game was over."""
+        game, bot, heard, ended = tonight(1), Fan(**GOOD), [], []
+        call, end = game.call, game.the_end
+        game.call = lambda text=None, *rest: (text == "This is the last play" and heard.append(game.time)) or call(text, *rest)
+        game.the_end = lambda: ended.append(game.time) or end()
+        random.seed(1)
+        pump.play(game, lambda game: None if game.plays else bot(game), most=600)
+        self.assertEqual(1, len(heard))
+        self.assertGreater(ended[0] - heard[0], 6)
+        self.assertLess(ended[0] - heard[0], 12)
+
     def test_a_kick_between_the_posts_is_one_more_point(self):
         """Next to them it isn't, and when he doesn't press anything the game goes on without him."""
         for when, more in ((0.75, 1), (0.5, 0), (9, 0)):
@@ -299,12 +405,66 @@ class Football(unittest.TestCase):
         for step in range(5 * 60):
             minigame._step(game, quiet)
         self.assertEqual((True, x, 0), (game.waiting, game.thor.x, game.thor.lying))
+        self.assertIn("Jump", game.hint.text)
         minigame._step(game, dict(quiet, e=[press("space")]))
         high = 0
         while game.thor.x < x + 40 and not game.thor.lying:
             minigame._step(game, quiet)
             high = max(high, game.thor.z)
         self.assertEqual((True, 0), (high > 20, game.thor.lying))
+        self.assertEqual(1, game.leapt)
+
+    def test_the_sixth_dive_he_jumps_over_is_a_star(self):
+        game = tonight(4)
+        pump.begin(game)
+        for n in range(6):
+            self.assertEqual([], game._done)
+            game.over_him(game.rusher)
+        self.assertEqual([2], game._done)
+
+    def test_a_key_shows_him_the_way_around_them(self):
+        """In the state final the key hangs at whoever has the ball, and it's away when he lies on the ground."""
+        game, seen = tonight(4), set()
+        pump.begin(game)
+        while game.time < 12 and not game.receivers[0].line:
+            minigame._step(game, {"h": (), "m": (0, 0), "p": None, "e": [press("space")] if game.waiting else [], "n": 1})
+            if game.holder is game.thor and not game.stopped and game.hint.text:
+                seen.add(game.hint.text)
+                self.assertIs(game.thor, game.hint.who)
+        self.assertTrue(any("Jump" in text for text in seen) and any("Run" in text for text in seen), seen)
+
+    def test_the_last_stand_is_short_after_a_lost_round(self):
+        """Only one of them runs then, so the arrow always shows who gets the ball."""
+        for lost in (0, 1):
+            game = tonight(4)
+            game._easier(lost)
+            pump.begin(game)
+            self.assertEqual(88 + 8 * lost, game.clock)
+            game.score = game.theirs + 1
+            self.assertEqual(not lost, bool(game.one_more_of_them()))
+
+    def test_their_first_throw_waits_for_him_and_does_not_count(self):
+        random.seed(2)
+        game, seen = tonight(3), {}
+
+        def slowly(game):
+            """He takes five seconds to get going, and jumps when the key says so."""
+            if not game.trying:
+                seen.setdefault("after", (game.took, game.theirs, game.clock))
+                return None
+            if game.cross.alpha:
+                seen.setdefault("thrown", game.time)
+                if game.time - seen["thrown"] > 5:
+                    game.thor.x, game.thor.y = game.cross.x, game.cross.y
+                if game.hint.now and "Jump" in game.hint.text:
+                    seen["jumped"] = True
+                    return [press("space")]
+            return None
+        step = game.tried
+        game.tried = lambda good: (seen.setdefault("good", good), step(good))[1]
+        pump.play(game, slowly, most=400)
+        self.assertEqual((True, True), (seen.get("jumped"), bool(seen.get("good"))))
+        self.assertEqual((0, 36, 80), (seen["after"][0], seen["after"][1], round(seen["after"][2])))
 
     def test_a_tie_goes_into_overtime(self):
         random.seed(1)

@@ -2,16 +2,17 @@
 import math
 import random
 
-from minigame import Actor, Key, Words, clamp, pictures
+from minigame import Actor, KeyPlate, Words, clamp, pictures
 
 from feet import FEET, LINE, LOW, Feet
 from mat import Mat
 
 pictures("front_row.png", 720, 58, "heads_1 heads_2", whole=True)
 LONG = 318                                             # how far the lamp hangs over the floor
-WARM, DARK = (255, 255, 255), (44, 58, 100)            # what the light does to somebody, and the dark
-# from this second on: a new one every so many seconds, how often they come low, how often two come at once, how often they only pretend
-WAVES = ((0, 2.3, 0.35, 0, 0), (18, 2.0, 0.5, 0.25, 0), (38, 1.7, 0.5, 0.4, 0.25), (54, 1.45, 0.5, 0.45, 0.3))
+WARM, DARK = (255, 255, 255), (62, 78, 126)            # what the light does to somebody, and the dark
+# from this second on: a new one every so many seconds, how often they come low, how often two come at once, how often they only pretend,
+# and how long somebody who's low waits before the dive
+WAVES = ((0, 2.3, 0.35, 0, 0, 0.9), (18, 2.0, 0.5, 0.25, 0, 0.8), (38, 1.7, 0.5, 0.4, 0.25, 0.6), (54, 1.45, 0.5, 0.45, 0.3, 0.5))
 
 
 
@@ -57,12 +58,89 @@ class Lamp:
 class Night(Feet):
     """The same as on every mat, only that you can't see much."""
     fades = True
+    calm = False                                       # nobody dives at him while he holds somebody down
+
+    def __init__(self, game):
+        Feet.__init__(self, game)
+        # how many times in a row he got it right with each key, and the key over his head
+        self.sure, self.empty = {"up": 0, "space": 0}, 0
+        self.tip = KeyPlate("space", "Dive", game.thor)
+        self.tip.show()
+
+    def next_key(self):
+        """The key that helps him next, what it does, and if it's time for it already."""
+        if self.act in ("down", "over"):
+            return None, "", False
+        free = self.act in ("", "pin")
+        for one in sorted(self.coming(), key=lambda o: abs(o.spot - self.x)):
+            far = abs(one.spot - self.x)
+            if one.act == "sink" and not one.fakes and far < 240 or one.act == "dive" and (self.x - one.spot) * one.way > 0:
+                return "up", "Jump", free
+            if one.act == "walk" and far < 262 and self.act != "pin":
+                if one.low:
+                    return "up", "Jump", False
+                return "space", "Dive", free and 40 < far < 165
+        if self.act == "pin" or self.act == "dive" and self.hit and self.holds_on():
+            return "space", "Hold", True
+        if self.under() or [o for o in self.ones if o.act == "fly" and abs(o.spot - self.x) < 80 and not o.slips]:
+            return "space", "Hold to pin", free
+        return None, "", False
+
+    def hints(self):
+        """Once he knows it the key only comes back when something went wrong."""
+        key, word, now = self.next_key()
+        if key and not self.safe and not self.game.last:
+            often = self.sure[key] if word in ("Jump", "Dive") else self.pins
+            if often > 5 or often > 2 and not now:
+                key = None
+        if key and self.game.pointing:
+            key = "click"
+        self.tip.show(key, word, now)
+
+    def jump(self):
+        """When somebody is down low in front of him they go right then, so he comes down on them."""
+        was = self.act
+        Feet.jump(self)
+        if self.act == "jump" and was != "jump":
+            if not [o for o in self.coming() if (o.low or o.act in ("dive", "flat")) and abs(o.spot - self.x) < 300]:
+                self.nobody()
+            for one in self.ones:
+                if one.act == "sink" and not one.fakes:
+                    one.clock = min(one.clock, clamp(0.54 - abs(one.spot - self.x) / 512, 0.05, 0.3))
+
+    def closest(self):
+        """Where the next one stands who he can dive at, -1 or 1, and 0 when nobody does."""
+        there = [o for o in self.ones if o.act == "walk" and abs(o.spot - self.x) < 165]
+        return 0 if not there else 1 if min(there, key=lambda o: abs(o.spot - self.x)).spot > self.x else -1
+
+    def space(self):
+        """He never dives away from somebody who stands there, unless he holds the arrow."""
+        if not self.game.arrows[0] and self.act in ("", "pin") and not self.next_to(self.way, 165):
+            self.way = self.closest() or self.way
+        Feet.space(self)
+
+    def nobody(self):
+        """One wrong key costs nothing, but a whole row of them does."""
+        game = self.game
+        game.streak = 0
+        self.empty += 1
+        if self.empty > 4 and not self.safe:
+            lost = min(game.score, 15)
+            game.bad(None, None, lost)
+            game.tells_points("Nobody there -%d" % lost, self.x, "#ff9a8a")
+
+    def keeps_off(self, to):
+        if self.calm and self.act == "pin":
+            return 200
+        return Feet.keeps_off(self, to)
 
     def wins(self, one, how):
         game = self.game
-        many = {"takedown": 10, "sprawl": 15, "two": 40}[how]
-        word = {"takedown": "Takedown!", "sprawl": "Sprawl!", "two": "Two at once!"}[how]
-        game.good((clamp(one.spot, 80, 560), LINE - 84), many, word)
+        many = {"takedown": 20, "sprawl": 25, "two": 50}[how]
+        word = {"takedown": "Takedown", "sprawl": "Sprawl", "two": "Two at once"}[how]
+        self.sure["up" if how == "sprawl" else "space"] += 1
+        self.empty = max(0, self.empty - 2)
+        game.scores(one.spot, many, word)
         if game.last and one is game.last.him:
             game.last.times += 1
         game.slam(one, 5 if how != "two" else 7)
@@ -72,13 +150,15 @@ class Night(Feet):
 
     def loses(self, one, how):
         game = self.game
+        self.sure = {"up": 0, "space": 0}
         game.bad()
         game.easier(0.05)
         game.lifts("red")
         game.quiet()
 
     def missed(self):
-        self.game.streak = 0
+        self.sure["space"] = 0
+        self.nobody()
 
     def began_pin(self, one):
         game = self.game
@@ -88,6 +168,7 @@ class Night(Feet):
     def update(self, dt):
         """The numbers come from the same clock as the pin, so there are always two of them."""
         Feet.update(self, dt)
+        self.hints()
         if self.act == "pin" and self.said < len(COUNT) and 2.0 - self.clock > COUNT[self.said][0]:
             what = COUNT[self.said][1]
             self.said += 1
@@ -103,7 +184,7 @@ class Night(Feet):
     def pinned(self, one, them):
         game = self.game
         game.number.text = ""
-        game.good((one.spot, LINE - 96), 60, "Pin!")
+        game.scores(one.spot, 60, "Pin")
         game.pins += 1
         game.whistle()
         game.slam(one, 7)
@@ -116,12 +197,14 @@ class Night(Feet):
 class LightsOut(Mat):
     title = "Lights Out"
     how = "You're in the middle of the mat. Dive at whoever stands, jump over whoever dives, and hold them down for two seconds."
-    controls = [("left right", "run"), ("space", "dive, and hold it to pin"), ("up", "jump over them"), ("mouse", "does all of it")]
+    controls = [("left right", "run"), ("space", "dive, and hold it to pin"), ("up", "jump over them"), ("mouse", "he runs to it, click next to him to dive, over him to jump")]
+    arrows_by = "mouse"
     scene = "hall"
-    goals = (500, 1250, 2000)
+    goals = (700, 2000, 3600)
     sounds_like = "gym"
     moves = []
     night_over, dawn = False, 0
+    pointing = False                                     # he plays with the mouse
 
     def start(self):
         self.furnish()
@@ -133,6 +216,7 @@ class LightsOut(Mat):
         self.lamp = Lamp(self)
         self.fans = [Actor("heads_%d" % i, 320, 316 + i, layer="air", joint="bottom", shadow=False) for i in (1, 2)]
         self.number = Words("", 320, NUMBER, 3, "#ffe08a")
+        self.paid, self.paid_at = Words("", 320, LINE - 122, 2, "#ffe08a", plate=True, alpha=0), -9
         # the first one comes from the left, so she starts on the right
         self.ref.x, self.ref.y, self.ref.face, self.goes_to, self.looks = 424, LINE - 24, "west", 424, 0
         self.in_dark = self.told = False
@@ -142,6 +226,17 @@ class LightsOut(Mat):
         self.bright, self.last, self.order, self.began = 0.0, None, [], 0
         # how many times a minute they stomp, and how many times they have
         self.stomps, self.beat = 0, 0.0
+
+    def scores(self, x, points, word):
+        """He reads what it was and how many points he got for it."""
+        self.tells_points("%s +%d" % (word, self.good(None, points)), x)
+        self.burst("stars", (x, LINE - 60))
+
+    def tells_points(self, text, x, color="#ffe08a"):
+        """It goes up higher than the key over his head, so the two never cover each other."""
+        paid = self.paid
+        paid.text, paid.color, paid.x, paid.y, paid.alpha, self.paid_at = text, color, clamp(x, 90, 550), LINE - 122, 1, self.time
+        paid.pop(1.3)
 
     # ---- light, dark and noise
 
@@ -187,6 +282,9 @@ class LightsOut(Mat):
             self.dawn = min(1, self.dawn + dt * 0.9)
             self.bright = max(self.bright, self.dawn)
         self.lit.alpha = min(1, self.bright * 1.2)
+        # the points stay for a second and go up slowly
+        gone = self.time - self.paid_at
+        self.paid.y, self.paid.alpha = LINE - 122 - 10 * min(1.5, gone), clamp(3.5 - 2.5 * gone, 0, 1)
         fight, thor = self.fight, self.thor
         for one in fight.ones:
             self.shade(one, one.x if one.act == "fly" else one.spot, one.tape)
@@ -317,7 +415,8 @@ class LightsOut(Mat):
         yield from self.first()
         self.clock, self.began = 66, self.time
         self.stomps = 92
-        self.wants("Take them down!", lambda: "%d so far" % fight.downs)
+        self.ease = 1 + 0.15 * self.lost_rounds
+        self.wants("Take them down and pin them!", lambda: "%d down, %d pinned" % (fight.downs, self.pins))
         yield from self.waves()
         yield from self.one_left()
 
@@ -340,31 +439,23 @@ class LightsOut(Mat):
         yield 1.1
         # somebody who never let go of Space is pinning him already, and nobody bothers him the first time
         yield self.until(lambda: fight.act != "pin", 2.2)
-        self.call("Now jump over her!", "Press the up arrow when she dives.")
+        self.call("Now jump over her!", "Click when she dives." if self.pointing else "Press the up arrow when she dives.")
         two = fight.add("red-red-braids", 1 if fight.x < 360 else -1, low=True)
         yield from self.teach(two, "up", lambda: two.act == "sink" and two.clock < 0.14 or two.act == "dive" and abs(two.spot - fight.x) > 90)
         if two.act == "down" and not fight.pins:
             # he hasn't tried it on the first one yet
-            self.call("Hold Space to pin her!", "Both shoulders down for two seconds.")
+            self.call("Hold the button to pin her!" if self.pointing else "Hold Space to pin her!", "Both shoulders down for two seconds.")
             two.clock = 9
-            key = Key("space", two.spot, LINE - 78)
             yield self.until(lambda: fight.pins or two.gone or two.act == "off", 7)
-            key.remove()
             two.clock = min(two.clock, 0.4)
         fight.safe = False
         self.call()
 
     def teach(self, one, key, close):
-        """Everything gets slow in the right moment, with the key next to him. After three seconds it happens by itself, and when it goes wrong they just come again."""
-        fight, sign, slow, near, till = self.fight, None, 0, 0, self.time + 24
+        """Everything gets slow in the right moment, with the key over his head. After three seconds it happens by itself, and when it goes wrong they just come again."""
+        fight, slow, near, till = self.fight, 0, 0, self.time + 24
         while (one.again or one.act not in ("down", "pinned", "script", "off")) and self.time < till:
             now = not fight.act and close()
-            if now and not sign:
-                sign = Key(key, fight.x, LINE - 88)
-                sign.hovers = 3
-            elif sign and not now:
-                sign.remove()
-                sign = None
             fight.rate = 0.12 if now else 1
             slow, near = slow + self.dt * now, near + self.dt * bool(close())
             if now and slow > 3 or near > 7 or self.time > till - 15 and close() and fight.act != "jump":
@@ -373,8 +464,6 @@ class LightsOut(Mat):
             # whoever runs away gets followed a little faster
             fight.walk = 95 if abs(one.spot - fight.x) < 200 else 150
             yield
-        if sign:
-            sign.remove()
         fight.rate, fight.walk = 1, 95
 
     def waves(self):
@@ -382,16 +471,20 @@ class LightsOut(Mat):
         fight = self.fight
         while self.clock and self.clock > 2.5:
             now = self.time - self.began
-            wait, low, two, fakes = [w for w in WAVES if w[0] <= now][-1][1:]
-            fight.walk = 95 if now < 24 else 112
+            wait, low, two, fakes, sinks = [w for w in WAVES if w[0] <= now][-1][1:]
+            if self.lost_rounds:
+                two, fakes = two / 2, 0
+            fight.calm = now < 38 or self.lost_rounds > 0
+            fight.walk = 95 if now < 24 or self.lost_rounds else 112
             many = len(fight.coming())
             # nobody comes out of the dark right next to him
             side = -1 if fight.x > 450 else 1 if fight.x < 190 else random.choice((-1, 1))
             if many < 2:
                 one = fight.add(self.next_one(), side, low=random.random() < low, fakes=random.random() < fakes)
+                one.sinks = sinks
                 if not many and random.random() < two:
                     other = fight.add(self.next_one(), -side, low=not one.low)
-                    one.fakes, one.pair, other.pair = False, True, True
+                    one.fakes, one.pair, other.pair, other.sinks = False, True, True, sinks
             if now > 20 and not self.told:
                 self.told = True
                 self.tell("Throw one into the other!", "Dive when somebody else is right behind you.", 4)
@@ -399,7 +492,7 @@ class LightsOut(Mat):
                 # that was the chain
                 self.lamp.to = 30
                 self.sound("clonk")
-                self.tell("Watch their lights!", "Close together means they're about to dive.", 4)
+                self.tell("Some of them only pretend to dive!", "When they stand up again, dive at their legs.", 4)
             yield wait * random.uniform(0.85, 1.15) * max(1, self.ease)
             yield self.until(lambda: fight.act != "down", 2)
 
@@ -418,7 +511,8 @@ class LightsOut(Mat):
         self.rows[1].say("There's one left.", 2.2)
         self.last = fight.last = Last(self, "red-short")
         yield 1.2
-        self.wants("Wait for the light", lambda: "%d of 3" % self.last.times)
+        fight.walk = 85
+        self.wants("Wait. He comes in the light.", lambda: "%d of 3 times down" % self.last.times)
         yield from self.last.round()
         self.wants()
         him = self.last.him
@@ -437,7 +531,7 @@ class LightsOut(Mat):
     def last_pin(self, him):
         """She can only count what she sees, so the lamp is her clock."""
         fight = self.fight
-        self.call("Hold him down!", "The arrow keys push on that side.")
+        self.call("Hold his shoulders down!", "Move the mouse to where the arrow points." if self.pointing else "Let go of Space, and hold the arrow you see.")
         self.now = pin = LampPin(self, him)
         yield self.until(lambda: pin.over, 24)
         # TWO stays there for a moment before the whistle
@@ -445,7 +539,7 @@ class LightsOut(Mat):
         self.call()
         self.number.text = ""
         self.whistle(0.6)
-        self.good((him.x, LINE - 96), 100, "Pin!")
+        self.scores(him.x, 100, "Pin")
         self.pins += 1
         self.slam(him, 8)
         self.now = None
@@ -491,10 +585,12 @@ class LightsOut(Mat):
         self.clock = None
 
     def press(self, key):
+        self.pointing = False
         if self.now is self.fight:
             self.fight.press(key)
 
     def click(self, x, y, thing):
+        self.pointing = True
         if self.now is self.fight:
             self.fight.click(x, y)
 
@@ -519,7 +615,7 @@ class Last:
             side = -1 if fight.x > 330 else 1 if fight.x < 310 else random.choice((-1, 1))
             low = (False, True)[i] if i < 2 else random.random() < 0.5
             # from here he flies as far as Thor's feet and not past them, so whoever jumps in time comes down right on him
-            for far in ((255,) if not i else ()) + (LOW - 4 if low else 122,):
+            for far in ((255,) if not i else ()) + (LOW - 4 if low else 165,):
                 # he goes there in the dark
                 yield game.until(lambda: game.lamp.light(him.spot) < 0.1 and him.act not in ("fly", "script"), 4)
                 him.act, him.low, him.way = "hides", low, -side
@@ -531,10 +627,12 @@ class Last:
                     yield game.until(lambda: not self.sees(), 2)
             # now he comes
             was = fight.downs, fight.lost
-            him.act, him.clock = ("sink", 0.6 * max(1, game.ease) * (1.4 if game.by_mouse else 1)) if low else ("walk", 0)
+            game.wanted = "He dives! Jump over him." if low else "Dive at his legs!"
+            him.act, him.clock = ("sink", 0.8 * max(1, game.ease) * (1.4 if game.by_mouse else 1)) if low else ("walk", 0)
             # he's flat on the mat a moment before Thor comes down on him, so nobody says it's over while Thor is in the air
             yield game.until(lambda: (fight.downs, fight.lost) != was or him.act in ("flat", "off") and fight.act not in ("jump", "dive"), 4)
             yield 0.5
+            game.wanted = "Wait. He comes in the light."
             if self.times < 3:
                 yield game.until(lambda: him.act not in ("fly", "script") and fight.act != "down", 1.5)
 
@@ -551,6 +649,7 @@ class LampPin:
         him.act, him.y, game.him_y = "pinned", LINE, LINE
         him.lie(self.x, self.way)
         game.fight.act = "over"
+        game.fight.tip.show()
         game.fight.tape.lights = False
         game.thor.joint = "bottom"
         # on the left, because that's where Thor's arm goes up afterwards
@@ -586,7 +685,7 @@ class LampPin:
                 self.up, self.held, self.tired = 0, 0, 0
                 game.sound("knock")
                 game.shake(2, 0.1)
-                game.show()
+                game.fight.tip.show()
         else:
             self.tip -= self.tip * min(1, dt * 14)
         if ref.shows == "ref-slap" and light < 0.3 or ref.shows == "ref-lies" and light > 0.2:
@@ -604,7 +703,7 @@ class LampPin:
             self.tries += 1
             self.up = random.choice((-1, 1))
             game.sound("cloth")
-            game.show("left" if self.up < 0 else "right", self.x + 62 * self.up, LINE - 40)
+            game.fight.tip.show("left" if self.up < 0 else "right", "Hold")
         self.was = light
         self.lay()
 

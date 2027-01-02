@@ -84,6 +84,18 @@ class Chips(unittest.TestCase):
         slides(game, 6)
         self.assertTrue(until(game, lambda: game.count > 5, 8))
 
+    def test_a_tap_too_many_says_why_nothing_slides(self):
+        """Somebody who walks up and gets a bag already isn't nobody."""
+        game = day(1)
+        until(game, lambda: game.waiting(1))
+        slides(game, 1)
+        step(game, 0.1)
+        for says in "One bag for each person", "More people are coming":
+            self.assertEqual(says, game.why_not())
+            game.press("space")
+            self.assertEqual((4, []), (len(game.stock), game.arm))
+            self.assertTrue(until(game, lambda: game.clock and not game.lines[1], 10))
+
     def test_without_bags_space_only_says_so(self):
         game = self.sold()
         for bag in game.stock:
@@ -153,22 +165,29 @@ class Chips(unittest.TestCase):
 
 
 class Ladder(unittest.TestCase):
+    def setUp(self):
+        pump.load("business")
+
     def stands(self, game, x, board=2):
         game.board, game.ladder.x, game.speed = board, x, 0
 
     def sold(self, seed=2):
-        """The first one has her chips, and lunch begins."""
+        """The first two have their chips and their shirt, and lunch begins."""
         from ladder import PLACES
         game = day(2, seed)
-        self.assertTrue(until(game, lambda: any(game.line)))
-        step(game, 1)
-        who = next(who for who in game.line if who)
-        self.stands(game, PLACES[0])
-        game.press("space")
-        self.assertEqual(["chips"], [thing.what for thing in game.arm])
-        step(game, 0.2)
-        self.stands(game, who.x)
-        game.press("space")
+        for what in ("chips", "white_shirt"):
+            self.assertTrue(until(game, lambda: game.first and not game.first.served and game.first in game.line))
+            self.assertIsNone(game.clock)
+            step(game, 1)
+            who = game.first
+            place, board = next(at for at, row in game.shelf.items() if row and row.what == what)
+            self.stands(game, PLACES[place], board)
+            game.press("space")
+            self.assertEqual([what], [thing.what for thing in game.arm])
+            step(game, 0.2)
+            self.stands(game, who.x)
+            game.press("space")
+            self.assertTrue(until(game, lambda: who.served, 8))
         self.assertTrue(until(game, lambda: game.clock is not None, 8))
         step(game, 1)
         game.line, game.arm, game.score = [None] * 5, [], 50
@@ -183,22 +202,29 @@ class Ladder(unittest.TestCase):
         game.takes(self.row(game, "hoodie"))
         lamp = next(iter(LAMPS))
         self.stands(game, PLACES[lamp[0]], lamp[1])
+        game.press("space")                            # the first time he keeps it and hears why
+        step(game, 1)
+        self.assertEqual((1, 50), (len(game.arm), game.score))
         game.press("space")
         self.assertEqual([], game.arm)
         self.assertTrue(until(game, lambda: game.score == 44, 3), game.score)
 
     def test_three_is_all_he_can_carry(self):
         game = self.sold()
-        chips, hoodie, shirt = (self.row(game, what) for what in ("chips", "hoodie", "shirt"))
+        chips, hoodie, shirt = (self.row(game, what) for what in ("chips", "hoodie", "white_shirt"))
         for row in (chips, chips, hoodie):
             game.takes(row)
         game.takes(chips)                              # this is where one of them belongs, so it goes back
         self.assertEqual(["chips", "hoodie"], sorted(thing.what for thing in game.arm))
         self.assertEqual(50, game.score)
         game.takes(chips)
+        game.takes(shirt)                              # no room for a fourth one, and the first time that's free
+        step(game, 1)
+        self.assertEqual((["chips", "chips", "hoodie"], 50), (sorted(thing.what for thing in game.arm), game.score))
         game.takes(shirt)
-        self.assertEqual([], game.arm)
-        self.assertTrue(until(game, lambda: game.score == 38, 3), game.score)
+        self.assertEqual(2, len(game.arm))
+        self.assertNotIn("white_shirt", [thing.what for thing in game.arm])
+        self.assertTrue(until(game, lambda: game.score == 44, 3), game.score)
 
     def test_with_full_arms_he_lets_go_when_he_rolls(self):
         from ladder import PLACES
@@ -207,6 +233,8 @@ class Ladder(unittest.TestCase):
             game.takes(self.row(game, what))
         self.stands(game, PLACES[0])
         game.speed = 200
+        game.press("space")                            # the first time he only hears about it
+        self.assertEqual((3, 50), (len(game.arm), game.score))
         game.press("space")
         self.assertEqual(2, len(game.arm))
         self.assertTrue(until(game, lambda: game.score == 44, 3), game.score)
@@ -246,7 +274,7 @@ class Ladder(unittest.TestCase):
             self.stands(game, game.crates[0].x)
             game.press("space")
             self.assertEqual([2, 1], [len(game.crates), len(game.arm)])
-            self.assertTrue(until(game, lambda: not game.crates, 14))
+            self.assertTrue(until(game, lambda: not game.crates, 18))
             step(game, 1)
             self.assertEqual(9, len([row for row in game.shelf.values() if row]))
             for what in ("hoodie", "beanie", "black_shirt"):

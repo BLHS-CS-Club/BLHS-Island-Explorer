@@ -2,7 +2,7 @@
 import math
 import random
 
-from minigame import Actor, Box, Game, Line, Words, chance, clamp, pick, pictures
+from minigame import Actor, Box, Game, KeyPlate, Line, Words, chance, clamp, pick, pictures
 
 from street import CANS, FRIENDS, SEAT, WHEELS, under_the_line
 
@@ -105,10 +105,11 @@ class Face(Actor):
 class Hunger(Game):
     title = "We Scare Hunger"
     how = "Catch the food people throw, and throw it into his mouth when it's open."
-    controls = [("arrows", "run and jump"), ("space", "hold, let go to throw")]
+    controls = [("arrows", "run and jump"), ("space", "hold, let go to throw"), ("mouse", "run there, click a mouth to throw")]
+    arrows_by = "mouse"
     scene = "square"
     clock = None
-    goals = (24, 48, 66)
+    goals = (24, 52, 72)
     moves = ()
     sounds_like = "summit"
     school = "Key Club meets {days} from {time} in {where}."
@@ -133,6 +134,7 @@ class Hunger(Game):
         self.inside = 4                             # how many cans are in the bag up there
         self.by_mouse, self.old_mouse = False, None
         self.told = None
+        self.told_at = -9
         self.feeding = self.slapping = self.giving = self.sucks = False
         self.dark_to = 0
         self.word = None
@@ -143,6 +145,14 @@ class Hunger(Game):
         self.rain = [Actor("hunger_rain", 320, 300, layer="air", shadow=False, alpha=.5), Actor("hunger_rain", 320, 0, layer="air", shadow=False, alpha=.5)]
         self.sign_board = Actor("street_sign", 88, 20, z=60, layer="screen", shadow=False)
         self.homes = [flat("window_%d" % i, x, y, 344) for i, (x, y) in enumerate(WINDOWS)]
+        self.tip = KeyPlate("right", "", self.thor, 90, 34)
+        self.tip.show()
+        self.letting = KeyPlate("space", "Let go", None, HOME, 236)
+        self.letting.show()
+        self.slapped = 0
+        self.fine = 0                               # how many throws in a row were right, and then he knows the keys
+        self.still = 0                              # how long he hasn't moved
+        self.handing = False                        # a hand is coming, and no mouth opens until it's gone
         self.plate = Words("", 88, -48, size=2, color="#fff1cf", layer="screen")
         self.hangs(-52)
         self.update(0)
@@ -182,20 +192,88 @@ class Hunger(Game):
 
     def tell(self):
         """What to do right now, and how many cans are in him."""
+        ready = [f for f in self.faces if f.open or f.shivers]
         if self.stage == "wakes":
-            now = "Catch the can" if not self.stack else "Hold Space, and let go at his mouth"
+            now = "Run and catch the can" if not self.stack else "Hold Space, and let go at his mouth"
+        elif self.stage == "eats" and self.over_him:
+            now = "Run, his hand is coming down"
         elif self.sucks:
             now = "Run left, he's breathing in"
         else:
             now = {
-                "bag": "The last mouth says no", "climbs": "Jump over the pumpkins", "flies": "Catch more, he still says no",
-                "bites": "Press Space and let go", "full": "He's full", "home": "He's full", "morning": "Not one can is open"}.get(self.stage, "Throw it into a mouth that's open")
-        if self.by_mouse and self.stack and self.stage in ("wakes", "eats") and not self.sucks:
+                "bag": "The last mouth says no", "climbs": "Jump over the pumpkins", "flies": "Steer into the cans, he still says no",
+                "bites": "Now press Space and drop the bag", "full": "He's full", "home": "He's full", "morning": "Not one can is open"}.get(
+                    self.stage, "Pick up cans" if not self.stack or not ready else "Throw them into the open mouth")
+        if self.by_mouse and self.stack and self.stage in ("wakes", "eats") and not self.sucks and ready and not self.over_him:
             now = "Click on a mouth that's open"
-        now = now, self.cans_so_far
+        elif self.by_mouse and self.stage == "bites":
+            now = "Now click and drop the bag"
+        before = self.told[0] if self.told else now
+        if now != before:
+            # he can read it before it changes again, only what's in a hurry doesn't wait
+            if self.stage in ("wakes", "eats") and self.time - self.told_at < 1.2 and now in ("Pick up cans", "Run and catch the can"):
+                now = before
+            else:
+                self.told_at = self.time
+        now = now, "%d cans in your bag" % self.inside if self.stage in ("flies", "bites") and not self.lets_go else "He ate %s" % self.cans_so_far
         if now != self.told:
             self.told = now
             self.call(*now)
+
+    @property
+    def over_him(self):
+        """The hand that would hit him right now."""
+        for hand in self.hands:
+            if hand.falls and abs(hand.x - self.thor.x) < 66:
+                return hand
+        return None
+
+    def hints(self, dt):
+        """The key he needs next hangs beside him. Once he can throw it's only there when he's in danger or stuck."""
+        him, key, word, now = self.thor, None, "", True
+        self.still = 0 if abs(self.fast) > 30 or self.up > 0 or self.aiming is not None else self.still + dt
+        knows = self.fine >= 4 and self.still < 3
+        let = False
+        if self.stage in ("wakes", "eats") and self.busy is None:
+            hand = self.over_him
+            if hand:
+                # away from it, and not into the end of the street
+                key = "left" if him.x < hand.x and him.x > 130 or him.x > 500 else "right"
+                word = "Run"
+            elif self.sucks and him.x > 330:
+                key, word = "left", "Run"
+            elif self.aiming is not None:
+                let = True
+                there = self.aims_at[0] is not None
+                self.letting.show("space", "Let go" if there else "Keep holding", now=there)
+            elif self.stack and not self.by_mouse and any(f.open for f in self.faces):
+                if not knows:
+                    key, word = "space", "Hold"
+            elif not self.stack and (self.stage == "wakes" or self.still > 3):
+                near = [c for c in self.cans if c.state in ("falls", "lies")]
+                if near:
+                    can = min(near, key=lambda c: abs(c.goal - him.x))
+                    if abs(can.goal - him.x) > 20:
+                        key, word = "right" if can.goal > him.x else "left", "Catch"
+        elif self.stage == "climbs":
+            for it in self.rolls_:
+                far = it.far - self.far_up
+                if it.what != "can" and not it.hit and 24 < far:
+                    key, word, now = "up", "Jump", far < (it.fast_ + 135) * .75
+                    break
+        elif self.stage == "flies":
+            # the can that's been up the longest, until it has fallen past him
+            near = [c for c in self.flying if c.speed_ > 0 or c.y - c.z < self.fly_y + 50]
+            if near and abs(near[0].x - self.fly_x) > 26:
+                key, word = "right" if near[0].x > self.fly_x else "left", "Steer"
+        elif self.stage == "bites" and not self.lets_go and not self.lost:
+            key, word = "space", "Drop it"
+        if not let:
+            self.letting.show()
+        side = -1 if self.stage in ("climbs", "bites") or key == "left" else 1
+        self.tip.aside = side * (48 + 9 * len(word)), 34 if self.stage in ("wakes", "eats") else 44
+        self.tip.show(key, word, now)
+        self.letting.x = HOME if him.x < 380 else 300
 
     # ---- what happens when
 
@@ -228,7 +306,7 @@ class Hunger(Game):
 
     def wakes_up(self):
         """Two pale eyes open over the wall, then two more, then two more."""
-        self.throw_can(250, .9)
+        self.throw_can(330, 1.1)
         self.run(self.lights_out())
         for i in (0, 1, 2):
             self.run(self.opens_eyes(self.faces[i]))
@@ -236,7 +314,7 @@ class Hunger(Game):
         self.speaks("Hungry.")
         face = self.faces[2]
         face.mood, face.open = "open", True
-        yield self.until(lambda: self.eaten and not face.coming, 9)
+        yield self.until(lambda: self.eaten and not face.coming, 20)
         self.stage = "eats"
         face.open, face.mood = False, "chew"
         self.speaks("More.")
@@ -715,7 +793,7 @@ class Hunger(Game):
             self.park(self.truck, self.crew, -250 + 226 * k)
             self.hangs(-52 + 122 * (1 - (1 - min(1, k * 1.2)) ** 2 * math.cos(k * 9)))
             yield
-        self.after(4.5, self.lifts_sign)
+        self.after(4.5 if self.town < 4 else 3, self.lifts_sign)
 
     def leaves_blow(self):
         while self.stage in ("wakes", "eats"):
@@ -793,7 +871,7 @@ class Hunger(Game):
         self.cans.append(can)
         if friend:
             friend.hop(8, .25)
-        self.run(self.comes_down(can, x, seconds, random.uniform(50, 100)))
+        self.run(self.comes_down(can, x, seconds, random.uniform(50, 100) if friend else 120))      # the first one flies over his head
         return can
 
     def comes_down(self, can, x, seconds, high):
@@ -817,10 +895,11 @@ class Hunger(Game):
             if can.state == "falls":
                 can.angle += 420 * dt
             elif can.state == "lies":
-                can.lain += dt
+                if self.stage != "wakes":           # the first one waits for him
+                    can.lain += dt
                 can.x += self.wind * .55 * dt
-                can.alpha = 1 if can.lain < 4.6 or int(can.lain * 9) % 2 else .35
-                if can.lain > 6 or can.x > 630:
+                can.alpha = 1 if can.lain < 5.6 or int(can.lain * 9) % 2 else .35
+                if can.lain > 7 or can.x > 630:
                     self.cans.remove(can)
                     can.remove()
                     continue
@@ -911,7 +990,7 @@ class Hunger(Game):
             self.throw(face, x, z)
             return
         # it hurries over the ones that are shut and sticks to a mouth that's open, so letting go isn't luck
-        self.aiming += dt * (.3 if self.aims_at[0] else 1.3)
+        self.aiming += dt * ((0 if self.stage == "wakes" else .3) if self.aims_at[0] else 1.3)
         face, x, z = self.aims_at
         for one in self.faces:
             one.lit = one is face
@@ -925,7 +1004,12 @@ class Hunger(Game):
         if face:
             face.coming += len(cans)
             face.lit = False
+            self.fine += 1
         else:
+            self.fine = 0
+            wide = [f for f in self.faces if f.open]
+            word = "He's shut" if not wide else "Too low" if z < wide[0].mouth else "Too high"
+            self.float(word, (HOME - 130, 118), "bad")
             self.run(self.is_bonked())
         for n, can in enumerate(reversed(cans)):
             can.state = "flies"
@@ -987,7 +1071,7 @@ class Hunger(Game):
         self.sound("right")
         self.burst("sparks", (face.x, face.deep + 14), 4)
         if n == of - 1:
-            self.float("+%d" % face.got, (face.x - 66, face.deep), "good")
+            self.float("+%d" % face.got, (min(face.x - 66, HOME - 108), face.deep), "good")
             if face.got >= 5:
                 self.shake(4, .3)
                 self.sound("plop")
@@ -1003,8 +1087,8 @@ class Hunger(Game):
                 awake = [f for f in awake if f.i] or [self.faces[2]]
             if not awake:
                 awake = [f for f in self.faces if not f.asleep]
-            if self.sucks or not awake:
-                yield .2
+            if self.sucks or self.handing or not awake:
+                yield .1
                 continue
             last = random.choice(awake)
             yield from self.opens(last)
@@ -1019,8 +1103,9 @@ class Hunger(Game):
             return
         face.mood, face.open, face.got = "open", True, 0
         self.sound("teeth_open")
-        wide, begun = 1.75 - .12 * self.town, self.time
-        while (self.time - begun < wide or face.coming > 0) and not self.sucks:
+        wide, begun = 2.5 - .2 * self.town + .5 * self.lost_rounds, self.time
+        # as long as he's holding Space on this one it waits a little for him
+        while (self.time - begun < wide or face.coming > 0 or self.time - begun < wide + 1 and self.aiming is not None and self.aims_at[0] is face) and not self.sucks:
             yield
         if not self.sucks:
             yield from self.shuts(face)
@@ -1040,6 +1125,7 @@ class Hunger(Game):
 
     def breathes_in(self):
         """For five seconds everything on the square flies to him, and all his mouths are wide open."""
+        yield self.until(lambda: not self.hands, 4)      # never his breath and his hand at the same time
         self.sucks = True
         self.gust = 150
         self.sound("wash")
@@ -1180,25 +1266,37 @@ class Hunger(Game):
         while self.slapping:
             yield random.uniform(2.2, 3.2) - .3 * self.town
             if self.slapping and not self.sucks:
-                yield from self.slap()
+                # one thing after the other: the hand waits for the mouth, and the next mouth waits for the hand
+                self.handing = self.town < 3 or self.lost_rounds > 0
+                if self.handing:
+                    yield self.until(lambda: self.sucks or not any(f.open or f.shivers for f in self.faces), 5)
+                if self.slapping and not self.sucks:
+                    yield from self.slap()
+                self.handing = False
 
     def slap(self):
-        """His hand comes down where Thor stands. The shadow is there first."""
+        """His hand comes down where Thor stands. The shadow is there first, and the fingers hang over him."""
         him = self.thor
         hand = flat("hunger_shadow", him.x, LINE + 14, 344, alpha=0)
+        hand.falls = True
         self.hands.append(hand)
-        warn, t = .95 - .06 * self.town, 0
+        self.slapped += 1
+        arm = Actor("hunger_arm", hand.x, LINE + 6, z=330, shadow=False)
+        warn, t = (1.7 if self.slapped < 3 else 1.25 - .08 * self.town) + .25 * self.lost_rounds, 0
         while t < warn:
             t += 1 / 60
             if t < warn * .6:
                 hand.x += clamp(him.x - hand.x, -4, 4)
             hand.alpha = .25 + .75 * t / warn
             hand.scale = .5 + .5 * t / warn
+            arm.x, arm.z = hand.x, 330 - 130 * min(1, t / warn * 2) + math.sin(t * 9) * 3
             yield
-        arm = Actor("hunger_arm", hand.x, LINE + 6, z=330, shadow=False)
-        for z in (240, 160, 80, 0):
+        for z in (150, 100, 50, 0):
             arm.z = z
             yield
+        hand.falls = False
+        if any(f.open and abs(f.x - hand.x) < 90 for f in self.faces):
+            arm.alpha = .5                          # nobody throws at a mouth he can't see
         self.shake(7, .28)
         self.cat.hop(9, .3)
         self.sound("board")
@@ -1207,8 +1305,6 @@ class Hunger(Game):
         far = abs(him.x - hand.x)
         if self.busy is None and far < 54 and him.z < 60:
             self.run(self.is_flat())
-        elif far < 92 and self.busy is None:
-            self.float("Close!", him, "good")
         for can in self.cans:
             if can.state == "lies" and abs(can.x - hand.x) < 130:
                 self.run(self.comes_down(can, can.x + random.uniform(-26, 26), .62, 74))
@@ -1355,6 +1451,7 @@ class Hunger(Game):
         elif self.stage in ("flies", "bites", "full"):
             self.air_moves(dt)
         if not self.showing:
+            self.hints(dt)
             self.tell()
 
     def demo(self):

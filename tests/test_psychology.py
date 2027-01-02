@@ -1,6 +1,7 @@
 """Psychology: every test fools him the way it should, nothing happens before he does something, and hopping around is worth nothing."""
 import math
 import random
+import sys
 import unittest
 
 import minigame
@@ -65,9 +66,23 @@ class Net(unittest.TestCase):
         was = len(game.turns)
         game.press("right")
         self.assertEqual(was, len(game.turns))
-        wait(game, 1)
+        wait(game, 1.4)
         game.press("right")
         self.assertEqual("r", game.turns[-1][2])
+
+    def test_a_wrong_key_while_the_first_one_waits_never_gets_him_stuck(self):
+        game = begin(1)
+        first = game.flies[0]
+        self.assertTrue(wait_for(game, lambda: game.T > first.when - 0.2))
+        game.press("down")
+        wait(game, 0.1)
+        self.assertTrue(game.is_down(game.T))
+        wait(game, 0.5)
+        self.assertFalse(game.is_down(game.T))
+        self.assertIsNone(first.got)
+        game.press(self.KEYS[first.side])
+        self.assertTrue(wait_for(game, lambda: first.got is not None, 1))
+        self.assertTrue(first.got)
 
     def test_one_turn_for_every_thing_catches_all_of_them(self):
         game = self.begun()
@@ -78,6 +93,38 @@ class Net(unittest.TestCase):
             wait(game, 1 / 60)
         self.assertEqual(0, game.knots)
         self.assertEqual([], [f for f in game.flies if not f.got])
+
+    def test_the_next_key_hangs_on_the_side_it_comes_from(self):
+        game = begin(1)
+        for f in game.flies[:4]:
+            self.assertTrue(wait_for(game, lambda: game.T > f.when - 0.2))
+            self.assertTrue(game.tips[0].text.startswith("[%s]" % self.KEYS[f.side]))
+            self.assertEqual(1, game.tips[0].alpha)
+            game.press(self.KEYS[f.side])
+            self.assertTrue(wait_for(game, lambda: f.got is not None))
+
+    def test_a_little_late_still_counts(self):
+        game = self.begun()
+        f = game.flies[4]
+        self.assertTrue(wait_for(game, lambda: game.T > f.when + 0.15))
+        game.press(self.KEYS[f.side])
+        wait(game, 0.1)
+        self.assertTrue(f.got)
+
+    def test_after_a_lost_round_its_slower_and_the_first_star_is_cheaper(self):
+        import seeing
+        need, pace = [], []
+        for lost in (0, 1, 2):
+            game = seeing.Seeing(1)
+            game._easier(lost)
+            pump.begin(game)
+            game.load(2)
+            need.append(game.wanted[0])
+            pace.append(game.step)
+            self.assertEqual("Catch %d" % game.wanted[0], game._tasks[0])
+        self.assertEqual(sorted(need, reverse=True), need)
+        self.assertEqual(sorted(pace), pace)
+        self.assertEqual((3, 3), (len(set(need)), len(set(pace))))
 
 
 class Pencil(unittest.TestCase):
@@ -119,13 +166,22 @@ class Pencil(unittest.TestCase):
             return False
         if hasattr(ride, "cells") and ride.cell.kind == "big":
             return True
-        return -0.12 < ride.into() < -0.03
+        return ride.into() == 0 or -0.12 < ride.into() < -0.03
 
     def test_whoever_hits_every_cell_gets_all_the_stars(self):
         game = self.ride(self.right)
         self.assertTrue(game.over)
         self.assertEqual(sorted(game._done), [1, 2, 3])
         self.assertLess(game.time, 95)
+
+    def test_the_inches_never_say_more_than_he_has(self):
+        """17 inches on the sign are enough for the star that costs 17."""
+        game = self.to("Eye")
+        for fall in range(0, 200):
+            game.fall = fall / 200 * sys.modules[type(game).__module__].FALL
+            game.still = 0
+            game.falls(0)
+            self.assertLessEqual(int(game.inches.text.split()[0]), max(1, game.up()))
 
     def test_nothing_and_everything_are_both_worth_nothing(self):
         import itertools
@@ -172,12 +228,10 @@ class Pencil(unittest.TestCase):
         self.assertEqual(ride.on, 0)
         self.assertTrue(wait_for(game, lambda: game.thor.alpha == 1, 2))
 
-    def test_after_three_tries_his_arm_waits_for_him(self):
-        game = begin(2)
-        press(game)
-        self.assertTrue(wait_for(game, lambda: game.place, 6))
+    def test_after_two_tries_his_arm_waits_for_him(self):
+        game = self.to("Sight")
         ride = game.place.ride
-        for n in range(3):
+        for n in range(2):
             self.assertTrue(wait_for(game, lambda: ride.out <= 0 and not ride.flies and ride.into() > 0.4, 5))
             wait(game, 0.3)
             ride.age = ride.cell.lead - 0.6         # way too early, and the arm points far over it
@@ -190,6 +244,48 @@ class Pencil(unittest.TestCase):
         press(game)
         self.assertTrue(wait_for(game, lambda: ride.on == 1, 2))
         self.assertEqual(ride.fair, 0)
+
+    def test_the_first_time_his_arm_waits_and_so_does_the_pencil(self):
+        game = begin(2)
+        press(game)
+        self.assertTrue(wait_for(game, lambda: game.place, 6))
+        ride = game.place.ride
+        wait(game, 4)
+        self.assertEqual((ride.age, game.fall), (ride.cell.lead, 0))
+        self.assertEqual((game.tip.text, game.tip.now), ("[space] Jump", True))
+        press(game)
+        self.assertTrue(wait_for(game, lambda: ride.on == 1, 2))
+        wait(game, 0.5)
+        self.assertGreater(game.fall, 0)
+
+    def test_whoever_hesitates_gets_an_arm_that_stops(self):
+        game = self.to("Sight")
+        ride = game.place.ride
+        self.assertTrue(wait_for(game, lambda: ride.waits, 6))
+        self.assertGreater(game.light.sat, 1.8)
+        press(game)
+        self.assertTrue(wait_for(game, lambda: ride.on == 1, 2))
+        self.assertFalse(ride.waits)
+
+    def test_it_is_easier_after_a_lost_round(self):
+        import pencil
+        ways = []
+        for lost in (0, 1, 2):
+            game = pencil.Pencil(2)
+            game._easier(lost)
+            pump.begin(game)
+            ways.append((game.easy, game.lingers))
+        self.assertEqual(sorted(ways, reverse=True), ways)
+        self.assertEqual(3, len(set(ways)))
+
+    def test_the_next_cell_comes_back_for_whoever_forgot_it(self):
+        game = self.to("Memory")
+        ride = game.place.ride
+        self.assertTrue(wait_for(game, lambda: not ride.stuck, 6))
+        self.assertEqual((ride.dark, ride.ring.alpha, game.tip.alpha), (True, 0, 0))
+        self.assertTrue(wait_for(game, lambda: not ride.dark, 4))
+        self.assertEqual(ride.ring.alpha, 1)
+        self.assertGreater(ride.next.tree.alpha, 0.4)
 
     def test_whoever_only_taps_hears_that_he_should_wait(self):
         game = begin(2)
@@ -218,7 +314,7 @@ class Pencil(unittest.TestCase):
             def tap(game):
                 count[0] += 1
                 return count[0] % pause == 0
-            self.assertEqual(self.ride(tap, 150)._done, [])
+            self.assertEqual(self.ride(tap, 150)._done, [], pause)
 
     def test_the_picture_comes_back_in_four_parts(self):
         game = self.to("Sight")

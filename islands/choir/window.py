@@ -2,13 +2,15 @@
 import math
 import random
 
-from minigame import Actor, Game, Key, chance, clamp, pictures
+from minigame import Actor, Game, KeyPlate, Words, chance, clamp, pictures
 
 X, Y = 320, 132                                         # the middle of the window
 RIM = (104, 89, 74, 59, 44)                             # how far out every ring goes, and the ship is what's left in the middle
 PANES = 10                                              # pieces of glass in every ring
 FAST, PUSH, BRAKE = 130, 430, 540                       # a ring is heavy: it needs a moment to get going, and it rolls on when he lets go
-PULL = 11                                               # so close it falls into its place by itself
+BRIGHT = 80                                             # with so many points all 40 panes are lit
+ASTRAY = 40                                             # whoever turns a ring further the wrong way gets nothing for it
+PULL = 12                                               # so close it falls into its place by itself
 CHORDS = {"C": (48, 55, 60, 64), "F": (53, 57, 60, 65), "G": (55, 59, 62, 67)}
 # My Bonnie lies over the ocean, in bits, with the chord under each of them
 VERSE = [("C", "G4 E5 D5 C5"), ("F", "D5 C5 A4 G4 E4"), ("C", "G4 E5 D5 C5"), ("G", "C5 B4 C5 D5"),
@@ -41,6 +43,7 @@ class Ring:
         self.game, self.n, self.who, self.voice = game, n, who, voice
         self.angle, self.speed, self.sits, self.shakes = 0, 0, True, random.random() * 6
         self.note, self.quiet, self.jump = 60, 1, None
+        self.astray, self.won, self.why = 0, -9, ""     # how far he turned it the wrong way, when he brought it back, and why that was no point
         self.middle = (RIM[n] + RIM[n + 1]) / 2
         self.glass = Actor("ring%d" % n, X, Y, joint="middle", layer="screen", shadow=False)
         # the panes that are lit already, all of them in one picture
@@ -54,6 +57,10 @@ class Ring:
 
     def goes_off(self, angle, seconds=0.28):
         """It slips out of its place, and somebody has to turn it back."""
+        if self.sits:
+            # whoever taps before anything jumps out gets nothing for the next one
+            self.astray, self.why = (ASTRAY, "Too early") if self.game.early else (0, "Wrong way first")
+            self.game.early = False
         self.sits, self.speed, self.jump = False, 0, [0, seconds, self.angle, angle]
 
     def off(self):
@@ -75,11 +82,17 @@ class Ring:
             self.speed = clamp(self.speed + way * PUSH * dt, -FAST, FAST)
         else:
             self.speed -= clamp(self.speed, -BRAKE * dt, BRAKE * dt)
-            if abs(self.angle) < PULL and abs(self.speed) < 75:
+            if abs(self.angle) < self.game.pull and abs(self.speed) < 75:
                 self.speed = -80 * sign(self.angle)
                 if abs(self.angle) < 2:
                     return self.fits()
+        before = self.angle
         self.angle += self.speed * dt
+        if way * before > 0:
+            self.astray += abs(self.speed) * dt
+        # it can't roll past the top while he holds the right key, so he only has to hold it until it clacks
+        if way * before < 0 and before * self.angle <= 0:
+            self.fits()
 
     def step(self, dt):
         if self.jump:
@@ -138,9 +151,10 @@ def mix(a, b, k):
 
 class Window(Game):
     title = "The Fifth Voice"
-    how = "You're one of four singers at the state contest. Turn the ring that rattles until the window is one picture, and light up as many panes as you can."
-    controls = [("left", "turn it left"), ("right", "turn it right"), ("up", "another ring"), ("mouse", "hold the left or right side")]
-    goals = (8, 25, 37)
+    how = "You're one of four singers at the state contest. When a voice is off, its ring of the window turns. Bring the gold note back to the top. Every ring you bring back is one point and lights up more of the glass."
+    controls = [("left", "turn it left"), ("right", "turn it right"), ("mouse", "hold the left or right side")]
+    arrows_by = "mouse"
+    goals = (30, 50, 80)
     instruments = "aah ooh timpani cymbal horn"
     called = "the contest"
     school = "In 2025 a small group from Bonney Lake was second in the state."
@@ -155,7 +169,16 @@ class Window(Game):
         self.ship = Actor("ship_dark", X, Y, joint="middle", layer="screen", shadow=False)
         self.bright = Actor("ship_lit", X, Y, joint="middle", layer="screen", shadow=False, alpha=0)
         self.shade = Actor("shade", X, Y + 0.6, joint="middle", layer="screen", shadow=False, alpha=0)
-        self.keys = {way: Key(way, X + 134 * s, Y + 10, scale=1.5, alpha=0) for way, s in (("left", -1), ("right", 1))}
+        self.keys = {way: KeyPlate(way, "Hold", None, X + 152 * s, Y, layer="screen") for way, s in (("left", -1), ("right", 1))}
+        # a gold note goes around with the ring he has, and a pale one shows where it belongs: at the top
+        self.goal = Actor("gold_note", X, STAGE - 7, joint="middle", layer="screen", shadow=False, alpha=0)
+        self.mark = Actor("gold_note", X, STAGE - 6, joint="middle", layer="screen", shadow=False, alpha=0)
+        self.tip, self.notes = None, []
+        # on a dark plate under the ship he reads what his last key was worth
+        self.worth, self.read = Words("", X, Y + 78, size=2, plate=True, layer="screen", alpha=0), -9
+        # after a lost round the rings fall into place from further away, and fewer of them slip
+        self.lost = min(2, self.lost_rounds)
+        self.pull, self.idle, self.neat, self.wrong, self.early = PULL + 3 * self.lost, 0, 0, False, False
         self.pick, self.grip, self.moved = 0, None, 0
         self.last_key, self.slips = -9, -9
         self.sailor, self.flies, self.flown, self.awake, self.wind, self.was_at = None, False, 0, [], [0, 0], None
@@ -209,10 +232,10 @@ class Window(Game):
 
     def play(self):
         yield from self.first_ring()
-        yield from self.verse(21, 2)
-        yield from self.verse(33, 3)
+        yield from self.verse(7, 2)
+        yield from self.verse(11, 3)
         self.run(self.moths(20))
-        yield from self.verse(53, 2)
+        yield from self.verse(20, 2)
         yield from self.cloud()
         yield from self.chorus()
         yield from self.last_chord()
@@ -221,41 +244,45 @@ class Window(Game):
 
     def tells(self, text):
         self.told = text
-        self.call(text, "%d of 40 panes are lit" % self.score if self.score else None)
+        self.call(text)
 
     def first_ring(self):
         """Only the ring on the outside is off, and it's his."""
-        self.tells("Turn the ring until the picture fits")
+        self.tells("Turn the ring until the note is on top")
         self.going = True
         self.rings[0].quiet = 1
         self.rings[0].goes_off(-88, 0.01)
-        yield self.until(self.everybody, 14)
+        # there's nothing else to do yet, so it waits for him
+        yield self.until(self.everybody, 30)
         yield 0.5
         # they all turn around, because somebody sang and it was none of them
+        self.tells("It fits! Every ring is 1 point")
         self.wonder = self.time + 1.5
-        self.thor.say("Who was that?", 1.8)
-        yield 1.2
+        self.thor.say("I hear a fifth voice!", 1.8)
+        yield 1.7
+        self.four[3].say("It only comes when we all fit.", 2)
+        yield 1.9
+        self.tells("Turn the ring until the note is on top")
         # the other three breathe in and start, one after the other
         for ring, off in zip(self.rings[1:], (42, -35, 48)):
             ring.quiet = 1
             ring.who.hop(5, 0.2)
             ring.goes_off(off)
-            ring.who.say("Too high" if off > 0 else "Too low", 1.4)
+            ring.who.say("I'm too high" if off > 0 else "I'm too low", 1.4)
             self.choose()
             yield self.until(self.everybody, 8)
             yield 0.45
-            if ring.n == 1:
-                self.four[3].say("Nobody. It comes when we fit.", 2.4)
 
     def everybody(self):
         return all(r.sits for r in self.rings)
 
-    def verse(self, end, many):
+    def verse(self, seconds, many):
         """Every chord that fits is a bit of the song, and then some of the rings slip again."""
-        self.tells("Turn the rings until it's one picture")
+        end = self.time + seconds
+        self.tells("Bring every note back to the top")
         while self.time < end:
             self.next_chord(many)
-            yield self.until(self.everybody, 9)
+            yield self.until(self.everybody, 7)
             if not self.everybody():
                 self.quick = min(9, self.quick + 3)
             yield 0.45
@@ -263,7 +290,7 @@ class Window(Game):
     def next_chord(self, many):
         """Up to so many rings slip. Whoever needed long for the last ones gets less of them."""
         self.tune_to(VERSE[self.chord % len(VERSE)][0])
-        many = max(1, many - (self.quick > 3.2) - (self.quick > 4.6))
+        many = max(1, many - self.lost - (self.quick > 3.2) - (self.quick > 4.6))
         sitting, out = [r for r in self.rings if r.sits], []
         while sitting and len(out) < many:
             out.append(sitting.pop(random.randrange(len(sitting))))
@@ -275,11 +302,34 @@ class Window(Game):
         """A ring falls into its place. When it was the last one, the whole window rings."""
         self.sound("breaker")
         self.shake(1.5, 0.1)
+        if self.going:
+            self.pays(ring)
         self.burst("sparks", (X, Y - RIM[ring.n] + 8), 5)
         ring.who.hop(4, 0.18)
         if self.bar is None and self.going and self.everybody():
             self.rings_out()
         self.choose()
+
+    def pays(self, ring):
+        """Every ring he brings back is a point. Whoever only turns it around and around gets nothing."""
+        fair = ring.astray < ASTRAY
+        ring.won = self.time
+        self.shows("+1" if fair else ring.why, "#ffd86b" if fair else WHITE)
+        if fair:
+            had = self.panes()
+            self.score += 1
+            for n in range(had, self.panes()):
+                self.rings[3 - n % 4].lights(n // 4 + 1)
+            if had < 4 * PANES == self.panes():
+                self.float("All 40!", (X, Y - 20), "good")
+
+    def shows(self, text, color=WHITE):
+        self.worth.text, self.worth.color, self.read = text, color, self.time
+        self.worth.pop(1.2)
+
+    def panes(self):
+        """So many of the 40 panes are lit, from the inside to the outside and once around."""
+        return min(4 * PANES, self.score * 4 * PANES // BRIGHT)
 
     def rings_out(self):
         """Whoom. The ship lights up, and a fifth voice sings that nobody has."""
@@ -295,7 +345,6 @@ class Window(Game):
             self.note(note, 0.32, "ooh", 0.9, 0.08 + 0.29 * i)
         for who in self.four:
             self.run(self.sends(who))
-        self.lights(1)
 
     def sends(self, who):
         """What somebody sings flies into the window."""
@@ -303,27 +352,17 @@ class Window(Game):
         yield note.toss(X + random.uniform(-26, 26), STAGE - 6, random.uniform(0.35, 0.55), 40, z=STAGE - 6 - Y - random.uniform(-14, 22))
         note.remove()
 
-    def lights(self, n):
-        """More of the glass gets its real color, from the inside to the outside and once around, and it stays lit."""
-        for _ in range(n):
-            if self.score < 4 * PANES:
-                self.rings[3 - self.score % 4].lights(self.score // 4 + 1)
-                self.score += 1
-                if self.score == 4 * PANES:
-                    self.float("All 40!", (X, Y - 20), "good")
-        self.tells(self.told)
-
     def moths(self, seconds):
-        """It sits down on somebody's nose, and nobody's allowed to wave at a contest."""
+        """It sits down on somebody's head, and nobody's allowed to wave at a contest."""
         end, last = self.time + seconds, None
         self.moth = Moth(X + 30, 60)
         self.moth.place = (X - 90, 150)
         yield 0.6
-        self.tells("The moth tickles them! Turn their ring back")
+        self.tells("A moth! Turn the note back to the top")
         while self.time < end - 2:
             # it leaves the girl with the headscarf alone, and it never goes to somebody twice in a row
             ring = last = random.choice([r for r in self.rings if r is not last and r.who is not self.four[2]])
-            self.moth.place = (ring.who.x + 5 * sign(X - ring.who.x), STAGE - 32)
+            self.moth.place = (ring.who.x + 5 * sign(X - ring.who.x), STAGE - 70)
             yield self.until(self.moth_sits, 2)
             # his shoulders shake, and until his ring is back where it was it doesn't leave him alone
             ring.goes_off(random.choice((-1, 1)) * random.uniform(24, 40), 0.3)
@@ -342,16 +381,16 @@ class Window(Game):
         return self.moth.picture == "moth" and self.moth.angle == 0
 
     def cloud(self):
-        """A cloud in front of the sun. Now he has to listen, or look where the sparks fly."""
+        """A cloud in front of the sun. Now he has to listen, or follow the note, because that's the only thing that still shines."""
         self.dark = True
-        self.tells("A cloud! Listen for the voice that shakes")
-        end = self.time + 19
-        for _ in range(3):
+        self.tells("A cloud! Follow the note in the dark")
+        end = self.time + 17
+        while self.time < end - 5:
             self.next_chord(3)
-            yield self.until(self.everybody, 8)
+            yield self.until(self.everybody, 6)
             yield 0.45
         self.dark = False
-        self.tells("Turn the rings until it's one picture")
+        self.tells("Bring every note back to the top")
         while self.time < end:
             self.next_chord(3)
             yield self.until(self.everybody, 6)
@@ -360,28 +399,28 @@ class Window(Game):
     def chorus(self):
         """Bring back my Bonnie. Now the song doesn't wait for anybody: in every bar a ring jumps out, and one tap the other way throws it back."""
         self.all_fit()
-        self.tells("A ring jumps out! Tap it back the other way")
-        self.bar, self.good_bars = -1, 0
+        self.tells("Rings jump out! Tap the key you see")
+        self.bar, self.good_bars, self.neat = -1, 0, 0
+        tempo = 138 - 14 * self.lost
         self.sway = 3.5
         yield 0.8
         for k in range(16):
             self.bar = k
             name, phrase = CHORUS[k % 8]
             self.tune_to(name)
-            self.music({"ooh": phrase, "horn": "%s*3" % {"C": "C3", "F": "F3", "G": "G3"}[name]}, 150, 0.9)
+            self.music({"ooh": phrase, "horn": "%s*3" % {"C": "C3", "F": "F3", "G": "G3"}[name]}, tempo, 0.9)
             self.note({"C": "C3", "F": "C3", "G": "D3"}[name], 0.6, "timpani", 0.7)
-            out = [self.rings[k % 4]] + ([self.rings[(k + 2) % 4]] if k > 7 else [])
+            out = [self.rings[k % 4]] + ([self.rings[(k + 2) % 4]] if k > 7 + 4 * self.lost else [])
             for ring in out:
                 ring.goes_off(random.choice((-1, 1)) * 24, 0.08)
             self.choose()
-            yield 1.2
+            yield 180 / tempo
             if all(r.sits for r in out):
                 self.good_bars += 1
                 if self.good_bars % 2 == 0:
-                    self.lights(1)
                     self.ringing = 1
             else:
-                self.good_bars = 0
+                self.neat = 0
             self.all_fit()
         self.bar = None
 
@@ -392,17 +431,17 @@ class Window(Game):
     def last_chord(self):
         """All four pull away, and he holds them for eight seconds while it gets brighter and brighter."""
         self.bar = 99
-        self.tells("The last chord! Keep all four rings in place")
+        self.tells("The last chord! Tap every ring back")
         self.tune_to("C")
         for k in range(16):
             for ring in self.rings:
-                if ring.sits and chance(0.35 if k < 8 else 0.5):
+                # never more than two at once, or nobody knows where to look
+                if ring.sits and sum(r.sits for r in self.rings) > 2 and chance((0.35 if k < 8 else 0.5) - 0.1 * self.lost):
                     ring.goes_off(random.choice((-1, 1)) * random.uniform(18, 26), 0.15)
                     break
             self.choose()
             yield 0.5
             if k % 2 and sum(r.sits for r in self.rings) >= 3:
-                self.lights(1)
                 self.ringing = max(self.ringing, 0.4 + 0.04 * k)
         self.all_fit()
 
@@ -418,12 +457,16 @@ class Window(Game):
         self.sound("hull")
         ship.grow(0.7, 0.7)
         yield 0.5
+        # his tune has nine notes, and one waits in every dark part of the hall
+        self.notes = [Actor("gold_note", x, y, joint="middle", layer="screen", shadow=False, alpha=0.8) for x, y in self.spots]
+        self.tip = KeyPlate("left", "Fly", None, ship.x, 346, layer="screen", z=346 - ship.y)
         self.flies, self.flown = True, self.time
         end = self.time + 10
         while self.time < end and len(self.awake) < 9:
             yield
         yield 0.3
         self.flies = False
+        self.tip.show()
         for i in range(9):
             self.wakes(i)
             self.run(self.rises(*self.spots[i]))
@@ -432,7 +475,7 @@ class Window(Game):
         ship.remove()
 
     def sing_along(self):
-        self.call("Fly the ship past the dark seats", "%d of 9 sing along" % len(self.awake))
+        self.call("Fly the ship to the gold notes", "%d of 9 sing along" % len(self.awake))
 
     def wakes(self, i):
         """My Bonnie lies over the ocean has nine notes, one for every part of the hall."""
@@ -443,6 +486,7 @@ class Window(Game):
             self.note("G4 E5 D5 C5 D5 C5 A4 G4 E4".split()[len(self.awake)], 0.7, "ooh", 0.9)
             self.burst("sparks", (x, y), 8)
         self.awake.append(i)
+        self.notes[i].remove()
         self.darkness = 0.86 - 0.05 * len(self.awake)
         for one in self.seats[i]:
             one.hop(7, 0.25)
@@ -483,8 +527,17 @@ class Window(Game):
         fast = 0 if not far else fast if far < 2 else min(fast, far * 6)
         for i, way in ((0, x), (1, y)):
             self.wind[i] += ((way / far * fast if far else 0) - self.wind[i]) * min(1, dt * 7)
-        ship.x, ship.y = clamp(ship.x + self.wind[0] * dt, 50, 590), clamp(ship.y + self.wind[1] * dt, 136, 346)
+        ship.x, ship.y = clamp(ship.x + self.wind[0] * dt, 50, 590), clamp(ship.y + self.wind[1] * dt, 168, 346)
         ship.angle = clamp(self.wind[0] * 0.03, -8, 8)
+        # the key at the ship says which way the closest note is
+        sx, sy = self.dark_seats()
+        dx, dy = sx - ship.x, sy - ship.y + DECK
+        self.tip.show(("right" if dx > 0 else "left") if abs(dx) > 50 else "down" if dy > 0 else "up", "Fly")
+        # down by the audience it hangs over the sails, because their heads would be in front of it
+        self.tip.x, self.tip.z = ship.x, 346 - (ship.y - 4 if ship.y < 272 else ship.y - 130)
+        for i, note in enumerate(self.notes):
+            if i not in self.awake:
+                note.scale = round(1.2 + 0.2 * math.sin(self.time * 5 + i), 2)
         for i, (sx, sy) in enumerate(self.spots):
             if abs(sx - ship.x) < 88 and abs(sy - ship.y + DECK) < 42:
                 self.wakes(i)
@@ -526,7 +579,7 @@ class Window(Game):
         for x in (120, 320, 520):
             self.burst("confetti", (x, 120), 12)
         yield 3.2
-        self.finish("Second in the state!" if self.score >= self.goals[2] else "That was the fifth voice.", "%d of 40 panes were lit." % self.score)
+        self.finish("Second in the state!" if self.score >= self.goals[2] else "That was the fifth voice.", "%d of 40 panes were lit." % self.panes())
 
     # ---- what he does
 
@@ -574,22 +627,31 @@ class Window(Game):
     def taps(self, way):
         """In the chorus one tap throws it back."""
         ring = self.rings[self.pick]
+        if ring.sits and self.time - ring.won > 0.3 and not self.early:
+            self.early = True
+            self.shows("Too early")
         if ring.sits or self.time < self.slips:
             return
         angle = ring.off()
         if angle * way < 0:
+            self.neat, self.wrong = self.neat + 1, False
             ring.fits()
         else:
-            ring.goes_off(clamp(angle + way * 20, -70, 70), 0.1)
-            self.good_bars = 0
+            # one wrong key only rattles, and a second one right after it pushes the ring further out
+            self.neat, ring.astray, ring.why = 0, ASTRAY, "Wrong way first"
             self.sound("deny")
+            self.shows("Other way")
+            if self.wrong:
+                ring.goes_off(clamp(angle + way * 20, -70, 70), 0.1)
+                self.good_bars = 0
+            self.wrong = not self.wrong
 
     def squeaks(self):
         """Somebody moved, and everybody heard it."""
         if self.noise < 3:
             self.noise += 1
             self.sound("deny")
-            self.heads[2 + 5 * (self.noise % 2)].say("Shh!", 1)
+            self.heads[4 + self.noise % 2].say("Shh!", 1)
 
     def update(self, dt):
         way = self.held("right") - self.held("left")
@@ -611,6 +673,7 @@ class Window(Game):
             gold = ring.n == self.pick and not ring.sits
             ring.glass.picture = "ring%d%s" % (ring.n, "_gold" if gold else "")
             ring.who.lit = gold
+        self.worth.alpha = round(clamp((self.read + 1.1 - self.time) * 4, 0, 1), 2)
         self.choose()
         if self.flies:
             self.steers(dt)
@@ -626,10 +689,25 @@ class Window(Game):
             self.judge.picture = "judge_writes"
             self.judge.hop(3, 0.2)
             self.sound("pencil")
-            random.choice(self.heads).say("Ahem.", 1)
-        helps = not ring.sits and (self.chord == 0 or self.rough > 5 or self.bar is not None and self.bar < 4)
+            random.choice(self.heads[4:6]).say("Ahem.", 1)     # the two whose words don't cover a singer
+        turns = self.held("left") or self.held("right") or self.mouse_down
+        self.idle = 0 if turns or ring.sits or not self.going else self.idle + dt
+        # bright until he can do it, then pale, and bright again when he stands still or taps the wrong one
+        taps = self.bar is not None
+        bright = self.neat < 4 if taps else self.chord < 6 or self.idle > 2 or self.rough > 5
         for way, key in self.keys.items():
-            key.alpha = 1 if helps and (ring.off() > 0) == (way == "left") else 0
+            if not ring.sits and (ring.off() > 0) == (way == "left"):
+                key.show(way, "Tap" if taps else "Hold", now=bright)
+                key.alpha = max(key.alpha, 0.9)
+            else:
+                key.show()
+        # the note rides on his ring, and when it's nearly there both of them grow
+        self.mark.alpha, self.goal.alpha = (0, 0) if ring.sits or not self.going else (1, 0.65)
+        turn = math.radians(ring.angle)
+        far = min(ring.middle, 90)                      # or the line on top covers half of it
+        self.mark.x, self.mark.z = X + far * math.sin(turn), STAGE - 6 - Y + far * math.cos(turn)
+        self.goal.z = STAGE - 7 - Y + far
+        self.mark.scale = self.goal.scale = 1.6 if abs(ring.angle) < self.pull else 1.3
 
     def mouth(self, ring):
         """Wide open when it's loud or wrong, small when somebody only holds a note, and shut when it's quiet."""
@@ -696,6 +774,8 @@ class Window(Game):
         """It follows his hand, but it's heavy."""
         if not ring.sits and not ring.jump:
             ring.speed = clamp(far / dt, -260, 260)
+            if ring.speed * ring.angle > 0:
+                ring.astray += abs(ring.speed) * dt
             ring.angle += ring.speed * dt
             if abs(ring.angle) < 5:
                 ring.fits()
@@ -705,7 +785,7 @@ class Window(Game):
         self.ringing = max(1 if self.ends else 0, self.ringing - dt * 0.7)
         flash = min(1, self.ringing * 1.4)
         closed = self.dark or self.hush_now or self.sailor
-        want = 1 if self.ends else 0 if closed else 0.5 + self.score * 0.008
+        want = 1 if self.ends else 0 if closed else 0.5 + self.panes() * 0.008
         self.day += clamp(want - self.day, -dt * 1.4, dt * 0.9)
         light = min(1, self.day + flash * 0.55)
         self.lit.alpha = round(light, 2)

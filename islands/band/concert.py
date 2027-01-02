@@ -78,6 +78,7 @@ class Note:
         self.name = name
         self.size = min(SIZES, key=lambda size: abs(size - long * 100))
         self.parts = []
+        self.word = None
         self.got = 0
         self.off = 0
 
@@ -89,13 +90,26 @@ class Note:
             # a note this low has a short line of its own
             self.parts.append(Box(middle, staff(-2) + 1, self.size * BEAT / 100 + 5, 1, "#432b22", layer="floor"))
         if self.name and self.size > 34:
-            self.parts.append(Words(self.name, middle, y + 4, size=2, layer="floor"))
+            self.write(self.name)
+
+    def write(self, text):
+        """Puts a word on it."""
+        self.word = Words(text, self.parts[0].x, staff(self.step) + 11, size=2, layer="floor")
+        self.parts.append(self.word)
 
     def shine(self):
         """He got it right."""
         if self.parts:
             self.parts[0].picture = "lit-%d" % self.size
             self.parts[0].tint = None
+
+    def say(self, text):
+        """A word on it instead of its name, once it's over."""
+        if self.word:
+            self.word.text = text
+            self.word.alpha = 1
+        elif self.parts:
+            self.write(text)
 
     def dim(self):
         for part in self.parts:
@@ -122,8 +136,13 @@ class Press:
 
     def draw(self):
         if self.long:
-            self.parts.append(Actor("lit-%d" % (self.long * 100), self.x + self.long * BEAT / 2, staff(self.step) + 7, layer="floor", shadow=False))
+            self.parts.append(Actor("bar-%d" % (self.long * 100), self.x + self.long * BEAT / 2, staff(self.step) + 7, layer="floor", tint="#a8743a", shadow=False))
         self.parts.append(Actor(self.picture, self.x, staff(self.step) + 14, layer="floor", shadow=False))
+
+    def light(self):
+        """The bar behind it lights up while he holds it."""
+        self.parts[0].picture = "lit-%d" % (self.long * 100)
+        self.parts[0].tint = None
 
     def miss(self):
         """It falls off the paper."""
@@ -158,6 +177,11 @@ class Concert(Game):
     seats = 346
     unhappy = UNHAPPY
     silent = ("Is anybody up there?",)
+    # what helps him the next time, when it wasn't enough lamps
+    advice = "The sign over the slide says which key comes next."
+    # how much they have to like it for each of the lamps, and how many lamps the first star costs. 0 is just playing
+    costs = tuple([EACH * (i + 1) for i in range(LAMPS)])
+    need = 0
     song = None
     begun = 0
 
@@ -175,7 +199,7 @@ class Concert(Game):
         self.last_mood = 0
         self.tries = self.last_tries = self.gone_by = 0
         self.said = None
-        self.lit = 0
+        self.lit = self.most = 0
         self.notes = []
         self.others = []
         self.on_paper = []
@@ -198,20 +222,35 @@ class Concert(Game):
     def like(self, much):
         """The lamps in front of the stage light up one by one the more they like it."""
         self.mood = clamp(self.mood + much, 0, 100)
-        while self.lit < min(LAMPS, int(self.mood / EACH)):
+        while self.lit < LAMPS and self.mood >= self.costs[self.lit]:
             lamp = self.lamps[self.lit]
-            lamp.picture = "lamp-on"
             lamp.pop(1.5)
             self.burst("sparks", (self.camera + lamp.x, 196), 6)
             self.lit += 1
+            # up in the sky over it, because the paper goes by and takes the words along over the faces
+            self.float("1 lamp" if self.lit == 1 else "%d lamps" % self.lit, (self.camera + lamp.x, 88), "good")
         # a lamp only goes out again when they like it a good bit less
-        while self.lit and self.mood < self.lit * EACH - 5:
+        while self.lit and self.mood < self.costs[self.lit - 1] - 5:
             self.lit -= 1
-            self.lamps[self.lit].picture = "lamp-off"
+        self.most = max(self.most, self.lit)
+        self.glow()
+        if self.need and self.lit >= self.need:
+            self.earn(1)
         if self.lit >= 6:
             self.earn(2)
         if self.lit >= LAMPS:
             self.earn(3)
+
+    def glow(self):
+        """The lamps that are lit, and the next one glows a little once he's halfway there."""
+        for i, lamp in enumerate(self.lamps):
+            picture = "lamp-on" if i < self.lit else "lamp-off"
+            if i == self.lit:
+                low = self.costs[i - 1] if i else 0
+                if self.mood > (low + self.costs[i]) / 2:
+                    picture = "lamp-low"
+            if lamp.picture != picture:
+                lamp.picture = picture
 
     def on_beat(self, beat):
         """Runs on every beat of a song. They clap along on two and four once six lamps are lit."""
@@ -231,8 +270,7 @@ class Concert(Game):
             return
         self.gone_by, self.last_tries = 0, self.tries
         if asleep:
-            # the notes behind the line are over, so nobody needs to see those
-            quiet = quiet or [one for one in self.crowd[1:] if one.x < self.line - 40]
+            quiet = quiet or self.in_the_way_of_nobody()
         if not quiet:
             return
         self.last_mood = self.mood
@@ -246,6 +284,10 @@ class Concert(Game):
             return
         self.said = random.choice([text for text in words if text != self.said])
         random.choice(quiet).say(self.said, 1.8)
+
+    def in_the_way_of_nobody(self):
+        """Who can talk while the paper is full. The notes behind the line are over, so nobody needs to see those."""
+        return [one for one in self.crowd[1:] if one.x < self.line - 40]
 
     def nothing_near(self, one):
         """If the paper in front of somebody is empty, and will be for the next few beats."""
@@ -316,7 +358,8 @@ class Concert(Game):
                 self.on_beat(beat)
         near = self.camera + 690
         while self.bars and self.bars[0] < near:
-            self.on_paper.append(Actor("barline", self.bars.pop(0), staff(0) + 1, layer="floor", shadow=False))
+            # as if it stood far back, so it never goes through a key or a drum
+            self.on_paper.append(Actor("barline", self.bars.pop(0), 1, z=-staff(0), layer="floor", shadow=False))
         while self.to_draw and self.to_draw[0].x < near:
             note = self.to_draw.pop(0)
             note.draw()
@@ -341,6 +384,12 @@ class Concert(Game):
         if self.tries < TRIED:
             yield from self.one_person_claps()
             self.finish("That was quiet.", "The band played the whole concert without you.")
+            return
+        if self.most < self.need:
+            self.clap(2)
+            yield 2.5
+            self.finish("%s this time." % ("No lamps" if not self.most else "1 lamp" if self.most == 1 else "%d lamps" % self.most),
+                        "You need %d for a star. %s" % (self.need, self.advice))
             return
         self.earn(1)
         great = self.lit >= 9

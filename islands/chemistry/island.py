@@ -33,8 +33,8 @@ island(
     tips={
         1: ["Look at the letter on your atom. It has to be in the formula under the molecule.",
             "Wait until a yellow stick points down at you and then throw."],
-        2: ["Go slow at the end and let go as soon as it stays pink.",
-            "When it's black shirts, pour when the count gets to the number on the glass."],
+        2: ["Go slow at the end and let go as soon as the color stays.",
+            "When it's black shirts, look at the count in the window. Pour when it says the number on the glass."],
     },
     visitor="Only people who take Chemistry this year can do the lab. You can still look around.",
     board=["Chemistry is a lab class about atoms, reactions, gases and energy. {host} teaches it, and it goes the whole year.",

@@ -6,7 +6,7 @@ what's left between the two is how far away it still is, and 1 divided by that i
 import math
 import random
 
-from minigame import Actor, Box, Key, Line, Words, clamp, pictures, shuffled
+from minigame import Actor, Box, KeyPlate, Line, Words, clamp, pictures, shuffled
 from top import Top
 
 SIZES = [0.08 * 1.2137 ** i for i in range(14)]                    # every tree is painted in these sizes
@@ -14,6 +14,8 @@ FAR, NEAR = 12, 0.62                                               # that's wher
 MID, GROUND = 150, 177                                             # where he looks to, and how far below that the ground right under him is
 TRUNKS, LOW = ("trunk_a", "trunk_b", "trunk_c", "trunk_d"), ("thin_a", "thin_b", "fern", "stump", "moss_a", "moss_b")
 TALL = {"trunk_a": 900, "trunk_b": 900, "trunk_c": 900, "trunk_d": 900, "thin_a": 180, "thin_b": 180, "fern": 60, "stump": 40, "moss_a": 9, "moss_b": 9}     # how high he has to be to fly over it
+WINGS = 8                                                          # so close the owl spreads his wings, and then he can't turn any more
+TOP = 205                                                          # higher up he would be behind the line on top
 BODY = 36                                                          # so far over his feet is the middle of him
 MOTHS = ("smooth", "furry", "ears", "tiger")
 BLUE, ALL = ("blue", "call"), ("blue", "gold", "call")
@@ -28,13 +30,13 @@ pictures("bats.png", 128, 76, ["bat-%s-%d" % (wings, i) for wings in ("up", "dow
 pictures("goals.png", 200, 304, ["goal-%d" % i for i in range(2, 14)])
 pictures("moths.png", 65, 29, ["%s-%s-%d" % (kind, wings, i) for kind in MOTHS for wings in ("open", "shut") for i in range(4, 14)])
 
-NIGHTS = ({"name": "First night", "speed": 3.2, "gap": 4.4, "reach": 11},
+NIGHTS = ({"name": "First night", "speed": 3, "gap": 4.4, "reach": 11},
           {"name": "Second night", "speed": 3.8, "gap": 6, "reach": 5.4},
           {"name": "Third night", "speed": 4.4, "gap": 7, "reach": 11})
 START = {"smooth": 19, "furry": 4, "ears": 5, "tiger": 2}          # thirty moths live here
 WORTH = {"smooth": 1, "furry": 2, "ears": 2, "tiger": -1}
 AFTER = 0.1                                                        # so long he has to fly toward a moth before his neck helps
-WIDE, PULL = 50, (0, 360)                                        # how far beside him he still gets one, and how much his neck helps with the mouse and with the keys
+WIDE, PULL = (50, 58), (0, 360)                                  # how far beside him he still gets one, and how much his neck helps, with the mouse and with the keys
 CALM = 2.4                                                         # so many turns in a second are fine, with more of them he gets dizzy
 SLIDE = 0.84                                                       # what's left of his speed after every step without a key
 NECK = 0.9                                                         # so long after a key he still goes for what he was flying to
@@ -62,9 +64,10 @@ class Thing:
 class Flight(Top):
     title = "Ears in the Dark"
     how = "You're a bat in the dark. Press Space to call, fly to the moths that light up, and don't hit a tree."
-    controls = [("arrows", "fly"), ("space", "call")]
+    controls = [("arrows", "fly"), ("space", "call"), ("mouse", "he flies to it, click to call")]
+    arrows_by = "mouse"
     sounds_like = "garden"
-    goals = (95, 145, 195)
+    goals = (90, 130, 220)
     darkness = 0.6
     own_start = False
 
@@ -90,7 +93,7 @@ class Flight(Top):
         self.lives_here = dict(START)
         self.missed, self.had = {}, {}
         self.seeds = [random.random() * 6 for _ in range(4)]
-        self.bend, self.curve_from = 1, 0
+        self.bend, self.curve_from, self.swing = 1, 0, 0.7         # swing is how far the moths fly to the sides, less in the first night
         self.next_tree, self.next_near, self.next_fern = 1.2, 5, 1
         self.flying = False                                        # no trees until he lets go of his branch
         self.reach, self.dark = 11, 0.6
@@ -100,6 +103,10 @@ class Flight(Top):
         self.asleep, self.last_bite = False, 0                     # during the day he doesn't call
         self.mid_x, self.mid_y = 320, MID
         self.aside = 0                                             # so far to the right of the middle he looks. The field lies there
+        self.easy = self.lost_rounds                               # after a lost round he flies slower, gets them from further away and hears the orange ones sooner
+        self.tip = KeyPlate(None, "", self.bat, side="under")             # it hangs under him, because the moths come from above and from ahead
+        self.told_red, self.ate_red = False, False                 # what the red ones do is said when the first one lights up and when he eats one
+        self.right_calls, self.need, self.tip_since, self.misses, self.by_owl = 0, 0, 9, 0, False
         self.hoop = Line([], "#cfe2f4", 1, alpha=0)
         self.rain = None
         self.free = False                                          # out over the field there are no trees, but he still flies
@@ -113,7 +120,7 @@ class Flight(Top):
         """The way through the trees where nothing ever stands. The moths fly on it, so whoever follows them never hits one."""
         a, b, c, d = self.seeds
         p = (way - self.curve_from) * self.bend
-        much, side = clamp(p / 9, 0, 1), math.sin(p * 0.21 + a)
+        much, side = clamp(p / 9, 0, 1) * self.swing, math.sin(p * 0.21 + a)
         # most of the time it's somewhere left or right and not in the middle, so nobody gets rich by just sitting there
         return (much * ((150 if side > 0 else -150) * math.sqrt(abs(side)) + 34 * math.sin(p * 0.53 + b)),
                 118 + much * (50 * math.sin(p * 0.19 + c) + 24 * math.sin(p * 0.47 + d)))
@@ -208,6 +215,47 @@ class Flight(Top):
         if self.flying or self.free:
             self.bat.x = self.mid_x + self.x * 0.65
             self.bat.y, self.bat.z = self.mid_y + GROUND, self.high
+            self.hints(dt)
+
+    def hints(self, dt):
+        """The one key he needs next: away from the owl, a call when nothing is lit up, and at first also the way to the next moth."""
+        self.tip_since += dt
+        if self.asleep or self.stuck > 0:
+            self.tip.show()
+            return
+        for owl in self.owls:
+            if 1 < owl.way - self.way < WINGS + 0.5 and abs(owl.x - self.x) < 120 and abs(owl.high - self.high) < 100:
+                self.tip.show(self.away_from(owl), "Dodge")
+                return
+        ahead = [m for m in self.moths if 1.1 < m.way - self.way < 10 and m.what != "tiger"]
+        lit = [m for m in ahead if m.lit > 0.15]
+        dark = [m for m in ahead if m.lit <= 0.15 and m.way - self.way < self.hears(m) - 0.3]
+        near = min([m.way for m in lit] or [999])
+        if self.wave is None and dark and min([m.way for m in dark]) < near:
+            self.need += dt
+            self.tip.show("space", "Call", now=self.right_calls < 5 or self.need > 0.9)       # once he knows it, it's only pale until he forgets it
+            return
+        self.need = 0
+        soon = [m for m in lit if m.way - self.way > 1 + self.speed * 0.2]
+        if not soon or self.by_mouse or self.caught > 9 and self.misses < 3:
+            self.tip.show()
+            return
+        moth = min(soon, key=lambda m: m.way)
+        x, high = moth.x - self.x, moth.high - self.high
+        if max(abs(x), abs(high)) < 34:
+            self.tip.show()
+            return
+        way = ("right" if x > 0 else "left") if abs(x) > abs(high) else "up" if high > 0 else "down"
+        if self.tip_since > 0.35:                                  # or it jumps from one arrow to the other
+            self.tip_since, self.tip_way = 0, way
+        self.tip.show(self.tip_way, "Fly")
+
+    def away_from(self, owl):
+        """The shorter way out. When the owl comes right at him it's the way to the outside, because he seems to come from the middle."""
+        gap = self.x - owl.x if abs(self.x - owl.x) > 12 else self.x
+        if gap >= 0:
+            return "right" if owl.x < 165 else "left"
+        return "left" if owl.x > -165 else "right"
 
     def moves_tree(self, tree, before, dt):
         d = tree.way - self.way
@@ -287,7 +335,7 @@ class Flight(Top):
             self.wild += 1.6
         if self.by_mouse and self.mouse:
             to_x = clamp((self.mouse[0] - self.mid_x) / 0.65, -255, 255)
-            to_high = clamp(self.mid_y + GROUND - self.mouse[1] - BODY, 40, 250)
+            to_high = clamp(self.mid_y + GROUND - self.mouse[1] - BODY, 40, TOP)
             across = clamp((to_x - self.x) / 26 - self.push / 260, -1, 1)
             down = -clamp((to_high - self.high) / 26 - self.lift_ / 260, -1, 1)
             self.going = [to_x - self.x, to_high - self.high]
@@ -303,7 +351,7 @@ class Flight(Top):
         if max(self.tries) < -2.5 and not self.by_mouse:           # whoever doesn't fly for a while sinks to the ground
             self.high -= 24 * dt
         self.x = clamp(self.x + self.push * dt, -255, 255)
-        self.high = clamp(self.high + self.lift_ * dt, 40, 250)
+        self.high = clamp(self.high + self.lift_ * dt, 40, TOP)
         # he leans into the curve, beats fast on the way up and glides on the way down
         if self.stuck <= 0:
             self.bat.angle = self.push / 310 * 24
@@ -338,6 +386,8 @@ class Flight(Top):
         if self.wave is not None and self.wave < 4 or self.stuck > 0 or self.asleep:
             return
         self.wave = 0.5
+        if self.need:
+            self.right_calls += 1
         self.sound("bat")
         self.darkness = self.dark * 0.4
         self.after(0.45, self.dark_again)
@@ -375,7 +425,7 @@ class Flight(Top):
 
     def hears(self, moth):
         """How far away the call still finds this one. Fur swallows the sound."""
-        return min(self.reach, 3.9) if moth.what == "furry" else self.reach
+        return min(self.reach, 4.4 + 0.5 * self.easy) if moth.what == "furry" else self.reach
 
     def press(self, key):
         if key == "space":
@@ -412,21 +462,24 @@ class Flight(Top):
         if moth.what == "ears" and moth.lit > 50:
             pass
         elif before is not None and before <= d < self.wave and d < self.hears(moth):
-            moth.lit = {"smooth": 2.2, "furry": 0.7, "ears": 1.1, "tiger": 1.6}[moth.what]
+            moth.lit = {"smooth": 3, "furry": 1.2, "ears": 1.6, "tiger": 1.6}[moth.what] + 0.3 * self.easy
             if moth.what == "ears" and d < 7 and moth.high > 60:
                 moth.falls = 0.6
         if getattr(moth, "falls", 0) > 0:
             moth.falls -= dt
             moth.high = max(46, moth.high - 260 * dt)
+        if moth.what == "tiger":
+            self.sees_red(moth)
         if moth.lit > 0:
             moth.lit -= dt
         moth.turn += dt * 11
-        s, size = 1 / d, max(4, size_of(d))
+        s, size = 1 / d, max(6 if moth.lit > 0 else 4, size_of(d))       # one that answers is never only a few pixels
         wings = "shut" if moth.turn % 2 < 0.8 else "open"
         if (size, wings) != moth.size:
             moth.size = size, wings
             self.shows(moth, "%s-%s-%d" % (moth.what, wings, size))
         it = moth.actor
+        it.layer = "air" if moth.lit > 0 and d > 1.4 and self.light == "blue" else None       # he sees with his ears, so nothing hides the ones that answer
         it.x = self.mid_x + (moth.x - 0.35 * self.x + 5 * math.sin(moth.turn * 0.7)) * s
         it.y, it.z = self.mid_y + GROUND * s, (moth.high + 22 + 6 * math.sin(moth.turn)) * s         # as high as he is means in the middle of him, not at his feet
         seen = clamp(moth.lit / 0.35, 0, 1) if moth.lit > 0 else 0
@@ -437,24 +490,36 @@ class Flight(Top):
         """It's where he is, so either he has it or it's gone."""
         kind = moth.what
         self.had[kind] = self.had.get(kind, 0) + 1
-        wide = WIDE + (16 * (self.eases() - 1) if max(self.tries) > 0 and self.wild < 3.5 else 0)
+        flies = max(self.tries) > 0 and self.wild < 3.5
+        steers = flies and not self.by_mouse and min(self.tries) > -3          # only left and right all the time isn't flying to them
+        wide = WIDE[steers] + (5 * self.easy + 16 * (self.eases() - 1) if flies else -20 if self.wild > 3.5 else 0)
         if self.stuck <= 0 and abs(moth.x - self.x) < wide and abs(moth.high - self.high) < wide * 0.86:
             moth.passed = "eaten"
+            self.misses = 0
             self.eats(kind)
         else:
+            self.misses += kind != "tiger"
             self.missed[kind] = self.missed.get(kind, 0) + 1
             if self.light == "blue" and (kind == "smooth" or moth.lit > 0 and kind != "tiger"):       # in the big swarm nobody can get all of them
                 self.in_a_row = 0
 
+    def by_him(self, over):
+        """A place for words over the bat, or next to him when he's right under the line on top."""
+        x, y = self.bat.x, self.bat.y - self.high
+        return (x, y - over) if y - over > 104 else (x + (-100 if x > 320 else 100), max(104, y))
+
     def eats(self, kind):
         spot = self.bat.x, self.bat.y - self.high - 14
+        before = self.score
         self.score = max(0, self.score + WORTH[kind])
         if kind == "tiger":
             self.in_a_row = 0
             self.sound("wrong")
             self.bat.flash("#7fd060")
-            if self.light == "blue":                               # in the big swarm there's enough to read already
-                self.float("yuck", spot, "bad")
+            self.float("Yuck -1" if before else "Yuck", self.by_him(62))
+            if self.light == "blue" and not self.ate_red and not self.owls:          # in the big swarm it's on top the whole time
+                self.ate_red = True
+                self.news("A red moth takes 1 point away", 2.4)
             return
         self.caught += 1
         if self.light == "gold" and self.time - self.last_bite > 0.55:       # in the big swarm a row is over when he hasn't had one for a moment
@@ -473,12 +538,20 @@ class Flight(Top):
         self.tells()
 
     def tells(self):
-        self.job(self.tells_what, "%d moths" % self.caught)
+        red = self.light == "gold" and self.lives_here["tiger"] and not self.free
+        self.job(self.tells_what, ("Red ones take 1 point away" if red else "5 in a row are 5 extra points") if self.clock else None)
+
+    def sees_red(self, moth):
+        """The first red one that lights up comes with a warning, while there's still time to fly around it."""
+        if not self.told_red and self.light == "blue" and not self.owls and moth.lit > 0 and moth.way - self.way < 7:
+            self.told_red = True
+            self.news("Red moths taste bad. Fly around them!", 2.6)
 
     # ---- the owl, the fallen trunks and the lantern ----
 
     def owl_comes(self):
         owl = Thing("owl", self.way + FAR, self.x * 0.5, 150)
+        owl.took = 0
         owl.side = 1 if self.high < 190 else -1                    # he comes from above, or the bat would hide him
         self.owls.append(owl)
         self.sound("flock")
@@ -486,24 +559,26 @@ class Flight(Top):
 
     def moves_owl(self, owl, dt):
         """As long as there are only two eyes he follows the bat. Once he spreads his wings he can't turn any more."""
-        owl.way -= self.speed * 0.5 * dt
+        owl.way -= (self.speed * 0.35 + (1.6 if owl.passed else 0)) * dt       # once he's past he's gone fast, or he hides the bat and what it cost
         d = owl.way - self.way
         if d < 0.55:
             self.leaves_it(owl)
             self.owls.remove(owl)
+            if owl.took:
+                self.float("Owl -%d" % owl.took, self.by_him(66))
             return
-        far = d > 6.6
+        far = d > WINGS
         if far:
             owl.x += clamp(self.x - owl.x, -1, 1) * 260 * dt
             owl.high += clamp(self.high - owl.high, -1, 1) * 200 * dt
         if d < 1 and not owl.passed:
             owl.passed = True
             if abs(owl.x - self.x) < 78 and abs(owl.high - self.high) < 62:
-                self.owl_has_him()
+                owl.took = self.owl_has_him()
             else:
                 self.sound("crate")
                 self.burst("dust", (self.mid_x + (owl.x - 0.35 * self.x), self.mid_y + GROUND - owl.high), 8)
-                self.float("bonk", (self.mid_x + (owl.x - 0.35 * self.x), self.mid_y + GROUND - 25 - owl.high))
+                self.float("bonk", (self.mid_x + (owl.x - 0.35 * self.x), self.mid_y + GROUND - 75 - owl.high))
         if d > FAR:
             return
         s, size = 1 / d, max(4, size_of(d))
@@ -521,11 +596,18 @@ class Flight(Top):
         it.alpha = clamp((d - 0.55) / 0.3, 0, 1) if d < 0.9 else 1
         it.shines = 50 if far else 60 * s + 30
 
+    def owl_again(self):
+        """The second one over the light only comes when he got away from the first."""
+        if not self.by_owl:
+            self.owl_comes()
+
     def owl_has_him(self):
-        """The last three he ate fly out of his cheeks again."""
+        """The last three he ate fly out of his cheeks again. Says how many points that were."""
+        self.by_owl = True
         lost = min(3, self.caught)
         self.caught -= lost
-        self.score = max(0, self.score - lost)
+        taken = min(lost, self.score)
+        self.score -= taken
         self.in_a_row = 0
         self.sound("wings")
         self.shake(9, 0.4)
@@ -533,10 +615,12 @@ class Flight(Top):
         self.run(self.tumbles())
         spot = self.bat.x, self.bat.y - self.high
         self.burst("dust", spot, 10)
+        self.news("The owl got you and took %d point%s" % (taken, "" if taken == 1 else "s") if taken else "The owl got you", 2)
         for i in range(lost):
             moth = Actor("smooth-open-10", spot[0], spot[1] + 14, z=14, shadow=False, layer="air")
             self.run(self.gets_away(moth, (i - 1) * 90))
         self.tells()
+        return taken
 
     def gets_away(self, moth, x):
         yield moth.glide(moth.x + x, moth.y - 120, 0.7)
@@ -616,7 +700,7 @@ class Flight(Top):
         it.x, it.y, it.z = self.mid_x + (log.x - 0.35 * self.x) * s, self.mid_y + GROUND * s, (log.high - 3) * s
         it.alpha = clamp((d - NEAR) / 0.3, 0, 1) if d < 0.92 else clamp((FAR - d) / 1.5, 0, 1)
 
-    tells_what = "Catch the moths that light up"
+    tells_what = "Space lights up the moths. Catch them!"
 
     # ---- the story ----
 
@@ -632,9 +716,9 @@ class Flight(Top):
     def wakes_up(self):
         """He calls, lets go, and the whole world turns over."""
         self.job("Press Space to call")
-        key = Key("space", 320, 214)
+        self.tip.show("space", "Call")
         yield self.until(lambda: self.wave is not None, 12)
-        key.remove()
+        self.tip.show()
         if self.wave is None:
             self.calls()
         five = [Actor("smooth-open-%d" % (7 + i % 3), 200 + i * 60, 120 + (i * 37) % 50, shadow=False, alpha=0, shines=20) for i in range(5)]
@@ -642,7 +726,7 @@ class Flight(Top):
             yield 0.1
             moth.alpha = 1
             self.sound("echo")
-        self.job("The moths answer. Bats see with their ears!")
+        self.job("Bats see with their ears!")
         yield 1.4
         self.sound("whoosh")
         self.bat.turn(0, 0.35)
@@ -666,7 +750,17 @@ class Flight(Top):
         for moth in self.later[:5]:
             moth.lit = 3
         self.tells()
+        # the first five are lit already. In front of the next five he waits in the air until he has called
+        second = self.way + 13
+        yield self.until(lambda: second - self.way < 4.5, 8)
+        self.wanted, called = 0.25, self.right_calls
+        # whoever calls all the time hears them before the sign comes, and that's just as good
+        yield self.until(lambda: self.right_calls > called or [m for m in self.moths if m.way >= second and m.lit > 0], 9)
+        self.wanted = 2.6
         yield self.until(self.all_by, 12)
+
+    def slower(self):
+        return 1 - 0.06 * self.easy
 
     def goes_dark(self, place):
         """The big trees from the beginning come closer and closer, he flies in between them, and behind them is the real forest."""
@@ -685,13 +779,14 @@ class Flight(Top):
         kinds = shuffled([kind for kind in MOTHS for _ in range(self.lives_here[kind])])
         self.nights.append(dict(self.lives_here))
         self.missed, self.had = {}, {}
-        self.wanted = night["speed"]
+        self.wanted = night["speed"] * self.slower()
         self.bend, self.curve_from = 3.2 / night["speed"], self.way
+        self.swing = (0.7, 0.9, 1)[number]
         self.next_near = self.way + 6
         self.news("%s%s" % (night["name"], ("", ", and it's foggy", ", and it rains")[number]), 2.2)
         if number:                                                 # what's different about the ones there are more and more of
-            self.after(2.3, self.news, (None, "Fur swallows your call. Call when the orange ones are close",
-                                        "The blue ones hear you and drop. Dive after them")[number], 3.6)
+            self.after(2.3, self.news, (None, "Orange moths light up close to you",
+                                        "Blue moths drop. Fly down!")[number], 3.6)
         self.dark = (0.68, 0.5, 0.72)[number]
         if number == 1:
             self.golden.picture = "woods_fog"
@@ -789,8 +884,9 @@ class Flight(Top):
         self.run(self.fades(self.golden, 1, 3))
         self.tells_what = "They all fly to the light. Eat!"
         self.tells()
-        self.wanted = 5
+        self.wanted = 5 * self.slower()
         self.bend, self.curve_from, self.next_near = 0.62, self.way, self.way + 8
+        self.swing = 0.9
         for tree in self.trees:
             self.stands_clear(tree)
         # two bands that wind around each other, and he follows one of them or jumps over to the other
@@ -803,12 +899,13 @@ class Flight(Top):
             moth.lit = 99
             self.later.append(moth)
             way += 0.33
+        self.by_owl = False
         self.after(5, self.owl_comes)
-        self.after(10, self.owl_comes)
+        self.after(10, self.owl_again)
         self.after(1, self.sound, "far_crowd")                      # the people in the stadium, and he gets closer to them
         self.after(10, self.sound, "near_crowd")
         yield self.until(lambda: self.all_by(150), 20)
-        self.wanted = 6
+        self.wanted = 6 * self.slower()
         yield self.until(lambda: self.all_by(12), 20)
 
     def fades(self, place, to, seconds):
@@ -851,7 +948,7 @@ class Flight(Top):
             self.later.append(moth)
         yield self.until(lambda: self.post.passed, 9)
         self.free, self.asleep = False, True
-        self.job("It's good!" if self.good_kick else "Off the post!", "%d moths" % self.caught)
+        self.job("It's good!" if self.good_kick else "Off the post!")
         self.run(self.flies_away())
         if self.good_kick:
             self.sound("whistle_long")
@@ -909,10 +1006,10 @@ class Flight(Top):
         seats = self.seats(102)
         self.swarm = [None] * 30
         easy, hard = Words("", 200, 262, 2, "#fff3d8", plate=True), Words("", 440, 262, 2, "#ffb04a", plate=True)
-        self.job(names[0], "who lives in the forest")
+        self.job(names[0], "these moths lived in the forest")
         self.sound("flock")
         for i, kind in enumerate(kinds[:30]):
-            self.sits(i, kind, seats[i], seats[i][0] + random.uniform(-120, 120), 330, 0.7)
+            self.sits(i, kind, seats[i], -30 if i % 10 < 5 else 670, seats[i][1], 0.7)       # from the sides, so nobody flies over the numbers
             if i % 3 == 2:
                 yield 0.03
         self.counts_them(easy, hard)
@@ -920,7 +1017,7 @@ class Flight(Top):
         for night in range(3):
             yield from self.eats_again(self.ate[night])
             yield from self.fills_up(self.nights[night + 1], seats)
-            self.job(names[night + 1], "who lives in the forest")
+            self.job(names[night + 1], "these moths %s in the forest" % ("lived" if night < 2 else "live"))
             self.counts_them(easy, hard)
             yield 0.55
         self.job("Tonight", "the ones you missed had all the babies")
@@ -929,7 +1026,7 @@ class Flight(Top):
         first, now = self.nights[0].get("smooth", 0), self.nights[-1].get("smooth", 0)
         told = "In the first night %d of 30 were easy to catch. Tonight it's %d." % (first, now)
         if now > first - 3:
-            told = "You hardly ate anybody, so the forest is still the same."
+            told = "%d of 30 moths were easy to catch in the first night, and tonight it's still %d." % (first, now)
         self.finish("You caught %d moths" % self.caught, told, "Whoever isn't eaten has the babies. That's evolution.")
 
     def sits(self, i, kind, seat, x, y, seconds):
@@ -963,7 +1060,7 @@ class Flight(Top):
         self.sound("wings")
         for step in range(26):
             k = (step + 1) / 26
-            self.bat.x, self.bat.y, self.bat.z = -70 + 780 * k, 190 + 62 * math.sin(k * 15), 0
+            self.bat.x, self.bat.y, self.bat.z = -70 + 780 * k, 184 + 50 * math.sin(k * 15), 0
             self.bat.picture = "bat_up" if step // 3 % 2 else "bat_down"
             for i in gone[:]:
                 moth = self.swarm[i]

@@ -63,7 +63,9 @@ def first_game(me, game):
     left = (girl.up - field.up) / (max(game.pace, thor.fast) + girl.fast) + max(0, game.pace - thor.fast) * 0.02
     if game.hint:
         return spin(me, game, "lesson") if game.hint.key == "space" else turn(me, game, 1 if game.hint.key == "right" else -1, "lesson")
-    if left > 1.3:
+    # the key that hangs beside him, once it's there
+    shown = game.tip.text[1:].partition("]")[0] if game.tip else ""
+    if left > 1.3 and not shown:
         me.thinks(("who's coming", me._name(girl)), 9)
         return
     if hasattr(girl, "post"):
@@ -72,15 +74,19 @@ def first_game(me, game):
         gaps = [(a + b) / 2 for a, b in zip(row, row[1:])] + ([-13, 13] if len(row) == 3 else [])
         return run_to(me, game, min(gaps, key=lambda gap: abs(gap - thor.side)))
     if not girl.alone:
-        if not thor.spins:
-            spin(me, game, ("spin", me._name(girl)), left - 0.26)
+        if not thor.spins and (shown == "space" or not game.guides):
+            spin(me, game, ("spin", me._name(girl)), left - (0.5 if game.guides else 0.26))
         return
-    # he waits until she's close, and then he turns back, or goes to the side with more room when he ran straight
+    # the arrow says when she has made up her mind and which way he should turn
+    if shown in ("left", "right"):
+        turn(me, game, 1 if shown == "right" else -1, ("cut", me._name(girl)))
+    if game.guides:
+        return
+    # in the third year no key hangs there. He waits until she's close, and then he turns back, or goes to the side with more room
     ways = keeps(me, "turns_to")
     if left > 0.55 or me._name(girl) not in ways:
         ways[me._name(girl)] = (-1 if thor.was > 0 else 1) if abs(thor.was) > 2 and abs(thor.side) < 13 else -1 if thor.side > 0 else 1
-    way = ways[me._name(girl)]
-    turn(me, game, way, ("cut", me._name(girl)), left - 0.42)
+    turn(me, game, ways[me._name(girl)], ("cut", me._name(girl)), left - 0.42)
 
 
 # how often each of them loses sight of the ball when two girls cross, against the C team, JV and varsity
@@ -184,13 +190,14 @@ def signals(me, game):
     known = keeps(me, "known")
     row = me._name(girls[0])
     if row not in known:
-        known[row] = sign if game.now or random.random() >= FORGETS[me.name] else random.choice([s for s in ("left", "right", "spin") if s != sign])
+        # the screen or the key over his head says it
+        known[row] = sign if game.now or game.helps and game.part != "dark" or game.again or random.random() >= FORGETS[me.name] else random.choice([s for s in ("left", "right", "spin") if s != sign])
     sign = known[row]
-    if game.now and not me.thinks(("sees", row), 0.25):
+    if (game.now or game.again) and not me.thinks(("sees", row), 0.25):
         return
     if sign == "spin":
-        if game.hint:
-            spin(me, game, "lesson")
+        if game.waited:
+            spin(me, game, ("lesson", row))
         elif left < 1 and not game.thor.spins:
             spin(me, game, ("spin", row), left - 0.22)
         else:

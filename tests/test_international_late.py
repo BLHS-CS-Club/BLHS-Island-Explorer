@@ -33,6 +33,78 @@ class TwoStreets(unittest.TestCase):
         self.assertGreater(game.fell, 0)
         self.assertGreater(game.x, 1500)
 
+    def test_the_key_he_needs_hangs_over_him_and_the_water_waits_while_he_learns(self):
+        game = begin(3)
+        wait(game, 1)
+        self.assertEqual("[space] Trade", game.tip.text)
+        wait(game, 3, h=["right"], m=(1, 0))           # the fence in his own street
+        self.assertEqual(("[space] Trade", 1), (game.tip.text, game.tip.alpha))
+        self.assertIn("blocked", game.top)
+        key(game, "space")
+        wait(game, 5, h=["right"], m=(1, 0))           # the canal in hers
+        self.assertEqual(0, game.fell)
+        self.assertEqual(("[space] Trade", 1), (game.tip.text, game.tip.alpha))
+
+    def test_the_line_says_trade_as_long_as_the_key_does(self):
+        game = begin(3)
+        wait(game, 1)
+        for what in ("wall", "hole", "jump"):
+            game.told[what] = 9                        # he knows all of it already
+        game.trades = 9
+        wait(game, 4, h=["right"], m=(1, 0))           # and still he stands at the fence
+        self.assertEqual(("[space] Trade", 1), (game.tip.text, game.tip.alpha))
+        self.assertIn("blocked", game.top)
+
+    def test_a_jump_is_right_from_when_the_ring_lights_up(self):
+        for left, more in ((0.88, 1), (0.6, 2), (0.15, 2), (None, -1)):
+            game = begin(3)
+            wait(game, 1)
+            game.names, game.part, game.taken, game.near = {}, "bells", 20, []
+            game.coming = lambda: None
+            game.run(game.at_bells())
+            while not game.strikes or game.strikes - game.time > (left or 0):
+                wait(game, 0.02)
+            if left:
+                key(game, "up", 0.03)
+            wait(game, max(0, game.strikes - game.time) + 0.1)
+            self.assertEqual(20 + more, game.taken, left)
+
+    def test_the_water_is_free_right_after_a_jump_through_the_ring(self):
+        for left, more in ((0.3, 2), (None, -4)):
+            game = begin(3)
+            wait(game, 1)
+            game.names, game.part, game.taken, game.near = {}, "bells", 20, []
+            game.run(game.at_bells())
+            while not game.strikes or game.strikes - game.time > (left or 0):
+                wait(game, 0.02)
+            if left:
+                key(game, "up", 0.03)
+            wait(game, max(0, game.strikes - game.time) + 0.1)
+            game.run(game.pulled())
+            wait(game, 0.3)
+            self.assertEqual(20 + more, game.taken, left)
+
+    def test_falling_in_twice_in_a_row_only_costs_once(self):
+        game = begin(3)
+        game.part, game.taken = "beat", 20
+        game.names = {}
+        for n in range(2):
+            game.run(game.pulled())
+            wait(game, 1.8)
+        self.assertEqual(17, game.taken)
+        self.assertEqual(2, game.fell)
+
+    def test_it_all_goes_slower_after_a_lost_round(self):
+        self.assertEqual(1, begin(3).calm)
+        game = begin(3)
+        far = []
+        for calm in (1, 0.8):
+            game = begin(3)
+            game.calm = calm
+            wait(game, 1, h=["right"], m=(1, 0))
+            far.append(game.x - 244)
+        self.assertLess(far[1], far[0] * 0.9)
+
     def test_the_houses_go_down_with_the_road_when_the_view_goes_up(self):
         game = begin(3)
         for z in (0, 60, 130, 272):                    # the highest he ever gets is 272
@@ -65,12 +137,56 @@ class TwoStreets(unittest.TestCase):
 class OnePlate(unittest.TestCase):
     def test_you_only_get_something_when_you_stop_in_the_light(self):
         game = begin(4)
+        dishes(game, 1)
         wait(game, 1.9, h=["right"], m=(1, 0))
         self.assertGreater(game.x, 300)
-        self.assertEqual(0, len(game.pile))
+        self.assertEqual(1, len(game.pile))
         game.x, game.v = 250, 0
         wait(game, 1.6)
+        self.assertEqual(2, len(game.pile))
+
+    def test_whoever_walks_past_a_dish_gets_told(self):
+        game = begin(4)
+        dishes(game, 2)
+        game.x, game.v, game.camera = 2760, 112, 2560
+        wait(game, 1.0, h=["right"], m=(1, 0))
+        self.assertEqual("[left] Go back", game.tip.text)
+
+    def test_nobody_gets_past_the_first_dish_without_it(self):
+        game = begin(4)
+        wait(game, 2.6, h=["right"], m=(1, 0))
+        self.assertLess(game.x, 330)
         self.assertEqual(1, len(game.pile))
+
+    def test_the_railing_stops_him_and_he_still_gets_the_noodles(self):
+        game = begin(4)
+        dishes(game, 1)
+        game.x = 480
+        wait(game, 5, h=["right"], m=(1, 0))
+        self.assertEqual(0, game.givers[3].food)
+
+    def test_the_key_beside_him_points_to_where_the_pile_leans(self):
+        for lean, says in ((20, "[right] Walk"), (-20, "[left] Walk")):
+            game = begin(4)
+            game.x = 2700
+            dishes(game, 8)
+            game.lean = lean
+            wait(game, 0.05)
+            self.assertEqual(says, game.tip.text)
+            self.assertEqual(0, game.here_sign.alpha)
+
+    def test_after_lost_rounds_the_pile_falls_slower(self):
+        leans = []
+        for lost in (0, 2):
+            game = begin(4)
+            game.lost_rounds = lost
+            game.start()
+            game.x = 2700
+            dishes(game, 9)
+            game.lean = 8
+            wait(game, 1)
+            leans.append(game.lean)
+        self.assertLess(leans[1], leans[0])
 
     def test_five_stand_by_themselves_and_eight_do_not(self):
         for many, falls in ((5, False), (8, True)):
@@ -98,7 +214,7 @@ class OnePlate(unittest.TestCase):
 
     def test_the_line_never_lies_on_his_feet_or_over_the_pile(self):
         said = []
-        for many, over in ((3, None), (14, 331)):
+        for many, over in ((3, None), (14, 318)):
             game = begin(4)
             game.x = 2700
             dishes(game, many)

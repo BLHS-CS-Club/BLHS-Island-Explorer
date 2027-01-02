@@ -16,7 +16,7 @@ def tonight(year):
 island(
     host="host",
     game=tonight,
-    find="Talk to {host}, the basketball coach, on the roof.",
+    find="Go up the stairs to the roof and talk to {host}, the basketball coach.",
     hello={
         1: ["Hi, I'm {host} and I coach basketball here. Right now we're having a three point contest.",
             "You shoot the ball from behind the line and you have 90 seconds. How many can you make?"],
@@ -44,7 +44,7 @@ island(
         1: ["Let go of the ball when it gets to the little line over your head.",
             "The yellow balls count double, so take your time with those."],
         2: ["Listen to what he says and do the opposite.",
-            "When he thinks you'll jump, fake it first. Then jump while he's coming back down."],
+            "When he says you'll throw it, just tap the key and he jumps for nothing. Then hold it and throw."],
         3: ["The clock doesn't start until you move, so read what you have to do first.",
             "The guy from Sumner High fakes a lot. Don't jump until he really jumps."],
         4: ["When they have the ball, stay close and don't jump until he does.",

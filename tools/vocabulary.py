@@ -203,7 +203,7 @@ def for_a_game():
     def others():
         """What else goes on the screen. A crowd has a function that makes it."""
         for kind in body:
-            if isinstance(kind, ast.ClassDef) and [ast.unparse(b) for b in kind.bases] == ["Actor"] and kind.name != "Crowd":
+            if isinstance(kind, ast.ClassDef) and [ast.unparse(b) for b in kind.bases] in (["Actor"], ["Words"]) and kind.name != "Crowd":
                 args = next(fn.args for fn in kind.body if isinstance(fn, ast.FunctionDef) and fn.name == "__init__")
                 args.args = args.args[1:]
                 yield "%s(%s)" % (kind.name, ast.unparse(args)), ast.get_docstring(kind).split("\n")[0]

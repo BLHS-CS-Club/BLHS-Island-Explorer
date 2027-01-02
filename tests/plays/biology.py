@@ -33,14 +33,14 @@ def drop(me, game):
                 continue
             near = sum([m for a, b, m in there if abs(a - x) + abs(b - y) < 60]) * 22 - ((x - him.x) ** 2 + (y - him.y) ** 2) ** 0.5
             for m in game.mouths:
-                if me.knows("the mouth is bad", 0.85) and abs(m.at_x - x) + abs(m.at_y - y) < m.reach * 1.1 + 30:
+                if me.knows("the mouth is bad", 0.95) and abs(m.at_x - x) + abs(m.at_y - y) < m.reach * 1.1 + 30:
                     near -= 400
             if near > best:
                 best, me.to = near, (x, y)
         if ring:
             k = min(1, max(0, 1.5 - game.wide / 260)) * {"slow": 0.5, "normal": 0.8, "good": 0.95}[me.name]
             me.to = me.to[0] + (ring.x - me.to[0]) * k, me.to[1] + (ring.y - me.to[1]) * k
-        elif bear and bear.x < 500 and me.knows("the bear digs up food", 0.6):
+        elif bear and bear.x < 500 and me.knows("the bear digs up food", 0.85):
             me.to = bear.x + 165, bear.y - 44
     steers(me, him, me.to[0], me.to[1], 235)
 
@@ -50,6 +50,8 @@ def escape(me, game):
     him, place = game.him, game.place
     key = "mouse" if me.clicks else "space"
     sharp = {"slow": 0, "normal": 1, "good": 2}[me.name]
+    # the key over his head, when it's bright
+    shown = game.tip.text if game.tip.alpha > 0.9 else ""
     if place == "leap":
         if game.flock:
             # the ones he can still get to, and of those the nearest
@@ -59,7 +61,7 @@ def escape(me, game):
                 me.aim(it.x, him.y)
             elif abs(it.x - him.x) > 26:
                 me.hold(("left", "right")[it.x > him.x], "sails", till=abs(it.x - him.x) / 330)
-        elif him.layer == "front" and me.knows("the big leap", (0.7, 0.95, 1)[sharp]):
+        elif him.layer == "front" and ("Hold" in shown or me.knows("the big leap", (0.7, 0.95, 1)[sharp])):
             me.hold(key, "the big leap", till=(0.8, 1.5, 1.7)[sharp])
         return
     if not game.free or him.alpha < 1:
@@ -90,7 +92,7 @@ def escape(me, game):
             if abs(him.x - 512) < 40 and him.y > 200:
                 return me.hold(key, "drain")
             return steers(me, him, 512, 228, 135)
-        if danger and (game.flat or me.knows("hide in the light", 0.95)):
+        if danger and (game.flat or "Hide" in shown or me.knows("hide in the light", 0.95)):
             return leaps(it.x if it else him.x + 80, it.y if it else him.y, stay=True)
         if not it:
             return
@@ -127,14 +129,14 @@ def escape(me, game):
         else:
             return
         if len(near) > 1 or abs(x - him.x) < 60 and abs(y - him.y) < 60:
-            if me.knows(("fish come when he's flat", int(game.time / 4)), (0.5, 0.85, 0.97)[sharp]):
+            if "Hold" in shown or me.knows(("fish come when he's flat", int(game.time / 4)), (0.5, 0.85, 0.97)[sharp]):
                 return leaps(x, y, stay=True)
         steers(me, him, x, y, 180)
     elif place == "ride":
         pole = min([p.x - him.x for p in game.poles if p.x > him.x - 34] or [999])
         bow = min([s.x - him.x for s in game.snacks if s.x > him.x - 20] or [999])
         first = [s for s in game.snacks if s.x > him.x + 20]
-        if game.calf_comes and game.calf.x > him.x - 70 and me.knows("the little one", (0.5, 0.85, 0.97)[sharp]):
+        if game.calf_comes and game.calf.x > him.x - 70 and ("Duck" in shown or me.knows("the little one", (0.5, 0.85, 0.97)[sharp])):
             return me.hold(key, "the little one")
         if pole < (150, 190, 180)[sharp] or game.flat and pole < 250 and bow > pole:
             me.hold(key, ("duck", game.tries))
@@ -144,12 +146,17 @@ def escape(me, game):
 
 def flight(me, game):
     """He calls, looks where the moths are, and flies there in the dark. What he saw he remembers for a while."""
-    if me.thinks(int(game.time / (0.8 if me.fast else 1.3)), 0.3):
+    tip = game.tip.text
+    if "[space]" in tip:
+        me.press("space", ("call", game.right_calls))
+        if me.name == "slow":                                      # one thing at a time
+            return
+    elif me.thinks(int(game.time / (0.8 if me.fast else 1.3)), 0.3):
         me.press("space", int(game.time / 1.1))
     for owl in game.owls:                                          # once he has spread his wings, get away from there
         owl.since = getattr(owl, "since", game.time)
-        if 0.9 < owl.way - game.way < 6.6 and me.knows(("owl", owl.since), 0.75):
-            side = 1 if (owl.x < game.x or game.x < -130) and game.x < 130 else -1
+        if 0.9 < owl.way - game.way < 8 and ("Dodge" in tip or me.knows(("owl", owl.since), 0.75)):
+            side = 1 if game.away_from(owl) == "right" else -1
             if me.clicks:
                 me.aim(game.mid_x + (owl.x + side * 170) * 0.65, game.mid_y + 177 - 36 - game.high)
             else:
@@ -189,7 +196,7 @@ def run(me, game):
             into = (i - game.col) * long
             if i not in game.done and -0.4 < into < 0.9:
                 key = "space" if i in game.cuts else game.way_of(i)
-                if key != "space" and not me.knows((game.copy, i), 0.93):
+                if key != "space" and i not in game.shown and not me.knows((game.copy, i), 0.93):    # when the answer hangs in the hole he only has to read it
                     key = {"left": "right", "right": "left", "up": "down", "down": "up"}[key]
                 me.press(key, (game.copy, i), into=into)
                 break

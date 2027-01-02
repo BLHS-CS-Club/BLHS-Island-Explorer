@@ -3,7 +3,7 @@ giant screen, and he does every sign right away. After that the whole line does 
 he runs it by heart."""
 import math
 import random
-from minigame import Actor, Line, Words, chance, clamp, crowd, pictures
+from minigame import Actor, KeyPlate, Line, Words, chance, clamp, crowd, pictures
 from field import DEEP, LONG, WHITE, YARD, ZONE, Field
 from players import BIG, EARLY, FAST, REST, ROUND, SPIN, FieldGame, Flag, Girl, Player, Runner, Shade, team
 
@@ -20,12 +20,17 @@ for one, wide, tall in (("sky", 776, 262), ("clear", 776, 262), ("bowl", 734, 34
     pictures("final_%s.png" % one, wide, tall, "final_" + one, whole=True)
 
 # where everything runs to on the screen, how much lower his feet are, and how many yards it is to the sideline
-MIDDLE, EYE, DROP, HALF = 400, 150, 116, 11
+MIDDLE, EYE, DROP, HALF = 400, 163, 113, 11
 # how far to the side he has to be, how fast he runs, how far away the first ones are, how far apart the rows are at most, and where the last ones stand
 OUT, SPEED, FIRST, APART = 1.8, 6.6, 9.5, 10
 LAST = LONG - 4.5
 SIGNS = ("left", "right", "spin")
 KEYS = {"left": "left", "right": "right", "spin": "space"}
+WORD = {"left": "Left", "right": "Right", "space": "Spin"}
+# what every sign was, for somebody who did something else
+WAS = {"left": "You had to go left.", "right": "You had to go right.", "spin": "You had to spin."}
+# a spin that comes a bit too early goes on until the girls are there, if that's not longer than this
+KEEPS = 0.5
 # where the tent stands, and how far to each side of him two girls are when they close in
 TENT, CLOSE = (-15.8, -1.2), 3.3
 # the parts of the final, how much of the time is over when they start, and how long one sign takes: boom, boom, clap
@@ -33,8 +38,9 @@ PARTS = (("screen", 0), ("tent", 0.12), ("clap", 0.355), ("dark", 0.615), ("last
 BEATS = {"screen": APART / SPEED, "tent": 1.25, "clap": 1.15, "dark": 1.2, "last": 1.15}
 # how far to the side the line goes, where the four others stand in it, and how close they get to each other
 STEP, SLOTS, ROOM = 3, (-4, -8, 4, 8), 3.2
+COUNT = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven"}
 # what the line on top says while everybody does the signs
-LEARN = {"tent": "Learn the play! Do the signs with her.", "clap": "When she claps, forget what came before.",
+LEARN = {"tent": "Do the signs with her. Remember them!", "clap": "Remember these! Do them with her.",
          "dark": "The power is out! Watch her lantern.", "last": "Last play! Score and you win."}
 
 
@@ -245,26 +251,38 @@ class Signals(FieldGame):
     """First the screen shows every sign right when he needs it. Then the whole line does the play with her before he runs it, then only what
     comes after a clap counts, then the power goes out, and in the end there's one last play."""
     title = "Hand signals"
-    how = "It's too loud to hear the plays, so a girl shows them with her arms: go left, go right or spin. Do the same, get to the end zone and win the final."
+    how = "It's too loud to hear the plays, so a girl shows them with her arms: left, right or spin. Do the same and remember them, because then you run the play alone."
     sounds_like = "stadium"
-    controls = [("arrows", "left and right"), ("space", "spin"), ("mouse", "run there, click to spin")]
+    controls = [("left right", "run there"), ("space", "spin"), ("mouse", "run there, click to spin")]
+    arrows_by = "mouse"
     clock = 120
     sides = ("BLHS", "Skyline")
     colors = ("#3fb3a6", "#5f8f3f")
-    goals = ("Score three touchdowns", "Score five touchdowns", "Win the final")
+    goals = ("Score three touchdowns", "Score seven touchdowns", "Win the final")
+    first_star = ("Score two touchdowns", "Score one touchdown")
     scene, them = "final_place", SKYLINE
     air = "#dbe6f0"
     learns = SIGNS
 
     def start(self):
+        # after a lost round everything is slower, the arrows stay on the screen and he gets more tries
+        self.easy = min(2, self.lost_rounds)
+        self.needs = ((3, 7), (2, 7), (1, 6))[self.easy]
+        self.goals = self._tasks = ("Score %s touchdown%s" % (COUNT[self.needs[0]], "" if self.needs[0] == 1 else "s"),
+                                    "Score %s touchdowns" % COUNT[self.needs[1]], self.goals[2])
         self.field = Stadium(6, MIDDLE, self.air)
         self.thor = Star(self.field)
         self.girls, self.thrown = [], []
         self.lesson, self.waited = list(self.learns), 0
         self.task, self.hint, self.there = (), None, None
+        self.tip = KeyPlate(None, "", self.thor, 0, 0)
+        # how often he can go on from where he lost a flag, the row he lost it at, the one that waits for him now, and if the arrows stay
+        self.tries, self.lost_row, self.again, self.helps, self.slipped = 0, None, None, False, False
+        self.oops = 0
         self.whole = self.clock
         self.live = self.scored = False
         self.touchdowns = self.claps = self.steps = 0
+        self.goal(0)                                   # counts up to the touchdowns of the next star
         self.began = 6
         self.many, self.part, self.signs = 4, "screen", []
         # what's still to come in this play, as (how far up, who, which sign), what she shows right now, and the one he got wrong
@@ -404,12 +422,15 @@ class Signals(FieldGame):
         learns = self.part == "tent" and self.first
         if learns:
             self.point(self.caller)
+        if self.fakes and self.part == "clap":
+            self.asks("If she claps, forget those signs!")
         for i, sign in enumerate(self.fakes):
             if i and self.part == "clap" and self.first:
                 self.girls[1].say("I know that one!", 1.1)
             yield from self.one_beat(sign, i, len(self.fakes))
         if self.fakes:
             yield from self.forgets()
+            self.asks(LEARN["clap"])
         for i, sign in enumerate(self.signs):
             yield from self.one_beat(sign, i, len(self.signs), learns)
             self.point()
@@ -430,9 +451,9 @@ class Signals(FieldGame):
                 did = True
                 self.shows_key()
                 self.lights_up(sign, i, many)
-            elif learns and not did and gone > 0.5:
+            elif not did and gone > (0 if learns or self.easy else 0.5 * beat):
                 self.shows_key(KEYS[sign])
-            if not did and not wrong and gone > beat * 0.8 and sign != "spin" and self.thor.side * (-1 if sign == "left" else 1) < -1:
+            if not did and not wrong and gone > beat * 0.6 and sign != "spin" and self.thor.rush * (-1 if sign == "left" else 1) < -4:
                 wrong = True
                 self.float("Other way!", self.thor, "bad")
             if booms and gone > booms[-1][0] * beat:
@@ -458,12 +479,33 @@ class Signals(FieldGame):
         self.burst("drops", (self.thor.x, self.thor.y - 2), 8)
         if self.part == "dark":
             return
+        self.hangs_up(sign, i, many).pop(1.5)
+
+    def hangs_up(self, sign, i, many):
+        """One arrow on the giant screen."""
         one = Actor("arrow_round" if sign == "spin" else "arrow_side", MIDDLE, 0, joint="middle", layer="floor", shadow=False, flip=sign == "left")
         one.big = min(1, 3 / many)
         one.place, one.turns = (i - (many - 1) / 2) * 46 * one.big, sign == "spin"
         self.bulbs.append(one)
         self.screen_stays()
-        one.pop(1.5)
+        return one
+
+    def writes(self):
+        """What's on the giant screen while he runs: the sign he lost a flag at, the whole play with the next sign lit up, or himself."""
+        if self.part == "dark":
+            return
+        if self.again:
+            self.tv(self.rows_left[0][2])
+        elif self.helps:
+            self.tv("board")
+            many = len(self.signs)
+            for i, sign in enumerate(self.signs):
+                one = self.hangs_up(sign, i, many)
+                if i != many - len(self.rows_left):
+                    one.big, one.alpha, one.turns = one.big * 0.75, 0.35, False
+            self.screen_stays()
+        else:
+            self.tv("thor")
 
     def all_do(self, sign):
         """The clap. The four next to him do it, the stands go up, and Skyline is looking."""
@@ -483,6 +525,7 @@ class Signals(FieldGame):
     def forgets(self):
         """She claps. Everything on the screen comes down, and Skyline has learned all of that for nothing."""
         self.shows("clap")
+        self.asks("She clapped! Now the real play comes.")
         self.goes_to = 0
         for i, one in enumerate(self.bulbs):
             self.run(self.comes_down(one, 0.08 * i))
@@ -529,11 +572,24 @@ class Signals(FieldGame):
                     mate.hop(12, 0.25)
                     self.burst("drops", (mate.x, mate.y - 4), 6)
 
-    def shows_key(self, key=None):
-        FieldGame.shows_key(self, key)
-        if self.hint and self.dancing:
-            # next to him is somebody else, so it goes over his head
-            self.hint.x, self.hint.y = self.thor.x, self.thor.y - 98
+    def shows_key(self, key=None, now=True):
+        """The key he needs hangs over his head. It's pale when it only comes soon."""
+        self.tip.show(key, WORD.get(key, ""), now)
+        self.tip.key = key
+        self.hint = self.tip if key and now else None
+
+    def next_key(self):
+        """While the big screen shows every sign, and after a lost round, the key for the next one hangs there too."""
+        if not self.live or self.waited:
+            return
+        if not self.rows_left or not (self.now or self.easy > 1 and self.part != "last" or self.again) or self.does_it(self.rows_left[0][2]):
+            return self.shows_key()
+        up, girls, sign = self.rows_left[0]
+        left = (up - self.field.up) / SPEED
+        if self.now or self.again or left < 1:
+            self.shows_key(KEYS[sign], sign != "spin" or left < 0.9)
+        else:
+            self.shows_key()
 
     def stand_ready(self):
         """The tent and the girl under it are where the play starts, and he runs away from them."""
@@ -575,18 +631,23 @@ class Signals(FieldGame):
         part, last = self.part, self.part == "last"
         if last:
             # whoever is really good gets a longer one, and whoever lost a few flags on the way a short one
-            self.many = 5 if self.touchdowns > 7 else 4 if self.touchdowns > 6 else 3
+            self.many = 5 if self.touchdowns > 7 else 4 if self.touchdowns > 6 else 3 if self.touchdowns > 2 else 2
         else:
-            self.many = 4 if part == "screen" else clamp(self.many, 2 if part == "tent" and self.first else 3, 4)
+            self.many = 4 if part == "screen" else clamp(self.many, 2, 4)
+        # there's only one try in the last play, and only somebody who lost twice still sees the arrows then
+        self.tries = 0 if last else 1 + self.easy
+        self.helps = (self.slipped or self.easy > 0) and (not last or self.easy > 1) or part == "tent" and self.first
         yield from self.back_to(max(2, LAST - FIRST - self.apart * (self.many - 1)))
         self.fakes = self.play_of(2 if self.first or self.touchdowns > 7 else 1 if last else random.randint(1, 2)) if part in ("clap", "last") else []
         if part == "screen":
-            self.asks("Do what the big screen shows!")
+            self.now = True
+            self.next_line()
             yield 0.3
         else:
             yield from self.dance()
         yield from self.runs_it()
-        self.first = False
+        self.first, self.slipped = False, not self.scored
+        self.shows_key()
         self.field.loud = 1.6
         if self.scored:
             self.many += 1
@@ -595,9 +656,9 @@ class Signals(FieldGame):
             yield from self.touchdown()
         else:
             self.many -= 1
-            self.asks("They got your flag. Back to the team.")
+            self.asks("%s %s" % (self.wrong(), "The game is over." if last else "Back to the team."))
             self.tv(self.sign if part != "dark" else None)
-            yield 0.8
+            yield 1
         if not last:
             self.answers()
 
@@ -609,7 +670,7 @@ class Signals(FieldGame):
     @property
     def one_sign(self):
         """How long one sign takes. The last play is a bit slower for somebody who lost a few flags."""
-        return BEATS[self.part] * (1.4 if self.part == "last" and self.touchdowns < 8 else 1)
+        return BEATS[self.part] * (1.4 if self.part == "last" and self.touchdowns < 8 else 1) * (1 + 0.12 * self.easy)
 
     def back_to(self, line):
         """He runs back to the others, and for a moment we see his face. While everything flies by, Skyline gets into place again."""
@@ -644,29 +705,69 @@ class Signals(FieldGame):
             for flag in girl.has:
                 flag.remove()
             girl.remove()
-        for i, flag in enumerate(thor.flags):
-            if not flag.hung:
-                thor.flags[i] = Flag(thor, i * 2 - 1)
-        self.girls, self.thrown, self.rows_left = [], [], []
+        self.new_flag()
+        self.girls, self.thrown, self.rows_left, self.again = [], [], [], None
         self.field.up = self.began = line
         thor.spun, thor.dizzy, thor.wasted, self.scored = None, 0, 0, False
 
+    def new_flag(self):
+        for i, flag in enumerate(self.thor.flags):
+            if not flag.hung:
+                self.thor.flags[i] = Flag(self.thor, i * 2 - 1)
+
+    def next_line(self):
+        """What he has to do now, and how far he is."""
+        self.asks("Do what the big screen shows!" if self.now else "Now run! Sign %d of %d" % (len(self.signs) - len(self.rows_left) + 1, len(self.signs)))
+
+    def from_here(self):
+        """Like in every game, the next try starts where they got his flag. The same two girls come again, and this time the key waits for him."""
+        thor, field = self.thor, self.field
+        up, girls, sign = self.lost_row
+        self.asks("%s Again from here!" % self.wrong())
+        if self.part != "dark":
+            self.tv(sign)
+        yield 0.9
+        for girl in girls:
+            for flag in girl.has:
+                flag.remove()
+            girl.remove()
+            self.girls.remove(girl)
+        self.new_flag()
+        thor.spun, thor.dizzy, thor.wasted = None, 0, 0
+        self.rows_left.insert(0, (up, self.row_of(len(self.signs) - len(self.rows_left) - 1, up), sign))
+        self.again, self.oops = True, 0
+        start, gone = field.up, 0
+        while gone < 0.4:
+            gone += self.dt
+            field.up = start + (up - SPEED * 1.3 - start) * min(1, gone / 0.4)
+            yield
+        self.booms = [0.25, 0.5]
+        self.writes()
+        self.live = thor.runs = True
+        self.sound("whistle")
+
     def runs_it(self):
         """Everybody else runs out to the sides, and he runs past the rows."""
-        self.now, many = self.part == "screen", len(self.signs)
+        self.now = self.part == "screen"
         thor = self.thor
         thor.wasted, thor.dizzy = 0, 0
         if self.now:
             self.shows(self.signs[0])
         else:
-            self.asks("Now do the same and run!", "Sign 1 of %d" % many)
-            self.tv("thor" if self.part != "dark" else None)
+            self.next_line()
+            if self.part == "dark":
+                self.tv()
+            self.writes()
         self.booms = [0.25, 0.5]
         self.live = thor.runs = True
         self.sound("whistle")
         for mate in self.mates:
             mate.off = True
         yield self.until(lambda: not self.live)
+        while not self.scored and self.tries > 0:
+            self.tries -= 1
+            yield from self.from_here()
+            yield self.until(lambda: not self.live)
         self.shows(None)
 
     def play_of(self, many):
@@ -708,11 +809,15 @@ class Signals(FieldGame):
             return False
         up, girls, sign = self.rows_left[0]
         # a spin is short, so for that one they're nearly there when everything stops
-        if sign not in self.lesson or up - self.field.up > SPEED * (0.24 if sign == "spin" else 0.5):
+        if sign not in self.lesson and not self.again or up - self.field.up > SPEED * (0.24 if sign == "spin" else 0.5):
             return False
         self.waited += self.dt
         if self.does_it(sign) or self.waited > 6:
-            self.learned(sign)
+            self.again = None
+            if sign in self.lesson:
+                self.learned(sign)
+            self.waited = 0
+            self.shows_key()
             return False
         self.shows_key(KEYS[sign])
         return True
@@ -730,6 +835,12 @@ class Signals(FieldGame):
             thor.good = True
             self.sound("whoosh")
             self.burst("drops", (thor.x, thor.y - 30), 8)
+        elif self.again and self.waited and self.rows_left[0][2] != "spin":
+            # the key for this one hangs over his head, so the girls only wait for one wrong key
+            self.oops += 1
+            thor.wiggle()
+            if self.oops > 1:
+                self.waited = 9
         elif self.live and thor.spin():
             self.sound("whoosh")
         elif self.live:
@@ -747,12 +858,17 @@ class Signals(FieldGame):
             # he pressed it a moment too early, and he meant this one
             self.does()
         thor.wants += dt
+        if self.live and thor.spins and thor.spun + dt >= SPIN and self.rows_left and self.rows_left[0][2] == "spin":
+            if self.rows_left[0][0] - field.up < SPEED * KEEPS * (1 + 0.3 * self.easy):
+                # a bit too early is fine, he goes around once more
+                thor.spun -= SPIN - dt
         wasted = thor.wasted
         thor.step(dt, across, SPEED)
         if self.live and thor.wasted > wasted:
             if wasted:
                 self.banner("Flag guarding", "You can't push their hands away, so that run doesn't count.", 1.8)
                 self.sound("deny")
+                self.sign, self.tries = None, 0
                 self.ends()
             else:
                 self.float("Too early", thor, "bad")
@@ -786,6 +902,7 @@ class Signals(FieldGame):
         field.lives(dt)
         self.stand_ready()
         self.screen_stays()
+        self.next_key()
         self.splashes(dt)
         for up, girls, sign in self.rows_left:
             left = (up - field.up) / SPEED
@@ -805,7 +922,7 @@ class Signals(FieldGame):
                 self.jumps(girls, sign, 1 - left / EARLY)
             if left < 0.04:
                 self.rows_left.pop(0)
-                self.gets_through(girls, sign)
+                self.gets_through(up, girls, sign)
         for girl in self.thrown:
             girl.alpha = girl.shade.alpha = clamp((girl.up - field.up + 4.4) / 1.6, 0, 1)
             girl.shade.alpha *= 0.42
@@ -854,7 +971,7 @@ class Signals(FieldGame):
             girl.side = girl.was + girl.goes * clamp(gone, 0, 1)
             girl.z = 14 * math.sin(girl.leap * math.pi)
 
-    def gets_through(self, girls, sign):
+    def gets_through(self, up, girls, sign):
         """He was where the play said, or somebody has a flag."""
         if self.does_it(sign):
             self.thor.wasted = 0
@@ -873,8 +990,9 @@ class Signals(FieldGame):
             self.sound("stands_clap")
             self.field.loud, self.field.stomp, self.booms = 0.7, 0.3, [0.25, 0.5]
             if self.rows_left:
+                self.next_line()
                 if not self.now:
-                    self.asks(self.task[0], "Sign %d of %d" % (len(self.signs) - len(self.rows_left) + 1, len(self.signs)))
+                    self.writes()
             else:
                 self.asks("Run to the end zone!")
                 if self.part == "last":
@@ -883,7 +1001,7 @@ class Signals(FieldGame):
             if self.now:
                 self.shows(self.rows_left[0][2] if self.rows_left else None)
         else:
-            self.sign = sign
+            self.sign, self.lost_row = sign, (up, girls, sign)
             near = min(girls, key=lambda g: abs(g.side - self.thor.side))
             for girl in girls:
                 if girl is not near:
@@ -900,7 +1018,6 @@ class Signals(FieldGame):
         girl.beside = thor.side + girl.hand * 3
         flag.goes_to(girl, girl.hand)
         girl.has = [flag]
-        self.float(self.why(girl), thor, "bad")
         self.freeze(0.1)
         self.shake(3)
         self.sound("flag_off")
@@ -919,9 +1036,11 @@ class Signals(FieldGame):
         self.burst("drops", (girl.x, girl.y - 4), 12)
         self.sound("splash")
 
-    def why(self, girl):
-        """What he should have done."""
-        return "Too early" if self.sign == "spin" and self.thor.dizzy > REST else {"left": "Go left!", "right": "Go right!", "spin": "Spin!"}[self.sign]
+    def wrong(self):
+        """What it should have been."""
+        if not self.sign:
+            return "Too many spins."
+        return "You spun too early." if self.sign == "spin" and self.thor.dizzy > REST else WAS[self.sign]
 
     def float(self, text, at, tone="plain"):
         """Never the same words twice in a moment."""
@@ -936,9 +1055,10 @@ class Signals(FieldGame):
         thor, field = self.thor, self.field
         self.score += 6
         self.touchdowns += 1
-        for star, many in ((1, 3), (2, 5)):
+        for star, many in ((1, self.needs[0]), (2, self.needs[1])):
             if self.touchdowns == many:
                 self.earn(star)
+        self.goal(self.touchdowns)
         field.loud = 2.2
         self.cheer(None, 1.6)
         if self.part == "last":
@@ -1013,7 +1133,7 @@ class Signals(FieldGame):
             yield 0.1
         self.thor.shines = self.field.dark = 0
         self.clock = None
-        more = [n for n in (0, 6, 7, 8, 9, 12, 13, 14, 15) if 0 < self.theirs + n - self.score < 6]
+        more = [n for n in (0, 2, 6, 7, 8, 9, 12, 13, 14, 15) if 0 < self.theirs + n - self.score < 6]
         if more:
             self.theirs += more[0]
         self.field.loud = 3
@@ -1028,7 +1148,7 @@ class Signals(FieldGame):
         """The camera looks up, the rain stops, and everybody runs to him."""
         won = self.score > self.theirs
         thor, field = self.thor, self.field
-        self.hint = None
+        self.shows_key()
         for one in self.girls:
             for flag in one.has:
                 flag.remove()
@@ -1109,7 +1229,7 @@ class Signals(FieldGame):
         if won:
             yield from self.cup_goes_up(mates, up)
         else:
-            thor.say("Second in the whole state!", 2.4)
+            self.tv(None, (("SECOND IN", 2), ("THE STATE", 2)))
             for mate in mates:
                 mate.hop(8)
             yield 2.6
@@ -1165,5 +1285,6 @@ class Signals(FieldGame):
     def the_end(self):
         """It's over, and it says who won."""
         won = self.score > self.theirs
-        self.finish("State champions!" if won else "Second in the state", "%d to %d" % (self.score, self.theirs),
-                    "You did %d of %d signs together with her." % (self.in_step, self.shown_all))
+        self.finish("State champions!" if won else "Second in the state", "It was %d to %d." % (self.score, self.theirs),
+                    "You did %d of %d signs together with her." % (self.in_step, self.shown_all) if won
+                    else "Skyline had %d point%s more than you." % (self.theirs - self.score, "" if self.theirs - self.score == 1 else "s"))

@@ -5,16 +5,17 @@ Somebody hands you an ad, you copy it exactly before time is up, and people have
 import math
 import random
 
-from minigame import Actor, Game, Key, Line, Words, clamp, pictures, shuffled
+from minigame import Actor, Game, KeyPlate, Line, Words, clamp, pictures, shuffled
 
 from sky_ads import ORDER, middle, strokes
 from sky_life import FRONT, Harbor
 
 DRAW, MORE, TOP, FLY = 104, 5, 190, 210     # how fast he is with smoke, how much every lantern in a row adds, the most, and without smoke
-NEAR, HELPS = 15, 70                        # this close a lantern lights up, and from here the nose turns to it a little by itself
+NEAR, HELPS = 17, 70                        # this close a lantern lights up, and from here the nose turns to it a little by itself
 HELP = {"mouse": 0.25, "keys": 0.85}
 BURNS = {"donut": 15, "ball": 19, "note": 13, "paw": 18, "fish": 16, "mask": 17, "robot": 17, "cap": 16, "panther": 30}
 LONG, WIND, GULL, RED, LAST = 92, 70, 59, 45, 20        # the clock, and what it says when it gets windy, when the gull comes, the gull's plane, the last ad
+SHORT = 9                                   # with less time than this before the last ad, no other one begins
 SEES = {"donut": ("Donuts!", "Is that a tire?"), "ball": ("There's a game tonight!", "Is that a pumpkin?"),
         "note": ("The band plays!", "Is that a golf club?"), "paw": ("Go Panthers!", "Are those grapes?"),
         "fish": ("Marine Biology!", "Is that a whale?"), "mask": ("Drama Club!", "Is that my uncle?"),
@@ -128,8 +129,8 @@ class Lantern(Actor):
 class LookUp(Game):
     title = "Look Up"
     how = "You draw ads in the sky. Hold Space and fly from lantern to lantern. The more you light, the more people come."
-    controls = [("mouse", "fly"), ("arrows", "fly"), ("space", "smoke")]
-    goals = (85, 130, 150)
+    controls = [("mouse", "he flies to it, hold the button for smoke"), ("arrows", "fly"), ("space", "smoke")]
+    goals = (88, 140, 165)
     sounds_like = "fair"
     backs = [("sky_gold", -42, 0), ("sky_red", -42, 0), ("sky_night", -42, 0)]
     moves = []
@@ -146,6 +147,12 @@ class LookUp(Game):
         self.row = self.since = self.best_row = 0
         self.hand = "mouse"
         self.guided = True          # until the first three are lit he only has to hold Space
+        self.learning = False       # and for the next three he only has to steer, slowly and without a clock
+        self.calm = 1 - 0.08 * min(self.lost_rounds, 3)         # after a lost round he's slower, and it's easier to hit one
+        self.near = NEAR + 2 * min(self.lost_rounds, 3)
+        self.told = -9              # when he flew through a lantern the last time and his smoke was off
+        self.steers = False         # he has gone up or down too, or taken the mouse
+        self.in_red = False         # the red smoke is right in front of him
         self.showing = False        # and behind the start sign he goes on like that
         self.nose = -10             # where the plane points while it flies by itself
         self.smoking = False
@@ -157,7 +164,7 @@ class LookUp(Game):
         self.order = ["donut"] + shuffled(["ball", "note"]) + ["paw"] + shuffled(["fish", "mask", "robot", "cap"])
         self.wind = self.gust = 0
         self.rival = self.gull = None
-        self.puffed = self.hats = 0
+        self.puffed = self.hats = self.hinted = 0
         self.ended = self.rests = self.pressed = False
         self.shots = None           # how many fireworks he has made, once he can
         self.eyes = []
@@ -168,7 +175,9 @@ class LookUp(Game):
         self.plane = Plane(-44, 172, -8)
         self.scarf = Line([], "#e8803a", 5, layer="air")
         self.tail = [(-44, 172)] * 8
-        self.key = Key("space", -100, 0, alpha=0)
+        self.tip = KeyPlate("", "", self.plane)
+        self.arrow = None           # the arrow key that hangs at the next lantern
+        self.here = KeyPlate("", "", self.plane)
         self.paper = Actor("ad_donut", 56, -8, joint="top", shadow=False, layer="floor", swings=2)
         self.hang("donut")
         self.call("Hold Space")
@@ -181,7 +190,7 @@ class LookUp(Game):
     # ---- the story
 
     def story(self):
-        """He flies in with a loop, and the first three lanterns can't go wrong. After that something new comes every 15 seconds."""
+        """He flies in with a loop, and the first three lanterns can't go wrong. For three more he learns to steer, and then something new comes every 15 seconds."""
         self.day()
         yield self.until(lambda: self.plane.x > 92)
         looped = 0
@@ -193,6 +202,12 @@ class LookUp(Game):
         self.nose = None
         yield self.until(lambda: self.count >= 3 and not self.showing or self.time > 14)
         self.guided = False
+        self.learning = True
+        self.since = 0
+        self.top()
+        had, began = self.count, self.time
+        yield self.until(lambda: self.count >= had + 3 or self.time > began + 9)
+        self.learning = False
         self.clock = LONG
         self.top()
         yield self.until(lambda: self.clock is not None and self.clock <= WIND)
@@ -206,17 +221,17 @@ class LookUp(Game):
             yield 6 if sick else 2.5
 
     def top(self):
-        """The line on top says the one thing to do now, and how many people are there."""
+        """The line on top says the one thing to do now. It has only one row, so nothing hangs in front of the highest lanterns."""
         if self.ended or self.guided:
             return
-        what = "Light the lanterns"
-        if any([o.stuck and not o.done for o in self.lanterns]):
-            what = "Fly through the red without smoke"
+        what = "Hold Space and steer" if self.learning else "Light every lantern"
+        if self.in_red:
+            what = "Let go of Space in the red smoke"
         if self.gull:
             what = "Get the lantern from the gull"
         if self.ad == "panther":
-            what = "Draw the panther before it's dark"
-        self.call(what, "%d %s" % (self.score, "person" if self.score == 1 else "people"))
+            what = "Draw the panther"
+        self.call(what)
 
     # ---- an ad
 
@@ -227,7 +242,7 @@ class LookUp(Game):
         self.lanterns = []
         self.pieces = {}
         self.count = 0
-        self.left = BURNS[name]
+        self.left = BURNS[name] + 3 * min(self.lost_rounds, 3)
         spots = []
         for n, s in enumerate(self.strokes):
             for k, (x, y) in enumerate(s.spots):
@@ -325,13 +340,14 @@ class LookUp(Game):
         return sum([1 for o in self.lanterns if o.done]) / max(1, len(self.lanterns))
 
     def what_next(self):
-        if self.clock is not None and self.clock <= LAST:
+        if self.clock is not None and self.clock <= LAST + SHORT:
             return "panther"
         return self.order[len(self.done) % len(self.order)]
 
     def ad_ends(self):
         """The paper lies down on his smoke, and everybody says what they see."""
         name, k = self.ad, self.same()
+        lit, many = self.count, len(self.lanterns)
         self.left = None
         for o in self.lanterns:
             if not o.done:
@@ -345,7 +361,7 @@ class LookUp(Game):
         paper = Actor("paper_" + name, 56, 118, shadow=False, layer="air")
         yield paper.glide(320, 182, 0.28)
         paper.pop(1.12)
-        words = Words("%d%% the same" % round(k * 100), 320, 214, size=2, color="#fff2d8", plate=True)
+        words = Words("All of it!" if k == 1 else "%d of %d lanterns" % (lit, many), 320, 106, size=2, color="#fff2d8", plate=True)
         right, wrong = SEES[name]
         who = self.harbor.somebody()
         bunch = 8 if k > 0.97 else 4 if k >= 0.75 else 1            # when they can tell what it is, a whole bunch comes running
@@ -521,7 +537,7 @@ class LookUp(Game):
     def more(self, n, at):
         """More people come for something funny."""
         self.score += n
-        self.float("+%d" % n, (at.x, at.y - 14), "good")
+        self.float("+%d people" % n if n > 1 else "+1 person", (at.x, at.y - 14), "good")
         self.harbor.fills(self.score)
         self.top()
 
@@ -724,6 +740,7 @@ class LookUp(Game):
     def press(self, key):
         if key in ("left", "right", "up", "down"):
             self.hand = "keys"
+            self.steers = self.steers or key in ("up", "down")
         elif key == "space":
             self.shoots()
 
@@ -744,6 +761,7 @@ class LookUp(Game):
         self.since += dt
         if self.mouse_moved:
             self.hand = "mouse"
+            self.steers = True
         self.smoking = (self.held("space") or self.mouse_down) and not self.ended
         if self.mouse_down and not self.pressed:
             self.shoots()
@@ -756,9 +774,12 @@ class LookUp(Game):
         if self.since > 1.8:
             self.row = 0
         close = self.next and far(p.x, p.y, self.next.x, self.next.y) < 60
-        quick = min(TOP, DRAW + MORE * self.row) if self.smoking else 130 if close and not self.reds else FLY
+        quick = min(TOP, DRAW + MORE * self.row) if self.smoking else 130 if close and not self.reds else FLY - 40 * (self.clock is None or self.since > 4)
+        quick *= self.calm
         if self.guided:
             quick = 185 if p.x < 190 else 100 if self.smoking or p.x < 262 or self.count else 10
+        elif self.learning:
+            quick = min(quick, 84)
         if self.ended:
             quick = 150 if not self.rests else 230 if 138 < p.x < 522 else 24
         p.fast += (quick - p.fast) * min(1, dt * 7)
@@ -773,13 +794,18 @@ class LookUp(Game):
         p.show(dt)
         self.trail(dt)
         self.waves(dt)
+        # when he's trying and hasn't hit one for a while, close is good enough
+        wide = self.near + (clamp(self.since * 3 - 5, 0, 8) if self.steers else 0)
         if self.smoking:
             for it in self.lanterns:
-                if it.hot and not it.done and far(it.x, it.y, p.x, p.y) < NEAR:
+                if it.hot and not it.done and far(it.x, it.y, p.x, p.y) < wide:
                     self.light(it)
-        elif self.reds:
-            self.blow()
-        old = [r for r in self.reds if self.time - r.old > 9 or self.ad == "panther"]
+        else:
+            if self.reds:
+                self.blow()
+            if not self.guided and self.time > self.told + 0.2 and any([o.hot and not o.done and far(o.x, o.y, p.x, p.y) < wide for o in self.lanterns]):
+                self.told = self.time
+        old = [r for r in self.reds if self.time - r.old > 9 - 2 * min(self.lost_rounds, 3) or self.ad == "panther"]
         for r in old:                           # nobody has to clean up all of it, some of it goes by itself
             self.reds.remove(r)
             self.run(self.blown(r, -60, 30))
@@ -790,9 +816,12 @@ class LookUp(Game):
             self.harbor.under(p.x)
             self.hat(p.x)
         self.harbor.tick(dt, self.time)
-        self.hint(dt)
+        self.hinted -= 1
+        if self.hinted < 0:         # a few times a second is enough, the plates follow him by themselves
+            self.hinted = 3
+            self.hint()
         self.drifts(dt)
-        if self.left is not None and not self.guided:
+        if self.left is not None and self.clock is not None:
             self.burns_down(dt)
         for n, e in enumerate(self.eyes):       # she keeps her eyes on him
             x, y = EYES[0][n % 2], EYES[1]
@@ -835,21 +864,60 @@ class LookUp(Game):
             want = way(p.x, p.y, self.mouse[0], self.mouse[1])
         if ahead and (self.smoking or not self.reds):
             there = way(p.x, p.y, ahead.x, ahead.y)
-            if far(p.x, p.y, ahead.x, ahead.y) < HELPS and abs(turned(there, want)) < 50:
+            if far(p.x, p.y, ahead.x, ahead.y) < HELPS and abs(turned(there, want)) < 50 + 10 * min(self.lost_rounds, 3) + 30 * (self.steers and self.since > 2.5):
                 want += turned(there, want) * HELP[self.hand]
         out = math.cos(math.radians(want))
         if p.x < 24 and out < 0 or p.x > 616 and out > 0 or p.y >= 257 and math.sin(math.radians(want)) > 0.3 or p.y <= 35 and math.sin(math.radians(want)) < -0.3:
             want = way(p.x, p.y, 320, 150)      # at the edge he turns round by himself
         return want
 
-    def hint(self, dt):
-        """The key next to him, until he knows it."""
-        lost = self.guided and self.plane.x > 150 or not self.guided and self.since > 4 and self.next
-        show = 1 if lost and not self.smoking and not self.ended else 0
-        if show:
-            self.key.x, self.key.y = self.plane.x, self.plane.y + 46
-        if self.key.alpha != show:
-            self.key.alpha = show
+    def hint(self):
+        """Space hangs at the plane when his smoke should be on or off, and the next lantern says which way, until he finds it alone."""
+        p, it, key, word = self.plane, self.next, "", ""
+        stuck, much = [], 999
+        if self.reds:
+            stuck = [o for o in self.lanterns if o.stuck and not o.done]
+            much = min([far(r.x, r.y, p.x, p.y) for r in self.reds])
+        red = bool(stuck and not self.ended and (not it or much < (130 if self.in_red else 85)))
+        if red != self.in_red:
+            self.in_red = red
+            self.top()
+        if red and stuck:
+            it = min(stuck, key=lambda o: far(o.x, o.y, p.x, p.y))
+        if self.ended:
+            if self.shots is not None and self.shots < 3:
+                key, word = "space", "Fireworks"
+        elif self.guided:
+            if p.x > 150 and not self.smoking:
+                key, word = "space", "Hold"
+        elif red:
+            if self.smoking and much < 130:
+                key, word = "space", "Let go"
+        elif it and not self.smoking and (self.learning or self.time < self.told + 1.2 or self.since > 1.2 and far(p.x, p.y, it.x, it.y) < 110):
+            key, word = "space", "Hold for smoke"
+        # over the plane, and under it when it flies high
+        self.tip.aside = 0, 26 if p.y > 130 else 140
+        self.tip.show(key, word)
+        # only one of them at a time
+        if it and not key and not self.ended and not self.guided and (self.learning or self.since > 2.2) and far(p.x, p.y, it.x, it.y) > 44:
+            to = self.toward(it)
+            over = it.y > 210 or to == "up" and it.y > 100          # higher up it would be behind the line on top
+            self.here.who = it
+            self.here.aside = 0, 32 if over else 104
+            self.here.show("mouse" if self.mouse and self.hand == "mouse" else to, "Fly here")
+        else:
+            self.here.show()
+
+    def toward(self, it):
+        """The arrow key that brings him closer. It only changes when another one is clearly better, so it doesn't flicker."""
+        x, y = it.x - self.plane.x, it.y - self.plane.y
+        side, high = abs(x), abs(y)
+        if self.arrow in ("up", "down"):
+            high += 24
+        else:
+            side += 24
+        self.arrow = ("right" if x > 0 else "left") if side > high else "down" if y > 0 else "up"
+        return self.arrow
 
     def hat(self, x):
         self.hats -= 1

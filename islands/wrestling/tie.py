@@ -10,7 +10,8 @@ pictures("thor_holds.png", 104, 68, ["thor-tie-%d" % i for i in range(4)], whole
 
 PUSH = (1.2, 2.2)                                      # so long he pushes before his foot comes up
 SLIDES, HELD, LEANS = 95, 12, 1.5                      # how fast he shoves you when you don't push back and when you do, and how long it takes until he lies on you with everything he has
-FOOT = .42                                             # so long his foot is in the air
+FOOT = 1.1, .95, .6                                    # so long his foot is in the air, the first time, the second time and from then on
+SOON, LEANED = .3, .12                                 # a throw that's this much too early still counts, and so much he has to have pushed back before
 CHANGE, TWITCH = .45, .5                               # from the second throw on: how often he suddenly pulls the other way, and how often the foot only twitches first
 EDGE = 170                                             # that far from the middle you're off the mat
 FLIES, LIES, AGAIN, EARLY, OFF = .8, .5, .6, .8, 1.2   # how long he flies and lies there, how long it takes until they hold each other again, and what too early and off the mat cost
@@ -52,7 +53,7 @@ class Tie:
             self.way = -1 if self.x > 0 else 1
         if self.throws:
             self.change = self.left * random.uniform(.35, .6) if random.random() < CHANGE else 0
-            self.fake = random.uniform(.35, .6) if random.random() < TWITCH else 0
+            self.fake = random.uniform(.35, .6) if random.random() < TWITCH and self.throws > 1 and not self.game.lost_rounds else 0
 
     def is_comes(self, dt):
         if self.clock <= 0:
@@ -62,7 +63,7 @@ class Tie:
     def is_push(self, dt):
         game = self.game
         self.against = game.way(320 + self.x, 12) == -self.way
-        self.x += self.way * (HELD if self.against else SLIDES) * dt
+        self.x += self.way * (HELD if self.against else SLIDES if self.throws > 1 else .8 * SLIDES) * dt
         self.lean = min(1, self.lean + dt / LEANS) if self.against else max(0, self.lean - dt)
         self.left -= dt
         self.dust -= dt
@@ -83,15 +84,15 @@ class Tie:
             self.push()
             game.sound("whoosh")
         elif self.left <= 0:
-            if self.lean > .2:
-                self.act, self.clock, self.shown = "foot", FOOT * max(1, game.ease) * (1.35 if game.by_mouse else 1), 0
+            if self.lean > LEANED:
+                self.act, self.clock, self.shown = "foot", FOOT[min(self.throws, 2)] * max(1, game.ease) * (1.35 if game.by_mouse else 1), 0
                 game.foot_is_up(self)
             else:
                 self.push()
 
     def is_foot(self, dt):
         if self.clock <= 0:
-            self.game.bad()
+            self.game.bad(self.game.thor, "Too late!")
             self.push()
 
     def is_flies(self, dt):
@@ -121,7 +122,7 @@ class Tie:
 
     def space(self):
         game = self.game
-        if self.act == "foot":
+        if self.act == "foot" or self.act == "push" and self.left < SOON and self.lean > LEANED and not self.plan:
             self.taught = True
             self.act, self.clock = "flies", FLIES
             self.high = 44 + 60 * self.lean
@@ -180,7 +181,7 @@ class Tie:
                 him.angle, him.z = him.angle + 7 * way, 3
             if act == "foot":
                 # he has so much push that one foot doesn't touch the mat anymore
-                him.angle, him.z, him.x = 21 * way, 5, him.x + 5 * way
+                him.angle, him.z, him.x = 27 * way, 10, him.x + 7 * way
                 thor.angle = 5 * way
             elif act == "trips":
                 thor.picture, thor.angle, thor.z = "thor-runs2", 26 * way * math.sin(math.pi * clamp(self.clock / EARLY, 0, 1)), 0

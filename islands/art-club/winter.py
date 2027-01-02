@@ -2,8 +2,8 @@
 import math
 import random
 
-from glass import Drawing, Finger, Wet, far, frame, long, looks_like, path, reads
-from minigame import Actor, Game, Key, chance, clamp, pictures
+from glass import Drawing, Finger, Rail, Wet, far, frame, long, looks_like, path, reads
+from minigame import Actor, Game, KeyPlate, chance, clamp, pictures
 from moment import spray
 
 pictures("kids.png", 112, 136, "yellow green purple orange teal white red tiny", whole=True)
@@ -17,9 +17,13 @@ HEAD = 586, 944                                # where his own head is, with z=6
 ON_TOP = "crown", "ears", "antlers"            # these sit on a head, so they fall down onto it
 ARM = 144, 324                                 # how far the middle of the arm's lower edge is from the tip of the finger
 GOOD = 45                                      # percent, and then you can tell what it is
-ENOUGH = GOOD, 30, 18                          # and that's enough the first, the second and the third time somebody tries
+ENOUGH = 32, 22, 16, 12                        # and that's enough the first, the second and the third time somebody tries, and a lost round counts like a try
+CLOSE = 25                                     # the points for one that's only close
+MORE = 8                                       # so many seconds longer a kid waits at the most when he's drawing
+QUICK = 360                                    # how much a quick line is worth with the keys
+HALF = 20                                      # and for one that was half done when the time was up
 PARKED, BUS = 586, 452                         # where the school bus stands, and where it drives when it gets wings
-WAITS = 13                                     # how many seconds a kid waits until the artist draws it
+WAITS = 14                                     # how many seconds a kid waits until the artist draws it
 # what they ask for, what stands on top of the screen, where it goes from the middle of their feet, if it's in front of them, and what they say when they have it
 WISHES = {
     "crown": ("I want to be a king.", "Draw a crown on %s head", 0, -114, True, "I'm the king!"),
@@ -36,6 +40,7 @@ WISHES = {
 # the color that flies off when it turns into a painting
 PAINTS = {"crown": "#ffc93c", "wings": "#ffffff", "rocket": "#f0503c", "snowman": "#e6f2ff", "ears": "#ffb3cf", "balloon": "#f0503c", "mustache": "#4a4a63",
           "antlers": "#b9803f", "duck": "#ffd93c", "cactus": "#5fc25a"}
+PUSHES = {"right": (1, 0), "left": (-1, 0), "down": (0, 1), "up": (0, -1)}
 CALLED = {"wings": "wings", "ears": "ears", "antlers": "antlers"}
 
 
@@ -51,8 +56,9 @@ def his(who, wish):
 class WinterNight(Game):
     title = "Winter night"
     how = "Little kids are outside the window. Draw what they want to be right on them, and it turns real. Try to get all ten."
-    controls = [("mouse", "hold the button and draw"), ("arrows", "or push your finger"), ("space", "finger on the glass, finger off")]
-    goals = (200, 430, 580)
+    controls = [("mouse", "hold the button and follow the white marks"), ("space", "or put your finger on the glass"), ("arrows", "and push it along the marks")]
+    arrows_by = "drag"
+    goals = (250, 470, 580)
     scene = "yard"
     darkness = 0.16
     moves = []
@@ -81,21 +87,30 @@ class WinterNight(Game):
         self.done = self.made = 0
         self.clear = self.touched = -9
         self.words = "Little kids want to be something"
+        # whose drawing it is right now, the key that helps, and the ring where the line starts
+        self.target, self.wishing, self.told, self.news = None, True, None, None
+        self.tip = KeyPlate(x=320, y=200, layer="screen")
+        self.ring = Drawing("#ffd24a", 3)
+        self.ring.alpha = 0
+        self.helped = 0                        # how many times an arrow key pushed the right way in a row, and then its plate gets pale
+        self.stuck = 0                         # since when nothing moves
 
     # ---- the night, from the first kid to the last one
 
     def play(self):
-        yield from self.one("orange", "crown", 320, 22, True)
+        yield from self.one("orange", "crown", 320, 26)
         wishes = [("yellow", "wings"), ("red", "rocket"), ("white", "snowman")]
         for who, wish in wishes:
             yield from self.one(who, wish, 320, WAITS)
         # now they don't stand still
-        walks = [self.comes("purple", "ears", 190, 18, 70), self.comes("teal", "balloon", 430, 18, 70)]
-        ball = self.after(5, self.snowball)
+        yield 0.8
+        # a snowball, and nobody else wants anything until the window is clean
+        self.snowball()
+        yield self.until(lambda: not self.splat)
+        walks = [self.comes("purple", "ears", 190, 18, 70), self.comes("teal", "balloon", 430, 20, 70)]
         yield self.until(lambda: all([kid.happy for kid in walks]))
-        self.cancel(ball)
         # and now there are three of them at the same time, and whoever is happy makes room for the last one
-        crowd = [self.comes("green", "mustache", 128, 20), self.comes("teal", "antlers", 320, 20), self.comes("yellow", "duck", 512, 20)]
+        crowd = [self.comes("green", "mustache", 128, 19), self.comes("white", "antlers", 320, 19), self.comes("yellow", "duck", 512, 19)]
         yield self.until(lambda: any([kid.happy for kid in crowd]))
         yield 0.8
         free = next(kid for kid in crowd if kid.happy).home
@@ -122,7 +137,7 @@ class WinterNight(Game):
     def the_bus(self):
         """There's still time, and one of them has an idea."""
         self.run(self.drives_up())
-        kid = self.comes("white", "wings", 214, 15, 0, True, (BUS, 228))
+        kid = self.comes("purple", "wings", 214, 15, 0, (BUS, 228))
         yield self.until(lambda: kid.happy)
         yield self.until(lambda: kid.gone, 9)
 
@@ -174,16 +189,16 @@ class WinterNight(Game):
         yield from self.leaves(kid)
         self.goes(kid)
 
-    def one(self, who, wish, x, waits, dots=False):
+    def one(self, who, wish, x, waits):
         """One kid comes to the window and gets what they want. The next one is already on the way when this one runs off."""
-        kid = self.comes(who, wish, x, waits, 0, dots)
+        kid = self.comes(who, wish, x, waits)
         yield self.until(lambda: kid.happy)
         yield 1.1
 
-    def comes(self, who, wish, x, waits, walks=0, dots=False, spot=None):
+    def comes(self, who, wish, x, waits, walks=0, spot=None):
         """Somebody comes up to the window and says what they want to be. With a spot it isn't for them, it's for something over there."""
         kid = self.somebody(who, -70 if x < 330 else 710)
-        kid.wish, kid.home, kid.walks, kid.patience, kid.dots, kid.spot = wish, x, walks, waits, dots, spot
+        kid.wish, kid.home, kid.walks, kid.patience, kid.spot = wish, x, walks, waits, spot
         self.run(self.waits_for(kid))
         return kid
 
@@ -191,8 +206,11 @@ class WinterNight(Game):
         """One of the kids, and nobody has asked them anything yet."""
         kid = Actor(who, x, FLOOR, shadow=False)
         kid.who, kid.home, kid.walks = who, x, 0
-        kid.happy = kid.here = kid.reading = kid.dots = kid.not_theirs = False
-        kid.fog = kid.line = kid.hint = kid.wish = kid.wide = None
+        kid.happy = kid.here = kid.reading = kid.not_theirs = False
+        kid.fog = kid.line = kid.hint = kid.under = kid.wish = kid.wide = kid.rail = None
+        kid.covered = set()
+        kid.more = MORE                        # how many seconds longer they wait at the most while he draws
+        kid.had = 0                            # the most of it that was right once
         kid.halves, kid.tries, kid.beat = [], 0, random.uniform(0, 6)
         # what they say comes from beside them, so it never covers what he draws
         kid.voice = Actor(None, x, FLOOR)
@@ -214,6 +232,7 @@ class WinterNight(Game):
             if far(one[0], one[1], dot[0], dot[1]) > 17:
                 kid.pieces.append([])
             kid.pieces[-1].append(dot)
+        kid.rail = Rail(kid.pieces)
         # somebody who's fast draws on them while they still hop in
         kid.wide = min([d[0] for d in dots]) - kid.home, max([d[0] for d in dots]) - kid.home
         yield from self.hops_to(kid, kid.home, 260)
@@ -227,43 +246,149 @@ class WinterNight(Game):
         kid.here, kid.since = True, self.time
         kid.fog.grow(1.05, 0.5)
         # when it gets late nobody waits that long any more
-        kid.patience *= 1 if self.time < 62 else 0.75 if self.time < 84 else 0.55
+        kid.patience *= (1 if self.time < 66 else 0.8 if self.time < 88 else 0.55) * (1 + 0.1 * self.lost_rounds)
         self.hints(kid)
         yield self.until(lambda: kid.happy or self.time - kid.since > kid.patience)
         if not kid.happy:
-            # nobody goes home without it, so the artist draws it
-            yield self.until(lambda: not kid.reading)
+            # nobody goes home without it, so the artist draws it. but not while he's drawing the end of it
+            yield self.until(lambda: not kid.reading and not (self.pen and self.for_ is kid and self.stuck < 0.8), 4)
+            yield self.until(lambda: not kid.reading, 2)
             if not kid.happy:
                 yield from self.artist_draws(kid)
 
     def hints(self, kid):
-        """Snowflakes stick to the window for a moment, right where the line has to go."""
-        if kid.hint:
-            kid.hint.remove()
-        kid.hint = Drawing("#f6fbff", 1.5)
-        kid.hint.alpha = 0.95
-        for n, (x, y) in enumerate(kid.outline[::1 if kid.dots else 2]):
-            big = 3.2 if n % 3 == 0 else 2.2
-            kid.hint.points += [(x - big, y), (x + big, y), None, (x, y - big), (x, y + big), None]
-        kid.hint.seen = self.time
+        """Snowflakes stick to the window right where the line has to go. The ones he has are gone."""
+        if not kid.hint:
+            # dark under white, so they can be seen in front of snowy trees too
+            kid.under = Drawing("#0b1630", 4.5)
+            kid.hint = Drawing("#ffffff", 2)
+        dots = []
+        for n, (x, y) in enumerate(kid.outline):
+            if n not in kid.covered:
+                big = 3.8 if n % 3 == 0 else 2.8
+                dots += [(x - big, y), (x + big, y), None, (x, y - big), (x, y + big), None]
+        kid.hint.points, kid.under.points = dots, list(dots)
+        kid.hint.x = kid.under.x = kid.x - kid.home
 
     def asks(self):
-        """The line on top says who wants what right now."""
-        waiting = [kid for kid in self.kids if not kid.happy]
-        if waiting:
-            text = his(waiting[0].who, waiting[0].wish) if len(waiting) == 1 else "Draw what they want to be"
-            if waiting[0].not_theirs:
-                text = "Draw two wings on the bus"
-            self.call(text, "%d of 10 wishes" % self.done)
-        elif self.done:
-            self.call("Now it's real", "%d of 10 wishes" % self.done)
+        """The line on top says who wants what right now, and how long they still wait."""
+        if not self.wishing:
+            return
+        done = "%d of 10 wishes" % self.done
+        waiting = [kid for kid in self.kids if kid.wish and not kid.happy]
+        kid = self.target if self.target in waiting else waiting[0] if waiting else None
+        if self.splat:
+            text, sub = "Rub the snow off the window", "hold the button and rub" if not self.finger.keys else done
+        elif self.news and self.time < self.news[1]:
+            text, sub = self.news[0], done
+        elif kid:
+            text, sub = "Draw two wings on the bus" if kid.not_theirs else his(kid.who, kid.wish), done
+            left = math.ceil(kid.patience - self.time + kid.since) if kid.here else 99
+            if left < 7:
+                sub = "%d seconds left" % left if left > 1 else "1 second left"
+            elif not self.done and not self.finger.known:
+                sub = "hold the mouse button, or press Space"
+            elif not self.done and not self.finger.keys:
+                sub = "hold the button and follow the white marks"
+        elif self.made or self.done:
+            text, sub = "Now it's real", done
+        else:
+            text, sub = "Here comes the first kid", done
+        if self.told != (text, sub):
+            self.told = text, sub
+            self.call(text, sub)
+
+    def tells_all(self, text, seconds=2.6):
+        self.news = text, self.time + seconds
+        self.asks()
+
+    def chooses(self):
+        """Whose drawing is next: the one he's drawing on or pointing at, or else who waits the longest."""
+        waiting = [kid for kid in self.kids if kid.here and not kid.happy]
+        if self.for_ in waiting:
+            self.target = self.for_
+        elif self.finger.known and not self.finger.keys and self.closest(*self.finger.tip):
+            self.target = self.closest(*self.finger.tip)
+        elif self.target not in waiting:
+            self.target = min(waiting, key=lambda kid: kid.patience + kid.since) if waiting else None
+
+    def helps(self, dt):
+        """The ring where the line starts, and the key he needs next, on the back of his hand where it covers nothing."""
+        finger, kid = self.finger, self.target
+        keys = finger.keys or not finger.known
+        x, y = finger.tip
+        x, low = clamp(x + 74, 90, 548), clamp(y + 74, 120, 296)
+        if [one for one in self.kids if one.here and not one.happy and abs(one.x - x) < 90]:
+            # lower, or somebody's face is behind it
+            low = max(low, 250)
+        self.tip.x, self.tip.y = x, self.tip.y + (low - self.tip.y) * min(1, dt * 12)
+        x = finger.tip[0]
+        was, self.ring.alpha = self.ring.alpha, 0
+        if self.sky is not None:
+            return self.tip.show("space", "Finger on the glass") if keys and not finger.down else self.tip.show()
+        if self.splat:
+            if not keys:
+                return self.tip.show()
+            if not finger.down:
+                return self.tip.show("space", "Finger on the glass")
+            left = self.tip.text.startswith("[left") and x > self.splat.x - 30 or x > self.splat.x + 30
+            return self.tip.show("left" if left else "right", "Rub")
+        if not kid or not kid.here or kid.happy or kid.reading:
+            return self.tip.show()
+        if not self.pen:
+            # a gold ring pulses where the line starts
+            new = int(self.time * 15) != int((self.time - dt) * 15)
+            piece = self.next_line(kid) if new else None
+            if not new:
+                self.ring.alpha = was
+            elif piece:
+                big = 7 + 2.5 * math.sin(self.time * 6)
+                a, b = kid.rail.dot(kid.rail.at) if finger.keys else piece[0]
+                a += kid.x - kid.home
+                self.ring.points = [(a + big * math.cos(i * 0.5236), b + big * math.sin(i * 0.5236)) for i in range(13)]
+                self.ring.alpha = 1
+        if not keys:
+            return self.tip.show()
+        if not finger.down:
+            return self.tip.show("space", "Finger on the glass")
+        key = kid.rail.best_key()
+        if finger.flies or self.up:
+            return
+        # once he knows how it works it's pale, and it's bright again when he stands still
+        self.tip.show(key, "Draw", now=self.helped < 4 or self.stuck > 0.5)
+
+    def next_line(self, kid):
+        """The first line of the outline where snowflakes are left."""
+        i = 0
+        for piece in kid.pieces:
+            if [k for k in range(i, i + len(piece)) if k not in kid.covered]:
+                return piece
+            i += len(piece)
 
     # ---- drawing
 
     def press(self, key):
-        if key == "space" and self.finger:
-            self.finger.down = not self.finger.down
-            self.finger.keys = True
+        finger = self.finger
+        if not finger:
+            return
+        if key == "space":
+            finger.down = not finger.down
+            finger.keys = finger.known = True
+            finger.still = self.mouse
+            self.up = False
+        elif key in PUSHES and finger.keys and self.sky is None and not self.splat:
+            if finger.down and finger.rail:
+                if finger.rail.slip(*PUSHES[key]):
+                    self.sound("squeak")
+                    self.helped = 0
+                else:
+                    self.helped += 1
+            elif not finger.down:
+                # with more than one of them, left and right go to the next one
+                way = PUSHES[key][0]
+                beside = [kid for kid in self.kids if kid.here and not kid.happy and self.target and (kid.home - self.target.home) * way > 40]
+                if beside:
+                    self.target = min(beside, key=lambda kid: abs(kid.home - self.target.home))
 
     def click(self, x, y, thing):
         if self.finger:
@@ -294,26 +419,35 @@ class WinterNight(Game):
                 finger.keys = False
             else:
                 finger.down = False
-        kid = self.for_ or self.closest(*finger.tip)
+        self.chooses()
+        kid = self.target if self.sky is None and not self.splat else None
         shift = kid.x - kid.home if kid else 0
-        rail = kid.pieces if kid and self.sky is None and not self.splat else ()
-        if finger.keys:
-            # the keys take longer, so everybody waits longer and the snowflakes stay where they are
-            for one in self.kids:
-                if one.here and not one.happy:
-                    one.since += dt * (0.36 if self.time < 62 else 0.2)
-                    if not one.dots:
-                        one.dots = True
-                        self.hints(one)
-        touches = finger.follow(self, dt, rail, shift)
+        rest = None
+        if self.splat:
+            rest = self.splat.x + 20, self.splat.y - 60
+        elif self.sky is None and (finger.keys or not finger.known):
+            rest = (clamp(kid.home + 112, 150, 560) if kid else 440), 214
+        was = finger.tip
+        touches = finger.follow(self, dt, kid and kid.rail, shift, rest)
+        self.stuck = 0 if touches and far(*was, *finger.tip) > 0.7 else self.stuck + dt
+        for one in self.kids:
+            if one.here and not one.happy:
+                # nobody gets cold while he draws on them, and the keys take longer. and who isn't his turn waits longer too
+                more = dt * (0 if self.stuck > 4 else 0.5 if one is not kid else 0.7 if finger.keys and self.stuck < 2 else 0.4 if self.stuck < 1 else 0)
+                if one.more > 0:
+                    one.more -= more
+                    one.since += more
         if self.pen and not self.for_ and finger.rail:
             # he drew next to somebody, and now the finger sticks to that kid. that's a new line
             self.lifts()
+        if int(self.time * 6) != int((self.time - dt) * 6):
+            self.asks()
+        self.helps(dt)
         self.solid.x, self.solid.y = finger.x, finger.y + 0.1
         looks = self.time - self.clear < 1.7 and not self.pen and not touches
         if touches or [one for one in self.kids if one.reading]:
             self.touched = self.time
-        for part, much in ((finger, 0.25 if looks else 0.4 if self.time - self.touched < 0.7 else 1), (self.solid, 0.25 if looks else 1)):
+        for part, much in ((finger, 0.25 if looks else 0.35 if self.time - self.touched < 0.7 else 0.6 if kid and finger.known and not finger.keys else 1), (self.solid, 0.25 if looks else 1)):
             part.alpha += (much - part.alpha) * min(1, dt * 14)
         self.head.x += (HEAD[0] + (finger.tip[0] - 320) * 0.06 - self.head.x) * min(1, dt * 5)
         if self.up:
@@ -337,13 +471,12 @@ class WinterNight(Game):
         if self.sky is not None:
             return self.strings(x, y)
         if not self.pen:
-            self.for_ = kid = self.closest(x, y)
+            self.for_ = kid = self.target if self.finger.rail else self.closest(x, y)
             soon = None if kid or self.finger.keys else self.closest(x, y, False)
-            if kid and kid.line and kid.line.whole and self.finger.keys:
-                # he went all the way around and nobody can tell what it is, so now he starts over
+            if kid and kid.line and self.finger.rail and not kid.line.keys:
+                # what he drew with the mouse is in the way now
                 self.run(kid.line.runs_down())
-                kid.line = None
-                kid.tries += 1
+                kid.line, kid.covered = None, set()
             self.pen = kid and kid.line or soon and soon.line or Wet(self)
             self.pen.soon = soon
             if kid or soon:
@@ -351,8 +484,9 @@ class WinterNight(Game):
             self.pen.began = x, y
             self.pen.much = self.pen.squeaks = 0
             if not self.pen.points:
-                self.pen.along, self.pen.whole = set(), False
+                self.pen.keys, self.pen.whole, self.pen.seconds = bool(self.finger.rail), False, 0
             self.pen.last = x, y
+            self.pen.part = self.finger.rail.n if self.finger.rail else 0
         pen, kid = self.pen, self.for_
         if pen.soon and pen.soon.here:
             self.for_, pen.soon = pen.soon, None
@@ -369,34 +503,38 @@ class WinterNight(Game):
         step = far(x, y, *pen.last)
         pen.last = x, y
         pen.much += step
+        pen.seconds += dt
         pen.squeaks += step
         pen.add(x - pen.x, y)
         if pen.squeaks > 60:
             pen.squeaks = 0
             self.sound("squeak")
-        if kid and self.finger.keys:
-            # with the keys he goes along the snowflakes, and then it hops to the next line all by itself
-            for i, (px, py) in enumerate(kid.outline):
-                if abs(px - x + pen.x) < 9 and abs(py - y) < 9:
-                    pen.along.add(i)
-            left, i = [], 0
-            for n, piece in enumerate(kid.pieces):
-                if len([k for k in range(i, i + len(piece)) if k in pen.along]) < 0.9 * len(piece):
-                    left.append(n)
-                i += len(piece)
-            if not left:
+        if kid and self.covers(kid, x - pen.x, y):
+            self.hints(kid)
+        rail = self.finger.rail
+        if kid and rail:
+            # with the keys it hops to the next line all by itself
+            if rail.whole:
                 self.finger.down, pen.whole = False, True
                 return self.lifts()
-            rail = self.finger.rail
-            if rail and rail[1] not in left:
+            if rail.n != pen.part:
                 pen.up()
-                rail[1], rail[2], rail[3] = left[0], 0, 0
-                px, py = kid.pieces[left[0]][0]
+                pen.part = rail.n
+                px, py = rail.dot(0)
                 self.finger.touch(px + pen.x, py)
+                pen.last = self.finger.tip
+            return
         # back where he started, and it's a whole thing
         if pen.much > 120 and far(x, y, *pen.began) < 9 and kid and pen.much > 0.7 * long([path(kid.wish, 0, 0)]):
             self.lifts()
             self.comes_off()
+
+    def covers(self, kid, x, y):
+        """The snowflakes his finger goes over are gone, so he sees what's still missing."""
+        news = [i for i, (a, b) in enumerate(kid.outline) if i not in kid.covered and abs(a - x) < 14 and abs(b - y) < 14]
+        for i in news:
+            kid.covered.add(i)
+        return bool(news)
 
     def comes_off(self):
         """The drawing is done and his finger is still on the glass. It has to come off before the next one, and with the keys it does that by itself."""
@@ -410,6 +548,9 @@ class WinterNight(Game):
         self.pen = self.for_ = None
         pen.up()
         pen.rests = self.time
+        if kid and pen.keys and not pen.whole and self.finger.keys:
+            # he only lifted his finger, and the line waits there until he goes on
+            return
         if kid:
             # somebody who draws fast is done with the next line before the last one is read
             kid.again = kid.reading
@@ -449,7 +590,12 @@ class WinterNight(Game):
         if kid.happy:
             return
         percent, x, y, size, tilt = found
-        if percent >= ENOUGH[min(kid.tries, 2)]:
+        if pen.whole:
+            # all the way round with the keys always counts, and every slip makes it a bit more crooked
+            # and the line is always neat then, so here it's the quick ones that get more
+            quick = long(kid.pieces) / Finger.speed / max(0.1, pen.seconds)
+            percent, x, y, size, tilt = clamp(QUICK * (quick - 0.25) - 5 * kid.rail.slips, GOOD, 100), kid.spot[0], kid.spot[1], 1, 0
+        if percent >= ENOUGH[min(kid.tries + self.lost_rounds, 3)]:
             yield from self.gets(kid, pen, percent, x, y, max(size, 0.72), tilt)
             return
         # there may be more to come. while he waits the game already thinks about the other things it could be, and then it runs down
@@ -466,7 +612,14 @@ class WinterNight(Game):
         yield self.until(goes_on, max(0.05, rests + wait - self.time))
         if goes_on():
             return
-        kid.line = None
+        word, stays = self.whats_off(kid, pen, big)
+        if stays and not other:
+            # it's right so far, so it stays and he only draws the rest
+            self.sound("breath")
+            self.tells(kid, word, 1.6)
+            return
+        self.keeps(kid, pen)
+        kid.line, kid.covered = None, set()
         kid.tries += 1
         if other:
             thing = yield from self.turns_real(pen, *other)
@@ -477,10 +630,32 @@ class WinterNight(Game):
         else:
             self.sound("wrong")
             kid.wiggle()
-            self.tells(kid, "Bigger, please." if big < 0.6 else random.choice(("What is that?", "That tickles.", "It's running down.")), 1.3)
+            self.tells(kid, word, 1.8)
             yield from pen.runs_down()
         if not kid.happy:
             self.hints(kid)
+
+    def keeps(self, kid, pen):
+        """How much of it he had. A scribble all over them is nothing."""
+        if long(pen.lines) < 1.5 * long(kid.pieces):
+            kid.had = max(kid.had, len(kid.covered) / len(kid.outline))
+
+    def whats_off(self, kid, pen, big):
+        """What the kid says when it isn't right yet, and True when it only isn't finished."""
+        mine, right = [frame([dot for line in lines for dot in line]) for lines in (pen.lines or [[(0, 0)]], [kid.outline])]
+        over, down = mine[0] + mine[2] / 2 - right[0] - right[2] / 2, mine[1] + mine[3] / 2 - right[1] - right[3] / 2
+        much, has = long(pen.lines) / long(kid.pieces), len(kid.covered) / len(kid.outline)
+        if 0.3 < has < 0.8 and much < has + 0.25:
+            return "Almost. A part is still missing.", True
+        if big < 0.6:
+            return "Bigger, please.", False
+        if big > 1.45:
+            return "That's too big. Smaller, please.", False
+        if abs(over) > 20 and abs(over) >= abs(down):
+            return "Too far %s." % ("right" if over > 0 else "left"), False
+        if abs(down) > 20:
+            return "Too low." if down > 0 else "Too high.", False
+        return "Almost. Stay on the white marks.", False
 
     def how_big(self, kid, pen):
         """How big he drew it, next to how big it should be."""
@@ -574,7 +749,7 @@ class WinterNight(Game):
             self.run(kid.line.runs_down())
         kid.happy, kid.line = True, None
         self.done += not kid.not_theirs
-        points = 40 + max(0, int(20 * (percent - GOOD) / (100 - GOOD)))
+        points = CLOSE if percent < GOOD else 40 + int(20 * (percent - GOOD) / (100 - GOOD))
         self.score += points
         if self.pen is pen:
             self.pen = self.for_ = None
@@ -587,14 +762,24 @@ class WinterNight(Game):
             yield 0.15
             self.sound("whoosh")
             yield thing.glide(kid.spot[0] + (0 if kid.not_theirs else kid.x - kid.home), kid.spot[1], 0.4)
-        self.float("+%d" % points, (kid.x, FLOOR - 170), "good")
+        self.float("+%d" % points if points > CLOSE else "+%d Close" % points, (kid.x, FLOOR - 170), "good")
         yield from self.wears(kid, thing)
 
     def artist_draws(self, kid):
-        """Nobody goes home without it. This one doesn't count for him."""
+        """Nobody goes home without it. This one doesn't count for him, but what he had of it does."""
+        if kid.line:
+            self.keeps(kid, kid.line)
+        half = kid.had >= 0.5
+        if self.pen and self.for_ is kid:
+            self.pen = self.for_ = None
+            self.comes_off()
         if kid.line:
             self.run(kid.line.runs_down())
         kid.happy, kid.line = True, None
+        if half:
+            self.score += HALF
+            self.float("+%d" % HALF, (kid.x, FLOOR - 170), "good")
+        self.tells_all("You drew half, the artist did the rest" if half else "Time's up. The artist draws this one", 3)
         self.clears(kid)
         pen = Wet(self)
         dots = path(kid.wish, *kid.spot)
@@ -610,7 +795,8 @@ class WinterNight(Game):
         """The fog and the snowflakes go away."""
         if kid.hint:
             kid.hint.remove()
-            kid.hint = None
+            kid.under.remove()
+            kid.hint = kid.under = None
         fog, kid.fog = kid.fog, None
         self.run(self.fades(fog))
 
@@ -826,7 +1012,7 @@ class WinterNight(Game):
         self.splat.pop(1.3)
         self.sound("snowball")
         self.shake(4, 0.2)
-        self.call("Rub the snow off the window", "%d of 10 wishes" % self.done)
+        self.asks()
         self.after(6, self.slides_off, self.splat)
 
     def slides_off(self, splat):
@@ -859,6 +1045,7 @@ class WinterNight(Game):
 
     def lights_out(self):
         """The lights go out inside, everybody comes back, and he draws lamps into the sky."""
+        self.wishing = False
         self.pen = self.for_ = None
         self.sound("switch")
         self.darkness = 0.72
@@ -867,7 +1054,7 @@ class WinterNight(Game):
         yield self.banner("Lights out", "Now draw lamps into the sky.", 1.6)
         self.sky, self.sky_line, self.broke = [], None, False
         self.cord = Drawing("#1b1730", 2, layer="floor")
-        self.call("Draw lamps into the sky", "every line lights up")
+        self.call("Draw lamps into the sky", "Space, then push with the arrow keys" if self.finger.keys else "hold the button and draw")
         self.run(self.parade())
         yield 14
         lamps = self.hung = self.sky
@@ -902,7 +1089,7 @@ class WinterNight(Game):
 
     def parade(self):
         """Everybody he helped comes by once more with what they got."""
-        line = [("orange", "crown"), ("purple", "ears"), ("green", "mustache"), ("white", "snowman"), ("teal", "antlers"), ("red", "cactus")]
+        line = [("orange", "crown"), ("purple", "ears"), ("green", "mustache"), ("white", "snowman"), ("white", "antlers"), ("red", "cactus")]
         fly = self.somebody("yellow", 740)
         for name, side in (("wing_left", -1), ("wing_right", 1)):
             half = Actor(name, fly.x, fly.y, joint="right" if side < 0 else "left", shadow=False)
@@ -960,6 +1147,8 @@ class WinterNight(Game):
         self.tells(tiny, "I want to draw too.", 2.4)
         yield 1.2
         arm, self.finger = self.finger, None
+        self.tip.show()
+        self.ring.remove()
         if self.pen:
             # he was still drawing, and that would stay on Thor's picture
             self.run(self.pen.runs_down())
@@ -968,13 +1157,14 @@ class WinterNight(Game):
         arm.alpha = 1
         arm.glide(arm.x, 760, 0.6)
         self.head.glide(760, 1010, 0.8)
-        self.call("Breathe on the glass for her", "press Space")
-        key = Key("space", 446, 200)
+        self.call("Breathe on the glass for her", "Space, or click")
+        self.tip.x, self.tip.y = 446, 200
+        self.tip.show("space", "Breathe")
         self.breathes = False
         self.press = self.breathe
         yield self.until(lambda: self.breathes or self.mouse_down, 6)
         self.press = lambda key: None
-        key.remove()
+        self.tip.show()
         self.call()
         self.sound("breath")
         fog = Actor("fog", 446, 330, scale=1.2, alpha=0, shadow=False)
@@ -1042,11 +1232,10 @@ class WinterNight(Game):
             if kid.line and self.pen is not kid.line:
                 kid.line.goes_with(kid.x - kid.home)
             if kid.hint:
-                kid.hint.x = kid.x - kid.home
-                away = self.time - kid.hint.seen
-                kid.hint.alpha = 0.95 if kid.dots else clamp(3.2 - away, 0, 0.95)
-                if away > 8:
-                    kid.hint.seen = self.time
+                # bright on the one whose turn it is
+                kid.hint.x = kid.under.x = kid.x - kid.home
+                kid.hint.alpha = 1 if kid is self.target else 0.45
+                kid.under.alpha = 0.8 if kid is self.target else 0.25
             if kid.fog:
                 kid.fog.x = kid.x + kid.fog.off
                 # the fog goes away while they wait, and that's how you see how much time is left

@@ -72,7 +72,7 @@ def giants(me, game):
     if not game.mine or not me.thinks("go", 0.4):
         return
     cat, beat, button = game.cat, (game.began + game.song.beat) % 8, "mouse" if me.clicks else "space"
-    left = (7 - beat) % 8 * 60 / 104                                        # seconds until the 8
+    left = (7 - beat) % 8 * 60 / game.song.speed                            # seconds until the 8
     if game.rears:
         me.hold(button, "rear", till=left)
         return
@@ -81,6 +81,8 @@ def giants(me, game):
         ready = [o for o in game.team if o.ready and abs(o.home - cat.x) < 260]
         if game.moth and not game.big:
             plan = game.moth.x
+        elif game.stays and game.stays.ready:
+            plan = game.stays.home
         elif ready and me.knows("team%d" % int(game.time / 3), 0.75):
             plan = ready[0].home
         elif me.name == "slow":                                             # from one side to the other
@@ -95,16 +97,20 @@ def giants(me, game):
     elif abs(plan - cat.x) > 14:
         me.hold("right" if plan > cat.x else "left", "run")
     # a leap on 7 is at its top on 8, and everybody hears it coming. before that long ones for the top row, but none that's still in the air when the 7 comes
-    if left < 1.1 and me.knows("eight%d" % game.eights, {"slow": 0.72, "normal": 0.86}.get(me.name, 0.95)):
+    # the count is on the giant and the key hangs over it, so nobody has to remember anything for it
+    if left < 1.1 and game.number.alpha:
         me.hold(button, ("eight", game.eights), into=left - 0.5, till=left - 0.08)
+        return
+    # the sign hangs where he has to leap, and it gets bright when he's there
+    if (game.moth or game.stays) and not game.big:
+        if game.spot.text and game.spot.now and cat.z == 0 and me.thinks(("here", int(game.time / 1.5)), 0.2):
+            me.hold(button, ("here", int(game.time / 1.5)), till=0.3)
         return
     if cat.z == 0 and game.time > getattr(me, "again", 0) + 0.3:
         near = [o for o in game.team if o.ready and abs(o.home - cat.x) < 34]
         long = 0
         if left > 1.9 or left > 1.5 and near:
             long = 0.42 if not near else 0.08
-        if game.moth and long:
-            long = 0.3 if abs(game.moth.x - cat.x) < 60 else 0
         if long:
             me.leap, me.long, me.again = game.time, long, game.time + 0.9 + 0.3 * (me.slow - 0.65)
     if getattr(me, "long", 0) and game.time - me.leap < 0.5:
@@ -135,7 +141,7 @@ def clockwork(me, game):
     if line not in dares:
         dares[line] = random.random() < {"slow": 0.15, "normal": 0.5, "good": 0.9}[me.name]
     now = line, game.way, bool(game.turning), bool(game.about) and me.thinks(("face", game.about), 0.4)
-    if now != getattr(me, "sure", None) or game.beat > me.goes + 1:
+    if now != getattr(me, "sure", None) or game.beat > me.goes + 2:                     # whoever is late lets go late
         me.sure, me.goes = now, 0
         if game.about and now[3]:
             me.goes = game.about + 3
@@ -143,7 +149,7 @@ def clockwork(me, game):
             me.goes = game.turning[3]
         for n in range(1 if game.beat % 1 > 0.6 and not game.lesson else 0, 9 if not me.goes else 0):
             far = game.leads(game.turned + game.way * n)
-            if far == 1 or far == 2 and dares[line]:
+            if far == 1 or far == 2 and (dares[line] or game.k + 1 in game.empties):
                 me.goes = game.last + n
                 break
     me.hold(key, line, till=-1 if game.lesson and game.points() else (me.goes + 0.35 - game.beat) * game.length())
@@ -157,7 +163,7 @@ def kick(me, game):
         else:
             me.press({"l": "left", "r": "right", "b": "space"}[side], what, into=into)
     if game.dark:
-        if not game.keys:
+        if not game.counting:
             return
         side = "l" if game.thor.side == "r" else "r"
         return go(side, ("dark", game.kicked), into=None if game.last is None else game.last + game.pace - game.time)
