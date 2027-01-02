@@ -16,8 +16,8 @@ island(
     game=tonight,
     find="Talk to {host}, the football coach, by the goal posts.",
     hello={
-        1: ["Hi, I'm {host} and I coach the football team. Before every season, the team splits up and plays itself.",
-            "That's tonight, and you're the quarterback, so you throw the ball. Can you score some touchdowns?"],
+        1: ["Hi, I'm {host} and I coach the football team. Before the season we play each other, half in black, half in white.",
+            "You're the quarterback tonight, so you throw the ball. Can you score some touchdowns?"],
         2: ["It's Neon Night, our first home game. Everybody in the stands wears the brightest thing they have.",
             "You have two receivers tonight. Throw it to the one who's open before the other team gets to you."],
         3: ["Olympia High is here tonight. They're in our league, and right now we're one touchdown behind.",

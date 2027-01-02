@@ -5,7 +5,7 @@ COME_ALONG = "Come on, you've got Advisory first. That's a short class every Mon
 
 NOT_SET = "That's fine, take your time. The board's right there."
 NOT_PASSED = "That's okay. We can do that one again."
-GO = "Every club, sport and class is in this Guide. Press G to open it. Your ship's outside."
+GO = "Every club, sport and class is in this Guide, and after this you can open it with G. Your ship's outside."
 
 WELCOME_BACK = {
     2: "Hey %s. We're doing graduation cords in Advisory this year.",

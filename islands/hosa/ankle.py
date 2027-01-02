@@ -226,6 +226,8 @@ class Ankle(Game):
                 self.float("Too far left" if off > 90 else "Too far right" if off < -90 else "Too early", (thor.x, 176))
             if abs(off) > 90:
                 self.shows("right" if off > 0 else "left", "Go to his foot")
+            elif self.holds_on() and self.learned and not thor.z:   # he still holds it from the last time, and only a new press is a jump
+                self.shows("space", "Let go")
             else:
                 self.shows("space", "Jump", now=self.swing > 2.5 and abs(x - thor.x) < self.arm)
             # only the last swing is big enough to knock him over, and never somebody who hasn't held on yet

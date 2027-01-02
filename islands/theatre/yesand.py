@@ -57,7 +57,7 @@ class YesAnd(Game):
     goals = ("Six classmates on the broom", "Eight classmates on the broom", "All nine on the broom at the end")
     first_star = ("Five classmates on the broom", "Four classmates on the broom")
     sounds_like = "class"
-    school = "In Beginning Acting you do improv, learn lines by heart and play scenes alone, with a partner or in a group."
+    school = "Advanced Actor's Studio is about something else every semester, and one of them is improv."
     backs = [("bare", -42, 0, True), ("street", -42, 1), ("storm", -42, 0.1), ("sky", -42, 0.15)]
     moves = []
 

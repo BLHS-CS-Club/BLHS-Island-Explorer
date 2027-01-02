@@ -9,10 +9,10 @@
   "spot": "biology",
   "classes": [
     "biology",
-    "ap-biology",
-    "marine-biology"
+    "marine-biology",
+    "biotechnology",
+    "ap-biology"
   ],
-  "every_year": true,
   "source": "2024-2025 SBLSD Course Catalog, Science, and the College Board's page about the AP Biology exam",
   "badges": {
     "biology-one-drop": "One Drop of Water",

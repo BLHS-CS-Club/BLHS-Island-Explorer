@@ -156,6 +156,11 @@ class EveryIsland(unittest.TestCase):
             self.assertEqual(only(left, "set_flag"), [])
             self.assertEqual(len(only(lost, "say")), len(only(left, "say")) + 1)
 
+    def test_whoever_left_the_game_only_hears_what_to_do_when_he_comes_back(self):
+        for _ in self.each():
+            first, second = [[i["text"] for i in only(self.talk(stars=None), "say")] for _ in range(2)]
+            self.assertEqual(second, first[-1:])
+
     def test_he_hears_something_new_when_he_comes_back_without_a_star(self):
         for name in self.each():
             if name == "atc":

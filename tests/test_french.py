@@ -86,14 +86,35 @@ class FirstTwo(unittest.TestCase):
             wait(game, 3, press=right, until=lambda: game.scare is None)
             self.assertEqual(game.score, 4, word)
 
-    def test_twice_wrong_in_a_row_costs_more(self):
-        game = shouts("Saute !")
-        game.score, game.clock = 9, 70
-        wait(game, 4, until=lambda: game.scare is None)
-        self.assertEqual(game.score, 8)
-        game.run(game.shout("Saute !"))
-        wait(game, 5, until=lambda: game.oops == 2)
-        self.assertEqual(game.score, 6)
+    def test_a_hit_costs_one_until_he_has_a_star_and_then_two_in_a_row_cost_more(self):
+        for starred, left, says in (False, 7, "Too late! Saute means jump."), (True, 6, "Two in a row! Saute means jump."):
+            game = shouts("Saute !")
+            game.score, game.clock, game.starred = 9, 70, starred
+            wait(game, 4, until=lambda: game.scare is None)
+            self.assertEqual((8, "Too late! Saute means jump."), (game.score, game.told.text))
+            game.run(game.shout("Saute !"))
+            wait(game, 5, until=lambda: game.oops == 2)
+            self.assertEqual((left, says), (game.score, game.told.text))
+
+    def test_the_first_time_he_slips_is_free_until_he_has_a_star(self):
+        for starred, left in (False, [5, 4]), (True, [4, 3]):
+            game = begin(1, quiet=True)
+            game.score, game.starred, got = 5, starred, []
+            for _ in range(2):
+                game.slips()
+                game.slips()
+                got.append(game.score)
+                game.hang, game.time = 0, game.safe
+            self.assertEqual(left, got)
+
+    def test_his_first_star_is_his(self):
+        game = begin(1, quiet=True)
+        game.score = game.goals[0] - 2
+        game.right("Saute !")
+        self.assertFalse(game.starred)
+        game.right("Saute !")
+        game.loses(5)
+        self.assertTrue(game.starred)
 
     def test_geese_want_him_to_stop_and_the_cheese_wants_him_to_go(self):
         game = shouts("Arrête-toi !", "geese")
@@ -117,8 +138,8 @@ class FirstTwo(unittest.TestCase):
     def test_nobody_stays_on_top_by_standing_there(self):
         game = begin(1, quiet=True)
         game.began, game.clock, game.riding, game.score = True, 100, True, 9
-        wait(game, 25, until=lambda: game.hang)
-        self.assertLess(game.score, 9)
+        self.assertTrue(wait(game, 25, until=lambda: game.hang))
+        self.assertTrue(wait(game, 20, until=lambda: game.score < 9))
 
     def test_the_key_lights_a_lantern_and_a_raccoon_takes_it(self):
         game = begin(2, quiet=True)

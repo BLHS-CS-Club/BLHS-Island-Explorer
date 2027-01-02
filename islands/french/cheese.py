@@ -37,7 +37,7 @@ class Scare:
 
 class Cheese(Game):
     title = "The Runaway Cheese"
-    how = "You run from a giant cheese. Your friend shouts in French what to do, and at first her arms show you what it means. Every word you get right is a loaf of bread, and 28 loaves is good."
+    how = "You run from a giant cheese. Your friend shouts in French what to do, and at first her arms show you what it means. Every word you get right is a loaf of bread, a hit costs one, and 28 loaves is good."
     controls = [("arrows", "run, jump and duck"), ("mouse", "click over him to jump, under him to duck")]
     arrows_by = "click"
     goals = (13, 28, 40)
@@ -62,6 +62,7 @@ class Cheese(Game):
         self.geese, self.down = [], None
         self.dealt = []                                     # who and what was there last, so nobody looks out of two houses at once
         self.lead, self.away, self.oops, self.splashes, self.due, self.first = 2.2, 0, 0, 0, None, None
+        self.starred = self.slipped = False                 # has he had his first star yet, and did he ever slip on top of the cheese
         self.paving = [Actor("street_1", layer="floor"), Actor("street_2", layer="floor")]
         self.wheel = Actor("cheese", 0, 0, joint="middle", shadow=False, angle=20)
         self.shade = Actor("cheese_shade", 0, 0, joint="middle", shadow=False)
@@ -356,6 +357,7 @@ class Cheese(Game):
     def right(self, word, n=1):
         """One loaf more in the basket on his back."""
         self.score += n
+        self.starred = self.starred or self.score >= self.goals[0]
         self.streak += 1
         self.oops = 0
         self.said[word] = self.said.get(word, 0) + 1
@@ -383,7 +385,7 @@ class Cheese(Game):
     def tells(self, s):
         """What he should have done, and the key for it is back from the start for the next three times."""
         self.help[s.word], self.hurt = 3, True
-        self.tell("%s%s means %s." % ("" if s.did else "Too late! ", s.word[:-2], MEANS[s.word].lower()))
+        self.tell("%s%s means %s." % ("Two in a row! " if self.oops and self.starred else "" if s.did else "Too late! ", s.word[:-2], MEANS[s.word].lower()))
 
     def ouch(self, s):
         """He trips, the cheese gets closer, and a loaf falls out."""
@@ -395,12 +397,13 @@ class Cheese(Game):
         self.sx -= 25 if learning else 50 - 8 * self.lost_rounds
         self.lead = min(2.8, self.lead + 0.2)
         if not learning:                                    # while the words are new it costs nothing
-            self.loses(2 if self.oops else 1)               # twice in a row costs more, so pressing everything gets him nowhere
+            self.loses(2 if self.oops and self.starred else 1)          # two in a row cost more once he has a star
         self.oops += 1
 
     def loses(self, n):
         if self.score:
-            self.float("-%d" % min(n, self.score), self.thor, "bad")
+            # down where the loaf falls out, because what the word means stands over his head
+            self.float("-%d" % min(n, self.score), self.thor if self.riding or self.caught else (self.thor.x - 48, self.thor.y - 12), "bad")
         self.score = max(0, self.score - n)
         self.top()
         for _ in range(n):
@@ -586,16 +589,18 @@ class Cheese(Game):
         self.quiet()
 
     def slips(self, word=None):
-        """He hangs on the edge by his paws, and loaves fall out."""
+        """He hangs on the edge by his paws, and a loaf falls out. Without a star the first time is free, and he gets longer to find the middle again."""
         if self.hang or self.time < self.safe:
             return
-        self.hang, self.safe = 1, self.time + 3
+        self.hang, self.safe = 1, self.time + (3 if self.starred else 5)
         self.sound("wrong")
         self.tell("%s means %s." % (word[:-2], MEANS[word].lower()) if word else "Stay in the middle!")
         if word in self.up_there:
             self.up_there.remove(word)
         self.shake(4, 0.2)
-        self.loses(1)
+        if self.starred or self.slipped:
+            self.loses(1)
+        self.slipped = True
 
     def turned(self, it):
         """Where on the cheese it is right now, 0 is on top and 270 is on the left."""

@@ -45,7 +45,7 @@ LOW = ("ducks", "rise", "gap", "rows", "across", "bridge")
 TOO_MANY = 6
 # where the bug sits in the computer, and what the computer says while he chases it
 COMPUTER = (520, 160)
-CHASE = """bug = Actor("beetle")
+CHASE = """bug = Actor("ladybug")
 
 while bug.awake:
     bug.run_from(thor)

@@ -313,6 +313,8 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
             yield vine.objective(find)
             yield vine.guide_to(host)
 
+    went = set()                 # the years he already heard about here before he left the game
+
     def goes_on(a_class, ask, stay="Try again"):
         # somebody who lost twice doesn't have to win here to finish the year
         way = "Keep the F and move on" if a_class else "Move on without a medal"
@@ -325,7 +327,7 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
 
     def hosting():
         year, best, rank = yield from this_year()
-        level = min(4, rank["taken"] + 1)
+        level = min(4, rank.get("level") or rank["taken"] + 1)
         if not rank["picked"]:
             yield vine.say(visitor, who=host)
             return
@@ -341,6 +343,8 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
                 return
         else:
             lines = _still(_lines(tips if tips and lost_rounds else hello, level, year), "Are you ready?")
+            if level in went and not lost_rounds:
+                lines = lines[-1:]
             asks = lines.pop() if lost_rounds > 1 and lines and not rank.get("done") else None
             for line in lines:
                 yield vine.say(line, who=host)
@@ -361,6 +365,7 @@ def island(host=None, game=None, find="Follow the arrow.", hello=None, after=(),
                 if had.get(name) != played.records[name]:
                     yield vine.set_flag("best:%s:%s" % (name, played.records[name]))
             if played.quit:
+                went.add(level)
                 if lost_rounds > 1 and not best and not rank.get("done"):
                     yield from goes_on(a_class, "Do you want to try this again later?", "Later")
                 return
